@@ -1,0 +1,393 @@
+<!doctype html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>第 7 章：匀胶显影（Track）、驻波效应、刻蚀去胶与对准误差</title>
+<link rel="icon" href="../../assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../lib/engine.css">
+<link rel="expect" href="#bar" blocking="render">
+</head>
+<body>
+<script src="../lib/engine.js"></script>
+<script src="../lib/mathjax.js"></script>
+<script src="../lib/icfab.js"></script>
+<script src="audio/zh/timings.js"></script>
+<script>
+'use strict';
+const CHAPTER = { number: 7, title: '匀胶显影（Track）、驻波效应、刻蚀去胶与对准误差', minutes: 6, language: 'zh', next: '../ch08/' };
+
+const chHeader = (p, kicker, titleStr, t0 = 0.08) => {
+  const g = G(p, { o: 0, y: -8 });
+  T(g, kicker, { x: 84, y: 66, size: 19, fill: ICF_COL.dim, weight: 600, anchor: 'start' });
+  T(g, titleStr, { x: 84, y: 108, size: 35, fill: ICF_COL.chalk, weight: 700, anchor: 'start' });
+  tw(g, { o: 1, y: 0 }, t0, 0.42, out);
+  return g;
+};
+const chCard = (p, x, y, w, h, stroke = ICF_COL.dim, t0 = 0.18) => {
+  const g = G(p, { o: 0, y: 10 });
+  mk('rect', { x, y, width: w, height: h, rx: 14, fill: ICF_COL.card, stroke, 'stroke-width': 2.2, 'stroke-opacity': 0.68 }, g);
+  tw(g, { o: 1, y: 0 }, t0, 0.42, out);
+  return g;
+};
+
+const Q1_CARD = { x: 48, y: 155, w: 635, cls: 'side' };
+const Q2_CARD = { x: 48, y: 165, w: 680, cls: 'side' };
+
+const Q1_GRID_ROWS = [
+  { parts: ['提高光刻胶吸收系数 α，但过大易底层欠曝'], ans: ['dye'], why: '掺染料增大 α 可减弱基底反射光，但吸收过强会导致胶底曝光不足。' },
+  { parts: ['通过光敏化合物扩散平滑驻波锯齿（g/i 线）'], ans: ['peb'], why: 'PEB 让界面处 PAC 扩散平滑波纹，适用于 g/i 线而不适用于 KrF 及以后。' },
+  { parts: ['将界面反射率 R 压至接近 0，彻底消除驻波'], ans: ['barc'], why: '底部防反射涂层（BARC）在光刻胶与基底之间吸收/干涉抵消反射光，是先进制程标准方案。' },
+];
+const Q1_GRID_COLS = [
+  ['dye', '掺染料', ICF_COL.metal, '1'],
+  ['peb', 'PEB 后烘', ICF_COL.light, '2'],
+  ['barc', 'BARC', ICF_COL.good, '3'],
+];
+
+const Q2_SW_ROWS = [
+  {
+    parts: ['驻波周期 ', TX(String.raw`\Lambda = \lambda / (k\,n_2)`), '，系数 ', TX('k = '), { box: '2' }],
+    why: '光在胶内往返一次光程为 2n₂d，相长/相消周期为 λ / (2n₂)，因此 k = 2。',
+    hint: '光波从基底反射往返传播两倍厚度，所以分母是 2 倍折射率。',
+  },
+];
+
+const BEATS = [
+  ['intro', 'Track、驻波与对准误差', (m, D) => {
+    const g = G(scene, { o: 0, y: 18 });
+    T(g, 'UNIT 3 · 第 7 章', { x: 800, y: 255, size: 26, fill: ICF_COL.light, weight: 700, anchor: 'middle' });
+    T(g, '匀胶显影、驻波与对准误差', { x: 800, y: 360, size: 66, fill: ICF_COL.chalk, weight: 700, anchor: 'middle' });
+    T(g, 'HMDS 增粘 · 旋涂去边胶 · PEB 与 BARC · 刻蚀去胶 · 套刻', { x: 800, y: 440, size: 27, fill: ICF_COL.dim, weight: 500, anchor: 'middle' });
+    tw(g, { o: 1, y: 0 }, 0.12, 0.85, out);
+
+    const art = G(scene, { x: 800, y: 585, o: 0 });
+    show(art, m('sub'), 0.45);
+    const sw = path(art, 'M-200 0 Q-175 -36 -150 0 T-100 0 T-50 0 T0 0 T50 0 T100 0 T150 0 T200 0', { stroke: ICF_COL.metal, 'stroke-width': 4, fill: 'none' }, { d: 0 });
+    const flat = path(art, 'M-200 32 H200', { stroke: ICF_COL.good, 'stroke-width': 4, fill: 'none', 'stroke-linecap': 'round' }, { d: 0 });
+    draw(sw, m('sub') + 0.1, 0.8);
+    draw(flat, m('sub') + 0.6, 0.7);
+    tw(g, { o: 0, y: -16 }, D - 0.75, 0.6);
+    hide(art, D - 0.75, 0.6);
+  }],
+
+  ['track_prep', '衬底清洗与 HMDS 增粘', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '01 · Track 匀胶前准备', '去除颗粒污染与水分子：脱水烘焙 + HMDS 增粘层');
+
+    const c1 = chCard(p, 84, 175, 690, 470, ICF_COL.beam, m('clean'));
+    T(c1, '湿法 / 干法前清洗（进 Track 前）', { x: 120, y: 228, size: 25, fill: ICF_COL.beam, weight: 700 });
+    [
+      ['HF / H₂O (1:10~50)', '去除自然氧化层'],
+      ['NH₄OH / H₂O₂ / H₂O', '去除微细颗粒与有机物'],
+      ['HCl / H₂O₂ / H₂O', '去除金属与碱金属离子'],
+      ['SPM (H₂SO₄ / H₂O₂)', '高选择比去有机薄膜，不伤平整度'],
+      ['O₃ / 等离子体干法', '无污染，兼容大多数前道工艺'],
+    ].forEach(([k, v], i) => {
+      const ry = 286 + i * 66;
+      mk('rect', { x: 120, y: ry - 26, width: 618, height: 50, rx: 8, fill: '#1b2824', stroke: ICF_COL.beam, 'stroke-opacity': 0.38 }, c1);
+      T(c1, k, { x: 142, y: ry + 7, size: 19, fill: ICF_COL.light, weight: 700 });
+      T(c1, v, { x: 420, y: ry + 7, size: 19, fill: ICF_COL.chalk });
+    });
+
+    const c2 = chCard(p, 822, 175, 690, 470, ICF_COL.good, m('hmds'));
+    T(c2, '脱水烘焙 + HMDS 蒸气增粘', { x: 858, y: 228, size: 25, fill: ICF_COL.good, weight: 700 });
+    T(c2, '水分子吸附硅悬空键 → 降低疏水光刻胶粘附力', { x: 858, y: 274, size: 19, fill: ICF_COL.bad, weight: 600 });
+    // Water droplet contact angle comparison
+    mk('rect', { x: 878, y: 392, width: 250, height: 18, fill: ICF_COL.si }, c2);
+    mk('path', { d: 'M950 392 Q1003 336 1056 392 Z', fill: ICF_COL.beam, 'fill-opacity': 0.55 }, c2);
+    T(c2, '未处理：~40°（亲水）', { x: 1003, y: 440, size: 18, fill: ICF_COL.dim, anchor: 'middle' });
+    mk('rect', { x: 1200, y: 392, width: 250, height: 18, fill: ICF_COL.si }, c2);
+    mk('path', { d: 'M1282 392 Q1325 304 1368 392 Z', fill: ICF_COL.good, 'fill-opacity': 0.65 }, c2);
+    T(c2, 'HMDS 后：65°–80°（疏水）', { x: 1325, y: 440, size: 18, fill: ICF_COL.good, anchor: 'middle', weight: 700 });
+    T(c2, '• 140–160℃ 真空脱水烘焙 + N₂ 吹扫', { x: 858, y: 512, size: 20, fill: ICF_COL.chalk });
+    T(c2, '• 130–160℃ HMDS 蒸气隔绝水分子，强附着光刻胶', { x: 858, y: 560, size: 20, fill: ICF_COL.good, weight: 600 });
+  }],
+
+  ['spin_ebr', '旋涂匀胶与去边胶（EBR）', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '02 · 旋涂工艺', '光刻胶旋涂厚控与边缘球去除（Edge Bead Removal）');
+
+    const c1 = chCard(p, 84, 175, 690, 470, ICF_COL.light, m('spin'));
+    T(c1, '高速旋涂匀胶（Spincoat）', { x: 120, y: 228, size: 26, fill: ICF_COL.light, weight: 700 });
+    T(c1, '• 目标：片内均一性 < 1 nm，无针孔颗粒，残余溶剂一致', { x: 120, y: 290, size: 19, fill: ICF_COL.chalk });
+    T(c1, '• 降低膜厚的两种方法：', { x: 120, y: 344, size: 21, fill: ICF_COL.good, weight: 700 });
+    T(c1, '  ① 提高最终旋转速度   ② 稀释光刻胶降低粘度', { x: 120, y: 386, size: 20, fill: ICF_COL.chalk });
+    T(c1, '• 常见缺陷：慧尾、条纹花斑、回溅斑、背面粘污、脱胶', { x: 120, y: 454, size: 19, fill: ICF_COL.bad });
+    T(c1, '• 关键控制：温湿度、排风净压、胶温、转速/加速度重复性', { x: 120, y: 506, size: 19, fill: ICF_COL.dim });
+
+    const c2 = chCard(p, 822, 175, 690, 470, ICF_COL.metal, m('ebr'));
+    T(c2, '边缘球危害与去边胶（EBR）', { x: 858, y: 228, size: 26, fill: ICF_COL.metal, weight: 700 });
+    // Mini wafer cross section with thick edge beads
+    mk('rect', { x: 920, y: 344, width: 494, height: 22, fill: ICF_COL.si }, c2);
+    mk('path', { d: 'M920 344 Q938 286 968 326 H1366 Q1396 286 1414 344 Z', fill: ICF_COL.metal, 'fill-opacity': 0.72 }, c2);
+    T(c2, '边缘球（厚数倍）', { x: 958, y: 288, size: 16, fill: ICF_COL.bad, anchor: 'middle', weight: 700 });
+    T(c2, '中心均匀胶膜', { x: 1167, y: 316, size: 16, fill: ICF_COL.chalk, anchor: 'middle' });
+    [
+      '• 残留溶剂污染掩模版，突起产生额外缝隙降分辨率',
+      '• 边缘厚胶脱落成为后续工艺颗粒污染源',
+      '• 背面沾污设备、正面显影残胶造成图形残缺',
+    ].forEach((s, i) => T(c2, s, { x: 858, y: 438 + i * 54, size: 19, fill: ICF_COL.chalk }));
+  }],
+
+  ['bake_dev', '软烘、PEB、显影与坚膜', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '03 · Track 全工序闭环', '三次烘烤与显影：从潜像到抗刻蚀光刻胶图形');
+
+    const steps = [
+      ['软烘 (Soft Bake)', '去残余溶剂留 5–15%\n缓和应力，增强粘附\n防沾污后续机台', ICF_COL.metal, m('soft')],
+      ['后烘 (PEB)', '光敏产物扩散平驻波\n促进化学反应增强潜像\nCAR 光刻胶必选步骤', ICF_COL.light, m('peb')],
+      ['显影 (Develop)', '浸没 / 喷雾 / 水坑式\n业界主流：Puddle 水坑\n省液且片内均一性佳', ICF_COL.beam, m('dev')],
+      ['坚膜 (Hard Bake)', '去残水显影液，提附着\n强化抗腐蚀防刻蚀变形\n热板或 DUV 光照实现', ICF_COL.good, m('dev') + 1.0],
+    ];
+    steps.forEach(([t, desc, col, t0], i) => {
+      const sx = 84 + i * 368;
+      const c = chCard(p, sx, 195, 336, 405, col, t0);
+      T(c, t, { x: sx + 168, y: 256, size: 24, fill: col, weight: 700, anchor: 'middle' });
+      mk('line', { x1: sx + 36, y1: 288, x2: sx + 300, y2: 288, stroke: col, 'stroke-opacity': 0.35 }, c);
+      desc.split('\n').forEach((ln, li) => T(c, ln, { x: sx + 168, y: 360 + li * 52, size: 20, fill: ICF_COL.chalk, anchor: 'middle' }));
+      if (i < 3) icfArrow(p, sx + 340, 398, sx + 364, 398, { color: ICF_COL.chalk, width: 2.5 });
+    });
+  }],
+
+  ['standing_wave', '驻波效应物理成因与公式', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '04 · 胶内光干涉', '驻波效应：入射光与基底反射光干涉形成侧壁锯齿');
+
+    const left = chCard(p, 84, 168, 620, 488, ICF_COL.metal, m('wave'));
+    T(left, '光强深度分布解析式', { x: 116, y: 218, size: 24, fill: ICF_COL.light, weight: 700 });
+    M(left, [TX(String.raw`I(z)\sim e^{-\alpha z}+R e^{-\alpha(2D-z)}-2\sqrt{R}e^{-\alpha D}\cos\!\left(\frac{4\pi n_2(D-z)}{\lambda}+\phi_{23}\right)`)], {
+      x: 394, y: 294, size: 17, fill: ICF_COL.chalk, anchor: 'middle',
+    });
+    mk('rect', { x: 114, y: 344, width: 560, height: 118, rx: 12, fill: '#1b2824', stroke: ICF_COL.light, 'stroke-opacity': 0.4 }, left);
+    T(left, '驻波周期：λ / (2n₂)   |   振幅：4√R · exp(−αD)', { x: 394, y: 392, size: 21, fill: ICF_COL.light, anchor: 'middle', weight: 700 });
+    T(left, 'R = |ρ₂₃|² 为胶/基底反射率，n₂ 为光刻胶折射率', { x: 394, y: 432, size: 18, fill: ICF_COL.dim, anchor: 'middle' });
+    T(left, '• 显影后在侧壁形成周期性条纹（Scalloping）', { x: 116, y: 518, size: 20, fill: ICF_COL.bad, weight: 600 });
+    T(left, '• i 线（365 nm, n₂≈1.65）驻波周期仅约 111 nm', { x: 116, y: 566, size: 20, fill: ICF_COL.chalk });
+
+    const fig = icfStandingWaveExplorer(p, { x: 745, y: 165, w: 760, h: 498, initSigma: 5 });
+    put(fig.g, { o: 0 });
+    show(fig.g, 0.16, 0.45);
+    prog(q => {
+      fig.to(Math.round(q * 15) * 5);
+    }, m('scallop'), icfDur(m('scallop'), 2.4, D));
+  }],
+
+  ['q1', '随堂测验 1', () => {
+    const p = panel(0);
+    chHeader(p, '随堂测验 1 · 交互与抑制手段', '调节 PEB 扩散长度平滑驻波 & 配对消除方法');
+    S.q1Fig = icfStandingWaveExplorer(p, { x: 745, y: 165, w: 760, h: 500, initSigma: 10 });
+  }, {
+    ask: done => quiz(Q1_CARD, [
+      {
+        id: 'c-peb-drag',
+        prompt: ['拖动右侧滑块（或按 ← / →）提高 PEB 扩散长度 ', $tex('\\sigma_D \\ge 65\\text{ nm}'), '，将 i 线侧壁驻波条纹基本抹平。'],
+        build: icfSliderTask(S.q1Fig, {
+          getVal: () => S.q1Fig.getSigma(),
+          step: 5, min: 0, max: 110,
+          format: v => `当前 PEB 扩散长度：σD = ${v} nm`,
+          predicate: v => v >= 65,
+          why: '正确！当 σD ≥ 65 nm（超过驻波半波长 λ/4n₂）时，PAC 扩散大幅衰减驻波振幅，侧壁平滑。',
+          hintMsg: '还不对：当前 σD < 65 nm，侧壁仍有明显波纹，继续向右增大扩散长度。',
+          answerVal: 70,
+          hint: '拖动滑块或按 ← / → 增大 σD ≥ 65 nm，按 Enter 检查',
+        }),
+      },
+      {
+        id: 'c-sw-grid',
+        prompt: ['将三种驻波抑制手段与各自物理特征对应起来：'],
+        build: grid(Q1_GRID_ROWS, Q1_GRID_COLS, { multi: false, text: true }),
+      },
+    ], done, '随堂测验 1'),
+  }],
+
+  ['sw_mitigate', '消除驻波三大手段对比', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '05 · 工艺对策', '消除驻波效应：加染料、PEB 后烘与 BARC 对比');
+
+    const cards = [
+      ['1. 胶中加染料（Dye）', '增大吸收系数 α', '• 衰减往返反射光强\n• 缺点：仅能减弱驻波\n• α 过大导致底层欠曝\n• 多用于早年 g/i 线', ICF_COL.metal, m('dye')],
+      ['2. 后烘（PEB）', 'PAC 扩散平滑潜像', '• 100–130℃ 烘烤 1–2 min\n• σD ~ √(Dt) > λ/4n₂ (~65 nm)\n• 且 σD ≪ 最小特征尺寸\n• KrF 后无合适窗口', ICF_COL.light, m('peb')],
+      ['3. 底部防反射层 BARC', '压低反射率 R → 0', '• 彻底消除驻波效应 ✓\n• 需单独旋涂与前烘\n• 显影后需能被刻蚀去除\n• KrF 及以后先进制程必选', ICF_COL.good, m('barc')],
+    ];
+    cards.forEach(([t, sub, desc, col, t0], i) => {
+      const sx = 84 + i * 488;
+      const c = chCard(p, sx, 185, 456, 455, col, t0);
+      T(c, t, { x: sx + 228, y: 242, size: 25, fill: col, weight: 700, anchor: 'middle' });
+      mk('rect', { x: sx + 96, y: 272, width: 264, height: 38, rx: 19, fill: col, opacity: 0.16 }, c);
+      T(c, sub, { x: sx + 228, y: 298, size: 18, fill: col, weight: 700, anchor: 'middle' });
+      desc.split('\n').forEach((ln, li) => T(c, ln, { x: sx + 48, y: 378 + li * 52, size: 20, fill: ICF_COL.chalk }));
+    });
+  }],
+
+  ['etch_strip', '刻蚀图形转移与去胶', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '06 · 图案转移与剥离', '湿法 / 干法刻蚀选择比与去胶清洗');
+
+    const c1 = chCard(p, 84, 175, 690, 470, ICF_COL.beam, m('etch'));
+    T(c1, '刻蚀 — 图形转移（Pattern Transfer）', { x: 120, y: 228, size: 25, fill: ICF_COL.beam, weight: 700 });
+    T(c1, '• 湿法腐蚀：各向同性 → 易产生横向钻蚀（底切）', { x: 120, y: 290, size: 20, fill: ICF_COL.metal });
+    T(c1, '• 干法刻蚀：各向异性 → 陡峭垂直侧壁（现代主流）', { x: 120, y: 340, size: 20, fill: ICF_COL.good, weight: 700 });
+    mk('rect', { x: 120, y: 392, width: 618, height: 112, rx: 12, fill: '#1b2824', stroke: ICF_COL.beam, 'stroke-opacity': 0.4 }, c1);
+    M(c1, [TX(String.raw`S = \frac{E_f}{E_T},\qquad \text{刻蚀偏差} = w_b - w_a`)], { x: 429, y: 458, size: 26, fill: ICF_COL.light, anchor: 'middle' });
+    T(c1, '选择比 S 越高，下层薄膜或光刻胶掩模越不易被误刻。', { x: 120, y: 562, size: 19, fill: ICF_COL.dim });
+
+    const c2 = chCard(p, 822, 175, 690, 470, ICF_COL.metal, m('strip'));
+    T(c2, '去胶工艺（Photoresist Stripping）', { x: 858, y: 228, size: 25, fill: ICF_COL.metal, weight: 700 });
+    T(c2, '1. 湿法去胶：H₂SO₄ + H₂O₂（SPM 强氧化剥离）', { x: 858, y: 300, size: 20, fill: ICF_COL.chalk });
+    T(c2, '2. 干法去胶：O₂ 等离子体灰化 → CO / CO₂ / H₂O 抽走', { x: 858, y: 360, size: 20, fill: ICF_COL.chalk });
+    T(c2, '   （风险：易引入等离子体栅氧化损伤）', { x: 858, y: 400, size: 18, fill: ICF_COL.bad });
+    T(c2, '3. 现代完整去胶三步：', { x: 858, y: 468, size: 21, fill: ICF_COL.good, weight: 700 });
+    T(c2, '   去主胶 → 去侧壁聚合物残留 → 去通孔覆盖物', { x: 858, y: 516, size: 20, fill: ICF_COL.light });
+  }],
+
+  ['align_err', '套刻对准误差与热缩放', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '07 · 套刻精度生死线', '未对准、热缩放 Runout 误差与三层失效后果');
+
+    const c1 = chCard(p, 84, 175, 690, 470, ICF_COL.bad, m('mis'));
+    T(c1, '两类典型对准误差', { x: 120, y: 228, size: 26, fill: ICF_COL.bad, weight: 700 });
+    T(c1, '① 未对准（Misalignment）：平移误差 + 旋转误差', { x: 120, y: 294, size: 21, fill: ICF_COL.chalk });
+    T(c1, '② 缩放误差（Runout Error）：热膨胀失配引入', { x: 120, y: 356, size: 21, fill: ICF_COL.light, weight: 700 });
+    const roG = G(c1); put(roG, { o: 0 });
+    M(roG, [TX(String.raw`R = r \cdot \bigl(\Delta T_m \alpha_m - \Delta T_{\mathrm{Si}}\alpha_{\mathrm{Si}}\bigr)`)], { x: 429, y: 446, size: 28, fill: ICF_COL.light, anchor: 'middle' });
+    T(roG, 'r 为晶圆半径；位置越靠边缘，热缩放漂移越大！', { x: 429, y: 512, size: 19, fill: ICF_COL.dim, anchor: 'middle' });
+    show(roG, m('runout'), 0.45);
+
+    const c2 = chCard(p, 822, 175, 690, 470, ICF_COL.metal, m('impact'));
+    T(c2, '对准误差引起的器件后果', { x: 858, y: 228, size: 26, fill: ICF_COL.metal, weight: 700 });
+    [
+      ['器件层源漏区', '接触面积减小，降低 Al / Cu 电流密度'],
+      ['器件层栅极（自对准）', '偏斜直接导致源/漏区短路失效'],
+      ['多层布线互连层', '接触电阻飙升，严重时彻底断路'],
+    ].forEach(([k, v], i) => {
+      mk('rect', { x: 858, y: 288 + i * 102, width: 618, height: 78, rx: 10, fill: '#1b2824', stroke: ICF_COL.bad, 'stroke-opacity': 0.45 }, c2);
+      T(c2, k, { x: 886, y: 320 + i * 102, size: 22, fill: ICF_COL.light, weight: 700 });
+      T(c2, v, { x: 886, y: 352 + i * 102, size: 19, fill: ICF_COL.chalk });
+    });
+    T(c2, '工程对策：恒温控制 + 对准标记 + 冗余通孔设计', { x: 1167, y: 610, size: 19, fill: ICF_COL.good, anchor: 'middle', weight: 600 });
+  }],
+
+  ['q2', '随堂测验 2', () => {
+    const p = panel(0);
+    chHeader(p, '随堂测验 2 · 公式与工艺', '驻波周期公式 & 先进制程 BARC 方案');
+    const ref = chCard(p, 785, 165, 725, 495, ICF_COL.dim, 0.05);
+    T(ref, '关键速记', { x: 820, y: 214, size: 24, fill: ICF_COL.light, weight: 700 });
+    M(ref, [TX(String.raw`\text{驻波周期} = \frac{\lambda}{2n_2}`)], { x: 820, y: 282, size: 30, fill: ICF_COL.good, anchor: 'start' });
+    T(ref, '• BARC：底部防反射涂层，KrF 后彻底消除驻波', { x: 820, y: 360, size: 21, fill: ICF_COL.chalk });
+    T(ref, '• Puddle 水坑式显影：当前工业主流显影方式', { x: 820, y: 416, size: 21, fill: ICF_COL.beam });
+    T(ref, '• Runout 误差 R = r(ΔTmαm − ΔTSiαSi)', { x: 820, y: 472, size: 20, fill: ICF_COL.light });
+  }, {
+    ask: done => quiz(Q2_CARD, [
+      {
+        id: 'c-sw-period',
+        prompt: ['光刻胶折射率为 ', $tex('n_2'), '、曝光波长为 ', $tex('\\lambda'), ' 时，胶内驻波条纹的空间周期公式分母系数是多少？'],
+        build: blanks(Q2_SW_ROWS),
+      },
+      {
+        id: 'c-barc-why',
+        prompt: ['在 KrF (248 nm) 及更先进制程中，能够彻底根除驻波效应的主流工艺手段是：'],
+        build: choice(
+          [
+            ['引入底部防反射涂层（BARC）把界面反射率压至接近零'],
+            ['取消后烘并改用喷雾显影'],
+            ['故意降低晶圆洁净度以散射反射光'],
+          ],
+          0,
+          '正确！BARC 从源头消除基底反射光，彻底根除驻波条纹且不引起底层欠曝。',
+          [
+            null,
+            '取消后烘会让驻波更加严重，喷雾显影反而增加缺陷。',
+            '降低洁净度只会引入致命颗粒缺陷。',
+          ]
+        ),
+      },
+    ], done, '随堂测验 2'),
+  }],
+
+  ['wrap', '本章小结', (m) => {
+    const p = panel(0);
+    chHeader(p, '本章核心回顾', 'Track、驻波与对准误差四要点');
+    const items = [
+      ['Track 靠脱水 + HMDS 增粘、旋涂去边胶与水坑式显影保障均匀与附着。', 'w1', ICF_COL.beam],
+      ['入射与基底反射光干涉形成驻波侧壁锯齿，周期为 λ / (2n₂)。', 'w2', ICF_COL.light],
+      ['g/i 线用染料与 PEB 平滑驻波，KrF 及以后须用 BARC 彻底根除。', 'w3', ICF_COL.good],
+      ['干法刻蚀各向异性转移图形，套刻须严控平移、旋转与热缩放误差。', 'w4', ICF_COL.metal],
+    ];
+    items.forEach(([str, mkName, col], i) => {
+      const y = 210 + i * 124;
+      const g = G(p, { x: -18, y, o: 0 });
+      mk('rect', { x: 110, y: -42, width: 1380, height: 92, rx: 14, fill: ICF_COL.card, stroke: col, 'stroke-width': 2, 'stroke-opacity': 0.55 }, g);
+      mk('circle', { cx: 165, cy: 4, r: 24, fill: col }, g);
+      T(g, String(i + 1), { x: 165, y: 14, size: 26, fill: COL.board, weight: 700, anchor: 'middle' });
+      T(g, str, { x: 218, y: 13, size: 25, fill: ICF_COL.chalk, weight: 600 });
+      tw(g, { o: 1, x: 0 }, m(mkName), 0.55, out);
+    });
+  }],
+
+  ['final1', '章节综合练习', () => { panel(0); }, {
+    ask: done => quiz(SCREEN, [
+      {
+        id: 'p-hmds',
+        prompt: ['旋涂前对硅片做 HMDS 蒸气处理的根本目的是：'],
+        build: choice(
+          [
+            ['隔离水分子并形成疏水增粘层，提高光刻胶对衬底的粘附力'],
+            ['加快光刻胶在碱性显影液中的溶解速度'],
+            ['在硅片背面涂覆防反射涂层'],
+          ],
+          0,
+          '正确！HMDS 将水滴接触角从 ~40° 提高至 65°–80°，让疏水光刻胶牢牢附着在硅片表面。',
+          [
+            null,
+            'HMDS 不改变光刻胶显影溶解性。',
+            'HMDS 是正面增粘剂，不是背面 BARC。',
+          ]
+        ),
+      },
+      {
+        id: 'p-ebr',
+        prompt: ['旋涂工艺中专门增加去边胶（Edge Bead Removal）步骤是为了消除：'],
+        build: choice(
+          [
+            ['晶圆边缘厚数倍的光刻胶隆起，防止污染掩模与产生颗粒缺陷'],
+            ['硅片中心的有效晶体管区域'],
+            ['光刻胶内部的感光化合物 PAC'],
+          ],
+          0,
+          '正确！去除边缘球可避免残胶污染设备、增大缝隙以及脱落形成颗粒。',
+          [
+            null,
+            '去边胶只精准溶解最外圈边缘废胶，不影响中心器件区。',
+            'PAC 是光刻胶的核心感光成分，不能去除。',
+          ]
+        ),
+      },
+      {
+        id: 'p-peb-car',
+        prompt: ['对于现代化学放大型光刻胶（CAR），曝光后烘烤（PEB）除平滑驻波外还承担的关键作用是：'],
+        build: choice(
+          [
+            ['完成曝光引发的酸催化化学反应，改变局部溶解度形成清晰潜像'],
+            ['直接熔化硅片形成热氧化层'],
+            ['把正型光刻胶永久变成金属铜导线'],
+          ],
+          0,
+          '正确！CAR 依靠 PEB 驱动酸催化去保护反应，是形成高对比度潜像的必要步骤。',
+          [
+            null,
+            'PEB 温度仅 100–130℃，远不足以氧化或熔化硅。',
+            '光刻胶是高分子有机物，不会变成金属。',
+          ]
+        ),
+      },
+    ], done, '章节综合练习'),
+  }],
+
+  ['finish', '完成成绩单', () => { panel(0); }, { ask: finishCard }],
+].map(([id, title, run, extra]) => ({ id, title, run, ...extra }));
+
+boot();
+</script>
+</body>
+</html>

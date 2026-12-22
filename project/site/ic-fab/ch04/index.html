@@ -1,0 +1,419 @@
+<!doctype html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>第 4 章：金属互连可靠性与物理气相沉积</title>
+<link rel="icon" href="../../assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../lib/engine.css">
+<link rel="expect" href="#bar" blocking="render">
+</head>
+<body>
+<script src="../lib/engine.js"></script>
+<script src="../lib/mathjax.js"></script>
+<script src="../lib/icfab.js"></script>
+<script src="audio/zh/timings.js"></script>
+<script>
+'use strict';
+const CHAPTER = { number: 4, title: '金属互连可靠性与物理气相沉积（蒸发 / PLD）', minutes: 7, language: 'zh', next: '../ch05/' };
+
+const chHeader = (p, kicker, titleStr, t0 = 0.08) => {
+  const g = G(p, { o: 0, y: -8 });
+  T(g, kicker, { x: 84, y: 66, size: 19, fill: ICF_COL.dim, weight: 600, anchor: 'start' });
+  T(g, titleStr, { x: 84, y: 108, size: 36, fill: ICF_COL.chalk, weight: 700, anchor: 'start' });
+  tw(g, { o: 1, y: 0 }, t0, 0.42, out);
+  return g;
+};
+const chCard = (p, x, y, w, h, stroke = ICF_COL.dim, t0 = 0.18) => {
+  const g = G(p, { o: 0, y: 10 });
+  mk('rect', { x, y, width: w, height: h, rx: 14, fill: ICF_COL.card, stroke, 'stroke-width': 2.2, 'stroke-opacity': 0.68 }, g);
+  tw(g, { o: 1, y: 0 }, t0, 0.42, out);
+  return g;
+};
+
+const Q1_CARD = { x: 48, y: 155, w: 635, cls: 'side' };
+const Q2_CARD = { x: 48, y: 165, w: 680, cls: 'side' };
+
+const Q1_GRID_ROWS = [
+  { parts: ['金属离子不断被吹走，形成空洞致开路'], ans: ['cat'], why: '电子从阴极出发流向阳极，将金属离子吹离阴极，导致阴极端形成空洞开路。' },
+  { parts: ['金属离子持续堆积，形成小丘致短路'], ans: ['ano'], why: '离子随电子流向阳极迁移并堆积成小丘（Hillock），可能刺穿介质导致短路。' },
+];
+const Q1_GRID_COLS = [
+  ['cat', '阴极端 (Cathode)', ICF_COL.beam, '1'],
+  ['ano', '阳极端 (Anode)', ICF_COL.bad, '2'],
+];
+
+const Q2_OHMIC_ROWS = [
+  {
+    parts: [TX(String.raw`N_D > 10^{19}\,\mathrm{cm^{-3}}`), ' 时耗尽区宽度 < ', { box: '10' }, ' nm'],
+    why: '载流子浓度高于 10¹⁹ cm⁻³ 时耗尽区宽度小于 10 nm，载流子可通过量子隧穿形成低阻欧姆接触。',
+    hint: '回想高掺杂欧姆接触的耗尽区宽度量级，为 10 nm 以内。',
+  },
+];
+
+const BEATS = [
+  ['intro', '金属互连与真空蒸发 / PLD', (m, D) => {
+    const g = G(scene, { o: 0, y: 18 });
+    T(g, 'UNIT 2 · 第 4 章', { x: 800, y: 255, size: 26, fill: ICF_COL.metal, weight: 700, anchor: 'middle' });
+    T(g, '金属互连与物理气相沉积', { x: 800, y: 360, size: 68, fill: ICF_COL.chalk, weight: 700, anchor: 'middle' });
+    T(g, '欧姆接触 · 电迁移 · 真空蒸发 · 电子束 · PLD · QCM 测厚', { x: 800, y: 440, size: 28, fill: ICF_COL.dim, weight: 500, anchor: 'middle' });
+    tw(g, { o: 1, y: 0 }, 0.12, 0.85, out);
+
+    const art = G(scene, { x: 800, y: 585, o: 0 });
+    show(art, m('sub'), 0.45);
+    const dome = path(art, 'M-110 40 V-30 A110 55 0 0 1 110 -30 V40 Z', { stroke: ICF_COL.dim, 'stroke-width': 3, fill: 'none' }, { d: 0 });
+    draw(dome, m('sub') + 0.1, 0.7);
+    const rays = path(art, 'M0 24 L-58 -52 M0 24 V-56 M0 24 L58 -52', { stroke: ICF_COL.light, 'stroke-width': 3, 'stroke-dasharray': '6 5', fill: 'none' }, { d: 0 });
+    draw(rays, m('sub') + 0.5, 0.8);
+    tw(g, { o: 0, y: -16 }, D - 0.75, 0.6);
+    hide(art, D - 0.75, 0.6);
+  }],
+
+  ['ohmic_req', '欧姆接触与互连金属要求', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '01 · 金属接触基础', '形成欧姆接触三种方法与互连金属六大要求');
+
+    const c1 = chCard(p, 84, 168, 690, 480, ICF_COL.good, m('ohmic'));
+    T(c1, '形成低阻欧姆接触的三种方法', { x: 120, y: 218, size: 25, fill: ICF_COL.good, weight: 700 });
+    ['① 低势垒欧姆接触（匹配功函数）', '② 高复合欧姆接触（引入界面复合中心）', '③ 高掺杂欧姆接触（主流隧穿机制）'].forEach((s, i) => {
+      mk('rect', { x: 118, y: 262 + i * 74, width: 622, height: 56, rx: 10, fill: '#1b2824', stroke: i === 2 ? ICF_COL.light : ICF_COL.good, 'stroke-opacity': 0.5 }, c1);
+      T(c1, s, { x: 146, y: 298 + i * 74, size: 21, fill: i === 2 ? ICF_COL.light : ICF_COL.chalk, weight: i === 2 ? 700 : 500 });
+    });
+    M(c1, [TX(String.raw`N_D > 10^{19}\,\mathrm{cm^{-3}} \;\Rightarrow\; W_d < 10\,\mathrm{nm}`)], { x: 429, y: 528, size: 24, fill: ICF_COL.good, anchor: 'middle' });
+    T(c1, '载流子通过量子隧穿穿过极薄耗尽区，呈现低阻对称 I-V 特性。', { x: 429, y: 582, size: 19, fill: ICF_COL.dim, anchor: 'middle' });
+
+    const c2 = chCard(p, 822, 168, 690, 480, ICF_COL.metal, m('req'));
+    T(c2, '集成电路对互连金属的六项基本要求', { x: 858, y: 218, size: 25, fill: ICF_COL.metal, weight: 700 });
+    [
+      '✓ 优良导电性（低电阻率，减小 RC 延迟）',
+      '✓ 易与 N 型、P 型硅形成低阻欧姆接触',
+      '✓ 与 Si 和 SiO₂ 具有良好粘附性',
+      '✓ 易于薄膜沉积、图形刻蚀与封装键合',
+      '✓ 性能稳定可靠（抗化学反应与抗电迁移）',
+      '✓ 具备优良的台阶覆盖率',
+    ].forEach((s, i) => T(c2, s, { x: 858, y: 284 + i * 58, size: 21, fill: ICF_COL.chalk }));
+  }],
+
+  ['al_spike', '铝硅互溶结尖峰与还原 SiO2', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '02 · 铝互连化学隐患', '铝硅结尖峰穿通与还原二氧化硅失效');
+
+    const c1 = chCard(p, 84, 175, 690, 470, ICF_COL.bad, m('spike'));
+    T(c1, '隐患一：铝硅互溶 → 结尖峰（Al Spiking）', { x: 118, y: 226, size: 24, fill: ICF_COL.bad, weight: 700 });
+    // Mini cross section of Al spike penetrating shallow junction
+    mk('rect', { x: 180, y: 330, width: 498, height: 150, fill: ICF_COL.si, 'fill-opacity': 0.55, stroke: ICF_COL.chalk }, c1);
+    mk('rect', { x: 260, y: 330, width: 338, height: 54, fill: ICF_COL.beam, 'fill-opacity': 0.35, stroke: ICF_COL.beam }, c1);
+    mk('rect', { x: 350, y: 280, width: 158, height: 50, fill: ICF_COL.metal, 'fill-opacity': 0.72 }, c1);
+    mk('polygon', { points: '390,330 430,425 468,330', fill: ICF_COL.bad, 'fill-opacity': 0.85 }, c1);
+    T(c1, '浅 PN 结被铝尖峰穿通短路', { x: 429, y: 462, size: 19, fill: ICF_COL.bad, weight: 700, anchor: 'middle' });
+    T(c1, '硅在 Al 中固溶度大、扩散快；高温退火时铝向硅深处', { x: 118, y: 538, size: 20, fill: ICF_COL.chalk });
+    T(c1, '钻孔穿通浅结导致短路。对策：掺 1% Si 或加 Ti/TiN 阻挡层。', { x: 118, y: 576, size: 20, fill: ICF_COL.dim });
+
+    const c2 = chCard(p, 822, 175, 690, 470, ICF_COL.light, m('sio2'));
+    T(c2, '隐患二：铝还原二氧化硅介质', { x: 858, y: 226, size: 24, fill: ICF_COL.light, weight: 700 });
+    M(c2, [TX(String.raw`4\mathrm{Al} + 3\mathrm{SiO_2} \longrightarrow 3\mathrm{Si} + 2\mathrm{Al_2O_3}`)], { x: 1167, y: 336, size: 24, fill: ICF_COL.chalk, anchor: 'middle' });
+    mk('rect', { x: 878, y: 400, width: 578, height: 112, rx: 12, fill: '#1b2824', stroke: ICF_COL.light, 'stroke-opacity': 0.4 }, c2);
+    T(c2, 'Al 在高温下夺取 SiO₂ 中的氧原子，生成 Al₂O₃ 与游离 Si，', { x: 1167, y: 448, size: 20, fill: ICF_COL.chalk, anchor: 'middle' });
+    T(c2, '逐步穿透下方绝缘介质层，最终引发电极间短路失效。', { x: 1167, y: 486, size: 20, fill: ICF_COL.bad, weight: 700, anchor: 'middle' });
+    T(c2, '现代互连：引入 Ti / TaN 阻挡层，并转向 Cu 大马士革互连。', { x: 1167, y: 576, size: 20, fill: ICF_COL.good, anchor: 'middle', weight: 600 });
+  }],
+
+  ['em', '铝的电迁移（Electromigration）', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '03 · 互连物理可靠性', '电迁移机理：电子风吹动金属离子导致开路与短路');
+
+    const box = chCard(p, 84, 170, 1432, 330, ICF_COL.metal, m('wind'));
+    T(box, '直流高电流密度下金属离子沿电子流方向迁移', { x: 800, y: 218, size: 24, fill: ICF_COL.chalk, weight: 700, anchor: 'middle' });
+    // Metal wire body
+    mk('rect', { x: 260, y: 288, width: 1080, height: 96, rx: 10, fill: ICF_COL.metal, 'fill-opacity': 0.35, stroke: ICF_COL.metal, 'stroke-width': 2.5 }, box);
+    T(box, '阴极 (-)', { x: 180, y: 344, size: 24, fill: ICF_COL.beam, weight: 700, anchor: 'middle' });
+    T(box, '阳极 (+)', { x: 1420, y: 344, size: 24, fill: ICF_COL.bad, weight: 700, anchor: 'middle' });
+    icfArrow(box, 380, 336, 1220, 336, { color: ICF_COL.beam, width: 4 });
+    T(box, '电子流 e⁻ 与动量交换方向 →', { x: 800, y: 316, size: 21, fill: ICF_COL.beam, weight: 700, anchor: 'middle' });
+
+    // Cathode void
+    const voidG = G(box); put(voidG, { o: 0 });
+    mk('ellipse', { cx: 340, cy: 336, rx: 46, ry: 30, fill: COL.board, stroke: ICF_COL.beam, 'stroke-width': 2.5, 'stroke-dasharray': '5 4' }, voidG);
+    T(voidG, '空洞 Void → 开路', { x: 340, y: 422, size: 21, fill: ICF_COL.beam, weight: 700, anchor: 'middle' });
+    show(voidG, m('cath'), 0.45);
+
+    // Anode hillock
+    const hillG = G(box); put(hillG, { o: 0 });
+    mk('path', { d: 'M1210 288 Q1260 226 1310 288 Z', fill: ICF_COL.bad, 'fill-opacity': 0.78, stroke: ICF_COL.chalk, 'stroke-width': 2 }, hillG);
+    T(hillG, '小丘 Hillock → 短路', { x: 1260, y: 422, size: 21, fill: ICF_COL.bad, weight: 700, anchor: 'middle' });
+    show(hillG, m('anode'), 0.45);
+
+    const b1 = chCard(p, 84, 535, 690, 140, ICF_COL.beam, m('cath'));
+    T(b1, '阴极端（电子流出）：空洞（Void）', { x: 118, y: 582, size: 23, fill: ICF_COL.beam, weight: 700 });
+    T(b1, '金属原子持续被电子风吹走，截面积变小电阻飙升直至断线开路。', { x: 118, y: 626, size: 19, fill: ICF_COL.chalk });
+
+    const b2 = chCard(p, 822, 535, 690, 140, ICF_COL.bad, m('anode'));
+    T(b2, '阳极端（电子流入）：小丘（Hillock）', { x: 858, y: 582, size: 23, fill: ICF_COL.bad, weight: 700 });
+    T(b2, '迁移来的金属离子在此堆积鼓包，挤破绝缘层造成相邻导线短路。', { x: 858, y: 626, size: 19, fill: ICF_COL.chalk });
+  }],
+
+  ['evap_basics', '真空蒸发三要素与三步过程', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '04 · 物理气相沉积（PVD）', '真空蒸发镀膜：三项基本条件与三个物理步骤');
+
+    const top = chCard(p, 84, 165, 1432, 170, ICF_COL.light, m('cond'));
+    T(top, '真空蒸发镀膜的三个基本条件', { x: 120, y: 212, size: 24, fill: ICF_COL.light, weight: 700 });
+    [['1. 真空环境', '减少残余气体碰撞，保证纯度', ICF_COL.beam], ['2. 热的蒸发源', '1000–2000℃ 使膜料气化', ICF_COL.metal], ['3. 冷的基片', '蒸汽迅速凝聚成固态薄膜', ICF_COL.good]].forEach(([t, s, col], i) => {
+      const bx = 120 + i * 470;
+      mk('rect', { x: bx, y: 236, width: 425, height: 74, rx: 10, fill: '#1b2824', stroke: col, 'stroke-opacity': 0.55 }, top);
+      T(top, t, { x: bx + 28, y: 268, size: 21, fill: col, weight: 700 });
+      T(top, s, { x: bx + 28, y: 296, size: 18, fill: ICF_COL.chalk });
+    });
+
+    const steps = [
+      ['① 加热蒸发气化', '固相 / 液相吸收热能\n转变为气相原子或分子', ICF_COL.metal],
+      ['② 气相输运飞行', '碰撞次数取决于平均自由程\n与源-基距（高真空≈直线）', ICF_COL.beam],
+      ['③ 基片凝聚成核', '低温衬底上直接气→固相变\n经成核、长大形成连续膜', ICF_COL.good],
+    ];
+    steps.forEach(([t, s, col], i) => {
+      const sx = 84 + i * 488;
+      const c = chCard(p, sx, 375, 456, 275, col, m('steps') + i * 0.6);
+      T(c, t, { x: sx + 228, y: 446, size: 26, fill: col, weight: 700, anchor: 'middle' });
+      s.split('\n').forEach((ln, li) => T(c, ln, { x: sx + 228, y: 516 + li * 40, size: 20, fill: ICF_COL.chalk, anchor: 'middle' }));
+      if (i < 2) icfArrow(p, sx + 460, 512, sx + 484, 512, { color: ICF_COL.chalk, width: 2.8 });
+    });
+  }],
+
+  ['q1', '随堂测验 1', () => {
+    const p = panel(0);
+    chHeader(p, '随堂测验 1 · 监控与可靠性', 'QCM 频偏监控实验 & 电迁移两极失效判断');
+    S.q1Fig = icfEvapChamberExplorer(p, { x: 745, y: 165, w: 755, h: 500, initNm: 15 });
+  }, {
+    ask: done => quiz(Q1_CARD, [
+      {
+        id: 'c-qcm-drag',
+        prompt: ['拖动右侧滑块（或按 ← / →）增加蒸镀膜厚，直至石英晶振频偏达到目标 ', $tex('\\Delta f \\le -300\\text{ Hz}'), '。'],
+        build: icfSliderTask(S.q1Fig, {
+          getVal: () => S.q1Fig.getNm(),
+          step: 5, min: 0, max: 100,
+          format: v => `当前：膜厚 ${v} nm，晶振频偏 Δf = ${-v * 6} Hz`,
+          predicate: v => -v * 6 <= -300,
+          why: '正确！膜厚达 50 nm 以上时质量加载使晶振频偏达到 -300 Hz 以下，监控系统可精准停机。',
+          hintMsg: '还不对：当前频偏尚未达到 -300 Hz（膜厚 < 50 nm），请向右增加蒸镀膜厚。',
+          answerVal: 55,
+          hint: '拖动滑块或按 ← / → 增加膜厚 ≥ 50 nm，按 Enter 检查',
+        }),
+      },
+      {
+        id: 'c-em-grid',
+        prompt: ['判断电迁移中以下两种失效分别发生在金属线的哪一端：'],
+        build: grid(Q1_GRID_ROWS, Q1_GRID_COLS, { multi: false, text: true }),
+      },
+    ], done, '随堂测验 1'),
+  }],
+
+  ['resist_evap', '电阻加热蒸发源选材', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '05 · 蒸发源类型一', '电阻加热蒸发与蒸发源材料五项硬指标');
+
+    const c = chCard(p, 84, 175, 1432, 470, ICF_COL.metal, m('mat'));
+    T(c, '原理：大电流流过耐高温舟 / 坩埚，直接电阻发热使膜料蒸发', { x: 120, y: 228, size: 24, fill: ICF_COL.light, weight: 700 });
+    const reqs = [
+      ['① 熔点要高', '远高于待蒸发金属沸点'],
+      ['② 饱和蒸气压低', '防止源材料蒸发污染薄膜'],
+      ['③ 化学性能稳定', '高温下不与膜料合金化反应'],
+      ['④ 耐热性好', '热功率波动时稳定性高'],
+      ['⑤ 经济耐用', '常用：W、Mo、Ta、石墨、陶瓷'],
+    ];
+    reqs.forEach(([k, v], i) => {
+      const rx = 120 + (i % 3) * 455;
+      const ry = 285 + Math.floor(i / 3) * 145;
+      mk('rect', { x: rx, y: ry, width: 422, height: 112, rx: 12, fill: '#1b2824', stroke: ICF_COL.metal, 'stroke-opacity': 0.45 }, c);
+      T(c, k, { x: rx + 26, y: ry + 44, size: 23, fill: ICF_COL.metal, weight: 700 });
+      T(c, v, { x: rx + 26, y: ry + 84, size: 19, fill: ICF_COL.chalk });
+    });
+    T(c, '局限：难蒸镀高熔点难熔金属，且容器接触易引入杂质。', { x: 800, y: 595, size: 20, fill: ICF_COL.bad, weight: 600, anchor: 'middle' });
+  }],
+
+  ['ebeam_evap', '电子束蒸发（E-Beam）', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '06 · 蒸发源类型二', '电子束蒸发：水冷坩埚兼顾高熔点与高纯度');
+
+    const c1 = chCard(p, 84, 175, 690, 470, ICF_COL.beam, m('work'));
+    T(c1, '工作原理与三大优势', { x: 120, y: 226, size: 26, fill: ICF_COL.beam, weight: 700 });
+    T(c1, '高能电子束在电场加速下直接轰击水冷坩埚中的膜料表面：', { x: 120, y: 274, size: 19, fill: ICF_COL.dim });
+    [
+      ['① 超高能流密度', '轻松蒸发 W、Pt、Ti 等高熔点难熔金属。'],
+      ['② 水冷坩埚极低污染', '容器壁保持低温，避免与膜料反应混入杂质。'],
+      ['③ 表面直热效率高', '热量集中于蒸发表面，热辐射与传导损失极小。'],
+    ].forEach(([k, v], i) => {
+      mk('rect', { x: 120, y: 314 + i * 96, width: 618, height: 76, rx: 10, fill: '#1b2824', stroke: ICF_COL.good, 'stroke-opacity': 0.45 }, c1);
+      T(c1, k, { x: 146, y: 346 + i * 96, size: 21, fill: ICF_COL.good, weight: 700 });
+      T(c1, v, { x: 146, y: 378 + i * 96, size: 18, fill: ICF_COL.chalk });
+    });
+
+    const c2 = chCard(p, 822, 175, 690, 470, ICF_COL.light, m('guns'));
+    T(c2, '三种典型电子枪结构', { x: 858, y: 226, size: 26, fill: ICF_COL.light, weight: 700 });
+    [['e 形枪（磁偏转）', '270° 磁场偏转电子束，避免灯丝被蒸气污染（最主流）'], ['环形枪（电偏转）', '环形灯丝围绕坩埚，结构紧凑'], ['直枪', '电子束直线轰击，光路简单但灯丝易受污染']].forEach(([k, v], i) => {
+      mk('rect', { x: 858, y: 288 + i * 106, width: 618, height: 84, rx: 10, fill: '#1b2824', stroke: ICF_COL.light, 'stroke-opacity': 0.42 }, c2);
+      T(c2, k, { x: 886, y: 322 + i * 106, size: 22, fill: ICF_COL.light, weight: 700 });
+      T(c2, v, { x: 886, y: 356 + i * 106, size: 18, fill: ICF_COL.chalk });
+    });
+  }],
+
+  ['induct_laser', '高频感应蒸发与激光 / PLD', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '07 · 蒸发源类型三与四', '高频感应蒸发与脉冲激光沉积（PLD）');
+
+    const rf = chCard(p, 84, 175, 690, 470, ICF_COL.metal, m('rf'));
+    T(rf, '高频感应蒸发', { x: 120, y: 226, size: 27, fill: ICF_COL.metal, weight: 700 });
+    T(rf, '• 原理：螺旋线圈高频磁场 → 涡流 + 磁滞加热', { x: 120, y: 294, size: 21, fill: ICF_COL.chalk });
+    T(rf, '• 速率大：可达电阻蒸发的 10 倍左右', { x: 120, y: 350, size: 21, fill: ICF_COL.good, weight: 600 });
+    T(rf, '• 温度均匀稳定，不易飞溅，控温简单', { x: 120, y: 406, size: 21, fill: ICF_COL.chalk });
+    T(rf, '• 缺点：需电磁屏蔽，高频电源较昂贵', { x: 120, y: 472, size: 21, fill: ICF_COL.bad });
+
+    const pld = chCard(p, 822, 175, 690, 470, ICF_COL.purp, m('pld'));
+    T(pld, '激光蒸发与脉冲激光沉积（PLD）', { x: 858, y: 226, size: 27, fill: ICF_COL.purp, weight: 700 });
+    T(pld, '• 激光在真空室外非接触加热，无坩埚污染', { x: 858, y: 288, size: 20, fill: ICF_COL.chalk });
+    T(pld, '• 脉冲准分子激光熔蚀靶面，依次形成四层：', { x: 858, y: 334, size: 20, fill: ICF_COL.light, weight: 600 });
+    ['A：固态靶材', 'B：熔化的液态层', 'C：气态与等离子层', 'D：定向膨胀等离子体羽辉'].forEach((s, i) => {
+      mk('rect', { x: 880, y: 374 + i * 50, width: 570, height: 38, rx: 8, fill: '#1b2824', stroke: ICF_COL.purp, 'stroke-opacity': 0.5 }, pld);
+      T(pld, s, { x: 1165, y: 400 + i * 50, size: 19, fill: ICF_COL.chalk, anchor: 'middle', weight: 600 });
+    });
+    T(pld, '优势：完美保持复杂多元氧化物 / 合金的化学计量比。', { x: 858, y: 608, size: 19, fill: ICF_COL.good, weight: 600 });
+  }],
+
+  ['qcm', '石英晶体微天平测厚（QCM）', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '08 · 在线膜厚监控', '石英晶体法（QCM）：压电效应与质量加载');
+
+    const c1 = chCard(p, 84, 185, 690, 445, ICF_COL.purp, m('piezo'));
+    T(c1, '1. 压电效应（Piezoelectric Effect）', { x: 120, y: 242, size: 26, fill: ICF_COL.purp, weight: 700 });
+    T(c1, '• 外加交变电压 → 晶振片产生高频机械共振', { x: 120, y: 318, size: 22, fill: ICF_COL.chalk });
+    T(c1, '• 机械振动形变 → 电极输出稳定振荡电信号', { x: 120, y: 378, size: 22, fill: ICF_COL.chalk });
+    T(c1, '• 提供极高灵敏度与稳定度的频率基准。', { x: 120, y: 438, size: 22, fill: ICF_COL.dim });
+
+    const c2 = chCard(p, 822, 185, 690, 445, ICF_COL.good, m('load'));
+    T(c2, '2. 质量加载效应（Mass Loading）', { x: 858, y: 242, size: 26, fill: ICF_COL.good, weight: 700 });
+    M(c2, [TX(String.raw`\Delta f \propto -\Delta m \propto -\rho\,A\,\Delta T`)], { x: 1167, y: 344, size: 28, fill: ICF_COL.light, anchor: 'middle' });
+    T(c2, '薄膜越厚 → 晶振总质量增大 → 固有频率线性下降', { x: 1167, y: 438, size: 22, fill: ICF_COL.chalk, anchor: 'middle', weight: 600 });
+    T(c2, '实测频率偏移即可闭环反演纳米级实时膜厚与速率。', { x: 1167, y: 500, size: 20, fill: ICF_COL.good, anchor: 'middle' });
+  }],
+
+  ['q2', '随堂测验 2', () => {
+    const p = panel(0);
+    chHeader(p, '随堂测验 2 · 接触与蒸发源', '高掺杂欧姆接触 & 电子束蒸发优势');
+    const ref = chCard(p, 785, 165, 725, 495, ICF_COL.dim, 0.05);
+    T(ref, '关键速记', { x: 820, y: 214, size: 24, fill: ICF_COL.light, weight: 700 });
+    T(ref, '• 高掺杂 > 10¹⁹ cm⁻³ → 耗尽区 < 10 nm → 隧穿欧姆接触', { x: 820, y: 282, size: 20, fill: ICF_COL.good });
+    T(ref, '• 电子束蒸发：水冷铜坩埚 + 高能电子直热表面', { x: 820, y: 342, size: 21, fill: ICF_COL.beam });
+    T(ref, '• 磁偏转 e 形枪保护灯丝不被蒸气污染', { x: 820, y: 402, size: 21, fill: ICF_COL.chalk });
+  }, {
+    ask: done => quiz(Q2_CARD, [
+      {
+        id: 'c-ohmic-w',
+        prompt: ['高掺杂欧姆接触中，当载流子浓度大于 ', $tex('10^{19}\\text{ cm}^{-3}'), ' 时，耗尽区宽度窄于多少纳米即可发生隧穿？'],
+        build: blanks(Q2_OHMIC_ROWS),
+      },
+      {
+        id: 'c-ebeam-adv',
+        prompt: ['电子束蒸发相比电阻加热蒸发能够显著提高薄膜纯度，其关键结构设计是：'],
+        build: choice(
+          [
+            ['膜料置于水冷坩埚中，电子束仅直接加热膜料表面'],
+            ['取消真空系统改为常压保护气体'],
+            ['使用低熔点塑料坩埚包裹膜料'],
+          ],
+          0,
+          '正确！水冷坩埚壁温度低，不会蒸发或与膜料发生化学反应，大幅降低杂质污染。',
+          [
+            null,
+            '蒸发需要高真空以保证纯度和自由程。',
+            '塑料无法承受金属蒸发温度。',
+          ]
+        ),
+      },
+    ], done, '随堂测验 2'),
+  }],
+
+  ['wrap', '本章小结', (m) => {
+    const p = panel(0);
+    chHeader(p, '本章核心回顾', '金属互连与真空蒸发 / PLD 四要点');
+    const items = [
+      ['高掺杂隧穿实现低阻欧姆接触；Al 互连须防范结尖峰、还原 SiO₂ 与电迁移。', 'w1', ICF_COL.metal],
+      ['真空蒸发靠真空、热源、冷基片三条件，经气化→输运→凝聚成核三步成膜。', 'w2', ICF_COL.beam],
+      ['电子束水冷坩埚兼顾高熔点与高纯度；PLD 适合复杂多元氧化物化学计量保持。', 'w3', ICF_COL.purp],
+      ['石英晶体微天平（QCM）通过 Δf ∝ −Δm 实现纳米级在线膜厚闭环监控。', 'w4', ICF_COL.good],
+    ];
+    items.forEach(([str, mkName, col], i) => {
+      const y = 210 + i * 124;
+      const g = G(p, { x: -18, y, o: 0 });
+      mk('rect', { x: 110, y: -42, width: 1380, height: 92, rx: 14, fill: ICF_COL.card, stroke: col, 'stroke-width': 2, 'stroke-opacity': 0.55 }, g);
+      mk('circle', { cx: 165, cy: 4, r: 24, fill: col }, g);
+      T(g, String(i + 1), { x: 165, y: 14, size: 26, fill: COL.board, weight: 700, anchor: 'middle' });
+      T(g, str, { x: 218, y: 13, size: 25, fill: ICF_COL.chalk, weight: 600 });
+      tw(g, { o: 1, x: 0 }, m(mkName), 0.55, out);
+    });
+  }],
+
+  ['final1', '章节综合练习', () => { panel(0); }, {
+    ask: done => quiz(SCREEN, [
+      {
+        id: 'p-em-dir',
+        prompt: ['在铝互连电迁移现象中，金属离子在“电子风”动量交换下沿什么方向迁移？'],
+        build: choice(
+          [
+            ['沿电子流方向从阴极迁往阳极，导致阴极空洞、阳极小丘'],
+            ['逆电子流方向从阳极迁往阴极'],
+            ['仅沿晶圆法线方向垂直蒸发'],
+          ],
+          0,
+          '正确！电子从阴极流向阳极并把金属离子推向阳极，最终阴极掏空开路、阳极堆积短路。',
+          [
+            null,
+            '离子受电子动量撞击，方向与电子流一致而非相反。',
+            '电迁移是直流电流驱动的固态输运，不是蒸发。',
+          ]
+        ),
+      },
+      {
+        id: 'p-evap-vac',
+        prompt: ['真空蒸发镀膜要求高真空环境的核心物理意义是：'],
+        build: choice(
+          [
+            ['使蒸发原子平均自由程远大于源基距，减少气体碰撞与污染'],
+            ['增大残余气体与蒸发原子的碰撞频率以提升温度'],
+            ['提高金属蒸发源的电阻率'],
+          ],
+          0,
+          '正确！高真空让原子沿直线抵达冷基片，既提高沉积效率又保证高纯度。',
+          [
+            null,
+            '频繁碰撞会散射原子并引入杂质氧化。',
+            '电阻率取决于材料本身，与抽真空无直接关系。',
+          ]
+        ),
+      },
+      {
+        id: 'p-qcm-f',
+        prompt: ['采用石英晶体微天平（QCM）监控蒸镀膜厚时，随着晶振表面沉积的薄膜越来越厚，其固有谐振频率会：'],
+        build: choice(
+          [
+            ['单调下降（质量加载效应 Δf ∝ −Δm）'],
+            ['单调上升'],
+            ['保持恒定不变'],
+          ],
+          0,
+          '正确！附加质量增大等效惯性，石英晶体固有振动频率随之精准下降。',
+          [
+            null,
+            '质量增加会使谐振频率下降而非上升。',
+            'QCM 正是依赖频率随质量敏感变化的原理测厚。',
+          ]
+        ),
+      },
+    ], done, '章节综合练习'),
+  }],
+
+  ['finish', '完成成绩单', () => { panel(0); }, { ask: finishCard }],
+].map(([id, title, run, extra]) => ({ id, title, run, ...extra }));
+
+boot();
+</script>
+</body>
+</html>

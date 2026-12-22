@@ -1,0 +1,15 @@
+/* IC Fabrication Book settings (overrides engine.css defaults; preserved across engine syncs). */
+:root {
+  --caption-chars: 56;
+}
+
+body {
+  font-family: "PingFang SC", "Microsoft YaHei", "Noto Sans SC", system-ui, -apple-system, sans-serif;
+}
+
+:root .icf-knob-hit {
+  cursor: ew-resize;
+}
+:root .icf-knob-hit.live {
+  touch-action: none;
+}

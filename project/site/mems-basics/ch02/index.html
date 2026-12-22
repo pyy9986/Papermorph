@@ -1,0 +1,395 @@
+<!doctype html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>第 2 章：挠性梁弯曲、弹簧常数与扭转变形</title>
+<link rel="icon" href="../../assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../lib/engine.css">
+<link rel="expect" href="#bar" blocking="render">
+</head>
+<body>
+<script src="../lib/engine.js"></script>
+<script src="../lib/mathjax.js"></script>
+<script src="../lib/mems.js"></script>
+<script src="audio/zh/timings.js"></script>
+<script>
+'use strict';
+const CHAPTER = { number: 2, title: '挠性梁弯曲、弹簧常数与扭转变形', minutes: 6, language: 'zh', next: '../ch03/' };
+
+const chHeader = (p, kicker, titleStr, t0 = 0.08) => {
+  const g = G(p, { o: 0, y: -8 });
+  T(g, kicker, { x: 84, y: 66, size: 19, fill: MEMS_COL.dim, weight: 600, anchor: 'start' });
+  T(g, titleStr, { x: 84, y: 108, size: 36, fill: MEMS_COL.chalk, weight: 700, anchor: 'start' });
+  tw(g, { o: 1, y: 0 }, t0, 0.45, out);
+  return g;
+};
+const chCard = (p, x, y, w, h, stroke = MEMS_COL.dim, t0 = 0.2) => {
+  const g = G(p, { o: 0, y: 12 });
+  mk('rect', { x, y, width: w, height: h, rx: 14, fill: '#243530', stroke, 'stroke-width': 2.2, 'stroke-opacity': 0.7 }, g);
+  tw(g, { o: 1, y: 0 }, t0, 0.45, out);
+  return g;
+};
+
+const Q1_CARD = { x: 48, y: 155, w: 660, cls: 'side' };
+const Q2_CARD = { x: 48, y: 165, w: 680, cls: 'side' };
+
+const Q1_GRID_ROWS = [
+  { parts: ['单端固支悬臂梁'], ans: ['1'], why: '最基本悬臂梁：k = 3EI / L³。' },
+  { parts: ['双臂并联悬臂梁'], ans: ['2'], why: '两根相同梁并联，总刚度相加翻倍：k总 = 2k。' },
+  { parts: ['多段串联折叠梁'], ans: ['3'], why: '串联增加有效长度、降低刚度，并释放轴向残余应力。' },
+];
+const Q1_GRID_COLS = [
+  ['1', '基准 k', MEMS_COL.elec, '1'],
+  ['2', '增大刚度', MEMS_COL.mech, '2'],
+  ['3', '降低刚度', MEMS_COL.good, '3'],
+];
+
+const Q2_SCALE_ROWS = [
+  {
+    parts: [TX(String.raw`\text{厚度 } t \to 2t,\quad k_{\text{new}}/k = `), { box: '8' }, ' 倍'],
+    why: '刚度 k ∝ t³，厚度翻倍后 2³ = 8 倍。',
+    hint: '看公式 k = Ewt³ / (4L³) 中 t 的指数是 3。',
+  },
+  {
+    parts: [TX(String.raw`\text{长度 } L \to 2L,\quad k_{\text{new}}/k = `), { box: '1/8' }, ' 倍'],
+    why: '刚度 k ∝ 1/L³，长度翻倍后变为原来的 1/8。',
+    hint: '分母是 L³，2 的三次方在分母上是 1/8。',
+  },
+];
+
+const FINAL_K_ROWS = [
+  {
+    parts: [TX(String.raw`k = \frac{F}{z} = `), { box: '5' }, ' N/m'],
+    why: 'F = 15 μN = 15×10⁻⁶ N，z = 3 μm = 3×10⁻⁶ m，k = 15 / 3 = 5 N/m。',
+    hint: '微牛除以微米直接得到牛每米（N/m）。',
+  },
+];
+
+const BEATS = [
+  ['intro', '挠性梁弯曲与扭转变形', (m, D) => {
+    const g = G(scene, { o: 0, y: 20 });
+    T(g, 'UNIT 1 · 第 2 章', { x: 800, y: 255, size: 26, fill: MEMS_COL.hi, weight: 700, anchor: 'middle' });
+    T(g, '挠性梁弯曲与扭转变形', { x: 800, y: 360, size: 68, fill: MEMS_COL.chalk, weight: 700, anchor: 'middle' });
+    T(g, '边界条件 · 中性轴应变 · 弹簧常数 k · 扭转惯性矩 J', { x: 800, y: 440, size: 28, fill: MEMS_COL.dim, weight: 500, anchor: 'middle' });
+    tw(g, { o: 1, y: 0 }, 0.15, 0.9, out);
+
+    const art = G(scene, { x: 800, y: 585, o: 0 });
+    show(art, m('sub'), 0.45);
+    const wall = path(art, 'M-220 -48 V48 M-220 -30 H-236 M-220 0 H-236 M-220 30 H-236', { stroke: MEMS_COL.dim, 'stroke-width': 3.5, fill: 'none' }, { d: 0 });
+    const rest = path(art, 'M-220 -12 H180', { stroke: MEMS_COL.dim, 'stroke-width': 2.2, 'stroke-dasharray': '7 6', fill: 'none' }, { d: 0 });
+    const bent = path(art, 'M-220 -12 C-60 -12, 80 12, 180 56', { stroke: MEMS_COL.hi, 'stroke-width': 5, 'stroke-linecap': 'round', fill: 'none' }, { d: 0 });
+    draw(wall, m('sub') + 0.1, 0.5);
+    draw(rest, m('sub') + 0.4, 0.6);
+    draw(bent, m('sub') + 0.85, 0.9);
+    tw(g, { o: 0, y: -18 }, D - 0.8, 0.65);
+    hide(art, D - 0.8, 0.65);
+  }],
+
+  ['beam_types', '边界条件与典型 MEMS 梁拓扑', (m) => {
+    const p = panel(0);
+    chHeader(p, '01 · 挠性梁基础', '三种边界条件与四种典型 MEMS 微梁');
+
+    // Top row: 3 Boundary Conditions
+    const bcs = [
+      ['固定端 Fixed', '锁死平移 DOF 与旋转 DOF', 'u = 0, θ = 0', MEMS_COL.mech],
+      ['简支端 Guided / Pinned', '允许指定平移，限制转角', 'θ = 0', MEMS_COL.hi],
+      ['自由端 Free', '平移与旋转自由度全开放', 'M = 0, V = 0', MEMS_COL.good],
+    ];
+    bcs.forEach(([t, d, eq, col], i) => {
+      const cx = 80 + i * 490;
+      const g = chCard(p, cx, 155, 460, 128, col, m('bc') + i * 0.18);
+      T(g, t, { x: cx + 28, y: 200, size: 24, fill: col, weight: 700 });
+      T(g, d, { x: cx + 28, y: 236, size: 19, fill: MEMS_COL.chalk });
+      T(g, eq, { x: cx + 28, y: 266, size: 18, fill: MEMS_COL.dim, weight: 600 });
+    });
+
+    // Bottom 2x2: 4 MEMS beam topologies
+    const topos = [
+      { title: '单端固支悬臂梁', desc: '一端固定、一端自由；k = 3EI/L³', col: MEMS_COL.elec, draw: (g, ox, oy) => {
+        mk('rect', { x: ox, y: oy - 24, width: 14, height: 48, fill: MEMS_COL.dim }, g);
+        mk('rect', { x: ox + 14, y: oy - 8, width: 220, height: 16, fill: MEMS_COL.elec, 'fill-opacity': 0.6 }, g);
+      }},
+      { title: '双端固支梁（微桥）', desc: '两端固定，刚度远高于悬臂梁', col: MEMS_COL.purp, draw: (g, ox, oy) => {
+        mk('rect', { x: ox, y: oy - 24, width: 14, height: 48, fill: MEMS_COL.dim }, g);
+        mk('rect', { x: ox + 234, y: oy - 24, width: 14, height: 48, fill: MEMS_COL.dim }, g);
+        mk('rect', { x: ox + 14, y: oy - 8, width: 220, height: 16, fill: MEMS_COL.purp, 'fill-opacity': 0.6 }, g);
+      }},
+      { title: '双臂并联悬臂梁', desc: '多臂并联提升抗偏转刚度：k总 = 2k', col: MEMS_COL.mech, draw: (g, ox, oy) => {
+        mk('rect', { x: ox, y: oy - 34, width: 14, height: 68, fill: MEMS_COL.dim }, g);
+        mk('rect', { x: ox + 14, y: oy - 24, width: 180, height: 12, fill: MEMS_COL.mech, 'fill-opacity': 0.65 }, g);
+        mk('rect', { x: ox + 14, y: oy + 12, width: 180, height: 12, fill: MEMS_COL.mech, 'fill-opacity': 0.65 }, g);
+        mk('rect', { x: ox + 194, y: oy - 26, width: 32, height: 52, fill: MEMS_COL.hi, 'fill-opacity': 0.7 }, g);
+      }},
+      { title: '串联折叠梁（Folded）', desc: '降低刚度、增大面内行程、释放应力', col: MEMS_COL.good, draw: (g, ox, oy) => {
+        mk('rect', { x: ox, y: oy - 32, width: 14, height: 64, fill: MEMS_COL.dim }, g);
+        mk('path', { d: `M${ox + 14} ${oy - 22} H${ox + 210} V${oy} H${ox + 60} V${oy + 22} H${ox + 225}`, fill: 'none', stroke: MEMS_COL.good, 'stroke-width': 9, 'stroke-linejoin': 'round' }, g);
+      }},
+    ];
+    topos.forEach((tp, i) => {
+      const colI = i % 2, rowI = Math.floor(i / 2);
+      const cx = 80 + colI * 735, cy = 320 + rowI * 190;
+      const g = chCard(p, cx, cy, 705, 162, tp.col, m('topo') + i * 0.2);
+      tp.draw(g, cx + 38, cy + 82);
+      T(g, tp.title, { x: cx + 318, y: cy + 68, size: 24, fill: tp.col, weight: 700 });
+      T(g, tp.desc, { x: cx + 318, y: cy + 108, size: 20, fill: MEMS_COL.chalk });
+    });
+
+    T(p, '提示：宽度 w 与厚度 t 之比决定优先弯曲方向（离面上下 vs 面内左右）。', { x: 800, y: 718, size: 20, fill: MEMS_COL.hi, anchor: 'middle', weight: 600, o: 0 });
+    show(p.lastChild, m('dir'), 0.45);
+  }],
+
+  ['bending', '纯弯曲中性轴与微分方程', (m) => {
+    const p = panel(0);
+    chHeader(p, '02 · 纯弯曲分析', '中性面、拉压应变线性分布与挠度微分方程');
+
+    // Left: Curved beam segment + stress triangle
+    const dg = chCard(p, 80, 168, 690, 495, MEMS_COL.hi, 0.12);
+    T(dg, '纯弯曲横截面正应力线性分布', { x: 118, y: 214, size: 24, fill: MEMS_COL.hi, weight: 700 });
+    // Bent layers
+    mk('path', { d: 'M150 300 Q420 265 690 300 L690 342 Q420 307 150 342 Z', fill: MEMS_COL.mech, 'fill-opacity': 0.35, stroke: MEMS_COL.mech, 'stroke-width': 2 }, dg);
+    mk('path', { d: 'M150 342 Q420 307 690 342 L690 384 Q420 349 150 384 Z', fill: MEMS_COL.elec, 'fill-opacity': 0.35, stroke: MEMS_COL.elec, 'stroke-width': 2 }, dg);
+    const nLine = mk('path', { d: 'M130 342 Q420 307 710 342', fill: 'none', stroke: MEMS_COL.hi, 'stroke-width': 3, 'stroke-dasharray': '7 5' }, dg);
+    T(dg, '上表面：最大拉应力 (+σmax)', { x: 420, y: 266, size: 19, fill: MEMS_COL.mech, anchor: 'middle', weight: 700 });
+    T(dg, '下表面：最大压应力 (−σmax)', { x: 420, y: 412, size: 19, fill: MEMS_COL.elec, anchor: 'middle', weight: 700 });
+    T(dg, '中间虚线：中性面（ε = 0）', { x: 420, y: 442, size: 16, fill: MEMS_COL.hi, anchor: 'middle', weight: 700 });
+    void nLine;
+
+    // Cross-section stress butterfly profile
+    const cx = 415, cy = 540, half = 68;
+    mk('line', { x1: cx, y1: cy - half - 14, x2: cx, y2: cy + half + 14, stroke: MEMS_COL.chalk, 'stroke-width': 2.2 }, dg);
+    mk('polygon', { points: `${cx},${cy} ${cx + 120},${cy - half} ${cx},${cy - half}`, fill: MEMS_COL.mech, 'fill-opacity': 0.45, stroke: MEMS_COL.mech, 'stroke-width': 2 }, dg);
+    mk('polygon', { points: `${cx},${cy} ${cx - 120},${cy + half} ${cx},${cy + half}`, fill: MEMS_COL.elec, 'fill-opacity': 0.45, stroke: MEMS_COL.elec, 'stroke-width': 2 }, dg);
+    T(dg, '+σmax', { x: cx + 132, y: cy - half + 8, size: 18, fill: MEMS_COL.mech, weight: 700 });
+    T(dg, '−σmax', { x: cx - 132, y: cy + half + 4, size: 18, fill: MEMS_COL.elec, weight: 700, anchor: 'end' });
+    T(dg, '中性轴', { x: cx + 14, y: cy + 6, size: 17, fill: MEMS_COL.hi, weight: 700 });
+
+    // Right: Rules & Euler-Bernoulli ODE
+    const c1 = chCard(p, 810, 168, 710, 210, MEMS_COL.mech, m('rules'));
+    T(c1, '均质对称梁纯弯曲四准则', { x: 846, y: 214, size: 24, fill: MEMS_COL.mech, weight: 700 });
+    T(c1, '1. 应力与应变大小正比于到中性轴的距离 y', { x: 846, y: 260, size: 20, fill: MEMS_COL.chalk });
+    T(c1, '2. 最大拉/压应力出现在上、下外表面', { x: 846, y: 298, size: 20, fill: MEMS_COL.chalk });
+    T(c1, '3. 对称截面上拉应力与压应力最大值相等', { x: 846, y: 336, size: 20, fill: MEMS_COL.dim });
+
+    const c2 = chCard(p, 810, 405, 710, 258, MEMS_COL.elec, m('ode'));
+    T(c2, '欧拉-伯努利弯曲微分方程与惯性矩 I', { x: 846, y: 452, size: 24, fill: MEMS_COL.elec, weight: 700 });
+    M(c2, [TX(String.raw`EI \frac{d^2 y}{dx^2} = M(x),\qquad \sigma = \frac{M y}{I}`)], { x: 1165, y: 525, size: 28, fill: MEMS_COL.chalk, anchor: 'middle' });
+    M(c2, [TX(String.raw`I_{\text{矩形}} = \frac{w t^3}{12},\qquad I_{\text{圆形}} = \frac{\pi R^4}{4}`)], { x: 1165, y: 605, size: 26, fill: MEMS_COL.hi, anchor: 'middle' });
+  }],
+
+  ['spring_k', '悬臂梁弹簧常数与立方敏感度', (m) => {
+    const p = panel(0);
+    chHeader(p, '03 · 刚度设计核心', '悬臂梁挠度仿真与 k = Ewt³ / (4L³) 规律');
+
+    const fig = memsCantileverExplorer(p, { x: 75, y: 170, w: 690, h: 470, k: 3.0, fMax: 30 });
+    put(fig.g, { o: 0 });
+    show(fig.g, 0.12, 0.45);
+    prog(q => fig.setForce(q * 21), m('demo'), 2.0, io);
+
+    const c1 = chCard(p, 800, 170, 720, 165, MEMS_COL.hi, m('eq'));
+    T(c1, '单端固支悬臂梁（端部集中力 F）', { x: 836, y: 214, size: 24, fill: MEMS_COL.hi, weight: 700 });
+    M(c1, [TX(String.raw`z = \frac{F L^3}{3EI},\qquad k = \frac{F}{z} = \frac{3EI}{L^3} = \frac{E w t^3}{4 L^3}`)], { x: 1160, y: 284, size: 25, fill: MEMS_COL.chalk, anchor: 'middle' });
+
+    const c2 = chCard(p, 800, 362, 720, 140, MEMS_COL.bad, m('cube'));
+    T(c2, '工程关键：三次方缩放敏感度！', { x: 836, y: 406, size: 24, fill: MEMS_COL.bad, weight: 700 });
+    T(c2, '• 厚度 t 翻倍 → k 暴涨 8 倍（2³）', { x: 836, y: 446, size: 21, fill: MEMS_COL.mech, weight: 600 });
+    T(c2, '• 长度 L 翻倍 → k 骤降为 1/8（2⁻³）', { x: 836, y: 482, size: 21, fill: MEMS_COL.elec, weight: 600 });
+
+    const c3 = chCard(p, 800, 526, 720, 114, MEMS_COL.good, m('par'));
+    T(c3, '并联臂组合刚度', { x: 836, y: 568, size: 23, fill: MEMS_COL.good, weight: 700 });
+    M(c3, [TX(String.raw`k_{\text{并联}} = 2 \cdot \frac{3EI}{L^3} = \frac{E w t^3}{2 L^3}`)], { x: 1160, y: 612, size: 25, fill: MEMS_COL.chalk, anchor: 'middle' });
+  }],
+
+  ['q1', '随堂测验 1', () => {
+    const p = panel(0);
+    chHeader(p, '随堂测验 1 · 交互与分类', '调节载荷控制挠度 & 辨认梁拓扑刚度');
+    const fig = memsCantileverExplorer(p, { x: 750, y: 170, w: 690, h: 470, k: 3.0, fMax: 30 });
+    put(fig.g, { o: 0 });
+    show(fig.g, 0.1, 0.4);
+    S.q1Fig = fig;
+  }, {
+    ask: done => quiz(Q1_CARD, [
+      {
+        id: 'c-cant-drag',
+        prompt: ['已知悬臂梁刚度 ', $tex('k = 3.0\\,\\text{N/m}'), '。拖动右侧滑块（或按 ← / → 键），使尖端挠度落在 ', $tex('5.0 \\le z \\le 7.0\\,\\mu\\text{m}'), ' 之间。'],
+        build: (body, api) => {
+          const readout = h('div', { style: 'margin-top:10px;font-size:20px;color:#f3c95c;font-weight:700' }, '');
+          body.appendChild(readout);
+          const sync = f => { readout.textContent = `当前：F = ${f.toFixed(1)} μN ⇒ z = ${(f / 3.0).toFixed(2)} μm`; };
+          S.q1Fig.setForce(6.0);
+          sync(6.0);
+          let locked = false;
+          S.q1Fig.live(f => { if (!locked) sync(f); });
+          return {
+            hint: 'z = F / k，目标力区间 15–21 μN；Enter 提交。',
+            reveal: () => { S.q1Fig.setForce(18.0); sync(18.0); },
+            check: () => {
+              const f = S.q1Fig.getForce();
+              const z = f / 3.0;
+              const ok = z >= 5.0 && z <= 7.0;
+              api.grade(ok, ok
+                ? `正确！F = ${f.toFixed(1)} μN 产生 z = ${z.toFixed(2)} μm 挠度。`
+                : `还不对：当前 z = ${z.toFixed(2)} μm，提示 z = F / 3.0，请调到 15–21 μN。`, { right: ok ? 1 : 0, total: 1 });
+            },
+            lock: () => { locked = true; S.q1Fig.live(null); },
+            key: e => {
+              if (locked) return false;
+              if (e.key === 'ArrowRight') { const q = S.q1Fig.setForce(S.q1Fig.getForce() + 1.5); sync(q); return true; }
+              if (e.key === 'ArrowLeft') { const q = S.q1Fig.setForce(S.q1Fig.getForce() - 1.5); sync(q); return true; }
+              return false;
+            },
+          };
+        },
+      },
+      {
+        id: 'c-beam-grid',
+        prompt: ['将三种常见 MEMS 梁拓扑与其对刚度的影响分类：'],
+        build: grid(Q1_GRID_ROWS, Q1_GRID_COLS, { multi: false, text: true }),
+      },
+    ], done, '随堂测验 1'),
+  }],
+
+  ['torsion', '圆形与矩形扭转梁', (m) => {
+    const p = panel(0);
+    chHeader(p, '04 · 扭转变形', '扭转杆剪应变、圣维南惯性矩 J 与微镜例题');
+
+    const c1 = chCard(p, 80, 168, 690, 240, MEMS_COL.elec, m('cyl'));
+    T(c1, '圆形截面纯扭转杆', { x: 118, y: 214, size: 24, fill: MEMS_COL.elec, weight: 700 });
+    mk('ellipse', { cx: 185, cy: 315, rx: 32, ry: 52, fill: MEMS_COL.elec, 'fill-opacity': 0.25, stroke: MEMS_COL.elec, 'stroke-width': 2.5 }, c1);
+    mk('line', { x1: 185, y1: 263, x2: 365, y2: 263, stroke: MEMS_COL.elec, 'stroke-width': 2.5 }, c1);
+    mk('line', { x1: 185, y1: 367, x2: 365, y2: 367, stroke: MEMS_COL.elec, 'stroke-width': 2.5 }, c1);
+    mk('ellipse', { cx: 365, cy: 315, rx: 32, ry: 52, fill: MEMS_COL.elec, 'fill-opacity': 0.4, stroke: MEMS_COL.hi, 'stroke-width': 2.5 }, c1);
+    mk('path', { d: 'M185 315 H365', stroke: MEMS_COL.dim, 'stroke-dasharray': '5 5', 'stroke-width': 1.8 }, c1);
+    M(c1, [TX(String.raw`\gamma_{\max} = \frac{d}{L}`)], { x: 565, y: 295, size: 28, fill: MEMS_COL.chalk, anchor: 'middle' });
+    T(c1, '中心轴剪应力 = 0', { x: 565, y: 348, size: 19, fill: MEMS_COL.dim, anchor: 'middle' });
+
+    const c2 = chCard(p, 80, 434, 690, 225, MEMS_COL.mech, m('rect'));
+    T(c2, 'MEMS 矩形截面扭转杆（宽 2w，厚 2t）', { x: 118, y: 480, size: 24, fill: MEMS_COL.mech, weight: 700 });
+    M(c2, [TX(String.raw`J = w t^3\left[\frac{16}{3} - 3.36\frac{t}{w}\left(1 - \frac{t^4}{12w^4}\right)\right]\;(w \ge t)`)], {
+      x: 425, y: 562, size: 22, fill: MEMS_COL.chalk, anchor: 'middle',
+    });
+    T(c2, '同样由厚度 t³ 主导，转角 φ = T l / (J G)', { x: 425, y: 622, size: 19, fill: MEMS_COL.hi, anchor: 'middle' });
+
+    const c3 = chCard(p, 810, 168, 710, 491, MEMS_COL.good, m('ex'));
+    T(c3, '例 3-10：扭转支撑悬臂梁（双侧支撑）', { x: 848, y: 218, size: 24, fill: MEMS_COL.good, weight: 700 });
+    T(c3, '• 参数：F = 10 μN，力臂 L = 40 μm，单侧扭杆 l = 200 μm', { x: 848, y: 274, size: 20, fill: MEMS_COL.chalk });
+    T(c3, '• 截面：w = 5 μm，t = 2 μm，E = 150 GPa，ν = 0.3', { x: 848, y: 316, size: 20, fill: MEMS_COL.chalk });
+    T(c3, '• G = 57.7 GPa，J = 6.2 × 10⁻²⁵ m⁴', { x: 848, y: 360, size: 20, fill: MEMS_COL.elec, weight: 600 });
+    M(c3, [TX(String.raw`\phi = \frac{T l}{2 J G} = \frac{F L l}{2 J G} \approx 1.12\,\text{rad}`)], {
+      x: 1165, y: 446, size: 26, fill: MEMS_COL.hi, anchor: 'middle',
+    });
+    mk('rect', { x: 848, y: 500, width: 634, height: 118, rx: 10, fill: MEMS_COL.bad, 'fill-opacity': 0.14, stroke: MEMS_COL.bad, 'stroke-width': 1.8 }, c3);
+    T(c3, '工程精度提醒：1.12 rad ≈ 64° 已超出小转角假设！', { x: 874, y: 548, size: 20, fill: MEMS_COL.bad, weight: 700 });
+    T(c3, '实际微镜/大扭角器件需采用非线性有限元仿真校核。', { x: 874, y: 588, size: 19, fill: MEMS_COL.chalk });
+  }],
+
+  ['q2', '随堂测验 2', () => {
+    const p = panel(0);
+    chHeader(p, '随堂测验 2 · 比例缩放计算', '梁刚度对厚度 t 与长度 L 的三次方敏感度');
+    const ref = chCard(p, 785, 165, 730, 440, MEMS_COL.dim, 0.08);
+    T(ref, '悬臂梁刚度公式备忘', { x: 822, y: 222, size: 24, fill: MEMS_COL.hi, weight: 700 });
+    M(ref, [TX(String.raw`k = \frac{3EI}{L^3} = \frac{E w t^3}{4 L^3}`)], { x: 1150, y: 315, size: 32, fill: MEMS_COL.elec, anchor: 'middle' });
+    T(ref, '• w 翻倍 → k × 2（线性）', { x: 822, y: 405, size: 22, fill: MEMS_COL.chalk });
+    T(ref, '• t 翻倍 → k × 2³（立方放大）', { x: 822, y: 455, size: 22, fill: MEMS_COL.mech });
+    T(ref, '• L 翻倍 → k ÷ 2³（立方减弱）', { x: 822, y: 505, size: 22, fill: MEMS_COL.good });
+  }, {
+    ask: done => quiz(Q2_CARD, [
+      {
+        id: 'c-k-scale',
+        prompt: ['保持材料 E 与其它尺寸不变，分别将矩形悬臂梁厚度 t 与长度 L 翻倍，刚度 k 变为原来的多少倍？（分数写 1/8）'],
+        build: blanks(Q2_SCALE_ROWS),
+      },
+      {
+        id: 'c-k-sens',
+        prompt: ['若想在版图面积变化最小的前提下大幅提高微悬臂梁的离面刚度，最有效的几何调整是：'],
+        build: choice(
+          [
+            ['适当增加梁的厚度 t（三次方正比放大）'],
+            ['稍微增加梁的宽度 w（仅一阶正比）'],
+            ['拉长梁的长度 L（反而会立方降低刚度）'],
+          ],
+          0,
+          '正确！k ∝ t³，厚度哪怕增加 26%，刚度就会翻倍。',
+          [
+            null,
+            '宽度 w 只是一次方正比，效率远低于厚度 t³。',
+            '拉长 L 会使刚度按 1/L³ 急剧变软。',
+          ]
+        ),
+      },
+    ], done, '随堂测验 2'),
+  }],
+
+  ['wrap', '本章小结', (m) => {
+    const p = panel(0);
+    chHeader(p, '本章核心回顾', '挠性梁弯曲与扭转四要点');
+    const items = [
+      ['固定、简支和自由边界组合出悬臂梁、微桥、并联臂与折叠梁等核心 MEMS 结构。', 'w1', MEMS_COL.elec],
+      ['纯弯曲下中性轴应变为零，最大拉压正应力对称出现在上下外表面。', 'w2', MEMS_COL.hi],
+      ['矩形悬臂梁 k = Ewt³/(4L³)，厚度与长度均呈三次方高度敏感。', 'w3', MEMS_COL.mech],
+      ['矩形扭转杆惯性矩 J 含 t³ 项；计算出现大转角时需注意小变形假设边界。', 'w4', MEMS_COL.good],
+    ];
+    items.forEach(([str, mkName, col], i) => {
+      const y = 210 + i * 124;
+      const g = G(p, { x: -20, y, o: 0 });
+      mk('rect', { x: 110, y: -42, width: 1380, height: 92, rx: 14, fill: '#243530', stroke: col, 'stroke-width': 2, 'stroke-opacity': 0.55 }, g);
+      mk('circle', { cx: 165, cy: 4, r: 24, fill: col }, g);
+      T(g, String(i + 1), { x: 165, y: 14, size: 26, fill: COL.board, weight: 700, anchor: 'middle' });
+      T(g, str, { x: 218, y: 13, size: 25, fill: MEMS_COL.chalk, weight: 600 });
+      tw(g, { o: 1, x: 0 }, m(mkName), 0.55, out);
+    });
+  }],
+
+  ['final1', '章节综合练习', () => { panel(0); }, {
+    ask: done => quiz(SCREEN, [
+      {
+        id: 'p-k-calc',
+        prompt: ['某微悬臂梁自由端受集中力 ', $tex('F = 15\\,\\mu\\text{N}'), ' 时产生挠度 ', $tex('z = 3\\,\\mu\\text{m}'), '，求其等效弹簧常数 k：'],
+        build: blanks(FINAL_K_ROWS),
+      },
+      {
+        id: 'p-neutral',
+        prompt: ['均质对称悬臂梁纯弯曲向下挠曲时，应变最大的位置是：'],
+        build: choice(
+          [
+            ['梁的上表面（最大拉）与下表面（最大压）'],
+            ['梁正中间的中性轴'],
+            ['自由端空气处'],
+          ],
+          0,
+          '正确！正应变与到中性轴距离成正比，中性轴为零、外表面最大。',
+          [
+            null,
+            '中性轴是纵向长度不变的平面，应变为 0。',
+            '应讨论梁体截面内部的应变分布。',
+          ]
+        ),
+      },
+      {
+        id: 'p-folded',
+        prompt: ['MEMS 梳齿驱动器常采用“折叠梁”支撑活动极板，其主要优势是：'],
+        build: choice(
+          [
+            ['降低运动方向刚度以增大行程，并释放薄膜残余应力'],
+            ['让所有方向刚度都变成无穷大'],
+            ['消除电极电容'],
+          ],
+          0,
+          '正确！折叠梁串联软化面内刚度、允许自由端热胀/应力释放，同时维持较高离面刚度。',
+          [
+            null,
+            '折叠梁是为了在工作方向降低刚度，而非锁死。',
+            '电容是静电驱动的工作基础，不能消除。',
+          ]
+        ),
+      },
+    ], done, '章节综合练习'),
+  }],
+
+  ['finish', '完成成绩单', () => { panel(0); }, { ask: finishCard }],
+].map(([id, title, run, extra]) => ({ id, title, run, ...extra }));
+
+boot();
+</script>
+</body>
+</html>

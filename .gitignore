@@ -1,0 +1,20 @@
+# The public repository contains only the finished static courses and docs.
+# Keep raw textbooks, authoring workspaces, archives and local tool state out
+# of Git, even though they remain on this machine.
+/*
+!/.gitattributes
+!/.github/
+!/.gitignore
+!/README.md
+!/THIRD_PARTY_NOTICES.md
+!/docs/
+!/project/
+/project/*
+!/project/site/
+
+# Local noise inside the published tree.
+.DS_Store
+Thumbs.db
+__pycache__/
+*.py[cod]
+

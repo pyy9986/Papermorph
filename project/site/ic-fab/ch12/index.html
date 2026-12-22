@@ -1,0 +1,344 @@
+<!doctype html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>第 12 章：SiO₂ 器件角色与 Deal-Grove 氧化动力学</title>
+<link rel="icon" href="../../assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../lib/engine.css">
+<link rel="expect" href="#bar" blocking="render">
+</head>
+<body>
+<script src="../lib/engine.js"></script>
+<script src="../lib/mathjax.js"></script>
+<script src="../lib/icfab.js"></script>
+<script src="audio/zh/timings.js"></script>
+<script>
+'use strict';
+const CHAPTER = { number: 12, title: 'SiO₂ 器件角色与 Deal-Grove 氧化动力学', minutes: 5, language: 'zh', next: '../ch13/' };
+
+const chHeader = (p, kicker, titleStr, t0 = 0.08) => {
+  const g = G(p, { o: 0, y: -8 });
+  T(g, kicker, { x: 84, y: 66, size: 19, fill: ICF_COL.dim, weight: 600, anchor: 'start' });
+  T(g, titleStr, { x: 84, y: 108, size: 35, fill: ICF_COL.chalk, weight: 700, anchor: 'start' });
+  tw(g, { o: 1, y: 0 }, t0, 0.42, out);
+  return g;
+};
+const chCard = (p, x, y, w, h, stroke = ICF_COL.dim, t0 = 0.18) => {
+  const g = G(p, { o: 0, y: 10 });
+  mk('rect', { x, y, width: w, height: h, rx: 14, fill: ICF_COL.card, stroke, 'stroke-width': 2.2, 'stroke-opacity': 0.68 }, g);
+  tw(g, { o: 1, y: 0 }, t0, 0.42, out);
+  return g;
+};
+
+const Q1_CARD = { x: 48, y: 155, w: 635, cls: 'side' };
+const Q2_CARD = { x: 48, y: 165, w: 680, cls: 'side' };
+
+const Q1_GRID_ROWS = [
+  { parts: ['干氧氧化（Si + O₂ → SiO₂）'], ans: ['gate'], why: '干氧膜层致密均匀、界面缺陷少，适合制造薄栅氧（Gate Oxide）。' },
+  { parts: ['湿氧氧化（Si + 2H₂O）'], ans: ['fox'], why: 'H₂O 溶解度与扩散速率远高于 O₂，适合高效生长厚场氧隔离层。' },
+  { parts: ['厚氧化区（Xox ≫ A/2）'], ans: ['diff'], why: '氧化层变厚后扩散路径长，速率转为扩散控制 Xox ≈ √(Bt)。' },
+];
+const Q1_GRID_COLS = [
+  ['gate', '致密薄栅氧', ICF_COL.purp, '1'],
+  ['fox', '高效厚场氧', ICF_COL.beam, '2'],
+  ['diff', '扩散控制 √t', ICF_COL.good, '3'],
+];
+
+const Q2_SI_ROWS = [
+  {
+    parts: [TX(String.raw`X_{\text{Si}} \approx `), { box: '0.44' }, TX(String.raw`\,\mu\text{m}`)],
+    why: '生长厚度 Xox 的 SiO₂ 需消耗约 0.44 Xox 的硅；生长 1 μm 氧化层消耗约 0.44 μm 硅。',
+    hint: '约 44% 向硅内部生长（填写 0.44）。',
+  },
+];
+
+const BEATS = [
+  ['intro', 'SiO₂ 角色与 Deal-Grove 动力学', (m, D) => {
+    const g = G(scene, { o: 0, y: 18 });
+    T(g, 'UNIT 6 · 第 12 章', { x: 800, y: 255, size: 26, fill: ICF_COL.metal, weight: 700, anchor: 'middle' });
+    T(g, '热氧化与 Deal-Grove 模型', { x: 800, y: 360, size: 64, fill: ICF_COL.chalk, weight: 700, anchor: 'middle' });
+    T(g, 'SiO₂ 六大角色 · 干氧 vs 湿氧 · 线性/抛物线动力学', { x: 800, y: 440, size: 28, fill: ICF_COL.dim, weight: 500, anchor: 'middle' });
+    tw(g, { o: 1, y: 0 }, 0.12, 0.85, out);
+
+    const art = G(scene, { x: 800, y: 585, o: 0 });
+    show(art, m('sub'), 0.45);
+    const ox = path(art, 'M-180 28 H180 M-180 -28 H180 M-120 -60 Q0 -10 120 -60', { stroke: ICF_COL.metal, 'stroke-width': 3.5, fill: 'none' }, { d: 0 });
+    draw(ox, m('sub') + 0.1, 0.9);
+    tw(g, { o: 0, y: -16 }, D - 0.75, 0.6);
+    hide(art, D - 0.75, 0.6);
+  }],
+
+  ['roles', 'SiO₂ 的六大器件角色', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '01 · 热氧化层功能', '非晶态热氧化 SiO₂ 的六大核心器件角色');
+
+    const roles = [
+      ['1. 电介质层', 'MOS 栅氧 / 电容器介质（最薄最关键）', ICF_COL.good],
+      ['2. 场氧隔离 (FOX)', '隔绝相邻晶体管防止串扰漏电', ICF_COL.beam],
+      ['3. 扩散硬掩模', '阻挡 B/P/As/Sb（不可挡 Ga/Au/Cu）', ICF_COL.metal],
+      ['4. 屏蔽氧化层', '注入/扩散时保护硅表面并均匀分布', ICF_COL.light],
+      ['5. 表面钝化层', '~150 Å 薄层隔绝污染与过度应力', ICF_COL.purp],
+      ['6. 垫氧层 (Pad Oxide)', '缓解 Si₃N₄ 强拉应力防晶格缺陷', ICF_COL.dim],
+    ];
+    roles.forEach(([t, d, col], i) => {
+      const colIdx = i % 2, rowIdx = Math.floor(i / 2);
+      const x = 84 + colIdx * 726, y = 188 + rowIdx * 150;
+      const g = G(p, { o: 0, y: 12 });
+      mk('rect', { x, y, width: 690, height: 126, rx: 14, fill: ICF_COL.card, stroke: col, 'stroke-width': 2.2, 'stroke-opacity': 0.7 }, g);
+      T(g, t, { x: x + 32, y: y + 48, size: 24, fill: col, weight: 700 });
+      T(g, d, { x: x + 32, y: y + 92, size: 20, fill: ICF_COL.chalk });
+      tw(g, { o: 1, y: 0 }, (i < 2 ? 0.2 : m('six')) + rowIdx * 0.25, 0.45, out);
+    });
+  }],
+
+  ['dry_wet', '干氧 vs 湿氧与硅消耗比例', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '02 · 氧化方式对比', '干氧致密慢长、湿氧高效厚长，每 1 μm 氧化层耗硅 0.44 μm');
+
+    const c1 = chCard(p, 84, 175, 456, 470, ICF_COL.purp, m('dry'));
+    T(c1, '干氧氧化（O₂）', { x: 118, y: 228, size: 25, fill: ICF_COL.purp, weight: 700 });
+    T(c1, 'Si + O₂ → SiO₂', { x: 312, y: 294, size: 24, fill: ICF_COL.light, anchor: 'middle', weight: 700 });
+    T(c1, '• 速率慢，但结构致密均匀', { x: 118, y: 364, size: 20, fill: ICF_COL.chalk });
+    T(c1, '• 界面缺陷极少，电学特性优异', { x: 118, y: 422, size: 20, fill: ICF_COL.good, weight: 700 });
+    T(c1, '• 应用：薄栅氧 (Gate Oxide)', { x: 118, y: 480, size: 20, fill: ICF_COL.purp, weight: 700 });
+
+    const c2 = chCard(p, 572, 175, 456, 470, ICF_COL.beam, m('wet'));
+    T(c2, '湿氧氧化（H₂O）', { x: 606, y: 228, size: 25, fill: ICF_COL.beam, weight: 700 });
+    T(c2, 'Si + 2H₂O → SiO₂ + 2H₂', { x: 800, y: 294, size: 21, fill: ICF_COL.light, anchor: 'middle', weight: 700 });
+    T(c2, '• H₂O 溶解度与扩散率更高', { x: 606, y: 364, size: 20, fill: ICF_COL.chalk });
+    T(c2, '• 速率远快于干氧，膜略疏松', { x: 606, y: 422, size: 20, fill: ICF_COL.good, weight: 700 });
+    T(c2, '• 应用：厚场氧 / 隔离层 (FOX)', { x: 606, y: 480, size: 20, fill: ICF_COL.beam, weight: 700 });
+
+    const c3 = chCard(p, 1060, 175, 452, 470, ICF_COL.metal, m('vol'));
+    T(c3, '体积膨胀与硅消耗', { x: 1094, y: 228, size: 25, fill: ICF_COL.metal, weight: 700 });
+    // Mini cross-section showing 56% up, 44% down
+    mk('rect', { x: 1134, y: 288, width: 304, height: 112, rx: 4, fill: ICF_COL.metal, 'fill-opacity': 0.35, stroke: ICF_COL.metal, 'stroke-width': 2 }, c3);
+    mk('rect', { x: 1134, y: 400, width: 304, height: 88, rx: 4, fill: ICF_COL.metal, 'fill-opacity': 0.22, stroke: ICF_COL.metal, 'stroke-width': 2 }, c3);
+    mk('line', { x1: 1104, y1: 400, x2: 1468, y2: 400, stroke: ICF_COL.light, 'stroke-width': 2.5, 'stroke-dasharray': '6 4' }, c3);
+    T(c3, '原硅表面 (56% ↑)', { x: 1286, y: 350, size: 19, fill: ICF_COL.light, anchor: 'middle', weight: 700 });
+    T(c3, '耗硅 0.44 Xox (44% ↓)', { x: 1286, y: 452, size: 19, fill: ICF_COL.chalk, anchor: 'middle', weight: 700 });
+    T(c3, 'XSi ≈ 0.44 · Xox', { x: 1286, y: 562, size: 26, fill: ICF_COL.metal, anchor: 'middle', weight: 700 });
+  }],
+
+  ['dg_model', 'Deal-Grove 氧化动力学推导', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '03 · 经典动力学模型（1965）', '三通量稳态平衡与 A、B 核心速率常数');
+
+    const c1 = chCard(p, 84, 175, 690, 470, ICF_COL.beam, m('flux'));
+    T(c1, '稳态三通量连续性方程', { x: 120, y: 228, size: 25, fill: ICF_COL.beam, weight: 700 });
+    M(c1, [TX(String.raw`J_g = J_d = J_k = k N_i`)], { x: 429, y: 308, size: 30, fill: ICF_COL.light, anchor: 'middle' });
+    T(c1, '• Jg：气相氧化剂向表面溶解输运', { x: 120, y: 396, size: 20, fill: ICF_COL.chalk });
+    T(c1, '• Jd = D(N₀ − Ni)/Xox：菲克定律穿过已有氧化层', { x: 120, y: 448, size: 20, fill: ICF_COL.chalk });
+    T(c1, '• Jk = k Ni：Si/SiO₂ 界面化学反应消耗', { x: 120, y: 500, size: 20, fill: ICF_COL.good, weight: 700 });
+    T(c1, '（gox dXox/dt = Jk）', { x: 120, y: 554, size: 19, fill: ICF_COL.dim });
+
+    const c2 = chCard(p, 822, 175, 690, 470, ICF_COL.light, m('ab'));
+    T(c2, 'Deal-Grove 方程与通解', { x: 858, y: 228, size: 25, fill: ICF_COL.light, weight: 700 });
+    M(c2, [TX(String.raw`A = 2\frac{D}{k},\qquad B = 2D\frac{N_0}{g_{\text{ox}}}`)], { x: 1167, y: 306, size: 25, fill: ICF_COL.beam, anchor: 'middle' });
+    mk('rect', { x: 866, y: 368, width: 602, height: 124, rx: 12, fill: '#1b2824', stroke: ICF_COL.light, 'stroke-opacity': 0.5 }, c2);
+    M(c2, [TX(String.raw`X_{\text{ox}} = \frac{A}{2}\left\{\left[1+4\frac{B}{A^2}(t+\tau)\right]^{1/2}-1\right\}`)], { x: 1167, y: 438, size: 24, fill: ICF_COL.light, anchor: 'middle' });
+    M(c2, [TX(String.raw`\tau = \frac{X_i^2}{B} + \frac{A}{B}X_i`)], { x: 1167, y: 558, size: 24, fill: ICF_COL.dim, anchor: 'middle' });
+  }],
+
+  ['dg_limits', '线性区与抛物线区互动实验', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '04 · 两种极限情况', '薄氧反应限制（线性 t）vs 厚氧扩散限制（抛物线 √t）');
+
+    const c1 = chCard(p, 84, 170, 620, 492, ICF_COL.good, m('lin'));
+    T(c1, '1. 线性区（Xox ≪ A/2 · 薄氧初期）', { x: 116, y: 220, size: 22, fill: ICF_COL.light, weight: 700 });
+    M(c1, [TX(String.raw`X_{\text{ox}} \approx \frac{B}{A}\,t,\qquad \frac{B}{A} = k\frac{N_0}{g_{\text{ox}}}`)], { x: 394, y: 288, size: 22, fill: ICF_COL.chalk, anchor: 'middle' });
+    T(c1, '• 氧气轻松穿过薄层，卡在界面反应常数 k', { x: 116, y: 344, size: 18, fill: ICF_COL.dim });
+
+    const pG = G(c1); put(pG, { o: 0 });
+    mk('line', { x1: 116, y1: 392, x2: 672, y2: 392, stroke: ICF_COL.dim, 'stroke-opacity': 0.3 }, pG);
+    T(pG, '2. 抛物线区（Xox ≫ A/2 · 厚氧后期）', { x: 116, y: 444, size: 22, fill: ICF_COL.good, weight: 700 });
+    M(pG, [TX(String.raw`X_{\text{ox}} \approx \sqrt{B\,t},\qquad B = 2D\frac{N_0}{g_{\text{ox}}}`)], { x: 394, y: 514, size: 22, fill: ICF_COL.chalk, anchor: 'middle' });
+    T(pG, '• 扩散路径变长，速度卡在扩散系数 D', { x: 116, y: 574, size: 18, fill: ICF_COL.dim });
+    T(pG, '• B/A 称线性常数，B 称抛物线常数', { x: 116, y: 616, size: 18, fill: ICF_COL.beam, weight: 600 });
+    show(pG, m('par'), 0.45);
+
+    const fig = icfDealGroveExplorer(p, { x: 745, y: 165, w: 760, h: 500, initT: 20 });
+    put(fig.g, { o: 0 });
+    show(fig.g, 0.16, 0.45);
+    prog(q => {
+      fig.to(20 + Math.round(q * 20) * 5);
+    }, m('slide'), icfDur(m('slide'), 3.2, D));
+  }],
+
+  ['q1', '随堂测验 1', () => {
+    const p = panel(0);
+    chHeader(p, '随堂测验 1 · Deal-Grove', '推进氧化时间至厚氧区 & 匹配机制特征');
+    S.q1Fig = icfDealGroveExplorer(p, { x: 745, y: 165, w: 760, h: 500, initT: 20 });
+  }, {
+    ask: done => quiz(Q1_CARD, [
+      {
+        id: 'c-dg-t',
+        prompt: ['向右拖动氧化时间滑块（或按 →），使 1000 ℃ 湿氧氧化层厚度达到 ', $tex('X_{\\text{ox}} \\ge 500\\,\\text{nm}'), '。'],
+        build: icfSliderTask(S.q1Fig, {
+          getVal: () => S.q1Fig.getT(),
+          step: 5, min: 0, max: 120,
+          format: () => `当前：t = ${S.q1Fig.getT()} min，湿氧 ≈ ${Math.round(S.q1Fig.getWet())} nm`,
+          predicate: () => S.q1Fig.getWet() >= 500,
+          why: '正确！t ≥ 80 min 时湿氧厚度突破 500 nm，进入抛物线扩散控制区。',
+          hintMsg: '还不对：当前湿氧厚度不足 500 nm，请继续向右延长氧化时间。',
+          answerVal: 80,
+          hint: '拖动滑块或按 → 调至 t ≥ 80 min，按 Enter 检查',
+        }),
+      },
+      {
+        id: 'c-ox-grid',
+        prompt: ['将下列氧化条件与其典型特征及应用一一对应：'],
+        build: grid(Q1_GRID_ROWS, Q1_GRID_COLS, { multi: false, text: true }),
+      },
+    ], done, '随堂测验 1'),
+  }],
+
+  ['factors', '晶向、温度与压强影响', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '05 · 速率影响因素', '晶向比 (111):(110):(100) = 1.68:1.45:1 与温度压强效应');
+
+    const c1 = chCard(p, 84, 180, 690, 455, ICF_COL.light, m('ori'));
+    T(c1, '晶面方向对 B/A 的影响', { x: 120, y: 234, size: 25, fill: ICF_COL.light, weight: 700 });
+    const bars = [
+      ['(111) 面', 1.68, ICF_COL.metal],
+      ['(110) 面', 1.45, ICF_COL.beam],
+      ['(100) 面', 1.00, ICF_COL.good],
+    ];
+    bars.forEach(([lbl, val, col], i) => {
+      const by = 304 + i * 92;
+      T(c1, lbl, { x: 126, y: by + 26, size: 22, fill: col, weight: 700 });
+      mk('rect', { x: 252, y: by, width: Math.round(val * 225), height: 38, rx: 6, fill: col, 'fill-opacity': 0.72 }, c1);
+      T(c1, val.toFixed(2), { x: 268 + Math.round(val * 225), y: by + 26, size: 21, fill: ICF_COL.chalk, weight: 700 });
+    });
+    T(c1, '(111) 面 Si–Si 键密度更高、更易断裂反应！', { x: 429, y: 590, size: 19, fill: ICF_COL.dim, anchor: 'middle' });
+
+    const c2 = chCard(p, 822, 175, 690, 460, ICF_COL.beam, m('tp'));
+    T(c2, '温度、压强与气氛的作用', { x: 858, y: 234, size: 25, fill: ICF_COL.beam, weight: 700 });
+    T(c2, '• 温度 ↑ ：D 与 k 均按指数规律剧增（最敏感）', { x: 858, y: 316, size: 21, fill: ICF_COL.chalk });
+    T(c2, '• 压强 ↑ ：氧化剂溶解度 N₀ ↑ → B 与 B/A 同步 ↑', { x: 858, y: 388, size: 21, fill: ICF_COL.chalk });
+    T(c2, '• 湿氧 H₂O：N₀ 远大于 O₂，速率提升数倍至十倍', { x: 858, y: 460, size: 21, fill: ICF_COL.good, weight: 700 });
+    T(c2, '高压低温氧化常用于降低热预算！', { x: 858, y: 544, size: 21, fill: ICF_COL.light, weight: 700 });
+  }],
+
+  ['q2', '随堂测验 2', () => {
+    const p = panel(0);
+    chHeader(p, '随堂测验 2 · 硅消耗与晶向', '计算耗硅厚度 & 比较晶向氧化速率');
+    const ref = chCard(p, 785, 165, 725, 495, ICF_COL.dim, 0.05);
+    T(ref, '关键工程比例', { x: 820, y: 214, size: 24, fill: ICF_COL.light, weight: 700 });
+    T(ref, '• 耗硅比例：XSi ≈ 0.44 Xox', { x: 820, y: 286, size: 22, fill: ICF_COL.metal, weight: 700 });
+    T(ref, '• 线性常数比：(111):(110):(100) = 1.68:1.45:1', { x: 820, y: 356, size: 21, fill: ICF_COL.good });
+  }, {
+    ask: done => quiz(Q2_CARD, [
+      {
+        id: 'c-si-consume',
+        prompt: ['在单晶硅表面热氧化生长 1 μm 厚的 SiO₂，大约会消耗掉多少微米的硅衬底？'],
+        build: blanks(Q2_SI_ROWS),
+      },
+      {
+        id: 'c-ox-ori',
+        prompt: ['在相同温度与干氧条件下，哪一个硅晶面的线性氧化速率常数 B/A 最大？'],
+        build: choice(
+          [
+            ['(111) 晶面'],
+            ['(110) 晶面'],
+            ['(100) 晶面'],
+          ],
+          0,
+          '正确！(111) 晶面线性速率常数比约为 1.68 : 1.45 : 1，氧化最快。',
+          [
+            null,
+            '(110) 居中（1.45）。',
+            '(100) 最慢（1.00），但界面态最低最适合作 MOS 栅氧。',
+          ]
+        ),
+      },
+    ], done, '随堂测验 2'),
+  }],
+
+  ['wrap', '本章小结', (m) => {
+    const p = panel(0);
+    chHeader(p, '本章核心回顾', 'SiO₂ 器件角色与 Deal-Grove 动力学四要点');
+    const items = [
+      ['热氧化 SiO₂ 为非晶态，兼任栅氧、场氧、掩模、屏蔽、钝化与垫氧六大角色。', 'w1', ICF_COL.beam],
+      ['干氧慢而致密适合栅氧；湿氧快适合厚场氧；耗硅厚度 XSi ≈ 0.44 Xox。', 'w2', ICF_COL.metal],
+      ['Deal-Grove：薄氧期线性增长 (B/A)t，厚氧期抛物线增长 √(Bt)。', 'w3', ICF_COL.light],
+      ['温度/压强/湿氧均加速氧化，线性速率 (111):(110):(100) = 1.68:1.45:1。', 'w4', ICF_COL.good],
+    ];
+    items.forEach(([str, mkName, col], i) => {
+      const y = 210 + i * 124;
+      const g = G(p, { x: -18, y, o: 0 });
+      mk('rect', { x: 110, y: -42, width: 1380, height: 92, rx: 14, fill: ICF_COL.card, stroke: col, 'stroke-width': 2, 'stroke-opacity': 0.55 }, g);
+      mk('circle', { cx: 165, cy: 4, r: 24, fill: col }, g);
+      T(g, String(i + 1), { x: 165, y: 14, size: 26, fill: COL.board, weight: 700, anchor: 'middle' });
+      T(g, str, { x: 218, y: 13, size: 24, fill: ICF_COL.chalk, weight: 600 });
+      tw(g, { o: 1, x: 0 }, m(mkName), 0.55, out);
+    });
+  }],
+
+  ['final1', '章节综合练习', () => { panel(0); }, {
+    ask: done => quiz(SCREEN, [
+      {
+        id: 'p-mask-bad',
+        prompt: ['下列哪类元素在 SiO₂ 中扩散速度很快，因此不能用二氧化硅作为其扩散硬掩模？'],
+        build: choice(
+          [
+            ['Ga、Au、Cu'],
+            ['B、P、As'],
+            ['Sb 与 P'],
+          ],
+          0,
+          '正确！Ga、Au、Cu 在 SiO₂ 中扩散极快，不能以 SiO₂ 作为扩散掩模。',
+          [
+            null,
+            'B/P/As 正是最常用 SiO₂ 硬掩模阻挡的掺杂剂。',
+            'Sb/P 均可被 SiO₂ 有效阻挡。',
+          ]
+        ),
+      },
+      {
+        id: 'p-dg-par',
+        prompt: ['当热氧化膜厚满足 Xox ≫ A/2（扩散控制区）时，氧化层厚度随时间 t 的增长关系为：'],
+        build: choice(
+          [
+            ['Xox ≈ √(Bt)（与时间平方根成正比）'],
+            ['Xox ≈ (B/A)t（与时间成线性正比）'],
+            ['Xox 随时间线性下降'],
+          ],
+          0,
+          '正确！厚氧期受氧化剂扩散能力限制，呈抛物线 √(Bt) 规律增长。',
+          [
+            null,
+            '线性关系只出现在 Xox ≪ A/2 的薄氧初期。',
+            '氧化层厚度不会随时间变薄。',
+          ]
+        ),
+      },
+      {
+        id: 'p-dry-gate',
+        prompt: ['MOS 晶体管最关键的超薄栅极氧化层（Gate Oxide）通常优先采用哪种工艺？'],
+        build: choice(
+          [
+            ['干氧氧化（速率慢但致密均匀、界面质量高）'],
+            ['湿氧氧化（速率快但结构略疏松）'],
+            ['室温自然风干'],
+          ],
+          0,
+          '正确！栅氧对缺陷密度与击穿电场要求极高，必须优先采用致密的干氧氧化。',
+          [
+            null,
+            '湿氧适合较厚的场氧隔离层。',
+            '自然氧化层极薄且缺陷多，不可作栅氧。',
+          ]
+        ),
+      },
+    ], done, '章节综合练习'),
+  }],
+
+  ['finish', '完成成绩单', () => { panel(0); }, { ask: finishCard }],
+].map(([id, title, run, extra]) => ({ id, title, run, ...extra }));
+
+boot();
+</script>
+</body>
+</html>

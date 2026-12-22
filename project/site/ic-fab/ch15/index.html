@@ -1,0 +1,322 @@
+<!doctype html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>第 15 章：恒定剂量推进、两步扩散、热预算与薄层电阻</title>
+<link rel="icon" href="../../assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../lib/engine.css">
+<link rel="expect" href="#bar" blocking="render">
+</head>
+<body>
+<script src="../lib/engine.js"></script>
+<script src="../lib/mathjax.js"></script>
+<script src="../lib/icfab.js"></script>
+<script src="audio/zh/timings.js"></script>
+<script>
+'use strict';
+const CHAPTER = { number: 15, title: '恒定剂量推进、两步扩散、热预算与薄层电阻', minutes: 4, language: 'zh', next: '../ch16/' };
+
+const chHeader = (p, kicker, titleStr, t0 = 0.08) => {
+  const g = G(p, { o: 0, y: -8 });
+  T(g, kicker, { x: 84, y: 66, size: 19, fill: ICF_COL.dim, weight: 600, anchor: 'start' });
+  T(g, titleStr, { x: 84, y: 108, size: 35, fill: ICF_COL.chalk, weight: 700, anchor: 'start' });
+  tw(g, { o: 1, y: 0 }, t0, 0.42, out);
+  return g;
+};
+const chCard = (p, x, y, w, h, stroke = ICF_COL.dim, t0 = 0.18) => {
+  const g = G(p, { o: 0, y: 10 });
+  mk('rect', { x, y, width: w, height: h, rx: 14, fill: ICF_COL.card, stroke, 'stroke-width': 2.2, 'stroke-opacity': 0.68 }, g);
+  tw(g, { o: 1, y: 0 }, t0, 0.42, out);
+  return g;
+};
+
+const Q1_CARD = { x: 48, y: 155, w: 635, cls: 'side' };
+const Q2_CARD = { x: 48, y: 165, w: 680, cls: 'side' };
+
+const Q1_GRID_ROWS = [
+  { parts: ['恒定源、低温短时、精准控制总剂量 Q'], ans: ['pre'], why: '预沉积（Pre-deposition）采用恒定源扩散（erfc），用于精准引入目标剂量 Q。' },
+  { parts: ['无外部供源、高温长时、控制结深 xj'], ans: ['drv'], why: '推进扩散（Drive-in）采用恒定剂量扩散（Gaussian），将已有杂质向深处推进。' },
+  { parts: ['表面峰值浓度随推进时间不断下降'], ans: ['drv'], why: '总剂量 Q 守恒，N(0,t) = Q / √(πDt) 随时间推移持续下跌。' },
+];
+const Q1_GRID_COLS = [
+  ['pre', '预沉积 (erfc)', ICF_COL.light, '1'],
+  ['drv', '推进 (Gaussian)', ICF_COL.beam, '2'],
+];
+
+const Q2_BUDGET_ROWS = [
+  {
+    parts: [TX(String.raw`(Dt)_{\text{total}} = `), { box: '0.09' }, TX(String.raw`\,\mu\text{m}^2`)],
+    why: '多次高温热过程的高斯扩散效果按有效热预算 (Dt)total = D₁t₁ + D₂t₂ = 0.04 + 0.05 = 0.09 μm² 叠加。',
+    hint: '将两次热预算直接相加：0.04 + 0.05 = 0.09。',
+  },
+];
+
+const BEATS = [
+  ['intro', '恒定剂量推进与热预算', (m, D) => {
+    const g = G(scene, { o: 0, y: 18 });
+    T(g, 'UNIT 7 · 第 15 章', { x: 800, y: 255, size: 26, fill: ICF_COL.light, weight: 700, anchor: 'middle' });
+    T(g, '两步扩散、热预算与薄层电阻', { x: 800, y: 360, size: 62, fill: ICF_COL.chalk, weight: 700, anchor: 'middle' });
+    T(g, 'Gaussian 推进 · Pre-dep + Drive-in · Thermal Budget · Rs', { x: 800, y: 440, size: 27, fill: ICF_COL.dim, weight: 500, anchor: 'middle' });
+    tw(g, { o: 1, y: 0 }, 0.12, 0.85, out);
+
+    const art = G(scene, { x: 800, y: 585, o: 0 });
+    show(art, m('sub'), 0.45);
+    const gauss = path(art, 'M-180 42 C-110 42, -55 -48, 0 -48 C55 -48, 110 42, 180 42', { stroke: ICF_COL.beam, 'stroke-width': 3.5, fill: 'none' }, { d: 0 });
+    draw(gauss, m('sub') + 0.1, 0.9);
+    tw(g, { o: 0, y: -16 }, D - 0.75, 0.6);
+    hide(art, D - 0.75, 0.6);
+  }],
+
+  ['gaussian', '恒定剂量扩散：高斯分布', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '01 · 无源推进模型', '恒定总剂量 Q 扩散：高斯解析解与 erfc 曲线对比');
+
+    const c1 = chCard(p, 84, 175, 690, 470, ICF_COL.beam, m('eq'));
+    T(c1, '恒定剂量扩散（Drive-in）高斯解', { x: 120, y: 228, size: 25, fill: ICF_COL.beam, weight: 700 });
+    mk('rect', { x: 120, y: 280, width: 618, height: 118, rx: 12, fill: '#1b2824', stroke: ICF_COL.beam, 'stroke-opacity': 0.5 }, c1);
+    M(c1, [TX(String.raw`N(x,t) = \frac{Q}{\sqrt{\pi Dt}}\,\exp\!\left(-\frac{x^2}{4Dt}\right)`)], { x: 429, y: 348, size: 26, fill: ICF_COL.light, anchor: 'middle' });
+    M(c1, [TX(String.raw`N(0,t) = \frac{Q}{\sqrt{\pi Dt}}`)], { x: 429, y: 458, size: 28, fill: ICF_COL.good, anchor: 'middle' });
+    T(c1, '• 表面浓度随时间下降（不再固定），分布变宽变浅', { x: 120, y: 540, size: 20, fill: ICF_COL.chalk });
+    T(c1, '• 曲线下方总面积始终守恒等于 Q', { x: 120, y: 586, size: 20, fill: ICF_COL.dim });
+
+    const c2 = chCard(p, 822, 175, 690, 470, ICF_COL.light, m('cmp'));
+    T(c2, 'erfc（恒定源）vs Gaussian（恒定剂量）', { x: 858, y: 228, size: 24, fill: ICF_COL.light, weight: 700 });
+    const px0 = 890, py0 = 286, pw = 550, ph = 246;
+    mk('path', { d: `M${px0} ${py0} V${py0 + ph} H${px0 + pw}`, stroke: ICF_COL.chalk, 'stroke-width': 2.2, fill: 'none' }, c2);
+    const ePts = [], gPts = [];
+    for (let i = 0; i <= 55; i++) {
+      const z = (i / 55) * 2.2;
+      const xx = px0 + (z / 2.2) * pw;
+      const er = icfErfc(z);
+      const ga = Math.exp(-z * z);
+      ePts.push(`${i ? 'L' : 'M'}${xx.toFixed(1)} ${(py0 + ph - er * 220).toFixed(1)}`);
+      gPts.push(`${i ? 'L' : 'M'}${xx.toFixed(1)} ${(py0 + ph - ga * 220).toFixed(1)}`);
+    }
+    mk('path', { d: ePts.join(' '), stroke: ICF_COL.light, 'stroke-width': 3.5, fill: 'none' }, c2);
+    mk('path', { d: gPts.join(' '), stroke: ICF_COL.beam, 'stroke-width': 3.5, 'stroke-dasharray': '7 5', fill: 'none' }, c2);
+    T(c2, 'erfc（下降更陡）', { x: px0 + 185, y: py0 + 168, size: 17, fill: ICF_COL.light, weight: 700 });
+    T(c2, 'Gaussian（更宽平滑）', { x: px0 + 275, y: py0 + 82, size: 17, fill: ICF_COL.beam, weight: 700 });
+    T(c2, '归一化深度 z = x / (2√Dt)', { x: px0 + pw * 0.5, y: py0 + ph + 32, size: 16, fill: ICF_COL.dim, anchor: 'middle' });
+  }],
+
+  ['two_step', '经典两步扩散工艺', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '02 · 解耦剂量与结深', '两步扩散：预沉积锁定剂量 Q + 推进扩散锁定结深 xj');
+
+    const c1 = chCard(p, 84, 185, 660, 445, ICF_COL.light, m('pre'));
+    T(c1, '第一步：Pre-deposition（预沉积）', { x: 120, y: 242, size: 25, fill: ICF_COL.light, weight: 700 });
+    T(c1, '• 扩散类型：恒定源扩散（erfc）', { x: 120, y: 316, size: 21, fill: ICF_COL.chalk });
+    T(c1, '• 典型温度：800–1000 ℃（短时浅层）', { x: 120, y: 374, size: 21, fill: ICF_COL.chalk });
+    T(c1, '• 核心目标：精确控制总剂量 Q！', { x: 120, y: 432, size: 22, fill: ICF_COL.good, weight: 700 });
+    M(c1, [TX(String.raw`Q = 2N_0\sqrt{\frac{D_1 t_1}{\pi}}`)], { x: 414, y: 534, size: 28, fill: ICF_COL.light, anchor: 'middle' });
+
+    icfArrow(p, 750, 408, 844, 408, ICF_COL.good, 4);
+
+    const c2 = chCard(p, 856, 185, 656, 445, ICF_COL.beam, m('drv'));
+    T(c2, '第二步：Drive-in（驱动推进）', { x: 892, y: 242, size: 25, fill: ICF_COL.beam, weight: 700 });
+    T(c2, '• 扩散类型：无源恒定剂量（Gaussian）', { x: 892, y: 316, size: 21, fill: ICF_COL.chalk });
+    T(c2, '• 典型温度：1000–1200 ℃（长时高温）', { x: 892, y: 374, size: 21, fill: ICF_COL.chalk });
+    T(c2, '• 核心目标：精确控制结深 xj 与分布！', { x: 892, y: 432, size: 22, fill: ICF_COL.good, weight: 700 });
+    M(c2, [TX(String.raw`N(0,t_2) = \frac{Q}{\sqrt{\pi D_2 t_2}}`)], { x: 1184, y: 534, size: 28, fill: ICF_COL.beam, anchor: 'middle' });
+  }],
+
+  ['budget', '热预算叠加互动实验', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '03 · 热预算（Thermal Budget）', '多次高温工序的扩散效应按 (Dt)total = Σ Di·ti 叠加');
+
+    const c1 = chCard(p, 84, 170, 620, 492, ICF_COL.good, m('sum'));
+    T(c1, '多次热过程叠加定律', { x: 116, y: 220, size: 24, fill: ICF_COL.good, weight: 700 });
+    M(c1, [TX(String.raw`(Dt)_{\text{total}} = \sum_{i} D_i\,t_i`)], { x: 394, y: 294, size: 30, fill: ICF_COL.light, anchor: 'middle' });
+    T(c1, '• 后续氧化、激活、退火都会继续推动早期杂质', { x: 116, y: 376, size: 19, fill: ICF_COL.chalk });
+    T(c1, '• 结深与总热预算平方根成正比：xj ∝ √(Dt)total', { x: 116, y: 428, size: 19, fill: ICF_COL.beam, weight: 700 });
+    mk('rect', { x: 112, y: 478, width: 564, height: 128, rx: 12, fill: '#1b2824', stroke: ICF_COL.bad, 'stroke-opacity': 0.5 }, c1);
+    T(c1, '工程铁律：', { x: 138, y: 522, size: 20, fill: ICF_COL.bad, weight: 700 });
+    T(c1, '要获得浅结（Shallow Junction），必须用 RTA', { x: 138, y: 562, size: 18, fill: ICF_COL.chalk });
+    T(c1, '严格压缩后续高温停留时间！', { x: 138, y: 590, size: 18, fill: ICF_COL.chalk });
+
+    const fig = icfThermalBudgetExplorer(p, { x: 745, y: 165, w: 760, h: 500, initL: 0.20 });
+    put(fig.g, { o: 0 });
+    show(fig.g, 0.16, 0.45);
+    prog(q => {
+      fig.to(0.20 + Math.round(q * 10) * 0.05);
+    }, m('slide'), icfDur(m('slide'), 3.2, D));
+  }],
+
+  ['q1', '随堂测验 1', () => {
+    const p = panel(0);
+    chHeader(p, '随堂测验 1 · 推进与热预算', '增大推进特征长度 & 区分两步扩散阶段');
+    S.q1Fig = icfThermalBudgetExplorer(p, { x: 745, y: 165, w: 760, h: 500, initL: 0.20 });
+  }, {
+    ask: done => quiz(Q1_CARD, [
+      {
+        id: 'c-drv-l',
+        prompt: ['向右拖动滑块（或按 →）增大热预算特征长度 ', $tex('2\\sqrt{Dt}'), '，使高斯推进结深达到 ', $tex('x_j \\ge 1.0\\,\\mu\\text{m}'), '。'],
+        build: icfSliderTask(S.q1Fig, {
+          getVal: () => S.q1Fig.getL(),
+          step: 0.05, min: 0.10, max: 0.80,
+          format: () => `当前：2√Dt = ${S.q1Fig.getL().toFixed(2)} μm，xj ≈ ${S.q1Fig.getXj().toFixed(2)} μm`,
+          predicate: () => S.q1Fig.getXj() >= 1.0,
+          why: '正确！2√Dt ≥ 0.40 μm 时结深达 1.08 μm，同时表面峰值浓度明显下降。',
+          hintMsg: '还不对：当前结深不足 1.0 μm，请继续向右增大 2√Dt。',
+          answerVal: 0.40,
+          hint: '拖动滑块或按 → 调至 2√Dt ≥ 0.40 μm，按 Enter 检查',
+        }),
+      },
+      {
+        id: 'c-2step-grid',
+        prompt: ['将下列工艺特征归类到“预沉积（Pre-deposition）”或“推进（Drive-in）”：'],
+        build: grid(Q1_GRID_ROWS, Q1_GRID_COLS, { multi: false, text: true }),
+      },
+    ], done, '随堂测验 1'),
+  }],
+
+  ['sheet_r', '薄层电阻、Irvin 曲线与扩散源', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '04 · 表征与工艺源', '薄层电阻 Rs、Irvin 曲线反推结深 & 三大扩散源');
+
+    const c1 = chCard(p, 84, 175, 690, 470, ICF_COL.light, m('def'));
+    T(c1, '薄层电阻（Sheet Resistance, Ω/□）', { x: 120, y: 228, size: 24, fill: ICF_COL.light, weight: 700 });
+    mk('rect', { x: 120, y: 278, width: 618, height: 118, rx: 12, fill: '#1b2824', stroke: ICF_COL.light, 'stroke-opacity': 0.5 }, c1);
+    M(c1, [TX(String.raw`R_s = \frac{1}{\int_0^{x_j} q\,\mu(x)\,N(x)\,dx}`)], { x: 429, y: 348, size: 26, fill: ICF_COL.light, anchor: 'middle' });
+    T(c1, '• 非均匀掺杂层沿深度对电导率积分后取倒数', { x: 120, y: 454, size: 20, fill: ICF_COL.chalk });
+    T(c1, '• Irvin 曲线：以 Rs·xj 对表面浓度 N₀ 作图，', { x: 120, y: 512, size: 20, fill: ICF_COL.good, weight: 700 });
+    T(c1, '  测得方阻与表面浓度即可快速反推结深 xj！', { x: 120, y: 556, size: 20, fill: ICF_COL.good });
+
+    const c2 = chCard(p, 822, 175, 690, 470, ICF_COL.purp, m('irvin'));
+    T(c2, '工业三大扩散源分类', { x: 858, y: 228, size: 25, fill: ICF_COL.purp, weight: 700 });
+    const srcs = [
+      ['固体源', 'B₂O₃、P₂O₅ 涂覆于石英舟，O₂ 氧化气化', ICF_COL.metal],
+      ['液体源（主流）', 'BBr₃、POCl₃，N₂ 载气经恒温浴鼓泡带出', ICF_COL.good],
+      ['气体源', 'BF₃、PH₃、AsH₃ 直接与 N₂/O₂ 混合通入', ICF_COL.beam],
+    ];
+    srcs.forEach(([k, v, col], i) => {
+      const sy = 296 + i * 110;
+      mk('rect', { x: 858, y: sy - 22, width: 618, height: 84, rx: 12, fill: '#1b2824', stroke: col, 'stroke-opacity': 0.5 }, c2);
+      T(c2, k, { x: 886, y: sy + 12, size: 22, fill: col, weight: 700 });
+      T(c2, v, { x: 886, y: sy + 46, size: 18, fill: ICF_COL.chalk });
+    });
+  }],
+
+  ['q2', '随堂测验 2', () => {
+    const p = panel(0);
+    chHeader(p, '随堂测验 2 · 热预算与两步扩散', '热预算叠加规则 & Irvin 曲线用途');
+    const ref = chCard(p, 785, 165, 725, 495, ICF_COL.dim, 0.05);
+    T(ref, '核心公式备忘', { x: 820, y: 214, size: 24, fill: ICF_COL.light, weight: 700 });
+    M(ref, [TX(String.raw`(Dt)_{\text{total}} = \sum_i D_i t_i`)], { x: 820, y: 292, size: 28, fill: ICF_COL.good, anchor: 'start' });
+    T(ref, '• 薄层电阻单位：Ω/□（欧姆每方）', { x: 820, y: 374, size: 20, fill: ICF_COL.chalk });
+    T(ref, '• Irvin 曲线：已知 Rs 与 N₀ → 查结深 xj', { x: 820, y: 432, size: 20, fill: ICF_COL.beam });
+  }, {
+    ask: done => quiz(Q2_CARD, [
+      {
+        id: 'c-budget-op',
+        prompt: ['晶圆依次经历两步高温工艺，热预算分别为 ', $tex('D_1 t_1 = 0.04\\,\\mu\\text{m}^2'), ' 与 ', $tex('D_2 t_2 = 0.05\\,\\mu\\text{m}^2'), '，则总有效热预算为多少？'],
+        build: blanks(Q2_BUDGET_ROWS),
+      },
+      {
+        id: 'c-irvin-use',
+        prompt: ['工程中常利用 Irvin 曲线配合四探针薄层电阻测试来快速估算：'],
+        build: choice(
+          [
+            ['扩散层的结深 xj'],
+            ['晶圆的直径尺寸'],
+            ['超净间的颗粒等级'],
+          ],
+          0,
+          '正确！由实测方阻 Rs 和表面浓度 N₀ 查 Irvin 曲线 Rs·xj，即可迅速求出结深 xj。',
+          [
+            null,
+            '晶圆直径是已知物理尺寸。',
+            '洁净等级与方阻测试无关。',
+          ]
+        ),
+      },
+    ], done, '随堂测验 2'),
+  }],
+
+  ['wrap', '本章小结', (m) => {
+    const p = panel(0);
+    chHeader(p, '本章核心回顾', '恒定剂量推进、热预算与薄层电阻四要点');
+    const items = [
+      ['恒定剂量推进服从高斯分布，表面浓度 N(0,t) = Q/√(πDt) 随时间下降。', 'w1', ICF_COL.beam],
+      ['两步扩散解耦：预沉积（erfc）控剂量 Q，推进（Gaussian）控结深 xj。', 'w2', ICF_COL.light],
+      ['热预算按 (Dt)total = Σ Di·ti 叠加，要保浅结必须压缩后续高温时长。', 'w3', ICF_COL.bad],
+      ['薄层电阻 Rs 与 Irvin 曲线用于反推结深，常用液态源 BBr₃ 与 POCl₃。', 'w4', ICF_COL.good],
+    ];
+    items.forEach(([str, mkName, col], i) => {
+      const y = 210 + i * 124;
+      const g = G(p, { x: -18, y, o: 0 });
+      mk('rect', { x: 110, y: -42, width: 1380, height: 92, rx: 14, fill: ICF_COL.card, stroke: col, 'stroke-width': 2, 'stroke-opacity': 0.55 }, g);
+      mk('circle', { cx: 165, cy: 4, r: 24, fill: col }, g);
+      T(g, String(i + 1), { x: 165, y: 14, size: 26, fill: COL.board, weight: 700, anchor: 'middle' });
+      T(g, str, { x: 218, y: 13, size: 24, fill: ICF_COL.chalk, weight: 600 });
+      tw(g, { o: 1, x: 0 }, m(mkName), 0.55, out);
+    });
+  }],
+
+  ['final1', '章节综合练习', () => { panel(0); }, {
+    ask: done => quiz(SCREEN, [
+      {
+        id: 'p-drive-in',
+        prompt: ['两步扩散中，关掉外部杂质源、通过长时间高温退火来加深结深 xj 的步骤称为：'],
+        build: choice(
+          [
+            ['推进扩散（Drive-in，高斯分布）'],
+            ['预沉积（Pre-deposition，erfc 分布）'],
+            ['化学机械抛光（CMP）'],
+          ],
+          0,
+          '正确！推进扩散保持总剂量 Q 恒定，呈高斯分布并控制最终结深。',
+          [
+            null,
+            '预沉积是引入剂量的第一步恒定源扩散。',
+            'CMP 是表面平坦化抛光工序。',
+          ]
+        ),
+      },
+      {
+        id: 'p-dt-sum',
+        prompt: ['若早期形成的源漏浅结后续又经历了高温氧化工艺，其结深 xj 会：'],
+        build: choice(
+          [
+            ['继续变深、表面浓度下降（热预算 Dt 叠加）'],
+            ['保持原地完全冻结不变'],
+            ['自动回退变浅'],
+          ],
+          0,
+          '正确！任何高温步骤都会贡献 Di·ti，导致总热预算增加、杂质继续向外扩散。',
+          [
+            null,
+            '只要温度够高，已有杂质就会继续热扩散。',
+            '扩散只会让分布变宽，不会逆向收缩。',
+          ]
+        ),
+      },
+      {
+        id: 'p-liquid-src',
+        prompt: ['下列哪组是半导体扩散炉中最常用的“液态掺杂源”？'],
+        build: choice(
+          [
+            ['BBr₃ 与 POCl₃'],
+            ['B₂O₃ 与 P₂O₅'],
+            ['SiO₂ 与 Si₃N₄'],
+          ],
+          0,
+          '正确！三溴化硼（BBr₃）和三氯氧磷（POCl₃）是经典液态掺杂源。',
+          [
+            null,
+            'B₂O₃ 和 P₂O₅ 属于固态源。',
+            'SiO₂ 和 Si₃N₄ 是介质薄膜材料。',
+          ]
+        ),
+      },
+    ], done, '章节综合练习'),
+  }],
+
+  ['finish', '完成成绩单', () => { panel(0); }, { ask: finishCard }],
+].map(([id, title, run, extra]) => ({ id, title, run, ...extra }));
+
+boot();
+</script>
+</body>
+</html>

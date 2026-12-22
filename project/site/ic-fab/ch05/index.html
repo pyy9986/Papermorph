@@ -1,0 +1,396 @@
+<!doctype html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>第 5 章：溅射镀膜、电镀工艺与薄膜选型</title>
+<link rel="icon" href="../../assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../lib/engine.css">
+<link rel="expect" href="#bar" blocking="render">
+</head>
+<body>
+<script src="../lib/engine.js"></script>
+<script src="../lib/mathjax.js"></script>
+<script src="../lib/icfab.js"></script>
+<script src="audio/zh/timings.js"></script>
+<script>
+'use strict';
+const CHAPTER = { number: 5, title: '溅射镀膜（磁控溅射）、电镀工艺与薄膜选型', minutes: 6, language: 'zh', next: '../ch06/' };
+
+const chHeader = (p, kicker, titleStr, t0 = 0.08) => {
+  const g = G(p, { o: 0, y: -8 });
+  T(g, kicker, { x: 84, y: 66, size: 19, fill: ICF_COL.dim, weight: 600, anchor: 'start' });
+  T(g, titleStr, { x: 84, y: 108, size: 36, fill: ICF_COL.chalk, weight: 700, anchor: 'start' });
+  tw(g, { o: 1, y: 0 }, t0, 0.42, out);
+  return g;
+};
+const chCard = (p, x, y, w, h, stroke = ICF_COL.dim, t0 = 0.18) => {
+  const g = G(p, { o: 0, y: 10 });
+  mk('rect', { x, y, width: w, height: h, rx: 14, fill: ICF_COL.card, stroke, 'stroke-width': 2.2, 'stroke-opacity': 0.68 }, g);
+  tw(g, { o: 1, y: 0 }, t0, 0.42, out);
+  return g;
+};
+
+const Q1_CARD = { x: 48, y: 155, w: 635, cls: 'side' };
+const Q2_CARD = { x: 48, y: 165, w: 680, cls: 'side' };
+
+const Q1_GRID_ROWS = [
+  { parts: ['高能 Ar⁺ 撞击靶材，附着力强且可镀难熔金属'], ans: ['sp'], why: '溅射依靠动量传递撞出原子，几乎任意材料都可沉积且粒子动能高、附着力强。' },
+  { parts: ['加热膜料气化冷凝，适合高纯薄膜且能量低'], ans: ['ev'], why: '真空蒸发通过热蒸发/电子束气化凝聚，沉积原子能量较低。' },
+  { parts: ['薄膜致密、针孔少、批产厚控重复性极佳'], ans: ['sp'], why: '溅射镀膜借助稳定等离子体放电与较高撞击动能获得更致密均匀的膜层。' },
+];
+const Q1_GRID_COLS = [
+  ['sp', '溅射镀膜', ICF_COL.good, '1'],
+  ['ev', '真空蒸发', ICF_COL.metal, '2'],
+];
+
+const Q2_IMP_ROWS = [
+  {
+    parts: ['能量 > ', { box: '10' }, ' keV 时进入离子注入区'],
+    why: '当入射离子能量大于 10 keV 时，离子深入衬底内部并改变晶格原子排列，即成为离子注入。',
+    hint: '回想能量分区上限，大于 10 keV 就不再是表面溅射。',
+  },
+];
+
+const BEATS = [
+  ['intro', '磁控溅射、电镀与薄膜选型', (m, D) => {
+    const g = G(scene, { o: 0, y: 18 });
+    T(g, 'UNIT 2 · 第 5 章', { x: 800, y: 255, size: 26, fill: ICF_COL.metal, weight: 700, anchor: 'middle' });
+    T(g, '磁控溅射、电镀与薄膜选型', { x: 800, y: 360, size: 68, fill: ICF_COL.chalk, weight: 700, anchor: 'middle' });
+    T(g, '离子能量窗口 · E×B 磁控约束 · 电镀 · 薄膜工艺全景地图', { x: 800, y: 440, size: 28, fill: ICF_COL.dim, weight: 500, anchor: 'middle' });
+    tw(g, { o: 1, y: 0 }, 0.12, 0.85, out);
+
+    const art = G(scene, { x: 800, y: 585, o: 0 });
+    show(art, m('sub'), 0.45);
+    const tgt = path(art, 'M-180 -28 H180', { stroke: ICF_COL.metal, 'stroke-width': 8, 'stroke-linecap': 'round' }, { d: 0 });
+    const arc = path(art, 'M-110 -18 Q0 42 110 -18', { stroke: ICF_COL.beam, 'stroke-width': 3, 'stroke-dasharray': '7 5', fill: 'none' }, { d: 0 });
+    const wfr = path(art, 'M-160 52 H160', { stroke: ICF_COL.si, 'stroke-width': 8, 'stroke-linecap': 'round' }, { d: 0 });
+    draw(tgt, m('sub') + 0.1, 0.5);
+    draw(arc, m('sub') + 0.4, 0.7);
+    draw(wfr, m('sub') + 0.6, 0.6);
+    tw(g, { o: 0, y: -16 }, D - 0.75, 0.6);
+    hide(art, D - 0.75, 0.6);
+  }],
+
+  ['ion_energy', '离子轰击靶材能量分区', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '01 · 溅射物理基础', 'Ar⁺ 离子能量决定物理机制：反弹 → 吸附 → 溅射 → 注入');
+
+    const zones = [
+      ['极低能量', '弹性反弹', '离子无法克服势能\n直接从靶面弹回', ICF_COL.dim, m('zone')],
+      ['< 10 eV', '吸附与放热', '吸附于靶材表面\n以声子(热)释放能量', ICF_COL.beam, m('ads')],
+      ['百 eV – 数 keV', '有效溅射窗口', '能量限于表层数原子\n断键撞出靶材原子', ICF_COL.good, m('sput')],
+      ['> 10 keV', '离子注入', '深入衬底内部\n改变晶格原子排列', ICF_COL.bad, m('impl')],
+    ];
+    zones.forEach(([rng, title, desc, col, t0], i) => {
+      const sx = 84 + i * 368;
+      const c = chCard(p, sx, 185, 336, 405, col, t0);
+      mk('rect', { x: sx + 48, y: 222, width: 240, height: 40, rx: 20, fill: col, opacity: 0.18 }, c);
+      T(c, rng, { x: sx + 168, y: 249, size: 19, fill: col, weight: 700, anchor: 'middle' });
+      T(c, title, { x: sx + 168, y: 318, size: 28, fill: ICF_COL.chalk, weight: 700, anchor: 'middle' });
+      desc.split('\n').forEach((ln, li) => T(c, ln, { x: sx + 168, y: 408 + li * 42, size: 20, fill: ICF_COL.chalk, anchor: 'middle' }));
+      if (i < 3) icfArrow(p, sx + 340, 385, sx + 364, 385, { color: ICF_COL.dim, width: 2.5 });
+    });
+    T(p, '溅射镀膜本质：高能惰性离子（常用 Ar⁺）撞击靶材，动量传递溅出原子沉积至基底。', {
+      x: 800, y: 650, size: 22, fill: ICF_COL.light, weight: 600, anchor: 'middle',
+    });
+  }],
+
+  ['magnetron', '磁控溅射原理', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '02 · 工业主力装备', '磁控溅射：E × B 正交电磁场约束电子螺旋运动');
+
+    const fig = chCard(p, 84, 170, 690, 480, ICF_COL.beam, m('mag'));
+    T(fig, '阴极靶材表面磁场与电子轨迹示意', { x: 120, y: 218, size: 23, fill: ICF_COL.beam, weight: 700 });
+    // Magnets behind target
+    mk('rect', { x: 200, y: 278, width: 80, height: 52, rx: 6, fill: ICF_COL.bad, 'fill-opacity': 0.55 }, fig);
+    T(fig, 'N', { x: 240, y: 312, size: 22, fill: ICF_COL.chalk, weight: 700, anchor: 'middle' });
+    mk('rect', { x: 389, y: 278, width: 80, height: 52, rx: 6, fill: ICF_COL.beam, 'fill-opacity': 0.55 }, fig);
+    T(fig, 'S', { x: 429, y: 312, size: 22, fill: ICF_COL.chalk, weight: 700, anchor: 'middle' });
+    mk('rect', { x: 578, y: 278, width: 80, height: 52, rx: 6, fill: ICF_COL.bad, 'fill-opacity': 0.55 }, fig);
+    T(fig, 'N', { x: 618, y: 312, size: 22, fill: ICF_COL.chalk, weight: 700, anchor: 'middle' });
+    // Target plate
+    mk('rect', { x: 170, y: 336, width: 518, height: 32, rx: 4, fill: ICF_COL.metal, 'fill-opacity': 0.72, stroke: ICF_COL.chalk }, fig);
+    T(fig, '阴极靶材 (Target)', { x: 429, y: 358, size: 17, fill: COL.board, weight: 700, anchor: 'middle' });
+    // Magnetic field arcs
+    mk('path', { d: 'M240 368 Q334 452 429 368 Q524 452 618 368', stroke: ICF_COL.purp, 'stroke-width': 2.5, 'stroke-dasharray': '6 5', fill: 'none' }, fig);
+    const spG = G(fig); put(spG, { o: 0 });
+    // Electron spiral coils
+    mk('path', { d: 'M275 390 Q290 422 305 390 Q320 422 335 390 Q350 422 365 390 Q380 422 395 390', stroke: ICF_COL.light, 'stroke-width': 3, fill: 'none' }, spG);
+    mk('path', { d: 'M463 390 Q478 422 493 390 Q508 422 523 390 Q538 422 553 390 Q568 422 583 390', stroke: ICF_COL.light, 'stroke-width': 3, fill: 'none' }, spG);
+    T(spG, 'e⁻ 螺旋束缚轨迹', { x: 429, y: 454, size: 18, fill: ICF_COL.light, weight: 700, anchor: 'middle' });
+    show(spG, m('spiral'), 0.45);
+    // Wafer at bottom
+    mk('rect', { x: 220, y: 546, width: 418, height: 28, rx: 4, fill: ICF_COL.si, stroke: ICF_COL.chalk }, fig);
+    T(fig, 'Si 衬底 / 薄膜生长面', { x: 429, y: 566, size: 16, fill: ICF_COL.chalk, anchor: 'middle' });
+    icfArrow(fig, 334, 412, 334, 538, { color: ICF_COL.good, width: 2.6, dash: '5 4' });
+    icfArrow(fig, 524, 412, 524, 538, { color: ICF_COL.good, width: 2.6, dash: '5 4' });
+
+    const feat = chCard(p, 810, 170, 700, 480, ICF_COL.good, m('rate'));
+    T(feat, '磁控溅射的三大连锁收益', { x: 846, y: 220, size: 26, fill: ICF_COL.good, weight: 700 });
+    [
+      ['① 电子路径大幅延长', '洛伦兹力将二次电子束缚在靶面附近，避免直接飞往阳极损失。'],
+      ['② 电离几率呈数量级提升', '高密度 Ar⁺ 等离子体集中轰击靶面 → 溅射速率提升 10–100 倍。'],
+      ['③ 更低工作气压、更高纯度', '减少溅射原子与背景气体碰撞，提高致密度与附着力。'],
+    ].forEach(([k, v], i) => {
+      mk('rect', { x: 846, y: 282 + i * 112, width: 628, height: 88, rx: 12, fill: '#1b2824', stroke: ICF_COL.good, 'stroke-opacity': 0.45 }, feat);
+      T(feat, k, { x: 874, y: 318 + i * 112, size: 22, fill: ICF_COL.light, weight: 700 });
+      T(feat, v, { x: 874, y: 352 + i * 112, size: 18, fill: ICF_COL.chalk });
+    });
+  }],
+
+  ['sputter_vs_evap', '溅射 vs 真空蒸发对比', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '03 · 物理机制对比', '溅射镀膜相比真空蒸发的四大显著优势');
+
+    const tbl = chCard(p, 84, 170, 1432, 470, ICF_COL.light, m('adv'));
+    mk('rect', { x: 118, y: 204, width: 1364, height: 52, rx: 8, fill: ICF_COL.light, opacity: 0.14 }, tbl);
+    T(tbl, '对比维度', { x: 150, y: 238, size: 22, fill: ICF_COL.light, weight: 700 });
+    T(tbl, '真空蒸发（Evaporation）', { x: 460, y: 238, size: 22, fill: ICF_COL.metal, weight: 700 });
+    T(tbl, '溅射镀膜（Sputtering）', { x: 1000, y: 238, size: 22, fill: ICF_COL.good, weight: 700 });
+
+    const rows = [
+      ['成膜物理机制', '热蒸发气化 → 冷基片冷凝', '高能 Ar⁺ 轰击 → 动量传递击出'],
+      ['适用材料范围', '难熔 / 合金易偏离化学计量', '几乎任意材料（高熔点、化合物）'],
+      ['薄膜附着力', '粒子动能低（~0.1 eV），附着较弱', '动能高（数 eV），附着力显著更强'],
+      ['致密度与针孔', '相对疏松，偶见针孔缺陷', '高致密、针孔少、纯度高'],
+      ['厚度可控性', '依赖蒸发速率与 QCM 监控', '等离子体稳定，重复性与可控性极佳'],
+    ];
+    rows.forEach(([k, a, b], i) => {
+      const ry = 304 + i * 64;
+      mk('line', { x1: 118, y1: ry - 26, x2: 1482, y2: ry - 26, stroke: ICF_COL.dim, 'stroke-opacity': 0.2 }, tbl);
+      T(tbl, k, { x: 150, y: ry + 4, size: 21, fill: ICF_COL.chalk, weight: 700 });
+      T(tbl, a, { x: 460, y: ry + 4, size: 20, fill: ICF_COL.dim });
+      T(tbl, b, { x: 1000, y: ry + 4, size: 20, fill: ICF_COL.good, weight: 600 });
+    });
+  }],
+
+  ['q1', '随堂测验 1', () => {
+    const p = panel(0);
+    chHeader(p, '随堂测验 1 · 交互与对比', '调节 Ar⁺ 离子能量窗口 & 区分溅射与蒸发');
+    S.q1Fig = icfSputterExplorer(p, { x: 745, y: 165, w: 755, h: 500, initLogE: 0.7 });
+  }, {
+    ask: done => quiz(Q1_CARD, [
+      {
+        id: 'c-sput-e',
+        prompt: ['拖动右侧滑块（或按 ← / →），将 ', $tex('\\mathrm{Ar^+}'), ' 离子能量调入高效溅射窗口（200–2000 eV）。'],
+        build: icfSliderTask(S.q1Fig, {
+          getVal: () => S.q1Fig.getLogE(),
+          step: 0.2, min: 0, max: 4.5,
+          format: () => {
+            const e = S.q1Fig.getE();
+            return `当前离子能量：E ≈ ${e >= 1000 ? (e / 1000).toFixed(1) + ' keV' : e + ' eV'}`;
+          },
+          predicate: () => {
+            const e = S.q1Fig.getE();
+            return e >= 200 && e <= 2000;
+          },
+          why: '正确！能量处于数百 eV 至 2 keV 的溅射窗口时，能量集中在表层原子并高效溅射出靶材原子。',
+          hintMsg: '还不对：当前能量过低（吸附放热）或过高（趋近离子注入），请调至 200–2000 eV 绿色窗口内。',
+          answerVal: 2.7,
+          hint: '拖动滑块或按 ← / → 将能量调至 200–2000 eV，按 Enter 检查',
+        }),
+      },
+      {
+        id: 'c-sp-ev',
+        prompt: ['判断下列特征主要属于溅射镀膜还是真空蒸发：'],
+        build: grid(Q1_GRID_ROWS, Q1_GRID_COLS, { multi: false, text: true }),
+      },
+    ], done, '随堂测验 1'),
+  }],
+
+  ['pt_case', '案例：铂薄膜温度传感器', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '04 · 溅射工艺案例', '铂（Pt）薄膜温度传感器：溅射功率调控微结构');
+
+    const c1 = chCard(p, 84, 185, 690, 445, ICF_COL.metal, m('pt'));
+    T(c1, '400 nm Pt  ·  高功率 600 W', { x: 120, y: 240, size: 27, fill: ICF_COL.metal, weight: 700 });
+    for (let k = 0; k < 6; k++) mk('rect', { x: 140 + k * 96, y: 310, width: 84, height: 100, rx: 6, fill: ICF_COL.metal, 'fill-opacity': 0.55, stroke: ICF_COL.chalk }, c1);
+    T(c1, '• 粒子轰击能量高、沉积速率快', { x: 120, y: 472, size: 21, fill: ICF_COL.chalk });
+    T(c1, '• 晶粒更大更致密，但热负荷与压应力上升', { x: 120, y: 518, size: 21, fill: ICF_COL.dim });
+    T(c1, '• 适合追求低电阻率与高致密度场景', { x: 120, y: 564, size: 21, fill: ICF_COL.light });
+
+    const c2 = chCard(p, 822, 185, 690, 445, ICF_COL.beam, m('pt') + 0.6);
+    T(c2, '400 nm Pt  ·  低功率 150 W', { x: 858, y: 240, size: 27, fill: ICF_COL.beam, weight: 700 });
+    for (let k = 0; k < 10; k++) mk('rect', { x: 878 + k * 56, y: 325, width: 46, height: 85, rx: 5, fill: ICF_COL.beam, 'fill-opacity': 0.45, stroke: ICF_COL.chalk }, c2);
+    T(c2, '• 沉积过程温和，基板温升与损伤小', { x: 858, y: 472, size: 21, fill: ICF_COL.chalk });
+    T(c2, '• 晶粒更细小，应力可调控范围更宽', { x: 858, y: 518, size: 21, fill: ICF_COL.dim });
+    T(c2, '• 需协同优化功率与气压以稳定温度系数 TCR', { x: 858, y: 564, size: 21, fill: ICF_COL.good });
+  }],
+
+  ['electroplate', '电镀技术与影响因素', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '05 · 厚金属与大马士革铜互连', '电镀工艺原理与六大质量控制因素');
+
+    const c1 = chCard(p, 84, 175, 690, 470, ICF_COL.metal, m('cell'));
+    T(c1, '电解池工作原理（厚膜 / 超填）', { x: 120, y: 226, size: 25, fill: ICF_COL.metal, weight: 700 });
+    mk('rect', { x: 160, y: 278, width: 538, height: 220, rx: 12, fill: ICF_COL.beam, 'fill-opacity': 0.14, stroke: ICF_COL.beam, 'stroke-width': 2 }, c1);
+    mk('rect', { x: 205, y: 304, width: 38, height: 150, rx: 4, fill: ICF_COL.metal }, c1);
+    T(c1, '阳极 (+)', { x: 224, y: 478, size: 15, fill: ICF_COL.metal, anchor: 'middle', weight: 700 });
+    T(c1, 'Cu 溶解', { x: 224, y: 498, size: 14, fill: ICF_COL.metal, anchor: 'middle', weight: 600 });
+    mk('rect', { x: 615, y: 304, width: 38, height: 150, rx: 4, fill: ICF_COL.si, stroke: ICF_COL.good, 'stroke-width': 3 }, c1);
+    T(c1, '阴极 (-)', { x: 634, y: 478, size: 15, fill: ICF_COL.good, anchor: 'middle', weight: 700 });
+    T(c1, '晶圆种子层', { x: 634, y: 498, size: 14, fill: ICF_COL.good, anchor: 'middle', weight: 600 });
+    icfArrow(c1, 265, 378, 595, 378, { color: ICF_COL.light, width: 3.2 });
+    T(c1, 'M²⁺ + 2e⁻ → M（逐层还原沉积）', { x: 429, y: 358, size: 19, fill: ICF_COL.light, weight: 700, anchor: 'middle' });
+    T(c1, '优势：成本低、沉积厚、可借添加剂实现铜超填（Superfill）。', { x: 429, y: 582, size: 19, fill: ICF_COL.chalk, anchor: 'middle' });
+
+    const c2 = chCard(p, 822, 175, 690, 470, ICF_COL.good, m('factor'));
+    T(c2, '镀层质量的六大影响因素', { x: 858, y: 226, size: 25, fill: ICF_COL.good, weight: 700 });
+    const f = [
+      ['1. pH 值', '调控电化学平衡与析氢副反应'],
+      ['2. 电流密度', '决定成核速率、晶粒大小与粗糙度'],
+      ['3. 电流波形', '直流 vs 脉冲电流优化填沟能力'],
+      ['4. 温度', '影响离子扩散速率与添加剂活性'],
+      ['5. 搅拌', '补充沟槽边界层金属离子浓度'],
+      ['6. 基体金属', '种子层连续性与界面附着力基础'],
+    ];
+    f.forEach(([k, v], i) => {
+      const ry = 286 + i * 56;
+      T(c2, k, { x: 858, y: ry, size: 21, fill: ICF_COL.light, weight: 700 });
+      T(c2, v, { x: 1030, y: ry, size: 20, fill: ICF_COL.chalk });
+    });
+  }],
+
+  ['film_matrix', '薄膜制备技术全景选型地图', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '06 · 薄膜篇总收官', '五大薄膜制备技术全景对比与工程选型指南');
+
+    const cards = [
+      ['LPCVD / PECVD', '高保形绝缘膜 / 多晶硅\n低温介质主流工艺', ICF_COL.beam, m('m1')],
+      ['ALD', 'Å 级数字厚度控制\n高 k 栅介质与超高 AR', ICF_COL.good, m('m2')],
+      ['外延 (VPE / MBE)', '单晶晶格延续生长\n应变硅 / GaN / 量子阱', ICF_COL.purp, m('m3')],
+      ['蒸发 / PLD / 溅射 / 电镀', '高纯金属与复杂氧化物\n阻挡层/种子层/厚 Cu 超填', ICF_COL.metal, m('m4')],
+    ];
+    cards.forEach(([title, desc, col, t0], i) => {
+      const cx = 84 + (i % 2) * 736;
+      const cy = 185 + Math.floor(i / 2) * 245;
+      const c = chCard(p, cx, cy, 696, 210, col, t0);
+      T(c, title, { x: cx + 36, y: cy + 60, size: 28, fill: col, weight: 700 });
+      desc.split('\n').forEach((ln, li) => T(c, ln, { x: cx + 36, y: cy + 120 + li * 40, size: 21, fill: ICF_COL.chalk }));
+    });
+  }],
+
+  ['q2', '随堂测验 2', () => {
+    const p = panel(0);
+    chHeader(p, '随堂测验 2 · 溅射物理与磁控', '离子注入能量阈值 & 磁控磁场作用');
+    const ref = chCard(p, 785, 165, 725, 495, ICF_COL.dim, 0.05);
+    T(ref, '关键速记', { x: 820, y: 214, size: 24, fill: ICF_COL.light, weight: 700 });
+    T(ref, '• < 10 eV：表面吸附、声子放热', { x: 820, y: 282, size: 21, fill: ICF_COL.beam });
+    T(ref, '• 百 eV – 数 keV：有效溅射窗口', { x: 820, y: 338, size: 21, fill: ICF_COL.good });
+    T(ref, '• > 10 keV：离子注入（深入晶格）', { x: 820, y: 394, size: 21, fill: ICF_COL.bad });
+    T(ref, '• 磁控溅射：磁场束缚电子延长轨迹 → 提升电离度', { x: 820, y: 450, size: 21, fill: ICF_COL.light });
+  }, {
+    ask: done => quiz(Q2_CARD, [
+      {
+        id: 'c-impl-thr',
+        prompt: ['用高能离子轰击固体靶材时，超过多大能量后离子会深入衬底内部并进入离子注入区？'],
+        build: blanks(Q2_IMP_ROWS),
+      },
+      {
+        id: 'c-mag-role',
+        prompt: ['磁控溅射在阴极靶面加装磁场的核心物理目的是：'],
+        build: choice(
+          [
+            ['束缚二次电子做螺旋运动延长路径，提高气体电离率与溅射速率'],
+            ['直接把不带电的靶材原子磁化吸向硅片'],
+            ['升高靶材熔点以实现蒸发镀膜'],
+          ],
+          0,
+          '正确！正交电磁场把电子锁在靶材表面附近反复碰撞氩气，使等离子体密度与溅射速率呈数量级提升。',
+          [
+            null,
+            '大多数溅射材料非铁磁性，磁场主要约束的是带电二次电子。',
+            '磁控溅射依靠动量传递而非热蒸发。',
+          ]
+        ),
+      },
+    ], done, '随堂测验 2'),
+  }],
+
+  ['wrap', '本章小结', (m) => {
+    const p = panel(0);
+    chHeader(p, '本章核心回顾', '磁控溅射、电镀与薄膜选型四要点');
+    const items = [
+      ['离子能量：< 10 eV 吸附放热，中间窗口有效溅射，> 10 keV 转为离子注入。', 'w1', ICF_COL.beam],
+      ['磁控溅射借 E×B 场约束电子螺旋运动，大幅提升电离度与沉积速率。', 'w2', ICF_COL.good],
+      ['溅射相比蒸发附着力强、致密度高，几乎可镀任何高熔点材料与化合物。', 'w3', ICF_COL.light],
+      ['电镀靠电解还原高效制备厚铜超填与微结构，补全五大薄膜工具箱。', 'w4', ICF_COL.metal],
+    ];
+    items.forEach(([str, mkName, col], i) => {
+      const y = 210 + i * 124;
+      const g = G(p, { x: -18, y, o: 0 });
+      mk('rect', { x: 110, y: -42, width: 1380, height: 92, rx: 14, fill: ICF_COL.card, stroke: col, 'stroke-width': 2, 'stroke-opacity': 0.55 }, g);
+      mk('circle', { cx: 165, cy: 4, r: 24, fill: col }, g);
+      T(g, String(i + 1), { x: 165, y: 14, size: 26, fill: COL.board, weight: 700, anchor: 'middle' });
+      T(g, str, { x: 218, y: 13, size: 25, fill: ICF_COL.chalk, weight: 600 });
+      tw(g, { o: 1, x: 0 }, m(mkName), 0.55, out);
+    });
+  }],
+
+  ['final1', '章节综合练习', () => { panel(0); }, {
+    ask: done => quiz(SCREEN, [
+      {
+        id: 'p-sput-gas',
+        prompt: ['磁控溅射腔体中通常通入惰性气体（如 Ar）的主要作用是：'],
+        build: choice(
+          [
+            ['电离产生 Ar⁺ 高能离子轰击靶材，且不与靶材发生化学反应'],
+            ['与金属靶材发生氧化反应生成氧化物薄膜'],
+            ['作为液体电解质溶解阳极铜棒'],
+          ],
+          0,
+          '正确！惰性气体 Ar 质量适中、化学惰性，既能高效动量传递击出靶原子又不会污染膜层。',
+          [
+            null,
+            '常规物理溅射希望避免化学反应，反应溅射才主动引入 O₂/N₂。',
+            '液体电解质属于电镀工艺。',
+          ]
+        ),
+      },
+      {
+        id: 'p-eplate-cath',
+        prompt: ['在电镀工艺中，待镀金属的导电硅片（带种子层）应接在电源的哪一极？'],
+        build: choice(
+          [
+            ['阴极（负极），金属离子在此获得电子还原并逐层沉积'],
+            ['阳极（正极），金属离子溶解离开硅片'],
+            ['不接电极，依靠重力自由沉降'],
+          ],
+          0,
+          '正确！电解还原反应 Mⁿ⁺ + ne⁻ → M 发生在阴极表面，从而长出致密金属层。',
+          [
+            null,
+            '阳极发生的是金属氧化溶解。',
+            '电镀必须施加外电场驱动离子还原。',
+          ]
+        ),
+      },
+      {
+        id: 'p-film-select',
+        prompt: ['如果要在 FinFET 超高深宽比三维栅极结构上生长厚度 3 nm、高度保形且无针孔的高 k 栅介质，首选工艺是：'],
+        build: choice(
+          [
+            ['原子层沉积（ALD）'],
+            ['常压化学气相沉积（APCVD）'],
+            ['电镀工艺（Electroplating）'],
+          ],
+          0,
+          '正确！ALD 自饱和单原子层生长兼具 Å 级厚度精度与近 100% 三维保形覆盖。',
+          [
+            null,
+            'APCVD 处于质量输运控速区，保形性和颗粒控制最差。',
+            '电镀用于厚金属导电层，不能沉积绝缘高 k 介质。',
+          ]
+        ),
+      },
+    ], done, '章节综合练习'),
+  }],
+
+  ['finish', '完成成绩单', () => { panel(0); }, { ask: finishCard }],
+].map(([id, title, run, extra]) => ({ id, title, run, ...extra }));
+
+boot();
+</script>
+</body>
+</html>

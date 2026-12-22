@@ -1,0 +1,560 @@
+<!doctype html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>第 8 章：体硅各向异性湿法刻蚀、晶面规则与停止技术</title>
+<link rel="icon" href="../../assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../lib/engine.css">
+<link rel="expect" href="#bar" blocking="render">
+</head>
+<body>
+<script src="../lib/engine.js"></script>
+<script src="../lib/mathjax.js"></script>
+<script src="../lib/mems.js"></script>
+<script src="audio/zh/timings.js"></script>
+<script>
+'use strict';
+const CHAPTER = { number: 8, title: '体硅各向异性湿法刻蚀、晶面规则与停止技术', minutes: 9, language: 'zh', next: '../ch09/' };
+
+const chHeader = (p, kicker, titleStr, t0 = 0.08) => {
+  const g = G(p, { o: 0, y: -8 });
+  T(g, kicker, { x: 84, y: 66, size: 19, fill: MEMS_COL.dim, weight: 600, anchor: 'start' });
+  T(g, titleStr, { x: 84, y: 108, size: 36, fill: MEMS_COL.chalk, weight: 700, anchor: 'start' });
+  tw(g, { o: 1, y: 0 }, t0, 0.45, out);
+  return g;
+};
+const chCard = (p, x, y, w, h, stroke = MEMS_COL.dim, t0 = 0.2) => {
+  const g = G(p, { o: 0, y: 12 });
+  mk('rect', { x, y, width: w, height: h, rx: 14, fill: '#243530', stroke, 'stroke-width': 2.2, 'stroke-opacity': 0.7 }, g);
+  tw(g, { o: 1, y: 0 }, t0, 0.45, out);
+  return g;
+};
+
+const Q1_CARD = { x: 48, y: 120, w: 685, cls: 'side' };
+const Q2_CARD = { x: 48, y: 165, w: 680, cls: 'side' };
+
+const Q1_GRID_ROWS = [
+  { parts: ['刻蚀最慢的侧壁'], ans: ['1'], why: '{111} 晶面原子密排、刻蚀最慢，是 V 形槽的四个侧壁。' },
+  { parts: ['快速推进的底面'], ans: ['2'], why: '{100} 晶面刻蚀最快，构成梯形槽的底面。' },
+  { parts: ['易被钻蚀的拐角'], ans: ['3'], why: '凸角由最快晶面主导，容易被斜向钻蚀变圆。' },
+];
+const Q1_GRID_COLS = [
+  ['1', '慢面 {111}', MEMS_COL.good, '1'],
+  ['2', '快面 {100}', MEMS_COL.elec, '2'],
+  ['3', '凸角部位', MEMS_COL.bad, '3'],
+];
+
+const Q2_GEOM_ROWS = [
+  {
+    parts: [TX(String.raw`d=\frac{1}{2}\,w\tan54.74^\circ\approx `), { box: '424' }, ' μm'],
+    why: 'd ≈ 0.707 × 600 ≈ 424 μm：此时 {100} 底面刚好收缩为一点。',
+    hint: '先算 0.5 × 600 × 1.414，再四舍五入到整数。',
+  },
+  {
+    parts: [TX(String.raw`t=d/v\approx 424\div 2\approx `), { box: '212' }, ' min'],
+    why: '424 μm ÷ 2 μm/min ≈ 212 min，此后 V 槽几乎不再变化。',
+    hint: '用刚算出的自停止深度除以 2 μm/min。',
+  },
+];
+
+const FINAL_THROUGH_ROWS = [
+  {
+    parts: [
+      TX(String.raw`\text{刻蚀 300 min 的深度： } d = v t = 2\times300 = `),
+      { box: '600' },
+      TX(String.raw`\,\mu\text{m}`),
+    ],
+    why: '2 μm/min × 300 min = 600 μm，已经超过 500 μm 的硅片厚度。',
+    hint: '用刻蚀速率乘以刻蚀时间。',
+  },
+  {
+    parts: [
+      TX(String.raw`\text{背面开口 } w_{\text{back}} = 1000 - 2\times500\div\tan54.74^\circ \approx `),
+      { box: '293' },
+      TX(String.raw`\,\mu\text{m}`),
+    ],
+    why: '已贯穿成通孔：每侧横向收缩 500 ÷ tan54.74° ≈ 354 μm，背面开口约 1000 − 707 ≈ 293 μm。',
+    hint: '每侧横向收缩 500 ÷ 1.414 ≈ 354 μm，两侧共约 707 μm。',
+  },
+];
+
+const BEATS = [
+  ['intro', '体硅各向异性湿法刻蚀与停止技术', (m, D) => {
+    const g = G(scene, { o: 0, y: 20 });
+    T(g, 'UNIT 4 · 第 8 章', { x: 800, y: 255, size: 26, fill: MEMS_COL.good, weight: 700, anchor: 'middle' });
+    T(g, '体硅各向异性湿法刻蚀与停止技术', { x: 800, y: 360, size: 64, fill: MEMS_COL.chalk, weight: 700, anchor: 'middle' });
+    T(g, '54.74° {111} 晶面规则 · 凸角补偿 · KOH / EDP / TMAH · 刻蚀停止', { x: 800, y: 440, size: 26, fill: MEMS_COL.dim, weight: 500, anchor: 'middle' });
+    tw(g, { o: 1, y: 0 }, 0.15, 0.9, out);
+
+    const art = G(scene, { x: 800, y: 590, o: 0 });
+    show(art, m('sub'), 0.45);
+    mk('rect', { x: -210, y: 0, width: 420, height: 112, fill: MEMS_COL.elec, 'fill-opacity': 0.28, stroke: MEMS_COL.elec, 'stroke-width': 2 }, art);
+    mk('rect', { x: -210, y: -12, width: 140, height: 12, fill: MEMS_COL.purp, 'fill-opacity': 0.8 }, art);
+    mk('rect', { x: 70, y: -12, width: 140, height: 12, fill: MEMS_COL.purp, 'fill-opacity': 0.8 }, art);
+    const hole = mk('path', { d: 'M-70 0 L0 99 L70 0 Z', fill: '#16211e' }, art);
+    show(hole, m('sub') + 0.2, 0.6);
+    const s1 = path(art, 'M-70 0 L0 99', { stroke: MEMS_COL.hi, 'stroke-width': 4, fill: 'none' }, { d: 0 });
+    const s2 = path(art, 'M70 0 L0 99', { stroke: MEMS_COL.hi, 'stroke-width': 4, fill: 'none' }, { d: 0 });
+    draw(s1, m('sub') + 0.35, 0.8);
+    draw(s2, m('sub') + 0.35, 0.8);
+    const lab = T(art, '{111} 侧壁 · 54.74°', { x: 0, y: 160, size: 21, fill: MEMS_COL.hi, weight: 700, anchor: 'middle', o: 0 });
+    show(lab, m('sub') + 0.75, 0.5);
+    T(art, '{100} Si', { x: -170, y: 82, size: 18, fill: MEMS_COL.elec, weight: 600, anchor: 'start' });
+    tw(g, { o: 0, y: -18 }, D - 0.8, 0.65);
+    hide(art, D - 0.8, 0.65);
+  }],
+
+  ['bulk_intro', '体硅刻蚀：各向同性与各向异性', (m) => {
+    const p = panel(0);
+    chHeader(p, '01 · 体硅微加工总览', '湿法与干法 · 各向同性 vs 各向异性');
+
+    const top = chCard(p, 80, 138, 1440, 62, MEMS_COL.dim, m('wet'));
+    T(top, '体硅微加工：去除部分衬底 → 三维结构 · 湿法化学刻蚀 / 干法等离子体刻蚀', { x: 118, y: 178, size: 22, fill: MEMS_COL.chalk, weight: 600 });
+
+    const c1 = chCard(p, 80, 216, 715, 368, MEMS_COL.elec, m('iso'));
+    T(c1, '各向同性（Isotropic）', { x: 116, y: 266, size: 25, fill: MEMS_COL.elec, weight: 700 });
+    mk('rect', { x: 150, y: 326, width: 580, height: 114, fill: MEMS_COL.elec, 'fill-opacity': 0.24, stroke: MEMS_COL.elec, 'stroke-width': 1.8 }, c1);
+    mk('rect', { x: 150, y: 312, width: 180, height: 14, fill: MEMS_COL.purp, 'fill-opacity': 0.78 }, c1);
+    mk('rect', { x: 550, y: 312, width: 180, height: 14, fill: MEMS_COL.purp, 'fill-opacity': 0.78 }, c1);
+    mk('path', { d: 'M310 326 C310 400 370 428 440 428 C510 428 570 400 570 326 Z', fill: '#16211e', stroke: MEMS_COL.mech, 'stroke-width': 2.2 }, c1);
+    T(c1, '掩膜下方被横向钻蚀', { x: 440, y: 474, size: 18, fill: MEMS_COL.bad, weight: 700, anchor: 'middle' });
+    T(c1, '• 所有方向速率相同，横向 ≈ 纵向', { x: 116, y: 512, size: 19, fill: MEMS_COL.chalk });
+    T(c1, '• 在掩膜下方形成圆弧形空腔', { x: 116, y: 546, size: 19, fill: MEMS_COL.dim });
+    T(c1, '• 最终图形与掩膜边缘方向无关', { x: 116, y: 576, size: 19, fill: MEMS_COL.dim });
+
+    const c2 = chCard(p, 815, 216, 705, 368, MEMS_COL.hi, m('aniso'));
+    T(c2, '各向异性（Anisotropic）', { x: 852, y: 266, size: 25, fill: MEMS_COL.hi, weight: 700 });
+    mk('rect', { x: 860, y: 326, width: 600, height: 114, fill: MEMS_COL.elec, 'fill-opacity': 0.24, stroke: MEMS_COL.elec, 'stroke-width': 1.8 }, c2);
+    mk('rect', { x: 860, y: 312, width: 130, height: 14, fill: MEMS_COL.purp, 'fill-opacity': 0.78 }, c2);
+    mk('rect', { x: 1130, y: 312, width: 330, height: 14, fill: MEMS_COL.purp, 'fill-opacity': 0.78 }, c2);
+    mk('path', { d: 'M990 326 L1060 420 L1130 326 Z', fill: '#16211e', stroke: MEMS_COL.hi, 'stroke-width': 2.2 }, c2);
+    T(c2, '慢刻蚀 {111} 侧壁 → 自停止', { x: 1060, y: 474, size: 18, fill: MEMS_COL.good, weight: 700, anchor: 'middle' });
+    T(c2, '• 刻蚀速率随晶面剧烈变化：{111} 最慢', { x: 852, y: 512, size: 19, fill: MEMS_COL.chalk });
+    T(c2, '• 掩膜边沿 <110> 对齐 → 斜面 54.74°', { x: 852, y: 546, size: 19, fill: MEMS_COL.dim });
+    T(c2, '• 窗口尺寸与对齐方向共同决定最终形状', { x: 852, y: 576, size: 19, fill: MEMS_COL.dim });
+
+    const bot = chCard(p, 80, 604, 1440, 112, MEMS_COL.good, m('mask'));
+    T(bot, '设计警告：掩膜边的方向 + 掩膜图形，直接决定最终的凹槽 / 孔腔形状；设计不周可能得到意想不到的结果。', { x: 118, y: 648, size: 21, fill: MEMS_COL.chalk, weight: 600 });
+    T(bot, '本章主线：晶面规则 → 过渡图形与 SLSP → 凸角与图形相互作用 → 刻蚀液 → 刻蚀停止', { x: 118, y: 688, size: 19, fill: MEMS_COL.dim });
+  }],
+
+  ['rules', '晶面规则与 54.74° 几何', (m) => {
+    const p = panel(0);
+    chHeader(p, '02 · 各向异性刻蚀规则', '{111} 侧壁、54.74° 夹角与自限制稳定图形');
+
+    const c = chCard(p, 80, 150, 800, 560, MEMS_COL.hi, m('align'));
+    mk('rect', { x: 120, y: 300, width: 720, height: 300, fill: MEMS_COL.elec, 'fill-opacity': 0.25, stroke: MEMS_COL.elec, 'stroke-width': 2 }, c);
+    mk('rect', { x: 120, y: 284, width: 130, height: 16, fill: MEMS_COL.purp, 'fill-opacity': 0.78 }, c);
+    mk('rect', { x: 630, y: 284, width: 210, height: 16, fill: MEMS_COL.purp, 'fill-opacity': 0.78 }, c);
+    mk('path', { d: 'M250 300 L377 480 L503 480 L630 300 Z', fill: '#16211e' }, c);
+    const sl = path(c, 'M250 300 L377 480', { stroke: MEMS_COL.hi, 'stroke-width': 3.4, fill: 'none' }, { d: 0 });
+    const sr = path(c, 'M630 300 L503 480', { stroke: MEMS_COL.hi, 'stroke-width': 3.4, fill: 'none' }, { d: 0 });
+    const sb = path(c, 'M377 480 L503 480', { stroke: MEMS_COL.elec, 'stroke-width': 3.4, fill: 'none' }, { d: 0 });
+    draw(sl, m('planes'), 0.7);
+    draw(sr, m('planes'), 0.7);
+    draw(sb, m('planes') + 0.2, 0.6);
+    // width dimension
+    mk('line', { x1: 250, y1: 270, x2: 630, y2: 270, stroke: MEMS_COL.dim, 'stroke-width': 2 }, c);
+    mk('line', { x1: 250, y1: 262, x2: 250, y2: 278, stroke: MEMS_COL.dim, 'stroke-width': 2 }, c);
+    mk('line', { x1: 630, y1: 262, x2: 630, y2: 278, stroke: MEMS_COL.dim, 'stroke-width': 2 }, c);
+    T(c, 'w', { x: 440, y: 260, size: 24, fill: MEMS_COL.hi, weight: 700, anchor: 'middle' });
+    // depth dimension
+    mk('line', { x1: 700, y1: 300, x2: 700, y2: 480, stroke: MEMS_COL.dim, 'stroke-width': 2 }, c);
+    mk('line', { x1: 692, y1: 300, x2: 708, y2: 300, stroke: MEMS_COL.dim, 'stroke-width': 2 }, c);
+    mk('line', { x1: 692, y1: 480, x2: 708, y2: 480, stroke: MEMS_COL.dim, 'stroke-width': 2 }, c);
+    T(c, 'd', { x: 714, y: 398, size: 24, fill: MEMS_COL.hi, weight: 700 });
+    const angArc = path(c, 'M574 300 A56 56 0 0 0 597.7 345.7', { stroke: MEMS_COL.hi, 'stroke-width': 2.4, fill: 'none' }, { d: 0 });
+    draw(angArc, m('angle'), 0.5);
+    T(c, '54.74°', { x: 640, y: 330, size: 23, fill: MEMS_COL.hi, weight: 700 });
+    T(c, '{111} 侧壁', { x: 132, y: 372, size: 20, fill: MEMS_COL.hi, weight: 700 });
+    T(c, '{100} 底面', { x: 440, y: 522, size: 20, fill: MEMS_COL.elec, weight: 700, anchor: 'middle' });
+    T(c, '{100} Si 衬底', { x: 132, y: 574, size: 16, fill: MEMS_COL.dim, weight: 600 });
+    T(c, 'Si₃N₄ 掩膜', { x: 132, y: 274, size: 15, fill: MEMS_COL.purp, weight: 600 });
+
+    const c2 = chCard(p, 910, 150, 610, 200, MEMS_COL.hi, m('geo'));
+    T(c2, 'V 槽几何（忽略 {111} 刻蚀）', { x: 946, y: 198, size: 22, fill: MEMS_COL.hi, weight: 700 });
+    M(c2, [TX(String.raw`d=\frac{1}{2}w\tan54.74^\circ\approx0.707\,w`)], { x: 1215, y: 262, size: 30, fill: MEMS_COL.chalk, anchor: 'middle' });
+    T(c2, '正方形窗口 → 四面交于一点；长方形 → 交于一条线', { x: 946, y: 322, size: 17, fill: MEMS_COL.dim });
+
+    const c3 = chCard(p, 910, 366, 610, 344, MEMS_COL.good, m('slow'));
+    T(c3, '从过渡图形到自限制稳定图形', { x: 946, y: 414, size: 23, fill: MEMS_COL.good, weight: 700 });
+    const rows = [
+      ['STP · 稳定的过渡图形', '已出现稳定的晶面，仍可继续刻蚀', MEMS_COL.hi],
+      ['UTP · 不稳定的过渡图形', '形貌随晶向与时间变化，难控制', MEMS_COL.bad],
+      ['SLSP · 自限制稳定图形', '四个 {111} 面相交 → 底面消失，几乎停止', MEMS_COL.good],
+    ];
+    rows.forEach(([t1, t2, col], i) => {
+      const yy = 468 + i * 73;
+      T(c3, t1, { x: 946, y: yy, size: 21, fill: col, weight: 700 });
+      T(c3, t2, { x: 946, y: yy + 28, size: 17, fill: MEMS_COL.chalk });
+    });
+    T(c3, '可靠度：SLSP 最高；STP 有一定抗过腐蚀能力', { x: 946, y: 690, size: 16, fill: MEMS_COL.dim });
+  }],
+
+  ['wet_explorer', '交互仿真：开口宽与刻蚀时间', (m) => {
+    const p = panel(0);
+    chHeader(p, '03 · 动态仿真', '掩膜开口宽 w 与刻蚀时间 t 如何决定刻蚀剖面？');
+
+    const fig = memsWetEtchExplorer(p, { x: 75, y: 170, w: 690, h: 470 });
+    put(fig.g, { o: 0 });
+    show(fig.g, 0.12, 0.45);
+    prog(q => fig.setWidth(600 + q * 400), m('drag'), 1.4, io);
+    prog(q => fig.setTime(q * 110), m('trap'), 2.4, io);
+    prog(q => fig.setWidth(1000 - q * 400), m('v'), 1.2, io);
+    prog(q => fig.setTime(110 + q * 105), m('v'), 2.2, io);
+    prog(q => fig.setWidth(600 + q * 400), m('through'), 1.2, io);
+    prog(q => fig.setTime(215 + q * 65), m('through'), 2.2, io);
+
+    const c1 = chCard(p, 800, 170, 720, 145, MEMS_COL.elec, m('trap'));
+    T(c1, '梯形槽：{100} 底面仍在推进', { x: 836, y: 214, size: 22, fill: MEMS_COL.elec, weight: 700 });
+    T(c1, '底面宽 b = w − 2d / tan54.74° = w − 1.414 d', { x: 836, y: 252, size: 19, fill: MEMS_COL.chalk });
+    T(c1, '底面不断收缩，此时属于过渡图形。', { x: 836, y: 290, size: 18, fill: MEMS_COL.dim });
+
+    const c2 = chCard(p, 800, 328, 720, 145, MEMS_COL.good, m('v'));
+    T(c2, 'V 槽：{111} 面相交 → 自停止 SLSP', { x: 836, y: 372, size: 22, fill: MEMS_COL.good, weight: 700 });
+    T(c2, 'd = 0.707 w；t_s = d_s / v；再刻蚀形状几乎不变。', { x: 836, y: 410, size: 19, fill: MEMS_COL.chalk });
+    T(c2, '开口越小越早自停止，可得精确深度的 V 形槽。', { x: 836, y: 448, size: 18, fill: MEMS_COL.dim });
+
+    const c3 = chCard(p, 800, 486, 720, 154, MEMS_COL.bad, m('through'));
+    T(c3, '贯穿通孔：先到背面，锥尖尚未汇合', { x: 836, y: 530, size: 22, fill: MEMS_COL.bad, weight: 700 });
+    T(c3, '当 0.707 w > 硅片厚度 T 时，刻蚀先贯穿硅片。', { x: 836, y: 568, size: 19, fill: MEMS_COL.chalk });
+    T(c3, '背面仍留有缩小的开口：w_back = w − 2T / tan54.74°。', { x: 836, y: 608, size: 18, fill: MEMS_COL.dim });
+
+    const nt = T(p, '注：实际 {111} 面速率 ≠ 0 → 存在少量横向钻蚀，可用凸角补偿设计。', { x: 800, y: 688, size: 18, fill: MEMS_COL.dim, weight: 600, o: 0 });
+    show(nt, m('note'), 0.45);
+  }],
+
+  ['q1', '随堂测验 1', () => {
+    const p = panel(0);
+    chHeader(p, '随堂测验 1 · 交互与归类', '调出 600 μm 的自停止 V 槽 & 归类晶面角色');
+    const fig = memsWetEtchExplorer(p, { x: 750, y: 170, w: 690, h: 470 });
+    put(fig.g, { o: 0 });
+    show(fig.g, 0.1, 0.4);
+    S.q1Fig = fig;
+  }, {
+    ask: done => quiz(Q1_CARD, [
+      {
+        id: 'c-wet-drag',
+        prompt: ['将右侧开口宽度调至 ', $tex('600\\,\\mu\\text{m}'), '，并把刻蚀时间推进到 V 槽完全自停止（', $tex('t \\ge 213\\,\\text{min}'), '）。'],
+        build: (body, api) => {
+          const out = h('div', { style: 'margin-top:10px;font-size:20px;color:#f3c95c;font-weight:700' }, '');
+          body.appendChild(out);
+          const sync = (t, w) => { out.textContent = `当前：w = ${w} μm，t = ${t} min`; };
+          S.q1Fig.setWidth(400);
+          S.q1Fig.setTime(150);
+          sync(150, 400);
+          let locked = false;
+          S.q1Fig.live((t, w) => { if (!locked) sync(t, w); });
+          return {
+            hint: '用 ← / → 调时间（每次 10 min），用 ↑ / ↓ 调宽度（每次 50 μm）；Enter 提交。',
+            reveal: () => { S.q1Fig.setWidth(600); S.q1Fig.setTime(215); sync(215, 600); },
+            check: () => {
+              const t = S.q1Fig.getTime(), w = S.q1Fig.getWidth();
+              const ok = w === 600 && t >= 213;
+              api.grade(ok, ok
+                ? `正确！w = ${w} μm、t = ${t} min：底面刚好收缩为一点，四个 {111} 面相交形成自停止 V 槽。`
+                : `还不对：当前 w = ${w} μm、t = ${t} min；需要 w = 600 μm 且 t ≥ 213 min。`, { right: ok ? 1 : 0, total: 1 });
+            },
+            lock: () => { locked = true; S.q1Fig.live(null); },
+            key: e => {
+              if (locked) return false;
+              if (e.key === 'ArrowRight') { const t = S.q1Fig.setTime(S.q1Fig.getTime() + 10); sync(t, S.q1Fig.getWidth()); return true; }
+              if (e.key === 'ArrowLeft') { const t = S.q1Fig.setTime(S.q1Fig.getTime() - 10); sync(t, S.q1Fig.getWidth()); return true; }
+              if (e.key === 'ArrowUp') { const w = S.q1Fig.setWidth(S.q1Fig.getWidth() + 50); sync(S.q1Fig.getTime(), w); return true; }
+              if (e.key === 'ArrowDown') { const w = S.q1Fig.setWidth(S.q1Fig.getWidth() - 50); sync(S.q1Fig.getTime(), w); return true; }
+              return false;
+            },
+          };
+        },
+      },
+      {
+        id: 'c-wet-grid',
+        prompt: ['把各向异性刻蚀中的角色与对应特性归类：'],
+        build: grid(Q1_GRID_ROWS, Q1_GRID_COLS, { multi: false, text: true }),
+      },
+    ], done, '随堂测验 1'),
+  }],
+
+  ['convex', '凸角与凹角：立体角决定主导晶面', (m) => {
+    const p = panel(0);
+    chHeader(p, '04 · 复杂图形：凸角与凹角', '掩膜覆盖区的立体角，决定由快面还是慢面主导刻蚀');
+
+    const lead = G(p, { o: 0, y: 8 });
+    mk('rect', { x: 80, y: 132, width: 1440, height: 44, rx: 10, fill: '#243530', stroke: MEMS_COL.hi, 'stroke-width': 1.6, 'stroke-opacity': 0.7 }, lead);
+    T(lead, '凹角：立体角 > 180° → 慢面主导，稳定    |    凸角：立体角 < 180° → 快面主导，易钻蚀', { x: 118, y: 162, size: 21, fill: MEMS_COL.hi, weight: 700 });
+    tw(lead, { o: 1, y: 0 }, m('corner'), 0.45, out);
+
+    const c1 = chCard(p, 80, 192, 700, 340, MEMS_COL.good, m('concave'));
+    T(c1, '凹角（掩膜覆盖区 > 180°）', { x: 116, y: 240, size: 24, fill: MEMS_COL.good, weight: 700 });
+    mk('rect', { x: 130, y: 278, width: 280, height: 196, rx: 6, fill: MEMS_COL.purp, 'fill-opacity': 0.5, stroke: MEMS_COL.purp, 'stroke-width': 1.6 }, c1);
+    mk('rect', { x: 210, y: 318, width: 120, height: 120, fill: '#16211e', stroke: MEMS_COL.good, 'stroke-width': 2.4 }, c1);
+    T(c1, '窗口', { x: 270, y: 386, size: 17, fill: MEMS_COL.dim, anchor: 'middle' });
+    T(c1, '凹角保持尖锐', { x: 270, y: 458, size: 15, fill: MEMS_COL.good, anchor: 'middle', weight: 600 });
+    T(c1, '• 最慢的 {111} 面主导', { x: 445, y: 320, size: 19, fill: MEMS_COL.good, weight: 700 });
+    T(c1, '• {111} 面相交 → 尖角', { x: 445, y: 366, size: 19, fill: MEMS_COL.chalk });
+    T(c1, '• 凹角结构自限制、稳定', { x: 445, y: 412, size: 19, fill: MEMS_COL.chalk });
+    T(c1, '方形窗口的四个角都是凹角', { x: 445, y: 464, size: 17, fill: MEMS_COL.dim });
+
+    const c2 = chCard(p, 820, 192, 700, 340, MEMS_COL.bad, m('convex'));
+    T(c2, '凸角（掩膜覆盖区 < 180°）', { x: 856, y: 240, size: 24, fill: MEMS_COL.bad, weight: 700 });
+    mk('rect', { x: 870, y: 278, width: 280, height: 196, rx: 6, fill: '#16211e', stroke: MEMS_COL.elec, 'stroke-width': 1.6 }, c2);
+    mk('polygon', { points: '986,314 1034,314 1072,352 1072,400 1034,438 986,438 948,400 948,352', fill: MEMS_COL.purp, 'fill-opacity': 0.62, stroke: MEMS_COL.bad, 'stroke-width': 2.2 }, c2);
+    mk('rect', { x: 948, y: 314, width: 124, height: 124, fill: 'none', stroke: MEMS_COL.dim, 'stroke-width': 1.6, 'stroke-dasharray': '5 5' }, c2);
+    T(c2, '圆角', { x: 1081, y: 328, size: 15, fill: MEMS_COL.bad, weight: 700 });
+    T(c2, '• 最快的晶面主导刻蚀', { x: 1185, y: 320, size: 19, fill: MEMS_COL.bad, weight: 700 });
+    T(c2, '• 尖角被钻蚀成圆角', { x: 1185, y: 366, size: 19, fill: MEMS_COL.chalk });
+    T(c2, '• 刻蚀久了，凸台整体消失', { x: 1185, y: 412, size: 19, fill: MEMS_COL.chalk });
+    T(c2, '凸起台面是不稳定的过渡结构', { x: 1185, y: 464, size: 17, fill: MEMS_COL.dim });
+
+    const c3 = chCard(p, 80, 550, 1440, 168, MEMS_COL.hi, m('comp'));
+    T(c3, '凸角补偿：四角延伸补偿梁 / 小方块，先牺牲它们，保住台面尖角', { x: 116, y: 598, size: 23, fill: MEMS_COL.hi, weight: 700 });
+    T(c3, '在掩膜方块的凸角外加补偿岛或细梁，延长刻蚀时间后被耗尽，真正的凸角保持尖锐。', { x: 116, y: 642, size: 19, fill: MEMS_COL.chalk });
+    T(c3, '典型补偿形状：沿 <100> / <110> 的细梁、方形补偿块；补偿量要按掩膜的 <110> 边方向设计。', { x: 116, y: 684, size: 18, fill: MEMS_COL.dim });
+    mk('rect', { x: 1290, y: 584, width: 80, height: 80, rx: 4, fill: MEMS_COL.purp, 'fill-opacity': 0.6, stroke: MEMS_COL.hi, 'stroke-width': 1.8 }, c3);
+    mk('rect', { x: 1272, y: 566, width: 24, height: 24, fill: MEMS_COL.hi, 'fill-opacity': 0.8 }, c3);
+    mk('rect', { x: 1364, y: 566, width: 24, height: 24, fill: MEMS_COL.hi, 'fill-opacity': 0.8 }, c3);
+    mk('rect', { x: 1272, y: 658, width: 24, height: 24, fill: MEMS_COL.hi, 'fill-opacity': 0.8 }, c3);
+    mk('rect', { x: 1364, y: 658, width: 24, height: 24, fill: MEMS_COL.hi, 'fill-opacity': 0.8 }, c3);
+    T(c3, '补偿块', { x: 1400, y: 638, size: 15, fill: MEMS_COL.hi, weight: 600 });
+  }],
+
+  ['interact', '掩膜图形相互作用与设计要点', (m) => {
+    const p = panel(0);
+    chHeader(p, '05 · 相互作用与设计准则', '两个窗口：相距远各自独立，相距近穿通合并');
+
+    const far = chCard(p, 80, 150, 700, 270, MEMS_COL.elec, m('far'));
+    T(far, '距离较远：各自独立发展', { x: 116, y: 196, size: 24, fill: MEMS_COL.elec, weight: 700 });
+    mk('rect', { x: 116, y: 232, width: 628, height: 128, fill: MEMS_COL.elec, 'fill-opacity': 0.22, stroke: MEMS_COL.elec, 'stroke-width': 1.8 }, far);
+    mk('rect', { x: 116, y: 220, width: 180, height: 12, fill: MEMS_COL.purp, 'fill-opacity': 0.75 }, far);
+    mk('rect', { x: 320, y: 220, width: 140, height: 12, fill: MEMS_COL.purp, 'fill-opacity': 0.75 }, far);
+    mk('rect', { x: 484, y: 220, width: 120, height: 12, fill: MEMS_COL.purp, 'fill-opacity': 0.75 }, far);
+    mk('rect', { x: 628, y: 220, width: 116, height: 12, fill: MEMS_COL.purp, 'fill-opacity': 0.75 }, far);
+    mk('path', { d: 'M296 232 L356 300 L416 232 Z', fill: '#16211e', stroke: MEMS_COL.hi, 'stroke-width': 2 }, far);
+    mk('path', { d: 'M604 232 L664 300 L724 232 Z', fill: '#16211e', stroke: MEMS_COL.hi, 'stroke-width': 2 }, far);
+    T(far, '两个独立空腔，不会穿通', { x: 430, y: 394, size: 18, fill: MEMS_COL.dim, anchor: 'middle' });
+
+    const near = chCard(p, 820, 150, 700, 270, MEMS_COL.hi, m('near'));
+    T(near, '距离较近：穿通并合并', { x: 856, y: 196, size: 24, fill: MEMS_COL.hi, weight: 700 });
+    mk('rect', { x: 856, y: 232, width: 628, height: 128, fill: MEMS_COL.elec, 'fill-opacity': 0.22, stroke: MEMS_COL.elec, 'stroke-width': 1.8 }, near);
+    mk('rect', { x: 856, y: 220, width: 210, height: 12, fill: MEMS_COL.purp, 'fill-opacity': 0.75 }, near);
+    mk('rect', { x: 1140, y: 220, width: 110, height: 12, fill: MEMS_COL.purp, 'fill-opacity': 0.75 }, near);
+    mk('rect', { x: 1280, y: 220, width: 204, height: 12, fill: MEMS_COL.purp, 'fill-opacity': 0.75 }, near);
+    mk('path', { d: 'M1066 232 L1101 362 L1192 362 L1228 232 Z', fill: '#16211e', stroke: MEMS_COL.hi, 'stroke-width': 2 }, near);
+    mk('line', { x1: 1148, y1: 232, x2: 1148, y2: 362, stroke: MEMS_COL.dim, 'stroke-width': 1.6, 'stroke-dasharray': '4 4' }, near);
+    T(near, '中间硅壁被钻穿 → 合并成一个自限制孔腔', { x: 1170, y: 394, size: 18, fill: MEMS_COL.dim, anchor: 'middle' });
+
+    const ds = chCard(p, 80, 440, 1440, 290, MEMS_COL.good, m('design'));
+    T(ds, '体硅各向异性刻蚀设计要点', { x: 116, y: 490, size: 24, fill: MEMS_COL.good, weight: 700 });
+    const pts = [
+      '• 对齐：掩膜边沿沿 <110> 方向对齐，<100> 硅片得到矩形窗口',
+      '• 硅片厚度 T、窗口尺寸 w 与间距 → 决定独立、自停止还是贯穿',
+      '• 各晶向刻蚀速率、刻蚀液浓度与温度',
+      '• SLSP 最可靠；STP 有一定抗过腐蚀能力；UTP 难控制',
+      '• 凸角需补偿：细梁 / 方形补偿块；凹角与 SLSP 更稳定',
+    ];
+    pts.forEach((s, i) => {
+      T(ds, s, { x: 116, y: 540 + i * 40, size: 20, fill: i % 2 === 0 ? MEMS_COL.chalk : MEMS_COL.dim });
+    });
+  }],
+
+  ['etchants', '三种主流各向异性刻蚀液', (m) => {
+    const p = panel(0);
+    chHeader(p, '06 · 刻蚀液选型', 'KOH、EDP 与 TMAH：选择比、掩膜与 CMOS 兼容性');
+
+    const row = (g, x0, y, label, value, col = MEMS_COL.chalk) => {
+      T(g, label, { x: x0, y, size: 16, fill: MEMS_COL.dim, weight: 600 });
+      T(g, value, { x: x0, y: y + 25, size: 18, fill: col, weight: 600 });
+    };
+
+    const k = chCard(p, 80, 160, 440, 480, MEMS_COL.elec, m('koh'));
+    T(k, 'KOH', { x: 116, y: 216, size: 36, fill: MEMS_COL.elec, weight: 700 });
+    T(k, '氢氧化钾 · 廉价、简单、高速', { x: 208, y: 212, size: 17, fill: MEMS_COL.dim, weight: 600 });
+    row(k, 116, 306, '典型条件', '20–40 wt%，约 80°C');
+    row(k, 116, 370, '{100} 速率', '≈ 1 μm/min（80°C）');
+    row(k, 116, 434, '选择比 {100} : {111}', '100–200 : 1', MEMS_COL.elec);
+    row(k, 116, 498, '掩膜', 'Si₃N₄ 几乎不刻；SiO₂ ≈ 2 nm/min');
+    row(k, 116, 562, '金属 / CMOS', '腐蚀 Al；含 K⁺，与 CMOS 不兼容', MEMS_COL.bad);
+
+    const e = chCard(p, 560, 160, 440, 480, MEMS_COL.purp, m('edp'));
+    T(e, 'EDP', { x: 596, y: 216, size: 36, fill: MEMS_COL.purp, weight: 700 });
+    T(e, '乙二胺邻苯二酚 · 高选择比', { x: 690, y: 212, size: 17, fill: MEMS_COL.dim, weight: 600 });
+    row(e, 596, 306, '典型条件', '90–100°C，需回流；有毒、易挥发');
+    row(e, 596, 370, '{100} 速率', '0.5–1.5 μm/min');
+    row(e, 596, 434, '选择比 {100} : {111}', '最高约 35 : 1', MEMS_COL.purp);
+    row(e, 596, 498, '掩膜', 'SiO₂ / Si₃N₄ ≈ 1–2 Å/min，几乎不刻');
+    row(e, 596, 562, '金属', 'Au、Cr、Ag、Cu、Ta 惰性；腐蚀 Al', MEMS_COL.bad);
+
+    const t = chCard(p, 1040, 160, 440, 480, MEMS_COL.good, m('tmah'));
+    T(t, 'TMAH', { x: 1076, y: 216, size: 36, fill: MEMS_COL.good, weight: 700 });
+    T(t, '四甲基氢氧化铵 · 无碱金属', { x: 1194, y: 212, size: 17, fill: MEMS_COL.dim, weight: 600 });
+    row(t, 1076, 306, '典型条件', '25% TMAH + H₂O + 硅粉，约 90°C');
+    row(t, 1076, 370, '{100} 速率', '约 1 μm/min');
+    row(t, 1076, 434, '选择比 {100} : {111}', '约 10–35 : 1（低于 KOH）', MEMS_COL.good);
+    row(t, 1076, 498, '掩膜 / 金属', 'SiO₂、Al 的刻蚀都很轻');
+    row(t, 1076, 562, 'CMOS / 不足', '不含碱金属，兼容 CMOS；粗糙度稍差');
+
+    const nt = chCard(p, 80, 656, 1440, 72, MEMS_COL.hi, m('note'));
+    T(nt, '速记：高选择比 → KOH（含 K⁺、腐蚀 Al）；高介质选择比 → EDP（有毒、也腐蚀 Al）；CMOS 兼容 → TMAH', { x: 118, y: 702, size: 20, fill: MEMS_COL.hi, weight: 700 });
+  }],
+
+  ['etch_stop', '刻蚀停止：p++ 重掺杂与电化学停止', (m) => {
+    const p = panel(0);
+    chHeader(p, '07 · 刻蚀停止技术', '重掺杂硼 p++ 停止层 与 电化学（反偏 p-n 结）停止');
+
+    const c1 = chCard(p, 80, 155, 710, 330, MEMS_COL.hi, m('pdope'));
+    T(c1, '① 重掺杂硼 p++ 停止层', { x: 116, y: 204, size: 24, fill: MEMS_COL.hi, weight: 700 });
+    mk('rect', { x: 140, y: 262, width: 600, height: 62, fill: MEMS_COL.elec, 'fill-opacity': 0.28, stroke: MEMS_COL.elec, 'stroke-width': 1.8 }, c1);
+    mk('rect', { x: 140, y: 400, width: 600, height: 52, fill: MEMS_COL.elec, 'fill-opacity': 0.4, stroke: MEMS_COL.elec, 'stroke-width': 1.8 }, c1);
+    mk('rect', { x: 140, y: 248, width: 150, height: 14, fill: MEMS_COL.purp, 'fill-opacity': 0.8 }, c1);
+    mk('rect', { x: 650, y: 248, width: 90, height: 14, fill: MEMS_COL.purp, 'fill-opacity': 0.8 }, c1);
+    mk('path', { d: 'M290 262 L415 388 L565 388 L650 262 Z', fill: '#16211e', stroke: MEMS_COL.hi, 'stroke-width': 3 }, c1);
+    mk('rect', { x: 140, y: 388, width: 600, height: 14, fill: MEMS_COL.hi, 'fill-opacity': 0.85 }, c1);
+    T(c1, 'KOH 刻蚀到 p++ 层明显变慢', { x: 470, y: 332, size: 18, fill: MEMS_COL.hi, weight: 700, anchor: 'middle' });
+    T(c1, 'p++ 停止层：B > 10²⁰ cm⁻³', { x: 470, y: 381, size: 15, fill: MEMS_COL.hi, weight: 700, anchor: 'middle' });
+    T(c1, '残留的单晶硅薄膜厚度由 p++ 层位置精确决定', { x: 470, y: 442, size: 17, fill: MEMS_COL.chalk, anchor: 'middle', weight: 600 });
+
+    const c2 = chCard(p, 810, 155, 710, 330, MEMS_COL.good, m('rate'));
+    T(c2, '重硼掺杂使各向异性刻蚀速率骤降', { x: 846, y: 204, size: 24, fill: MEMS_COL.good, weight: 700 });
+    T(c2, '刻蚀液', { x: 856, y: 254, size: 17, fill: MEMS_COL.dim, weight: 700 });
+    T(c2, '速率下降', { x: 1010, y: 254, size: 17, fill: MEMS_COL.dim, weight: 700 });
+    T(c2, '硼浓度阈值 (/cm³)', { x: 1170, y: 254, size: 17, fill: MEMS_COL.dim, weight: 700 });
+    const tr = [
+      ['KOH', '≈ 20×', '> 10²⁰'],
+      ['NaOH', '≈ 10×', '> 3×10²⁰'],
+      ['EDP', '≈ 50×', '> 7×10¹⁹'],
+      ['TMAH', '≈ 10×', '> 10²⁰'],
+    ];
+    tr.forEach(([a, b, c], i) => {
+      const yy = 302 + i * 40;
+      if (i > 0) mk('line', { x1: 848, y1: yy - 24, x2: 1482, y2: yy - 24, stroke: MEMS_COL.dim, 'stroke-opacity': 0.18, 'stroke-width': 1.2 }, c2);
+      T(c2, a, { x: 856, y: yy, size: 20, fill: i === 0 ? MEMS_COL.hi : MEMS_COL.chalk, weight: 700 });
+      T(c2, b, { x: 1010, y: yy, size: 20, fill: MEMS_COL.good, weight: 700 });
+      T(c2, c, { x: 1170, y: yy, size: 20, fill: MEMS_COL.chalk, weight: 600 });
+    });
+    T(c2, '注意例外：HNA 各向同性刻蚀在重掺杂时反而加快。', { x: 848, y: 464, size: 16, fill: MEMS_COL.bad, weight: 600 });
+
+    const c3 = chCard(p, 80, 505, 710, 205, MEMS_COL.bad, m('draw'));
+    T(c3, 'p++ 停止层的代价', { x: 116, y: 552, size: 23, fill: MEMS_COL.bad, weight: 700 });
+    T(c3, '• 高浓度硼 → 晶格失配、残余应力大', { x: 116, y: 598, size: 20, fill: MEMS_COL.chalk });
+    T(c3, '• 固溶度有限 → 难以生长很厚的 p++ 膜', { x: 116, y: 636, size: 20, fill: MEMS_COL.chalk });
+    T(c3, '• 硼扩散与重掺杂还会影响下方器件设计', { x: 116, y: 674, size: 20, fill: MEMS_COL.dim });
+
+    const c4 = chCard(p, 810, 505, 710, 205, MEMS_COL.purp, m('ec'));
+    T(c4, '② 电化学刻蚀停止（反偏 p-n 结）', { x: 846, y: 552, size: 23, fill: MEMS_COL.purp, weight: 700 });
+    T(c4, '• n 型层被阳极钝化而停止；p 型层继续溶解', { x: 846, y: 596, size: 19, fill: MEMS_COL.chalk });
+    T(c4, '• 自动停在 n 型外延层界面，膜厚由外延层精确决定', { x: 846, y: 632, size: 19, fill: MEMS_COL.chalk });
+    T(c4, '• 应力更小、厚度更均匀 → 压力传感器薄膜、悬臂梁', { x: 846, y: 668, size: 19, fill: MEMS_COL.dim });
+  }],
+
+  ['q2', '随堂测验 2', () => {
+    const p = panel(0);
+    chHeader(p, '随堂测验 2 · 几何计算与停止技术', '自停止深度与时间计算 & 刻蚀停止方法选择');
+    const ref = chCard(p, 785, 165, 730, 420, MEMS_COL.dim, 0.08);
+    T(ref, '几何关系速查', { x: 822, y: 222, size: 24, fill: MEMS_COL.hi, weight: 700 });
+    T(ref, '• 开口宽 w = 600 μm，{100} 速率 v = 2 μm/min', { x: 822, y: 288, size: 21, fill: MEMS_COL.chalk, weight: 600 });
+    T(ref, '• 54.74° 斜面：tan54.74° ≈ 1.414', { x: 822, y: 344, size: 21, fill: MEMS_COL.chalk, weight: 600 });
+    T(ref, '• 忽略 {111} 刻蚀：d = ½ w tan54.74° ≈ 0.707 w', { x: 822, y: 400, size: 21, fill: MEMS_COL.chalk, weight: 600 });
+    T(ref, '• 自停止条件：底面 {100} 刚好消失', { x: 822, y: 456, size: 21, fill: MEMS_COL.dim });
+    T(ref, '• 答案取整数（四舍五入）', { x: 822, y: 520, size: 19, fill: MEMS_COL.dim });
+  }, {
+    ask: done => quiz(Q2_CARD, [
+      {
+        id: 'c-vcalc',
+        prompt: ['w = 600 μm、{100} 速率 2 μm/min，忽略 {111} 刻蚀：求 V 槽自停止时的槽深 d 与所需时间 t（取整数）。'],
+        build: blanks(Q2_GEOM_ROWS),
+      },
+      {
+        id: 'c-stop-why',
+        prompt: ['下列哪种方法能让硅的各向异性湿法刻蚀自动停止在指定深度或指定层？'],
+        build: choice(
+          [
+            ['重掺杂硼 p++ 停止层：KOH 刻蚀速率下降约 20 倍'],
+            ['把 KOH 溶液稀释一千倍，靠时间估算'],
+            ['把刻蚀温度升到 200°C 让硅熔化'],
+          ],
+          0,
+          '正确！高浓度硼使 KOH 刻蚀速率下降约 20 倍，刻蚀层几乎停在 p++ 层。',
+          [
+            null,
+            '稀释只能减慢速率，无法自动停止在指定深度。',
+            '水溶液无法在 200°C 常压工作，而且升温只会加快刻蚀。',
+          ]
+        ),
+      },
+    ], done, '随堂测验 2'),
+  }],
+
+  ['wrap', '本章小结', (m) => {
+    const p = panel(0);
+    chHeader(p, '本章核心回顾', '体硅各向异性湿法刻蚀四要点');
+    const items = [
+      ['体硅微加工通过去除部分衬底获得三维结构；各向异性湿法刻蚀的速率强烈依赖晶面，{111} 最慢。', 'w1', MEMS_COL.elec],
+      ['{100} 硅片上沿 <110> 对齐的掩膜形成 54.74° {111} 侧壁；槽深 d ≈ 0.707w 时底面消失，形成 SLSP。', 'w2', MEMS_COL.hi],
+      ['凸角由快面主导、易钻蚀，可加补偿梁；凹角由慢面主导而稳定；相邻窗口过近会穿通合并。', 'w3', MEMS_COL.good],
+      ['KOH / EDP 会腐蚀 Al，KOH 还含碱金属；TMAH 兼容 CMOS；p++ 重掺杂与电化学偏置可停止刻蚀。', 'w4', MEMS_COL.purp],
+    ];
+    items.forEach(([str, mkName, col], i) => {
+      const y = 210 + i * 124;
+      const g = G(p, { x: -20, y, o: 0 });
+      mk('rect', { x: 110, y: -42, width: 1380, height: 92, rx: 14, fill: '#243530', stroke: col, 'stroke-width': 2, 'stroke-opacity': 0.55 }, g);
+      mk('circle', { cx: 165, cy: 4, r: 24, fill: col }, g);
+      T(g, String(i + 1), { x: 165, y: 14, size: 26, fill: COL.board, weight: 700, anchor: 'middle' });
+      T(g, str, { x: 218, y: 13, size: 24, fill: MEMS_COL.chalk, weight: 600 });
+      tw(g, { o: 1, x: 0 }, m(mkName), 0.55, out);
+    });
+  }],
+
+  ['final1', '章节综合练习', () => { panel(0); }, {
+    ask: done => quiz(SCREEN, [
+      {
+        id: 'p-through',
+        prompt: ['500 μm 厚的 {100} 硅片上有边长 1 mm 的方形窗口，{100} 速率 2 μm/min，忽略 {111} 刻蚀。刻蚀 300 min 后，按速率计算的刻蚀深度是多少？背面通孔开口边长约为多少？'],
+        build: blanks(FINAL_THROUGH_ROWS),
+      },
+      {
+        id: 'p-convex',
+        prompt: ['深刻蚀后，掩膜方块的凸角被钻蚀变圆。若想让台面尖角尽可能保持尖锐，可以：'],
+        build: choice(
+          [
+            ['在四个凸角外加延伸的补偿梁或小方块'],
+            ['把硅片换得更厚一些'],
+            ['用去离子水多冲洗几遍'],
+          ],
+          0,
+          '正确！补偿梁或补偿块先被钻蚀耗尽，从而延后真正台面尖角的圆化。',
+          [
+            null,
+            '硅片厚度影响是否贯穿，并不能阻止凸角钻蚀。',
+            '冲洗不能改变晶面各向异性的刻蚀速率。',
+          ]
+        ),
+      },
+      {
+        id: 'p-tmah',
+        prompt: ['需要一种不含碱金属、与 CMOS 工艺兼容，且对 SiO₂ 和 Al 腐蚀很小的各向异性刻蚀液，应优先选择：'],
+        build: choice(
+          [
+            ['TMAH（四甲基氢氧化铵）'],
+            ['KOH（氢氧化钾）'],
+            ['HNA（HF + HNO₃ + CH₃COOH）'],
+          ],
+          0,
+          '正确！TMAH 不含碱金属，对 SiO₂ 和 Al 刻蚀很轻，与 CMOS 兼容。',
+          [
+            null,
+            'KOH 含碱金属钾，与 CMOS 不兼容，而且会腐蚀铝。',
+            'HNA 是各向同性湿法刻蚀，会严重横向钻蚀。',
+          ]
+        ),
+      },
+    ], done, '章节综合练习'),
+  }],
+
+  ['finish', '完成成绩单', () => { panel(0); }, { ask: finishCard }],
+].map(([id, title, run, extra]) => ({ id, title, run, ...extra }));
+
+boot();
+</script>
+</body>
+</html>

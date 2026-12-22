@@ -1,0 +1,324 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>芯片与微纳制造 · 互动课程 | Papermorph</title>
+<meta name="description" content="三门中文互动微课：VLSI 设计、MEMS 基础与集成电路制造工艺。51 节动画课程，边听、边看、边动手。">
+<meta name="theme-color" content="#101b18">
+<meta property="og:type" content="website">
+<meta property="og:title" content="芯片与微纳制造 · 互动课程">
+<meta property="og:description" content="51 节中文互动微课，把公式变成看得见的电路与工艺。">
+<meta property="og:url" content="https://pyy9986.github.io/Papermorph/">
+<meta property="og:locale" content="zh_CN">
+<link rel="canonical" href="https://pyy9986.github.io/Papermorph/">
+<link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="assets/library.css">
+</head>
+<body>
+<a class="skip-link" href="#courses">跳到课程</a>
+
+<header class="site-header wrap">
+  <a class="brand" href="./" aria-label="Papermorph 互动课程库首页">
+    <span class="brand-mark" aria-hidden="true">
+      <svg viewBox="0 0 64 64"><path d="M14 19c6-3 12-3 18 0v29c-6-3-12-3-18 0V19Zm36 0c-6-3-12-3-18 0v29c6-3 12-3 18 0V19Z" fill="none" stroke="currentColor" stroke-width="4.6" stroke-linejoin="round"/><path d="M21 28h5m-5 6h5m12-6h5m-5 6h5" stroke="currentColor" stroke-width="3" stroke-linecap="round" opacity=".62"/></svg>
+    </span>
+    <span class="brand-text"><b>Papermorph</b><i>互动课程库</i></span>
+  </a>
+  <nav class="site-nav" aria-label="主要导航">
+    <a href="#courses">课程</a>
+    <a href="#how">学习方式</a>
+    <a class="nav-pill" href="https://github.com/pyy9986/Papermorph" target="_blank" rel="noopener noreferrer">GitHub <span aria-hidden="true">↗</span></a>
+  </nav>
+</header>
+
+<main>
+  <section class="hero wrap" aria-labelledby="hero-title">
+    <div class="hero-copy">
+      <p class="eyebrow">Interactive micro-courses</p>
+      <h1 id="hero-title">把公式变成<br><span class="chalk-mark">看得见</span>的<br>电路与工艺。</h1>
+      <p class="hero-lead">三门中文互动课程，51 节动画微课。边听、边看、边动手——在可拖动的曲线、剖面和图解里，理解芯片的底层逻辑。</p>
+      <div class="hero-actions">
+        <a class="button" href="#courses">开始选课 <span aria-hidden="true">↓</span></a>
+        <span class="action-note">免费 · 无需登录 · 纯静态</span>
+      </div>
+      <dl class="stats">
+        <div><dt>3</dt><dd>门互动课程</dd></div>
+        <div><dt>51</dt><dd>节动画微课</dd></div>
+        <div><dt>316</dt><dd>分钟总时长</dd></div>
+        <div><dt>0</dt><dd>安装与登录</dd></div>
+      </dl>
+    </div>
+
+    <div class="hero-art" aria-hidden="true">
+      <div class="board">
+        <div class="board-inner">
+          <svg class="hero-svg" viewBox="0 0 620 500" xmlns="http://www.w3.org/2000/svg">
+            <defs>
+              <pattern id="dot-grid" width="28" height="28" patternUnits="userSpaceOnUse">
+                <circle cx="1" cy="1" r="1" fill="#f2efe6" opacity=".14"/>
+              </pattern>
+              <radialGradient id="chip-glow" cx="50%" cy="50%" r="50%">
+                <stop offset="0" stop-color="#86c9e8" stop-opacity=".22"/>
+                <stop offset="1" stop-color="#86c9e8" stop-opacity="0"/>
+              </radialGradient>
+              <clipPath id="wafer-clip"><circle cx="500" cy="357" r="67"/></clipPath>
+            </defs>
+
+            <rect width="620" height="500" fill="#14231e"/>
+            <rect width="620" height="500" fill="url(#dot-grid)"/>
+            <circle cx="352" cy="158" r="185" fill="url(#chip-glow)"/>
+
+            <text x="44" y="50" class="s-mono s-gold">LAB NOTE 01</text>
+            <text x="44" y="75" class="s-title s-chalk">一片芯片的三种视角</text>
+            <text x="582" y="57" text-anchor="end" class="s-formula s-gold">R = k₁ λ / NA</text>
+
+            <!-- Voltage transfer curve -->
+            <g>
+              <path class="wire stroke-chalk" d="M54 104 V218 H211" stroke-width="2" opacity=".67"/>
+              <path class="wire stroke-blue" d="M64 124 H103 C132 124 139 196 170 202 H202" stroke-width="4.2"/>
+              <path class="wire stroke-chalk" d="M108 108 V218 M54 132 H205" stroke-width="1.2" stroke-dasharray="3 7" opacity=".25"/>
+              <circle cx="137" cy="164" r="5" fill="#f3c95c" stroke="#14231e" stroke-width="3"/>
+              <text x="196" y="124" text-anchor="end" class="s-art-label s-gold">VTC</text>
+              <text x="156" y="240" text-anchor="middle" class="s-art-label s-muted">Vin</text>
+              <text x="44" y="112" text-anchor="start" class="s-art-label s-muted">Vout</text>
+              <text x="68" y="95" class="s-art-label s-blue">静态特性</text>
+              <path class="wire stroke-gold" d="M133 166 l7 -7 7 7" stroke-width="1.5" opacity=".8"/>
+            </g>
+
+            <!-- Chip -->
+            <g>
+              <path class="wire stroke-blue" d="M300 79 V56 M330 79 V56 M375 79 V56 M405 79 V56 M300 235 V258 M330 235 V258 M375 235 V258 M405 235 V258 M261 124 H238 M261 153 H238 M261 182 H238 M261 211 H238 M443 124 H466 M443 153 H466 M443 182 H466 M443 211 H466" stroke-width="3" opacity=".78"/>
+              <rect x="262" y="78" width="181" height="158" rx="23" fill="#1c3a32" stroke="#86c9e8" stroke-width="3.2"/>
+              <rect x="278" y="94" width="149" height="126" rx="15" fill="#14231e" fill-opacity=".45" stroke="#f3c95c" stroke-width="1.6" stroke-dasharray="3 7" opacity=".7"/>
+              <circle cx="281" cy="97" r="3" fill="#f3c95c"/>
+              <circle cx="424" cy="97" r="3" fill="#f3c95c" opacity=".5"/>
+              <circle cx="281" cy="217" r="3" fill="#8fd6b0" opacity=".6"/>
+              <circle cx="424" cy="217" r="3" fill="#f3c95c" opacity=".5"/>
+              <text x="352" y="153" text-anchor="middle" class="s-chip-main s-chalk">CMOS</text>
+              <text x="352" y="176" text-anchor="middle" class="s-chip-sub s-blue">VLSI · INVERTER</text>
+              <path class="wire stroke-gold" d="M306 196 h17 v-13 h20 v13 h18 v-13 h20 v13 h16" stroke-width="2" opacity=".68"/>
+            </g>
+
+            <!-- MEMS cantilever -->
+            <g>
+              <text x="44" y="287" class="s-title s-chalk">MEMS <tspan class="s-gold">·</tspan> 微机电系统</text>
+              <rect x="44" y="321" width="31" height="92" rx="4" fill="#3a3424" stroke="#f3c95c" stroke-width="2.4"/>
+              <path class="wire stroke-gold" d="M48 333 l23 -10 M48 350 l23 -10 M48 367 l23 -10 M48 384 l23 -10 M48 401 l23 -10" stroke-width="1.4" opacity=".52"/>
+              <path class="wire stroke-gold" d="M74 329 C146 329 198 344 257 370" stroke-width="10" opacity=".92"/>
+              <path class="wire stroke-chalk" d="M75 327 C145 327 195 340 250 364" stroke-width="1.4" opacity=".34"/>
+              <g transform="rotate(10 260 370)">
+                <rect x="236" y="349" width="62" height="42" rx="11" fill="#3a3424" stroke="#f3c95c" stroke-width="2.6"/>
+                <text x="267" y="379" text-anchor="middle" class="s-mass s-gold">μ</text>
+              </g>
+              <path class="wire stroke-gold" d="M292 352 q14 18 0 36 M304 344 q23 25 0 51" stroke-width="1.8" opacity=".3"/>
+              <path class="wire stroke-chalk" d="M60 432 H300" stroke-width="1.2" stroke-dasharray="3 7" opacity=".25"/>
+              <path class="wire stroke-chalk" d="M60 426 v12 M300 426 v12" stroke-width="1.5" opacity=".45"/>
+              <text x="180" y="449" text-anchor="middle" class="s-art-label s-muted">L · 微悬臂梁</text>
+              <text x="168" y="477" class="s-formula s-gold">k = 3EI / L³</text>
+            </g>
+
+            <!-- Fabrication wafer -->
+            <g>
+              <text x="430" y="287" class="s-title s-chalk">IC FAB <tspan class="s-green">·</tspan> 制造工艺</text>
+              <circle cx="500" cy="357" r="68" fill="rgba(143,214,176,.055)" stroke="#8fd6b0" stroke-width="3"/>
+              <g clip-path="url(#wafer-clip)" opacity=".5">
+                <g transform="rotate(-17 500 357)" class="wire stroke-green" stroke-width="1.9">
+                  <rect x="436" y="293" width="128" height="128" rx="8"/>
+                  <path d="M468 293 V421 M500 293 V421 M532 293 V421 M436 325 H564 M436 357 H564 M436 389 H564"/>
+                  <rect x="501" y="358" width="30" height="30" fill="#8fd6b0" fill-opacity=".25" stroke="none"/>
+                  <rect x="471" y="328" width="28" height="28" fill="#86c9e8" fill-opacity=".2" stroke="none"/>
+                </g>
+              </g>
+              <circle cx="500" cy="357" r="58" class="wire stroke-green" stroke-width="1.2" opacity=".36"/>
+              <path d="M490 422 h20 l-10 13Z" fill="#8fd6b0"/>
+              <path class="wire stroke-coral" d="M568 291 L518 329 M582 305 L534 341 M556 278 L506 316" stroke-width="2.2" opacity=".82"/>
+              <path class="wire stroke-coral" d="M518 329 l10 -2 l-5 -9 M534 341 l10 -2 l-5 -9 M506 316 l10 -2 l-5 -9" stroke-width="2" opacity=".82"/>
+              <text x="583" y="270" class="s-formula s-coral">hν</text>
+              <text x="583" y="451" text-anchor="end" class="s-art-label s-muted">光刻 · 薄膜 · 掺杂</text>
+            </g>
+
+            <!-- Small board marks -->
+            <g class="wire stroke-gold" stroke-width="1.8" opacity=".55">
+              <path d="M224 67 v10 M219 72 h10 M510 244 v10 M505 249 h10 M350 287 v8 M346 291 h8"/>
+            </g>
+            <text x="581" y="483" text-anchor="end" class="s-mono s-gold" opacity=".8">边听 · 边看 · 边动手</text>
+          </svg>
+        </div>
+        <div class="board-foot">
+          <span><span class="dot"></span>INTERACTIVE LEARNING NOTES</span>
+          <span>VLSI / MEMS / IC FABRICATION</span>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="section courses" id="courses" aria-labelledby="courses-title">
+    <div class="wrap">
+      <div class="section-head">
+        <div>
+          <p class="eyebrow">The library</p>
+          <h2 id="courses-title">从哪一门开始？</h2>
+        </div>
+        <p class="section-note">三门课彼此独立，也可以按「器件 → 系统 → 制造」的顺序学习。每门课都从封面进入目录，按单元自由选择章节。</p>
+      </div>
+
+      <div class="course-grid">
+        <a class="course course--blue" href="vlsi-design/">
+          <div class="course-top">
+            <span class="course-code">01 / VLSI DESIGN</span>
+            <span class="course-arrow" aria-hidden="true">↗</span>
+          </div>
+          <svg class="course-art" viewBox="0 0 380 155" aria-hidden="true">
+            <path class="wire" stroke="currentColor" stroke-width="2" opacity=".33" d="M42 23 H338 M42 134 H338"/>
+            <path class="wire" stroke="currentColor" stroke-width="2.7" d="M18 78 H110 M110 54 H130 M110 105 H130 M176 23 V43 M176 77 V94 M176 117 V134 M177 78 H322"/>
+            <path class="wire" stroke="currentColor" stroke-width="3.4" d="M139 40 V69 M139 89 V122 M130 43 V66 M130 92 V115"/>
+            <circle cx="177" cy="78" r="4.4" fill="#14231e" stroke="currentColor" stroke-width="2.4"/>
+            <circle cx="322" cy="78" r="4" fill="currentColor"/>
+            <path class="wire" stroke="#f3c95c" stroke-width="2.5" d="M160 24 l-9 8 9 8"/>
+            <path class="wire" stroke="#86c9e8" stroke-width="2.2" d="M160 113 h11 M160 122 h11"/>
+            <text x="42" y="16" class="course-label" fill="currentColor">VDD</text>
+            <text x="42" y="150" class="course-label" fill="currentColor">GND</text>
+            <text x="320" y="64" text-anchor="end" class="course-label" fill="currentColor">VOUT</text>
+            <text x="85" y="105" text-anchor="middle" class="course-label" fill="currentColor" opacity=".7">VIN</text>
+            <path class="wire" stroke="currentColor" stroke-width="2" d="M206 118 q8 -16 16 0 t16 0 t16 0" opacity=".45"/>
+            <text x="153" y="36" class="course-tiny" fill="currentColor" opacity=".8">PMOS</text>
+            <text x="153" y="108" class="course-tiny" fill="currentColor" opacity=".8">NMOS</text>
+          </svg>
+          <p class="course-meta">8 单元 · 21 章 · 约 129 分钟</p>
+          <h3>数字集成电路<span>VLSI 设计基础</span></h3>
+          <p class="course-desc">从单个 MOS 晶体管到 CMOS 反相器、组合与时序逻辑，再到算术单元与存储器——把电路导通与特性曲线一起讲清楚。</p>
+          <div class="course-bottom">
+            <div class="topics"><span>器件物理</span><span>CMOS 逻辑</span><span>数字集成电路</span></div>
+            <span class="course-cta">进入课程 <i aria-hidden="true">→</i></span>
+          </div>
+        </a>
+
+        <a class="course course--gold" href="mems-basics/">
+          <div class="course-top">
+            <span class="course-code">02 / MEMS BASICS</span>
+            <span class="course-arrow" aria-hidden="true">↗</span>
+          </div>
+          <svg class="course-art" viewBox="0 0 380 155" aria-hidden="true">
+            <rect x="35" y="42" width="24" height="81" rx="4" fill="currentColor" fill-opacity=".13" stroke="currentColor" stroke-width="2.4"/>
+            <path class="wire" stroke="currentColor" stroke-width="1.2" opacity=".45" d="M39 53 l17 -8 M39 67 l17 -8 M39 81 l17 -8 M39 95 l17 -8 M39 109 l17 -8"/>
+            <path class="wire" stroke="currentColor" stroke-width="9" d="M59 52 C134 52 184 65 252 91"/>
+            <path class="wire" stroke="#f2efe6" stroke-width="1.2" opacity=".32" d="M61 49 C132 49 182 62 246 86"/>
+            <g transform="rotate(10 262 92)">
+              <rect x="235" y="70" width="64" height="43" rx="11" fill="#14231e" stroke="currentColor" stroke-width="2.5"/>
+              <text x="267" y="100" text-anchor="middle" class="course-mu" fill="currentColor">μ</text>
+            </g>
+            <path class="wire" stroke="currentColor" stroke-width="1.8" opacity=".35" d="M313 62 q14 30 0 60 M326 51 q25 42 0 82"/>
+            <path class="wire" stroke="currentColor" stroke-width="1.2" opacity=".35" d="M44 137 H300" stroke-dasharray="3 7"/>
+            <path class="wire" stroke="currentColor" stroke-width="1.4" opacity=".6" d="M44 132 v10 M300 132 v10"/>
+            <text x="172" y="151" text-anchor="middle" class="course-tiny" fill="currentColor">L · 微悬臂梁</text>
+            <text x="228" y="28" text-anchor="middle" class="course-formula" fill="currentColor">f₀ = ½π √(k/m)</text>
+            <path class="wire" stroke="currentColor" stroke-width="2" d="M112 125 q8 -16 16 0 t16 0 t16 0 t16 0" opacity=".3"/>
+          </svg>
+          <p class="course-meta">5 单元 · 13 章 · 约 93 分钟</p>
+          <h3>微机电系统基础<span>MEMS 原理与工艺</span></h3>
+          <p class="course-desc">从硅的晶面、梁与谐振，到静电与热执行、体硅刻蚀和表面牺牲层释放——用可调参数理解微机电系统。</p>
+          <div class="course-bottom">
+            <div class="topics"><span>微纳力学</span><span>静电与热执行</span><span>微加工工艺</span></div>
+            <span class="course-cta">进入课程 <i aria-hidden="true">→</i></span>
+          </div>
+        </a>
+
+        <a class="course course--green" href="ic-fab/">
+          <div class="course-top">
+            <span class="course-code">03 / IC FABRICATION</span>
+            <span class="course-arrow" aria-hidden="true">↗</span>
+          </div>
+          <svg class="course-art" viewBox="0 0 380 155" aria-hidden="true">
+            <defs>
+              <clipPath id="card-wafer-clip"><circle cx="190" cy="82" r="56"/></clipPath>
+            </defs>
+            <circle cx="190" cy="82" r="58" fill="currentColor" fill-opacity=".055" stroke="currentColor" stroke-width="2.6"/>
+            <g clip-path="url(#card-wafer-clip)" opacity=".52">
+              <g transform="rotate(-15 190 82)" class="wire" stroke="currentColor" stroke-width="1.8">
+                <rect x="134" y="26" width="126" height="126" rx="7"/>
+                <path d="M165 26 V152 M196 26 V152 M227 26 V152 M134 57 H260 M134 88 H260 M134 119 H260"/>
+                <rect x="197" y="89" width="29" height="29" fill="currentColor" fill-opacity=".26" stroke="none"/>
+                <rect x="167" y="59" width="28" height="28" fill="#f3c95c" fill-opacity=".24" stroke="none"/>
+              </g>
+            </g>
+            <circle cx="190" cy="82" r="49" class="wire" stroke="currentColor" stroke-width="1.2" opacity=".36"/>
+            <path d="M180 140 h20 l-10 12Z" fill="currentColor"/>
+            <path class="wire" stroke="#f4a48c" stroke-width="2.1" d="M106 19 L150 55 M294 19 L230 55 M124 12 L164 43 M276 12 L216 43" opacity=".86"/>
+            <path class="wire" stroke="#f4a48c" stroke-width="1.9" d="M150 55 l5 -12 l-12 3 M230 55 l7 -9 l-12 1 M164 43 l3 -9 l-9 2 M216 43 l6 -7 l-10 0" opacity=".86"/>
+            <text x="105" y="17" class="course-formula" fill="#f4a48c" text-anchor="end">hν</text>
+            <text x="300" y="20" class="course-tiny" fill="currentColor">λ / NA</text>
+            <text x="190" y="153" text-anchor="middle" class="course-tiny" fill="currentColor">光刻 · 薄膜 · 掺杂</text>
+          </svg>
+          <p class="course-meta">8 单元 · 17 章 · 约 94 分钟</p>
+          <h3>集成电路制造工艺基础<span>从薄膜、光刻到掺杂</span></h3>
+          <p class="course-desc">从 CVD/ALD 与光刻，到单晶硅、热氧化、扩散和离子注入——沿着晶圆剖面，走完集成电路制造的主流程。</p>
+          <div class="course-bottom">
+            <div class="topics"><span>薄膜制备</span><span>光刻工艺</span><span>晶圆制造</span></div>
+            <span class="course-cta">进入课程 <i aria-hidden="true">→</i></span>
+          </div>
+        </a>
+      </div>
+    </div>
+  </section>
+
+  <section class="section how" id="how" aria-labelledby="how-title">
+    <div class="wrap">
+      <div class="section-head">
+        <div>
+          <p class="eyebrow">How it works</p>
+          <h2 id="how-title">不是把课件搬上网，<br>而是让每个概念都能动手试。</h2>
+        </div>
+        <p class="section-note">每节 4–9 分钟，按照「现象 → 机理 → 参数 → 检验」展开。没有冗长的视频进度条，只有可以停下来看清楚的一帧。</p>
+      </div>
+      <ol class="steps">
+        <li>
+          <span class="step-number">01 / LISTEN &amp; WATCH</span>
+          <h3>听旁白，跟着图解走</h3>
+          <p>中文讲解与电路、曲线和工艺剖面逐句同步。可以暂停、后退、调速，或打开字幕慢慢看。</p>
+        </li>
+        <li>
+          <span class="step-number">02 / TRY IT</span>
+          <h3>拖一拖，换一个参数</h3>
+          <p>改变输入电压、几何尺寸或工艺条件，看曲线如何移动、器件如何响应，把公式和直觉连在一起。</p>
+        </li>
+        <li>
+          <span class="step-number">03 / CHECK YOURSELF</span>
+          <h3>做一题，再继续</h3>
+          <p>随堂练习会把答案讲清楚，而不是只判对错。学习进度留在当前浏览器里，下次打开可以接着学。</p>
+        </li>
+      </ol>
+      <div class="feature-strip" aria-label="课程特点">
+        <span>学习体验</span>
+        <span><b>零门槛</b> 无需账号和安装</span>
+        <span><b>可回看</b> 章节进度本地保存</span>
+        <span><b>纯静态</b> 手机、平板、电脑均可打开</span>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer class="site-footer">
+  <div class="footer-top wrap">
+    <div>
+      <a class="brand" href="./" aria-label="返回课程库首页">
+        <span class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 64 64"><path d="M14 19c6-3 12-3 18 0v29c-6-3-12-3-18 0V19Zm36 0c-6-3-12-3-18 0v29c6-3 12-3 18 0V19Z" fill="none" stroke="currentColor" stroke-width="4.6" stroke-linejoin="round"/><path d="M21 28h5m-5 6h5m12-6h5m-5 6h5" stroke="currentColor" stroke-width="3" stroke-linecap="round" opacity=".62"/></svg>
+        </span>
+        <span class="brand-text"><b>Papermorph</b><i>互动课程库</i></span>
+      </a>
+      <p class="footer-slogan">把公式变成看得见的电路与工艺。</p>
+    </div>
+    <nav class="footer-links" aria-label="页脚链接">
+      <a href="https://github.com/pyy9986/Papermorph" target="_blank" rel="noopener noreferrer">GitHub 仓库 ↗</a>
+      <a href="https://github.com/DozenTwelve/Papermorph" target="_blank" rel="noopener noreferrer">Papermorph 引擎 ↗</a>
+      <a href="https://github.com/pyy9986/Papermorph/blob/main/THIRD_PARTY_NOTICES.md" target="_blank" rel="noopener noreferrer">许可与第三方声明 ↗</a>
+    </nav>
+  </div>
+  <div class="footer-bottom wrap">
+    <span>© 2026 pyy9986 · 仅用于学习交流</span>
+    <span>Papermorph engine MIT · MathJax Apache-2.0</span>
+  </div>
+</footer>
+</body>
+</html>

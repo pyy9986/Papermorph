@@ -1,0 +1,452 @@
+<!doctype html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>第 12 章：表面微机械加工流程、牺牲层释放与抗黏附技术</title>
+<link rel="icon" href="../../assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../lib/engine.css">
+<link rel="expect" href="#bar" blocking="render">
+</head>
+<body>
+<script src="../lib/engine.js"></script>
+<script src="../lib/mathjax.js"></script>
+<script src="../lib/mems.js"></script>
+<script src="audio/zh/timings.js"></script>
+<script>
+'use strict';
+const CHAPTER = { number: 12, title: '表面微机械加工流程、牺牲层释放与抗黏附技术', minutes: 8, language: 'zh', next: '../ch13/' };
+
+const chHeader = (p, kicker, titleStr, t0 = 0.08) => {
+  const g = G(p, { o: 0, y: -8 });
+  T(g, kicker, { x: 84, y: 66, size: 19, fill: MEMS_COL.dim, weight: 600, anchor: 'start' });
+  T(g, titleStr, { x: 84, y: 108, size: 36, fill: MEMS_COL.chalk, weight: 700, anchor: 'start' });
+  tw(g, { o: 1, y: 0 }, t0, 0.45, out);
+  return g;
+};
+const chCard = (p, x, y, w, h, stroke = MEMS_COL.dim, t0 = 0.2) => {
+  const g = G(p, { o: 0, y: 12 });
+  mk('rect', { x, y, width: w, height: h, rx: 14, fill: '#243530', stroke, 'stroke-width': 2.2, 'stroke-opacity': 0.7 }, g);
+  tw(g, { o: 1, y: 0 }, t0, 0.45, out);
+  return g;
+};
+
+const Q1_CARD = { x: 48, y: 120, w: 685, cls: 'side' };
+const Q2_CARD = { x: 48, y: 165, w: 680, cls: 'side' };
+
+const Q1_GRID_ROWS = [
+  { parts: ['单面逐层堆叠，不刻穿衬底'], ans: ['2'], why: '表面微加工全部在晶圆正面沉积多层薄膜并释放悬空结构。' },
+  { parts: ['空腔深度常达数百 μm'], ans: ['1'], why: '体硅微加工直接刻蚀单晶硅衬底，三维深度可达数百微米。' },
+  { parts: ['使用牺牲层与 HF 横向释放'], ans: ['2'], why: '表面微加工依赖 PSG / SiO₂ 等牺牲层释放可动微结构。' },
+];
+const Q1_GRID_COLS = [
+  ['1', '体硅加工', MEMS_COL.elec, '1'],
+  ['2', '表面微加工', MEMS_COL.purp, '2'],
+];
+
+const Q2_ETCH_ROWS = [
+  {
+    parts: [TX(String.raw`\text{PSG (4.4 }\mu\text{m/min)} \times 5\text{ min} = `), { box: '22' }, ' μm'],
+    why: '4.4 μm/min × 5 min = 22 μm（横向释放效率极高）。',
+    hint: '用 4.4 乘以 5 分钟。',
+  },
+  {
+    parts: [TX(String.raw`\text{SiO}_2\text{ (0.12 }\mu\text{m/min)} \times 5\text{ min} = `), { box: '0.6' }, ' μm'],
+    why: '0.12 μm/min × 5 min = 0.6 μm（比 PSG 慢了 36 倍以上！）。',
+    hint: '用 0.12 乘以 5 分钟。',
+  },
+];
+
+const FINAL_BOE_ROWS = [
+  {
+    parts: [TX(String.raw`6{:}1\text{ BOE 中 HF 与 NH}_4\text{F 体积比} = 1 : `), { box: '6' }],
+    why: '6:1 BOE 表示 HF : NH₄F = 1 : 6，NH₄F 作缓冲剂稳定 H⁺ 浓度。',
+    hint: '教材定义 6:1 BOE 中缓冲剂 NH₄F 是 HF 的 6 份。',
+  },
+];
+
+const BEATS = [
+  ['intro', '表面微机械加工与抗黏附', (m, D) => {
+    const g = G(scene, { o: 0, y: 20 });
+    T(g, 'UNIT 5 · 第 12 章', { x: 800, y: 255, size: 26, fill: MEMS_COL.purp, weight: 700, anchor: 'middle' });
+    T(g, '表面微加工与牺牲层释放', { x: 800, y: 360, size: 68, fill: MEMS_COL.chalk, weight: 700, anchor: 'middle' });
+    T(g, '添加-图形-去除 · 牺牲层对比 · 释放孔加速 · 抗黏附技术', { x: 800, y: 440, size: 28, fill: MEMS_COL.dim, weight: 500, anchor: 'middle' });
+    tw(g, { o: 1, y: 0 }, 0.15, 0.9, out);
+
+    const art = G(scene, { x: 800, y: 585, o: 0 });
+    show(art, m('sub'), 0.45);
+    const base = path(art, 'M-210 38 H210', { stroke: MEMS_COL.elec, 'stroke-width': 6, 'stroke-linecap': 'round' }, { d: 0 });
+    const bridge = path(art, 'M-155 38 V-18 H155 V38', { stroke: MEMS_COL.mech, 'stroke-width': 8, 'stroke-linejoin': 'round', fill: 'none' }, { d: 0 });
+    const dimp = path(art, 'M-65 -18 V-4 M65 -18 V-4', { stroke: MEMS_COL.hi, 'stroke-width': 6, 'stroke-linecap': 'round' }, { d: 0 });
+    draw(base, m('sub') + 0.1, 0.5);
+    draw(bridge, m('sub') + 0.45, 0.85);
+    draw(dimp, m('sub') + 0.95, 0.45);
+    tw(g, { o: 0, y: -18 }, D - 0.8, 0.65);
+    hide(art, D - 0.8, 0.65);
+  }],
+
+  ['flow_cmp', '基本流程与体硅工艺对比', (m) => {
+    const p = panel(0);
+    chHeader(p, '01 · 表面微机械加工概述', '“添加—图形—去除”八步流程与体硅对比');
+
+    // Top 8-step horizontal ribbon
+    const steps = ['裸片', '淀积绝缘层', '光刻图形化', '淀积牺牲层', '刻蚀锚孔', '淀积结构层', '光刻微结构', 'HF 释放'];
+    const sg = G(p, { o: 0 });
+    show(sg, m('steps'), 0.5);
+    steps.forEach((st, i) => {
+      const bx = 80 + i * 182, by = 168;
+      const col = i === 7 ? MEMS_COL.good : (i === 3 || i === 4 ? MEMS_COL.hi : (i === 5 || i === 6 ? MEMS_COL.mech : MEMS_COL.elec));
+      mk('rect', { x: bx, y: by, width: 162, height: 74, rx: 10, fill: '#243530', stroke: col, 'stroke-width': 2 }, sg);
+      T(sg, String(i + 1), { x: bx + 81, y: by + 28, size: 15, fill: col, anchor: 'middle', weight: 700 });
+      T(sg, st, { x: bx + 81, y: by + 56, size: 18, fill: MEMS_COL.chalk, anchor: 'middle', weight: 600 });
+      if (i < 7) mk('path', { d: `M${bx + 164} ${by + 37} H${bx + 180}`, stroke: MEMS_COL.dim, 'stroke-width': 2.2 }, sg);
+    });
+
+    // Bottom comparison table
+    const tb = chCard(p, 80, 282, 1440, 382, MEMS_COL.purp, m('cmp'));
+    T(tb, '体硅微加工 vs 表面微机械加工核心对比', { x: 118, y: 332, size: 25, fill: MEMS_COL.purp, weight: 700 });
+    const rows = [
+      ['对比维度', '体硅微加工（Bulk）', '表面微机械加工（Surface）'],
+      ['核心结构材料', '单晶硅衬底本身', '多晶硅、Si₃N₄、金属等薄膜'],
+      ['牺牲层', '通常不需要', 'SiO₂、PSG、Al、聚合物等'],
+      ['典型结构尺寸', '大（空腔深度常达数百 μm）', '小（膜厚精准可控，典型几 μm）'],
+      ['工艺面与刻蚀', '单/双面工艺，主用各向异性刻蚀与刻蚀停止', '仅正面单面工艺，牺牲层主用各向同性释放'],
+      ['IC 兼容性', '需背面/深槽等特殊设备', '极佳，与标准 CMOS 平面工艺高度兼容'],
+    ];
+    rows.forEach(([dim, blk, surf], i) => {
+      const ry = 388 + i * 48;
+      if (i > 0) mk('line', { x1: 114, y1: ry - 28, x2: 1486, y2: ry - 28, stroke: MEMS_COL.dim, 'stroke-opacity': 0.16, 'stroke-width': 1.2 }, tb);
+      T(tb, dim, { x: 120, y: ry, size: 19, fill: i === 0 ? MEMS_COL.dim : MEMS_COL.hi, weight: 700 });
+      T(tb, blk, { x: 400, y: ry, size: 19, fill: i === 0 ? MEMS_COL.dim : MEMS_COL.elec, weight: i === 0 ? 700 : 500 });
+      T(tb, surf, { x: 920, y: ry, size: 19, fill: i === 0 ? MEMS_COL.dim : MEMS_COL.good, weight: i === 0 ? 700 : 500 });
+    });
+  }],
+
+  ['sacrificial', '结构层与牺牲层材料对比', (m) => {
+    const p = panel(0);
+    chHeader(p, '02 · 材料选型与兼容性', '三层薄膜架构与常见牺牲层刻蚀速率对比');
+
+    const c1 = chCard(p, 80, 168, 560, 486, MEMS_COL.mech, m('compat'));
+    T(c1, '六大材料兼容性考量要素', { x: 118, y: 218, size: 24, fill: MEMS_COL.mech, weight: 700 });
+    const items = [
+      '1. 刻蚀速率与选择性（尽量大）',
+      '2. 可达到的膜厚（速率/应力上限）',
+      '3. 沉积温度（不损伤下方牺牲层）',
+      '4. 结构层本征应力与梯度',
+      '5. 薄膜表面粗糙度',
+      '6. 材料与工艺综合成本',
+    ];
+    items.forEach((s, i) => {
+      T(c1, s, { x: 118, y: 282 + i * 54, size: 21, fill: i % 2 === 0 ? MEMS_COL.chalk : MEMS_COL.dim });
+    });
+    T(c1, '组成：绝缘层 + 牺牲层 + 微结构层', { x: 118, y: 616, size: 19, fill: MEMS_COL.hi, weight: 700 });
+
+    const tb = chCard(p, 675, 168, 845, 486, MEMS_COL.good, m('table'));
+    T(tb, '典型牺牲层材料刻蚀速率表（μm/min）', { x: 712, y: 218, size: 24, fill: MEMS_COL.good, weight: 700 });
+    const rows = [
+      ['牺牲层', '用途', '刻蚀液', '速率 (μm/min)', '核心特点'],
+      ['SiO₂', '释放多晶硅', 'HF', '1.4', '收缩率低、稳定性高'],
+      ['SiO₂', '释放多晶硅', '5:1 BHF', '0.12', '速率慢、选择性高'],
+      ['PSG', '释放多晶硅', 'HF', '3.6', '内应力小、体积略差'],
+      ['PSG', '释放多晶硅', '5:1 BHF', '4.4', '释放极快！常用首选'],
+      ['Al（铝）', '释放有机物', 'HF / H₃PO₄', '> 40', '兼容低温 CMOS'],
+      ['Ti（钛）', 'LIGA 电铸', 'HF', '很快', '金属牺牲层'],
+    ];
+    rows.forEach(([mat, use, etch, rate, note], i) => {
+      const ry = 278 + i * 48;
+      if (i > 0) mk('line', { x1: 708, y1: ry - 26, x2: 1488, y2: ry - 26, stroke: MEMS_COL.dim, 'stroke-opacity': 0.16, 'stroke-width': 1.2 }, tb);
+      T(tb, mat, { x: 712, y: ry, size: 18, fill: i === 0 ? MEMS_COL.dim : (mat === 'PSG' ? MEMS_COL.hi : MEMS_COL.chalk), weight: 700 });
+      T(tb, use, { x: 828, y: ry, size: 17, fill: MEMS_COL.dim });
+      T(tb, etch, { x: 985, y: ry, size: 17, fill: i === 0 ? MEMS_COL.dim : MEMS_COL.elec, weight: 600 });
+      T(tb, rate, { x: 1128, y: ry, size: 18, fill: i === 0 ? MEMS_COL.dim : MEMS_COL.good, weight: 700 });
+      T(tb, note, { x: 1272, y: ry, size: 17, fill: MEMS_COL.dim });
+    });
+    mk('rect', { x: 708, y: 600, width: 778, height: 38, rx: 8, fill: MEMS_COL.hi, 'fill-opacity': 0.12 }, tb);
+    T(tb, 'BOE（缓冲氧化层刻蚀液）：6:1 BOE = HF : NH₄F = 1 : 6，稳定 H⁺ 浓度与速率。', { x: 1097, y: 626, size: 17, fill: MEMS_COL.hi, anchor: 'middle', weight: 600 });
+  }],
+
+  ['etch_speed', '加速牺牲层刻蚀的方法', (m) => {
+    const p = panel(0);
+    chHeader(p, '03 · 扩散瓶颈突破', '如何把宽大微结构的释放时间从数小时缩短到几分钟？');
+
+    const c1 = chCard(p, 80, 175, 690, 455, MEMS_COL.hi, m('holes'));
+    T(c1, '方法一：阵列开刻蚀释放孔（Etch Holes）', { x: 118, y: 228, size: 24, fill: MEMS_COL.hi, weight: 700 });
+    // Plate with etch holes top-view
+    mk('rect', { x: 165, y: 280, width: 520, height: 195, rx: 10, fill: MEMS_COL.mech, 'fill-opacity': 0.35, stroke: MEMS_COL.mech, 'stroke-width': 2.2 }, c1);
+    for (let r = 0; r < 3; r++) {
+      for (let c = 0; c < 6; c++) {
+        const cx = 225 + c * 80, cy = 325 + r * 54;
+        mk('circle', { cx, cy, r: 24, fill: MEMS_COL.elec, 'fill-opacity': 0.25, stroke: MEMS_COL.elec, 'stroke-dasharray': '4 3', 'stroke-width': 1.4 }, c1);
+        mk('circle', { cx, cy, r: 7, fill: COL.board, stroke: MEMS_COL.hi, 'stroke-width': 2 }, c1);
+      }
+    }
+    T(c1, '• 刻蚀液从每个小孔四周同时横向钻蚀，扩散距离骤降；', { x: 118, y: 530, size: 20, fill: MEMS_COL.chalk });
+    T(c1, '• 权衡：释放孔可能略微影响光反射率或有效面积。', { x: 118, y: 576, size: 19, fill: MEMS_COL.dim });
+
+    const c2 = chCard(p, 810, 175, 710, 455, MEMS_COL.good, m('mat'));
+    T(c2, '方法二：选用高选择比/快刻蚀牺牲材料', { x: 848, y: 228, size: 24, fill: MEMS_COL.good, weight: 700 });
+    const list = [
+      ['氧化锌（ZnO）薄层', '2% 盐酸即可达 1000 Å/s（6 μm/min），且不产生气泡', MEMS_COL.good],
+      ['超分支聚合物（HBP）', '有机低温兼容，易于选择性快速溶解', MEMS_COL.hi],
+      ['多孔硅（Porous Si）', '比表面积巨大，刻蚀液迅速渗透全层', MEMS_COL.elec],
+      ['金属电解辅助刻蚀', '外加偏压加速阳极溶解释放微结构', MEMS_COL.purp],
+    ];
+    list.forEach(([t, d, col], i) => {
+      T(c2, t, { x: 848, y: 310 + i * 78, size: 22, fill: col, weight: 700 });
+      T(c2, d, { x: 848, y: 344 + i * 78, size: 19, fill: MEMS_COL.chalk });
+    });
+  }],
+
+  ['stiction_sim', '牺牲层释放与黏附仿真', (m) => {
+    const p = panel(0);
+    chHeader(p, '04 · 释放失效头号杀手', 'HF 横向钻蚀释放与湿法干燥毛细黏附（Stiction）');
+
+    const fig = memsReleaseStictionExplorer(p, { x: 75, y: 170, w: 690, h: 470, safeMode: false });
+    put(fig.g, { o: 0 });
+    show(fig.g, 0.12, 0.45);
+    prog(q => fig.setProgress(q * 70), m('etch'), 2.2, io);
+    prog(q => fig.setProgress(70 + q * 30), m('wet'), 1.8, io);
+
+    const c1 = chCard(p, 800, 170, 720, 145, MEMS_COL.bad, m('wet'));
+    T(c1, '为什么湿法干燥会把微梁“吸死”？', { x: 836, y: 214, size: 24, fill: MEMS_COL.bad, weight: 700 });
+    T(c1, '狭缝液膜蒸发形成凹弯月面 → 强大毛细引力下拉柔顺微梁', { x: 836, y: 256, size: 20, fill: MEMS_COL.chalk });
+    T(c1, '→ 接触后范德华力/氢键/化学键锁死，造成不可逆永久损坏！', { x: 836, y: 292, size: 19, fill: MEMS_COL.dim });
+
+    const c2 = chCard(p, 800, 340, 720, 140, MEMS_COL.mech, m('wet') + 0.4);
+    T(c2, '四大诱发因素', { x: 836, y: 382, size: 23, fill: MEMS_COL.mech, weight: 700 });
+    T(c2, '• 湿法释放后直接烘干   • 微梁刚度过低（过长过薄）', { x: 836, y: 424, size: 20, fill: MEMS_COL.chalk });
+    T(c2, '• 狭缝液体难排尽       • 刻蚀副产物干涸结晶桥接', { x: 836, y: 458, size: 20, fill: MEMS_COL.dim });
+
+    const c3 = chCard(p, 800, 505, 720, 135, MEMS_COL.good, m('safe'));
+    T(c3, '破局关键：消除表面张力 + 减小接触面积', { x: 836, y: 548, size: 23, fill: MEMS_COL.good, weight: 700 });
+    T(c3, '下一页将详解超临界干燥、疏水 SAM 涂层与 Dimple 微凸点！', { x: 836, y: 598, size: 20, fill: MEMS_COL.chalk });
+  }],
+
+  ['q1', '随堂测验 1', () => {
+    const p = panel(0);
+    chHeader(p, '随堂测验 1 · 交互与对比', '释放牺牲层安全模式实验 & 区分体硅/表面');
+    const fig = memsReleaseStictionExplorer(p, { x: 750, y: 170, w: 690, h: 470, safeMode: true });
+    put(fig.g, { o: 0 });
+    show(fig.g, 0.1, 0.4);
+    S.q1Fig = fig;
+  }, {
+    ask: done => quiz(Q1_CARD, [
+      {
+        id: 'c-rel-drag',
+        prompt: ['右侧已开启「超临界 CO₂ + 微凸点」安全模式。请拖动滑块（或按 ← / → 键）推进至完全干燥释放 ', $tex('p \\ge 90\\%'), '。'],
+        build: (body, api) => {
+          const out = h('div', { style: 'margin-top:10px;font-size:20px;color:#f3c95c;font-weight:700' }, '');
+          body.appendChild(out);
+          const sync = v => { out.textContent = `当前释放进度：${v}%`; };
+          S.q1Fig.setProgress(35);
+          sync(35);
+          let locked = false;
+          S.q1Fig.live(v => { if (!locked) sync(v); });
+          return {
+            hint: '继续向右推进超过 75% 掏空点到达 ≥ 90% 完成干燥释放。',
+            reveal: () => { S.q1Fig.setProgress(100); sync(100); },
+            check: () => {
+              const v = S.q1Fig.getProgress();
+              const ok = v >= 90;
+              api.grade(ok, ok
+                ? `正确！进度 ${v}%，超临界干燥无弯月面张力，微梁安全保持悬空。`
+                : `还不对：当前仅 ${v}%，牺牲层尚未彻底释放干燥，请推进到 ≥ 90%。`, { right: ok ? 1 : 0, total: 1 });
+            },
+            lock: () => { locked = true; S.q1Fig.live(null); },
+            key: e => {
+              if (locked) return false;
+              if (e.key === 'ArrowRight') { const q = S.q1Fig.setProgress(S.q1Fig.getProgress() + 10); sync(q); return true; }
+              if (e.key === 'ArrowLeft') { const q = S.q1Fig.setProgress(S.q1Fig.getProgress() - 10); sync(q); return true; }
+              return false;
+            },
+          };
+        },
+      },
+      {
+        id: 'c-bulk-surf',
+        prompt: ['将三项工艺特征归类到体硅微加工或表面微加工：'],
+        build: grid(Q1_GRID_ROWS, Q1_GRID_COLS, { multi: false, text: true }),
+      },
+    ], done, '随堂测验 1'),
+  }],
+
+  ['anti_stiction', '四大抗黏附工程策略', (m) => {
+    const p = panel(0);
+    chHeader(p, '05 · 抗黏附技术汇总', '从界面物理到结构设计的四大防治方案');
+
+    const cards = [
+      ['1. 超临界 CO₂ 干燥', '在临界点（31.1°C, 7.38 MPa）以上，液态 CO₂ 无相变过渡到超临界态，气液界面与表面张力归零，彻底消除毛细下拉。', MEMS_COL.good, 'sc'],
+      ['2. 疏水涂层（SAM / Teflon）', '通过自组装单层（SAM）或等离子体碳氟膜改变界面化学性质，增大接触角、显著削弱毛细引力与粘附功。', MEMS_COL.elec, 'sam'],
+      ['3. 微凸点 Dimple 与反弯力', '在结构底部设计微小凸点减小实际接触面积；或引入可控本征应力产生向上翘曲的反向恢复力。', MEMS_COL.hi, 'dimple'],
+      ['4. 工艺优化与能量解锁', '提高清洗液温度、充分漂洗防止副产物结晶桥接；必要时通过局部热/超声/静电脉冲输入能量释放轻度黏附。', MEMS_COL.mech, 'energy'],
+    ];
+    cards.forEach(([title, body, col, mk], i) => {
+      const colI = i % 2, rowI = Math.floor(i / 2);
+      const cx = 80 + colI * 735, cy = 175 + rowI * 238;
+      const g = chCard(p, cx, cy, 705, 206, col, m(mk));
+      T(g, title, { x: cx + 38, y: cy + 56, size: 25, fill: col, weight: 700 });
+      // Wrap body manually into 2 readable lines
+      const mid = Math.ceil(body.length / 2);
+      const splitIdx = body.indexOf('，', mid - 6) > 0 ? body.indexOf('，', mid - 6) + 1 : mid;
+      T(g, body.slice(0, splitIdx), { x: cx + 38, y: cy + 114, size: 20, fill: MEMS_COL.chalk });
+      T(g, body.slice(splitIdx), { x: cx + 38, y: cy + 154, size: 20, fill: MEMS_COL.dim });
+    });
+  }],
+
+  ['bridge_motor', 'LOCOS 多晶硅微桥与微型电机', (m) => {
+    const p = panel(0);
+    chHeader(p, '06 · 典型制造实例', '局部氧化牺牲层制造多晶硅桥式微梁四步剖面');
+
+    const stages = [
+      { title: 'A. 淀积 Si₃N₄ 并刻窗', mk: 's1', col: MEMS_COL.purp, draw: (g, ox, oy) => {
+        mk('rect', { x: ox, y: oy + 58, width: 280, height: 34, fill: MEMS_COL.elec, 'fill-opacity': 0.45 }, g);
+        mk('rect', { x: ox, y: oy + 42, width: 65, height: 16, fill: MEMS_COL.purp, 'fill-opacity': 0.8 }, g);
+        mk('rect', { x: ox + 215, y: oy + 42, width: 65, height: 16, fill: MEMS_COL.purp, 'fill-opacity': 0.8 }, g);
+      }},
+      { title: 'B. 局部氧化生成 SiO₂', mk: 's2', col: MEMS_COL.good, draw: (g, ox, oy) => {
+        mk('rect', { x: ox, y: oy + 58, width: 280, height: 34, fill: MEMS_COL.elec, 'fill-opacity': 0.45 }, g);
+        mk('rect', { x: ox, y: oy + 42, width: 65, height: 16, fill: MEMS_COL.purp, 'fill-opacity': 0.8 }, g);
+        mk('rect', { x: ox + 215, y: oy + 42, width: 65, height: 16, fill: MEMS_COL.purp, 'fill-opacity': 0.8 }, g);
+        mk('rect', { x: ox + 65, y: oy + 32, width: 150, height: 34, rx: 4, fill: MEMS_COL.good, 'fill-opacity': 0.72 }, g);
+      }},
+      { title: 'C. 淀积 Poly-Si (2 μm)', mk: 's3', col: MEMS_COL.mech, draw: (g, ox, oy) => {
+        mk('rect', { x: ox, y: oy + 58, width: 280, height: 34, fill: MEMS_COL.elec, 'fill-opacity': 0.45 }, g);
+        mk('rect', { x: ox, y: oy + 42, width: 65, height: 16, fill: MEMS_COL.purp, 'fill-opacity': 0.8 }, g);
+        mk('rect', { x: ox + 215, y: oy + 42, width: 65, height: 16, fill: MEMS_COL.purp, 'fill-opacity': 0.8 }, g);
+        mk('rect', { x: ox + 65, y: oy + 32, width: 150, height: 34, rx: 4, fill: MEMS_COL.good, 'fill-opacity': 0.72 }, g);
+        mk('path', { d: `M${ox + 35} ${oy + 42} V${oy + 12} H${ox + 245} V${oy + 42} H${ox + 215} V${oy + 32} H${ox + 65} V${oy + 42} Z`, fill: MEMS_COL.mech, 'fill-opacity': 0.88 }, g);
+      }},
+      { title: 'D. 横向刻蚀形成空腔', mk: 's4', col: MEMS_COL.hi, draw: (g, ox, oy) => {
+        mk('rect', { x: ox, y: oy + 58, width: 280, height: 34, fill: MEMS_COL.elec, 'fill-opacity': 0.45 }, g);
+        mk('rect', { x: ox, y: oy + 42, width: 65, height: 16, fill: MEMS_COL.purp, 'fill-opacity': 0.8 }, g);
+        mk('rect', { x: ox + 215, y: oy + 42, width: 65, height: 16, fill: MEMS_COL.purp, 'fill-opacity': 0.8 }, g);
+        mk('path', { d: `M${ox + 35} ${oy + 42} V${oy + 12} H${ox + 245} V${oy + 42} H${ox + 215} V${oy + 32} H${ox + 65} V${oy + 42} Z`, fill: MEMS_COL.mech, 'fill-opacity': 0.9 }, g);
+        T(g, '悬空空腔', { x: ox + 140, y: oy + 52, size: 15, fill: MEMS_COL.hi, anchor: 'middle', weight: 700 });
+      }},
+    ];
+    stages.forEach((st, i) => {
+      const cx = 80 + i * 368;
+      const g = chCard(p, cx, 180, 342, 260, st.col, m(st.mk));
+      T(g, st.title, { x: cx + 171, y: 224, size: 20, fill: st.col, anchor: 'middle', weight: 700 });
+      st.draw(g, cx + 31, 290);
+    });
+
+    const mot = chCard(p, 80, 478, 1440, 168, MEMS_COL.hi, m('motor'));
+    T(mot, '进阶应用：多层牺牲层无组装微型静电电动机', { x: 118, y: 530, size: 25, fill: MEMS_COL.hi, weight: 700 });
+    T(mot, '通过 2–3 层多晶硅与 PSG 牺牲层交替堆叠，先做好定子、转子与中心转轴帽，最后一步 HF 释放即可原地自由旋转——无需人工装配！', {
+      x: 118, y: 586, size: 21, fill: MEMS_COL.chalk,
+    });
+    T(mot, '图例：蓝色 = Si 衬底   紫色 = Si₃N₄ 绝缘   绿色 = SiO₂ 牺牲层   橙色 = Poly-Si 结构层', {
+      x: 118, y: 626, size: 18, fill: MEMS_COL.dim,
+    });
+  }],
+
+  ['q2', '随堂测验 2', () => {
+    const p = panel(0);
+    chHeader(p, '随堂测验 2 · 刻蚀计算与干燥', '5:1 BHF 横向释放距离 & 超临界干燥原理');
+    const ref = chCard(p, 785, 165, 730, 420, MEMS_COL.dim, 0.08);
+    T(ref, '5:1 BHF 刻蚀速率参考', { x: 822, y: 222, size: 24, fill: MEMS_COL.good, weight: 700 });
+    T(ref, '• PSG（磷硅玻璃）：4.4 μm/min', { x: 822, y: 298, size: 23, fill: MEMS_COL.hi, weight: 700 });
+    T(ref, '• SiO₂（二氧化硅）：0.12 μm/min', { x: 822, y: 356, size: 23, fill: MEMS_COL.elec, weight: 700 });
+    T(ref, '超临界干燥：绕过气液两相边界，表面张力 = 0。', { x: 822, y: 452, size: 20, fill: MEMS_COL.chalk });
+  }, {
+    ask: done => quiz(Q2_CARD, [
+      {
+        id: 'c-bhf-calc',
+        prompt: ['在 5:1 BHF 溶液中刻蚀 5 分钟，分别计算 PSG 与 SiO₂ 牺牲层的单侧横向钻蚀距离：'],
+        build: blanks(Q2_ETCH_ROWS),
+      },
+      {
+        id: 'c-sc-why',
+        prompt: ['超临界 CO₂ 干燥能够根本消除微结构湿法释放黏附的物理原因是：'],
+        build: choice(
+          [
+            ['临界点以上气液界面消失，表面张力降为零'],
+            ['CO₂ 可以腐蚀掉硅衬底'],
+            ['让悬空微梁变得比钢更硬'],
+          ],
+          0,
+          '正确！没有液膜弯月面就没有毛细引力下拉，微梁自然安全悬空。',
+          [
+            null,
+            'CO₂ 不刻蚀硅，而是替代漂洗液进行无张力干燥。',
+            '干燥方式不改变多晶硅材料杨氏模量。',
+          ]
+        ),
+      },
+    ], done, '随堂测验 2'),
+  }],
+
+  ['wrap', '本章小结', (m) => {
+    const p = panel(0);
+    chHeader(p, '本章核心回顾', '表面微机械加工流程与抗黏附四要点');
+    const items = [
+      ['表面微加工遵循“添加—图形—去除”，正面堆叠薄膜、不刻穿衬底、兼容 IC。', 'w1', MEMS_COL.purp],
+      ['器件由绝缘层、牺牲层与结构层构成；PSG 在 BHF 中比 SiO₂ 释放快得多。', 'w2', MEMS_COL.hi],
+      ['在结构层开设刻蚀释放孔可突破狭缝扩散瓶颈，大幅缩短释放时间。', 'w3', MEMS_COL.elec],
+      ['湿法干燥弯月面毛细力造成黏附，可用超临界干燥、SAM 涂层与微凸点防治。', 'w4', MEMS_COL.good],
+    ];
+    items.forEach(([str, mkName, col], i) => {
+      const y = 210 + i * 124;
+      const g = G(p, { x: -20, y, o: 0 });
+      mk('rect', { x: 110, y: -42, width: 1380, height: 92, rx: 14, fill: '#243530', stroke: col, 'stroke-width': 2, 'stroke-opacity': 0.55 }, g);
+      mk('circle', { cx: 165, cy: 4, r: 24, fill: col }, g);
+      T(g, String(i + 1), { x: 165, y: 14, size: 26, fill: COL.board, weight: 700, anchor: 'middle' });
+      T(g, str, { x: 218, y: 13, size: 25, fill: MEMS_COL.chalk, weight: 600 });
+      tw(g, { o: 1, x: 0 }, m(mkName), 0.55, out);
+    });
+  }],
+
+  ['final1', '章节综合练习', () => { panel(0); }, {
+    ask: done => quiz(SCREEN, [
+      {
+        id: 'p-boe',
+        prompt: ['常用缓冲氧化层刻蚀液 6:1 BOE 中，主刻蚀液 HF 与缓冲剂 NH₄F 的混合比例是 1 比多少？'],
+        build: blanks(FINAL_BOE_ROWS),
+      },
+      {
+        id: 'p-etch-hole',
+        prompt: ['在宽大多晶硅活动平板上设计周期性“刻蚀释放孔”的主要目的是：'],
+        build: choice(
+          [
+            ['让刻蚀液多点并行钻蚀，缩短牺牲层释放时间'],
+            ['增加平板反射面积'],
+            ['提高牺牲层厚度'],
+          ],
+          0,
+          '正确！释放孔显著缩短刻蚀剂和产物进出狭缝的扩散路径。',
+          [
+            null,
+            '释放孔实际上会略微降低光学反射面积。',
+            '释放孔不改变薄膜沉积厚度。',
+          ]
+        ),
+      },
+      {
+        id: 'p-dimple',
+        prompt: ['表面微梁底部制作的微小凸点（Dimple）之所以能抗黏附，是因为：'],
+        build: choice(
+          [
+            ['极大减小微梁与衬底之间的实际接触面积'],
+            ['把空气变成液体'],
+            ['让多晶硅变成绝缘体'],
+          ],
+          0,
+          '正确！接触面积骤降使范德华黏附力远小于微梁弹性恢复力。',
+          [
+            null,
+            '微凸点是纯几何减接触设计。',
+            '微凸点不会改变多晶硅的导电性。',
+          ]
+        ),
+      },
+    ], done, '章节综合练习'),
+  }],
+
+  ['finish', '完成成绩单', () => { panel(0); }, { ask: finishCard }],
+].map(([id, title, run, extra]) => ({ id, title, run, ...extra }));
+
+boot();
+</script>
+</body>
+</html>

@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>集成电路制造工艺基础</title>
+<meta name="description" content="动态图解与可交互工艺截面驱动的集成电路制造基础互动课程书。">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%231d2b27'/%3E%3Ccircle cx='32' cy='32' r='18' fill='none' stroke='%23f3c95c' stroke-width='4'/%3E%3Cpath d='M18 38 H46 M24 24 H40' stroke='%2386c9e8' stroke-width='3.5' stroke-linecap='round'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="lib/units.css">
+<link rel="stylesheet" href="lib/contents.css">
+<script src="lib/units.js"></script>
+<script src="lib/contents.js"></script>
+<script src="unit-art.js"></script>
+<link rel="expect" href="#ch01" blocking="render">
+</head>
+<body>
+<section id="cover">
+  <div class="chalk" aria-hidden="true">
+    <span style="left:6%;top:13%;--d:1.6">SC = Tside / Ttop</span>
+    <span style="right:7%;top:16%;--d:1.9">R = k1 · λ / NA</span>
+    <span style="left:5%;bottom:20%;--d:2.2">sin θm = mλ / P</span>
+    <span style="right:6%;bottom:15%;--d:2.5">DOF = k2 · λ / NA²</span>
+  </div>
+  <svg class="mascot draw" id="guide" width="210" height="147" aria-hidden="true"></svg>
+  <h1>集成电路制造工艺基础</h1>
+  <p class="kicker">互动动画微课 · 全书 8 单元</p>
+  <p class="lede">覆盖薄膜制备、光刻工艺与前道核心制程（单晶硅、热氧化、高温扩散、离子注入）——动态图解与可交互物理组件同步演进。</p>
+  <div class="acts">
+    <a class="btn go" href="#contents" data-t="open">打开目录<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M6 2.5 11.5 8 6 13.5 4.6 12.1 8.7 8 4.6 3.9z"/></svg></a>
+    <a class="btn quiet" id="resume" hidden></a>
+  </div>
+  <p class="meta" id="meta"></p>
+</section>
+
+<main id="contents">
+  <header class="top">
+    <a class="home" href="#book" aria-label="返回封面" data-t-label="toCover"><svg class="mascot" id="guideSmall" width="52" height="36" aria-hidden="true"></svg><strong>集成电路制造工艺基础</strong></a>
+    <span class="prog" id="prog"></span>
+  </header>
+  <div id="units"></div>
+  <p class="refs-more" id="refsMore" hidden><a href="#references"><b data-t="references">参考资料</b><span id="refsCount"></span><i data-t="viewAll">查看全部 →</i></a></p>
+</main>
+
+<main id="refpage" aria-labelledby="refsTitle">
+  <header class="top">
+    <a class="back" href="#contents" data-t="backToContents">← 返回目录</a>
+    <span class="rp-book" id="rpBook"></span>
+  </header>
+  <section class="refs" id="references">
+    <h1 id="refsTitle" tabindex="-1" data-t="references">参考资料</h1>
+    <p class="lead" data-t="refsLead">本课程引用的教材与资料。</p>
+    <ol id="refList"></ol>
+  </section>
+</main>
+
+<script>
+Contents.book({
+  start: { unit: 1, chapter: 1 },
+  units: [
+    ['薄膜制备基础与气相沉积', [
+      ['微纳加工总流程与薄膜核心特性', 6],
+      ['化学气相沉积（CVD）机理、工艺分类与应用', 7],
+      ['原子层沉积（ALD）与单晶外延技术（VPE / MBE）', 7],
+    ]],
+    ['金属互连、PVD 与电镀', [
+      ['金属互连可靠性与物理气相沉积（蒸发 / PLD）', 7],
+      ['溅射镀膜（磁控溅射）、电镀工艺与薄膜选型', 6],
+    ]],
+    ['光刻系统与核心工艺流程', [
+      ['光刻总览、洁净间、光刻胶与曝光系统演进', 7],
+      ['匀胶显影（Track）、驻波效应、刻蚀去胶与对准误差', 6],
+    ]],
+    ['光刻物理光学与分辨率极限', [
+      ['远场夫琅禾费衍射与一维光栅频谱分析', 5],
+      ['投影光刻成像、斜入射照明（OAI）与瑞利分辨率极限', 5],
+    ]],
+    ['单晶硅与晶圆制备', [
+      ['制程总览、晶体结构与米勒指数', 5],
+      ['多晶硅提纯、单晶生长（CZ / FZ）与晶圆制备', 5],
+    ]],
+    ['硅的热氧化工艺', [
+      ['SiO₂ 器件角色与 Deal-Grove 氧化动力学', 5],
+      ['掺杂效应、界面电荷、LOCOS、清洗与测厚', 5],
+    ]],
+    ['高温杂质扩散', [
+      ['扩散物理机理、自对准工艺与 Fick 定律', 5],
+      ['恒定剂量推进、两步扩散、热预算与薄层电阻', 4],
+    ]],
+    ['离子注入与退火', [
+      ['离子注入机、能量阻滞机制与高斯射程分布', 5],
+      ['分子注入、晶格损伤退火、沟道效应与浅结技术', 4],
+    ]],
+  ],
+  hues: ['#8fd6b0', '#f4a48c', '#f3c95c', '#86c9e8', '#bba8ee', '#e8a0c8', '#f0b45a', '#86e0c8'],
+});
+</script>
+</body>
+</html>

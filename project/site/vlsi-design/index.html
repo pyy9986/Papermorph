@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>数字集成电路 · VLSI 设计基础</title>
+<meta name="description" content="动态图解与可交互电路驱动的 CMOS 数字集成电路互动课程书。">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%231d2b27'/%3E%3Ctext x='32' y='45' text-anchor='middle' font-size='48' fill='%23f0b45a'%3E∞%3C/text%3E%3C/svg%3E">
+<link rel="stylesheet" href="lib/units.css">
+<link rel="stylesheet" href="lib/contents.css">
+<script src="lib/units.js"></script>
+<script src="lib/contents.js"></script>
+<script src="unit-art.js"></script>
+<link rel="expect" href="#ch01" blocking="render">
+</head>
+<body>
+<section id="cover">
+  <div class="chalk" aria-hidden="true">
+    <span style="left:6%;top:13%;--d:1.6">IDn = IDp</span>
+    <span style="right:7%;top:16%;--d:1.9">NMH = VOH − VIH</span>
+    <span style="left:5%;bottom:20%;--d:2.2">tp = 0.69 Req CL</span>
+    <span style="right:6%;bottom:15%;--d:2.5">tclk &gt; tc-q + tpd + tsetup</span>
+  </div>
+  <svg class="mascot draw" id="guide" width="210" height="147" aria-hidden="true"></svg>
+  <h1>数字集成电路 · VLSI 设计基础</h1>
+  <p class="kicker">互动动画微课 · 全书 8 单元</p>
+  <p class="lede">从单个 MOS 晶体管到反相器、组合逻辑、时序电路、算术单元与存储器——边听讲解、边看电路导通与特征曲线同步演进。</p>
+  <div class="acts">
+    <a class="btn go" href="#contents" data-t="open">打开目录<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M6 2.5 11.5 8 6 13.5 4.6 12.1 8.7 8 4.6 3.9z"/></svg></a>
+    <a class="btn quiet" id="resume" hidden></a>
+  </div>
+  <p class="meta" id="meta"></p>
+</section>
+
+<main id="contents">
+  <header class="top">
+    <a class="home" href="#book" aria-label="返回封面" data-t-label="toCover"><svg class="mascot" id="guideSmall" width="52" height="36" aria-hidden="true"></svg><strong>数字集成电路 · VLSI 设计基础</strong></a>
+    <span class="prog" id="prog"></span>
+  </header>
+  <div id="units"></div>
+  <p class="refs-more" id="refsMore" hidden><a href="#references"><b data-t="references">参考资料</b><span id="refsCount"></span><i data-t="viewAll">查看全部 →</i></a></p>
+</main>
+
+<main id="refpage" aria-labelledby="refsTitle">
+  <header class="top">
+    <a class="back" href="#contents" data-t="backToContents">← 返回目录</a>
+    <span class="rp-book" id="rpBook"></span>
+  </header>
+  <section class="refs" id="references">
+    <h1 id="refsTitle" tabindex="-1" data-t="references">参考资料</h1>
+    <p class="lead" data-t="refsLead">本课程引用的教材与资料。</p>
+    <ol id="refList"></ol>
+  </section>
+</main>
+
+<script>
+Contents.book({
+  start: { unit: 1, chapter: 1 },
+  units: [
+    ['概述', [
+      ['数字集成电路演进与 VLSI 设计流程', 8],
+    ]],
+    ['CMOS 器件与制造工艺', [
+      ['MOS 晶体管结构、反型与阈值电压 VT', 7],
+      ['MOS I-V 特性、工作区与短沟道速度饱和', 7],
+      ['亚阈值漏电、MOS 电容、SPICE 与二阶效应', 7],
+    ]],
+    ['CMOS 反相器', [
+      ['CMOS 反相器：静态特性、VTC 与噪声容限', 9],
+      ['CMOS 反相器：动态特性、RC 延时与扇出链', 6],
+      ['CMOS 反相器：动态与静态功耗及综合优化', 6],
+    ]],
+    ['组合逻辑电路', [
+      ['静态互补 CMOS 逻辑门与输入模式影响', 6],
+      ['等效反相器定尺寸、逻辑努力与大扇入优化', 6],
+      ['有比逻辑、传输管逻辑（PTL）与动态 CMOS', 7],
+    ]],
+    ['时序逻辑电路', [
+      ['双稳态原理与静态锁存器、主从寄存器', 6],
+      ['动态时序逻辑：C²MOS、TSPC 与前沿触发器', 6],
+    ]],
+    ['同步时序系统', [
+      ['同步时序约束：Setup/Hold 与 Skew/Jitter', 6],
+      ['时钟分布网络、异步电路与锁相环（PLL）', 6],
+    ]],
+    ['算术单元', [
+      ['数字处理器数据通路与 1-bit 全加器优化', 5],
+      ['高速多位加法器：旁路、选择与超前进位树', 5],
+      ['二进制乘法器：阵列、CSA、Wallace 树与 Booth', 5],
+      ['算术衍生电路（移位器/译码器）与 AI 存算芯片', 5],
+    ]],
+    ['存储器', [
+      ['存储器层次结构、ROM 与 Flash 非易失存储', 6],
+      ['6T SRAM 与 DRAM 存储单元读写机理', 5],
+      ['存储器外围电路：译码、预充、灵敏放大器与可靠性', 5],
+    ]],
+  ],
+  hues: ['#86c9e8', '#f3c95c', '#f4a48c', '#8fd6b0', '#bba8ee', '#e8a0c8', '#f0b45a', '#86e0c8'],
+});
+</script>
+</body>
+</html>

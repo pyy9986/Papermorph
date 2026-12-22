@@ -1,0 +1,392 @@
+<!doctype html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>第 16 章：高速多位加法器：旁路、选择与超前进位树</title>
+<link rel="icon" href="../../assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../lib/engine.css">
+<link rel="expect" href="#bar" blocking="render">
+</head>
+<body>
+<script src="../lib/engine.js"></script>
+<script src="../lib/mathjax.js"></script>
+<script src="../lib/vlsi.js"></script>
+<script src="audio/zh/timings.js"></script>
+<script>
+'use strict';
+const CHAPTER = { number: 16, title: '高速多位加法器：旁路、选择与超前进位树', minutes: 5, language: 'zh', next: '../ch17/' };
+
+/* ---------- chapter helpers (all prefixed ch_ to avoid engine clashes) ---------- */
+const chText = (p, str, x, y, t0, { size = 24, fill = VLSI_COL.chalk, anchor = 'start', weight = 500 } = {}) => {
+  const e = T(p, str, { x, y, size, fill, anchor, weight, o: 0 });
+  show(e, t0, 0.45);
+  return e;
+};
+const chHeader = (p, kicker, titleStr, t0 = 0.08) => {
+  const g = G(p, { o: 0, y: -8 });
+  T(g, kicker, { x: 84, y: 66, size: 19, fill: VLSI_COL.dim, weight: 600, anchor: 'start' });
+  T(g, titleStr, { x: 84, y: 108, size: 36, fill: VLSI_COL.chalk, weight: 700, anchor: 'start' });
+  tw(g, { o: 1, y: 0 }, t0, 0.45, out);
+  return g;
+};
+const chCard = (p, x, y, w, h, stroke = VLSI_COL.dim, t0 = 0.2) => {
+  const g = G(p, { o: 0, y: 12 });
+  mk('rect', { x, y, width: w, height: h, rx: 14, fill: '#243530', stroke, 'stroke-width': 2.2, 'stroke-opacity': 0.7 }, g);
+  tw(g, { o: 1, y: 0 }, t0, 0.45, out);
+  return g;
+};
+const chPtsToD = (pts, px, py) => pts.map(([a, b], i) => `${i ? 'L' : 'M'}${px(a).toFixed(1)} ${py(b).toFixed(1)}`).join(' ');
+
+/* ---------- quiz card positions & data ---------- */
+const Q1_CARD = { x: 48, y: 165, w: 690, cls: 'side' };
+const Q2_CARD = { x: 48, y: 155, w: 920, cls: 'side' };
+
+const Q1_LCA_ROWS = [
+  {
+    parts: [TX(String.raw`\text{每段位数 } M = 16 / 4 = `), { box: '4' }, ' bit'],
+    why: '16 位均分为 4 段，每段宽度 M = 4 bit。',
+    hint: '将总位宽 16 除以段数 4。',
+  },
+  {
+    parts: [TX(String.raw`t_{\text{add}} = 10 + 4\times 20 + 4\times 15 + 20 = `), { box: '170' }, ' ps'],
+    why: '10 + 80 + 60 + 20 = 170 ps。',
+    hint: '逐项计算：10 + 80 + 60 + 20。',
+  },
+];
+
+const Q2_ADDER_ROWS = [
+  { parts: ['逐位进位 RCA'], ans: ['rca'], why: '结构最简、面积最小，延时 O(N)，适合流水线或小位宽。' },
+  { parts: ['平方根进位选择'], ans: ['sqrt'], why: '不等长递增分段使延时降为亚线性 O(√N)。' },
+  { parts: ['超前进位 CLA'], ans: ['cla'], why: '大扇入限制，单级仅适用于 N ≤ 4 位。' },
+  { parts: ['Kogge-Stone 树'], ans: ['ks'], why: '规则低扇出对数树 O(log N)，制霸 32/64 位高速核心。' },
+];
+const Q2_ADDER_COLS = [
+  ['rca', 'O(N)省面积', VLSI_COL.dim, '1'],
+  ['sqrt', 'O(√N)不等长', VLSI_COL.vtc, '2'],
+  ['cla', '单级N≤4', VLSI_COL.pmos, '3'],
+  ['ks', 'O(logN)大位', VLSI_COL.good, '4'],
+];
+
+/* ---------- BEATS (10 beats, matching narration.zh.json) ---------- */
+const BEATS = [
+  ['intro', '高速多位加法器：旁路、选择与进位树', (m, D) => {
+    const g = G(scene, { o: 0, y: 20 });
+    T(g, 'UNIT 7 · 第 16 章', { x: 800, y: 255, size: 26, fill: VLSI_COL.vtc, weight: 700, anchor: 'middle' });
+    T(g, '高速多位加法器架构', { x: 800, y: 360, size: 64, fill: VLSI_COL.chalk, weight: 700, anchor: 'middle' });
+    T(g, '进位旁路 · 平方根选择 · CLA · Kogge-Stone 对数树', { x: 800, y: 440, size: 28, fill: VLSI_COL.dim, weight: 500, anchor: 'middle' });
+    tw(g, { o: 1, y: 0 }, 0.15, 0.85, out);
+
+    const art = G(scene, { x: 800, y: 585, o: 0 });
+    show(art, m('sub'), 0.4);
+    const lin = path(art, 'M-185 38 L185 -38', { stroke: VLSI_COL.bad, 'stroke-width': 3.2, 'stroke-dasharray': '7 5', fill: 'none' }, { d: 0 });
+    const log = path(art, 'M-185 38 Q-70 -10 185 -18', { stroke: VLSI_COL.good, 'stroke-width': 4, fill: 'none' }, { d: 0 });
+    draw(lin, m('sub') + 0.15, 0.8);
+    draw(log, m('sub') + 0.65, 0.8);
+
+    tw(g, { o: 0, y: -18 }, D - 0.8, 0.6);
+    hide(art, D - 0.8, 0.6);
+  }],
+
+  ['rca_bypass', 'RCA 线性延时与进位旁路', (m) => {
+    const p = panel(0);
+    chHeader(p, '01 · 破解进位诅咒（第一步）', '逐位进位 O(N) vs 进位旁路 Carry-Bypass（PPT p352–357）');
+
+    // Left: RCA vs Bypass delay curve
+    const cg = G(p, { o: 0 });
+    show(cg, 0.12, 0.45);
+    const x0 = 145, y0 = 200, w = 590, h = 365;
+    const px = n => x0 + (n / 20) * w;
+    const py = d => y0 + h - (d / 22) * h;
+    mk('path', { d: `M${x0} ${y0} V${y0 + h} H${x0 + w}`, stroke: VLSI_COL.chalk, 'stroke-width': 2.6, fill: 'none' }, cg);
+    [4, 8, 12, 16, 20].forEach(n => T(cg, String(n), { x: px(n), y: y0 + h + 28, size: 16, fill: VLSI_COL.dim, anchor: 'middle' }));
+    T(cg, '加法器位数 N', { x: x0 + w / 2, y: y0 + h + 56, size: 18, fill: VLSI_COL.chalk, anchor: 'middle' });
+    T(cg, '传播延时 tp', { x: x0 - 8, y: y0 - 14, size: 18, fill: VLSI_COL.vtc, weight: 700 });
+    const rcaPts = [[0, 1], [20, 21]];
+    const bypPts = [[0, 3.2], [20, 12.2]];
+    const lp = path(cg, chPtsToD(rcaPts, px, py), { stroke: VLSI_COL.bad, 'stroke-width': 4, fill: 'none' }, { d: 0 });
+    const bp = path(cg, chPtsToD(bypPts, px, py), { stroke: VLSI_COL.good, 'stroke-width': 4, fill: 'none' }, { d: 0 });
+    draw(lp, 0.25, 0.8);
+    draw(bp, m('cmp'), 0.8);
+    T(cg, '— 逐位进位 RCA', { x: x0 + 18, y: y0 + 28, size: 17, fill: VLSI_COL.bad, weight: 700 });
+    T(cg, '— 进位旁路 Bypass', { x: x0 + 18, y: y0 + 58, size: 17, fill: VLSI_COL.good, weight: 700 });
+    chText(cg, 'N ≈ 4–8 交叉点', px(5.2), py(1.8), m('cmp') + 0.3, { size: 16, fill: VLSI_COL.vtc, weight: 700 });
+
+    const r1 = chCard(p, 800, 175, 720, 225, VLSI_COL.bad, 0.15);
+    T(r1, '逐位进位加法器（RCA）的瓶颈', { x: 836, y: 224, size: 24, fill: VLSI_COL.bad, weight: 700 });
+    T(r1, '• 高位必须苦等低位进位波纹传完；', { x: 836, y: 276, size: 20, fill: VLSI_COL.chalk });
+    T(r1, '• 延时与位数 N 成严格线性正比；', { x: 836, y: 318, size: 20, fill: VLSI_COL.chalk });
+    T(r1, '• 位宽达 32/64 位时成为全芯片关键路径！', { x: 836, y: 360, size: 20, fill: VLSI_COL.pmos, weight: 600 });
+
+    const r2 = chCard(p, 800, 428, 720, 232, VLSI_COL.good, m('byp'));
+    T(r2, '进位旁路（Carry-Bypass / Skip）', { x: 836, y: 477, size: 24, fill: VLSI_COL.good, weight: 700 });
+    T(r2, '• 若整块传播信号 P0·P1·P2·P3 = 1，直接绕过整块！', { x: 836, y: 528, size: 20, fill: VLSI_COL.vtc, weight: 600 });
+    M(r2, [TX(String.raw`t_{\text{add}} = t_{\text{setup}} + M t_c + (\tfrac{N}{M}-1)t_{\text{byp}} + (M-1)t_c + t_{\text{sum}}`)], { x: 1160, y: 598, size: 19, fill: VLSI_COL.chalk, anchor: 'middle' });
+  }],
+
+  ['carry_select', '线性 vs 平方根进位选择加法器', (m) => {
+    const p = panel(0);
+    chHeader(p, '02 · 并行预估 0/1 进位', '进位选择加法器：不等长递增分段把延时压至 O(√N)');
+
+    const l1 = chCard(p, 80, 170, 695, 225, VLSI_COL.vtc, 0.15);
+    T(l1, '线性进位选择（LCA）核心思想', { x: 116, y: 218, size: 24, fill: VLSI_COL.vtc, weight: 700 });
+    T(l1, '• 并行算出「进位=0」与「进位=1」两条进位链；', { x: 116, y: 270, size: 20, fill: VLSI_COL.chalk });
+    T(l1, '• 低位进位到达后，用 MUX 直接选正确结果；', { x: 116, y: 312, size: 20, fill: VLSI_COL.chalk });
+    T(l1, '• 代价：额外进位链 + MUX，面积增加 ≥ 30%！', { x: 116, y: 354, size: 20, fill: VLSI_COL.pmos, weight: 600 });
+
+    const l2 = chCard(p, 80, 425, 695, 235, VLSI_COL.good, m('sqrt'));
+    T(l2, '平方根进位选择（Square-Root CSLA）', { x: 116, y: 473, size: 24, fill: VLSI_COL.good, weight: 700 });
+    T(l2, '不等长递增分段：M,  M+1,  M+2,  M+3 ...（如 2-3-4-5）', { x: 116, y: 526, size: 20, fill: VLSI_COL.vtc, weight: 700 });
+    M(l2, [TX(String.raw`N \approx \frac{P^2}{2} \;\Rightarrow\; P \approx \sqrt{2N},\quad t_{\text{add}} \propto \sqrt{2N}\,t_{\text{mux}}`)], { x: 427, y: 598, size: 22, fill: VLSI_COL.chalk, anchor: 'middle' });
+
+    // Right: Comparison plot (Ripple vs Linear Select vs Sqrt Select)
+    const cg = G(p, { o: 0 });
+    show(cg, 0.25, 0.45);
+    const x0 = 845, y0 = 205, w = 635, h = 360;
+    const px = n => x0 + (n / 64) * w;
+    const py = d => y0 + h - (d / 68) * h;
+    mk('path', { d: `M${x0} ${y0} V${y0 + h} H${x0 + w}`, stroke: VLSI_COL.chalk, 'stroke-width': 2.6, fill: 'none' }, cg);
+    [0, 16, 32, 48, 64].forEach(n => T(cg, String(n), { x: px(n), y: y0 + h + 28, size: 16, fill: VLSI_COL.dim, anchor: 'middle' }));
+    T(cg, '加法器位数 N', { x: x0 + w / 2, y: y0 + h + 56, size: 18, fill: VLSI_COL.chalk, anchor: 'middle' });
+    T(cg, '归一化延时', { x: x0 - 8, y: y0 - 14, size: 18, fill: VLSI_COL.vtc, weight: 700 });
+    const pR = Array.from({ length: 33 }, (_, i) => [i * 2, 2 + i * 2]);
+    const pL = Array.from({ length: 33 }, (_, i) => [i * 2, 5 + i * 0.85]);
+    const pS = Array.from({ length: 33 }, (_, i) => [i * 2, 4 + 2.4 * Math.sqrt(i * 2)]);
+    draw(path(cg, chPtsToD(pR, px, py), { stroke: VLSI_COL.bad, 'stroke-width': 3.6, fill: 'none' }, { d: 0 }), 0.3, 0.8);
+    draw(path(cg, chPtsToD(pL, px, py), { stroke: VLSI_COL.vtc, 'stroke-width': 3.6, fill: 'none' }, { d: 0 }), 0.6, 0.8);
+    draw(path(cg, chPtsToD(pS, px, py), { stroke: VLSI_COL.good, 'stroke-width': 4.2, fill: 'none' }, { d: 0 }), m('sqrt'), 0.9);
+    T(cg, '— 逐位进位 O(N)', { x: x0 + 18, y: y0 + 26, size: 17, fill: VLSI_COL.bad, weight: 700 });
+    T(cg, '— 线性选择 O(N/M)', { x: x0 + 18, y: y0 + 54, size: 17, fill: VLSI_COL.vtc, weight: 700 });
+    T(cg, '— 平方根选择 O(√N)', { x: x0 + 18, y: y0 + 82, size: 17, fill: VLSI_COL.good, weight: 700 });
+  }],
+
+  ['cla_tree', 'CLA 超前进位与 Kogge-Stone 树', (m) => {
+    const p = panel(0);
+    chHeader(p, '03 · 迈向对数延时 O(log N)', '单级超前进位受限于扇入，32/64 位首选 Kogge-Stone 树');
+
+    const c1 = chCard(p, 80, 175, 695, 470, VLSI_COL.pmos, m('cla'));
+    T(c1, '超前进位加法器（CLA）', { x: 118, y: 226, size: 25, fill: VLSI_COL.pmos, weight: 700 });
+    M(c1, [TX(String.raw`C_{o,k} = G_k + P_k G_{k-1} + P_k P_{k-1} C_{o,k-2} + \dots`)], { x: 427, y: 310, size: 22, fill: VLSI_COL.vtc, anchor: 'middle' });
+    T(c1, '• 直接由原始输入与进位计算，理论一级完成！', { x: 118, y: 392, size: 20, fill: VLSI_COL.chalk });
+    T(c1, '• 致命痛点：N 增大时 P0/G0 门扇入剧增，', { x: 118, y: 440, size: 20, fill: VLSI_COL.bad, weight: 600 });
+    T(c1, '  延时与面积反过来急剧恶化；', { x: 118, y: 482, size: 20, fill: VLSI_COL.bad });
+    T(c1, '• 工程铁律：单级 CLA 只适合 N ≤ 4 位！', { x: 118, y: 540, size: 21, fill: VLSI_COL.vtc, weight: 700 });
+
+    const c2 = chCard(p, 825, 175, 695, 470, VLSI_COL.good, m('ks'));
+    T(c2, 'Kogge-Stone 对数树形加法器', { x: 863, y: 226, size: 25, fill: VLSI_COL.good, weight: 700 });
+    // Mini 4-level radix-2 prefix tree sketch
+    const xs = [900, 995, 1090, 1185, 1280, 1375, 1450];
+    for (let lv = 0; lv < 4; lv++) {
+      const yy = 285 + lv * 42;
+      xs.forEach(xx => mk('circle', { cx: xx, cy: yy, r: 6, fill: lv === 3 ? VLSI_COL.good : VLSI_COL.nmos }, c2));
+      if (lv < 3) {
+        const stride = 1 << lv;
+        for (let i = 0; i < xs.length; i++) {
+          mk('line', { x1: xs[i], y1: yy + 6, x2: xs[i], y2: yy + 36, stroke: VLSI_COL.dim, 'stroke-opacity': 0.5, 'stroke-width': 2 }, c2);
+          if (i + stride < xs.length) {
+            mk('line', { x1: xs[i], y1: yy + 6, x2: xs[i + stride], y2: yy + 36, stroke: VLSI_COL.vtc, 'stroke-width': 2, 'stroke-opacity': 0.75 }, c2);
+          }
+        }
+      }
+    }
+    T(c2, '• 仅需 log₂(N) 级前缀合并（16 位只需 4 级！）；', { x: 863, y: 478, size: 20, fill: VLSI_COL.chalk });
+    T(c2, '• 结构高度规整、扇出小、性能顶尖；', { x: 863, y: 522, size: 20, fill: VLSI_COL.good, weight: 600 });
+    T(c2, '• 广泛应用于 32 / 64 位现代高性能 CPU。', { x: 863, y: 566, size: 20, fill: VLSI_COL.chalk });
+  }],
+
+  ['q1', '随堂测验 1', () => {
+    const p = panel(0);
+    chHeader(p, '随堂测验 1 · 进位选择延时计算', '计算 16 位线性进位选择加法器的总传播延时');
+
+    const ref = chCard(p, 785, 165, 735, 480, VLSI_COL.dim, 0.05);
+    T(ref, '给定 16 位线性进位选择参数', { x: 820, y: 218, size: 24, fill: VLSI_COL.vtc, weight: 700 });
+    T(ref, '• 总位宽 N = 16，均分为 4 段（N/M = 4）', { x: 820, y: 282, size: 21, fill: VLSI_COL.chalk });
+    T(ref, '• t_setup = 10 ps，t_carry = 20 ps', { x: 820, y: 332, size: 21, fill: VLSI_COL.chalk });
+    T(ref, '• t_mux = 15 ps，t_sum = 20 ps', { x: 820, y: 382, size: 21, fill: VLSI_COL.nmos, weight: 600 });
+    M(ref, [TX(String.raw`t_{\text{add}} = t_{\text{setup}} + M t_{\text{carry}} + \frac{N}{M} t_{\text{mux}} + t_{\text{sum}}`)], { x: 1152, y: 478, size: 22, fill: VLSI_COL.vtc, anchor: 'middle' });
+  }, {
+    ask: done => quiz(Q1_CARD, [
+      {
+        id: 'c-lca-calc',
+        prompt: ['根据右侧参数，计算 16 位 4 段线性进位选择加法器的每段位数与总延时：'],
+        build: blanks(Q1_LCA_ROWS),
+      },
+      {
+        id: 'c-sqrt-why',
+        prompt: ['为什么平方根进位选择加法器要采用「每段位数依次加 1」的不等长分段方式？'],
+        build: choice(
+          [
+            ['让各段进位链完成时刻与前级 MUX 选择信号同时到达，消除浪费等待'],
+            ['为了让进位链变得尽可能慢'],
+            ['为了彻底去掉所有多路选择器 MUX'],
+          ],
+          0,
+          '正确！利用前级 MUX 传播留出的时间多算 1 位进位，使各段关键路径对齐、延时降为 O(√N)。',
+          [
+            null,
+            '不等长分段正是为了压缩关键路径延时。',
+            '平方根选择仍然依赖每段的 MUX 来挑选进位链结果。',
+          ]
+        ),
+      },
+    ], done, '随堂测验 1'),
+  }],
+
+  ['adder_compare_fpga', '多位加法器选型全景与 FPGA 进位链', (m) => {
+    const p = panel(0);
+    chHeader(p, '04 · 全景选型与 FPGA 实现', '从串行省面积到 Kogge-Stone 对数树，再到 FPGA 专用进位链');
+
+    const tbl = chCard(p, 80, 162, 1440, 305, VLSI_COL.dim, 0.12);
+    const cols = [
+      { x: 110, w: 290, hdr: '加法器架构' },
+      { x: 410, w: 230, hdr: '延时复杂度' },
+      { x: 650, w: 300, hdr: '面积 / 功耗特点' },
+      { x: 960, w: 530, hdr: '典型适用场景（PPT p366）' },
+    ];
+    mk('rect', { x: 96, y: 176, width: 1408, height: 50, rx: 8, fill: '#1b2925' }, tbl);
+    cols.forEach((c, i) => T(tbl, c.hdr, { x: c.x + c.w / 2, y: 208, size: 19, fill: i === 0 ? VLSI_COL.vtc : VLSI_COL.nmos, weight: 700, anchor: 'middle' }));
+    const rows = [
+      ['串行加法器', 'O(N) 周期', '极小（1 FA + 1 FF）', '超低成本、对速度无要求的场合'],
+      ['逐位进位 RCA', 'O(N)', '面积最小、布线规整', '流水线短位宽 / 速度可接受场景'],
+      ['平方根进位选择', 'O(√N)', '面积增加 ≥30%', '中等位宽快速非流水线加法器'],
+      ['超前进位 CLA', '理论 O(1) 受扇入限', '大扇入高功耗', '仅推荐 N ≤ 4 位模块或作合并级'],
+      ['Kogge-Stone 树', 'O(log₂N)', '规模大但规则低扇出', '32 / 64 位高速处理器数据通路'],
+    ];
+    rows.forEach((r, ri) => {
+      const yy = 258 + ri * 42;
+      if (ri % 2 === 1) mk('rect', { x: 96, y: yy - 22, width: 1408, height: 38, fill: '#1f2f2a', opacity: 0.55 }, tbl);
+      r.forEach((cell, ci) => T(tbl, cell, { x: cols[ci].x + cols[ci].w / 2, y: yy + 3, size: 17, fill: ci === 0 ? VLSI_COL.vtc : VLSI_COL.chalk, weight: ci === 0 ? 700 : 500, anchor: 'middle' }));
+    });
+
+    const fpga = chCard(p, 80, 492, 1440, 170, VLSI_COL.good, m('fpga'));
+    T(fpga, 'FPGA 中的专用快速进位链（Dedicated Carry Logic，PPT p368–369）', { x: 118, y: 540, size: 23, fill: VLSI_COL.good, weight: 700 });
+    T(fpga, '• 用 LUT 实现 Aᵢ ⊕ Bᵢ：若为 1 则选上一位进位 Ci−1，若为 0 则直接取 Bi！', { x: 118, y: 588, size: 20, fill: VLSI_COL.chalk });
+    T(fpga, '• 避开通用布线通道、延迟极低：Xilinx Virtex-5 单 bit 仅 40 ps，64 位加法仅 2.5 ns！', { x: 118, y: 630, size: 20, fill: VLSI_COL.vtc, weight: 600 });
+  }],
+
+  ['q2', '随堂测验 2', () => {
+    const p = panel(0);
+    chHeader(p, '随堂测验 2 · 架构复杂度与 FPGA', '匹配四大加法器特征与适用位宽，理解 FPGA 快速进位');
+
+    const ref = chCard(p, 1005, 155, 520, 485, VLSI_COL.dim, 0.05);
+    T(ref, '选型速查', { x: 1038, y: 208, size: 24, fill: VLSI_COL.vtc, weight: 700 });
+    T(ref, '• RCA：O(N)，面积最省', { x: 1038, y: 274, size: 20, fill: VLSI_COL.dim });
+    T(ref, '• 平方根选择：O(√N)，不等长', { x: 1038, y: 326, size: 20, fill: VLSI_COL.vtc });
+    T(ref, '• CLA：单级受扇入限 N≤4', { x: 1038, y: 378, size: 20, fill: VLSI_COL.pmos });
+    T(ref, '• Kogge-Stone：O(logN) 32/64位', { x: 1038, y: 430, size: 20, fill: VLSI_COL.good });
+  }, {
+    ask: done => quiz(Q2_CARD, [
+      {
+        id: 'c-adder-grid',
+        prompt: ['将下列四种多位加法器架构归入对应的复杂度与特征标签：'],
+        build: grid(Q2_ADDER_ROWS, Q2_ADDER_COLS, { multi: false, text: true }),
+      },
+      {
+        id: 'c-fpga-carry',
+        prompt: ['FPGA 中实现专用快速进位链时，若查找表算得 Ai ⊕ Bi = 0，本级进位 Ci 等于？'],
+        build: choice(
+          [
+            ['直接等于 Ai 或 Bi（与低位进位 Ci−1 无关）'],
+            ['等于低位进位 Ci−1'],
+            ['固定等于 1'],
+          ],
+          0,
+          '正确！Ai=Bi 时要么进位产生(1,1→1)要么进位消除(0,0→0)，不依赖低位进位！',
+          [
+            null,
+            '只有当 Ai ⊕ Bi = 1（传播模式）时才选择 Ci−1。',
+            '当 Ai=Bi=0 时 Ci 为 0 而非 1。',
+          ]
+        ),
+      },
+    ], done, '随堂测验 2'),
+  }],
+
+  ['wrap', '本章小结', (m) => {
+    const p = panel(0);
+    chHeader(p, '本章核心回顾', '高速多位加法器：旁路、选择与超前进位树四要点');
+    const items = [
+      ['逐位进位 RCA 延时线性 O(N)；进位旁路在全传播 P=1 时跳过整块提速。', 'w1', VLSI_COL.bad],
+      ['进位选择并行算 0/1 链；平方根不等长分段将延时压至 O(√N)。', 'w2', VLSI_COL.vtc],
+      ['单级 CLA 受扇入限仅宜 N≤4；32/64 位首选 Kogge-Stone 对数树 O(logN)。', 'w3', VLSI_COL.good],
+      ['FPGA 内置 LUT + 专用 MUX 快速进位链，64 位加法仅约 2.5 ns。', 'w4', VLSI_COL.nmos],
+    ];
+    items.forEach(([str, mkName, col], i) => {
+      const y = 210 + i * 124;
+      const g = G(p, { x: -20, y, o: 0 });
+      mk('rect', { x: 110, y: -42, width: 1380, height: 92, rx: 14, fill: '#243530', stroke: col, 'stroke-width': 2, 'stroke-opacity': 0.55 }, g);
+      mk('circle', { cx: 165, cy: 4, r: 24, fill: col }, g);
+      T(g, String(i + 1), { x: 165, y: 14, size: 26, fill: COL.board, weight: 700, anchor: 'middle' });
+      T(g, str, { x: 218, y: 13, size: 25, fill: VLSI_COL.chalk, weight: 600 });
+      tw(g, { o: 1, x: 0 }, m(mkName), 0.55, out);
+    });
+  }],
+
+  ['final1', '章节综合练习', () => {
+    panel(0);
+  }, {
+    ask: done => quiz(SCREEN, [
+      {
+        id: 'p-bypass-cond',
+        prompt: ['4-bit 进位旁路加法器（Carry-Bypass）能够跳过整块直接把进位传到下一块的条件是？'],
+        build: choice(
+          [
+            ['块内所有传播信号 P0·P1·P2·P3 = 1'],
+            ['块内所有输入 A、B 全为 0'],
+            ['只有最高位 P3 = 1 即可'],
+          ],
+          0,
+          '正确！只有每一位都处于传播模式时，低位进位才会原封不动穿透整块。',
+          [
+            null,
+            '全为 0 时属于进位消除模式，进位输出固定为 0 而非旁路传递。',
+            '任何一位为 G 或 D 都会截断进位传播链，不能旁路。',
+          ]
+        ),
+      },
+      {
+        id: 'p-cla-limit',
+        prompt: ['为什么单级全展开的超前进位加法器（CLA）通常只适用于 4 位以内？'],
+        build: choice(
+          [
+            ['位数增大导致大扇入门延时与面积急剧恶化'],
+            ['因为 5 位以上二进制不能做加法'],
+            ['因为 CLA 不需要任何晶体管'],
+          ],
+          0,
+          '正确！大扇入带来的平方延时与复杂布线抵消了并行展开的理论优势。',
+          [
+            null,
+            '任意位宽都能做加法，只是需要树形前缀结构替代单级大扇入。',
+            'CLA 是由逻辑门构成的硬件电路。',
+          ]
+        ),
+      },
+      {
+        id: 'p-ks-depth',
+        prompt: ['对数级树形加法器（如 Kogge-Stone）计算 64 位加法的前缀合并级数约为多少级？'],
+        build: choice(
+          [
+            ['log₂(64) = 6 级'],
+            ['64 级'],
+            ['1 级'],
+          ],
+          0,
+          '正确！每级跨度翻倍，仅 6 级前缀合并即可覆盖全部 64 位进位。',
+          [
+            null,
+            '64 级是逐位进位 RCA 的线性深度。',
+            '受扇入限制，64 位无法用单级低扇入门完成。',
+          ]
+        ),
+      },
+    ], done, '章节综合练习'),
+  }],
+
+  ['finish', '完成成绩单', () => { panel(0); }, { ask: finishCard }],
+].map(([id, title, run, extra]) => ({ id, title, run, ...extra }));
+
+boot();
+</script>
+</body>
+</html>

@@ -1,0 +1,333 @@
+<!doctype html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>第 16 章：离子注入机、能量阻滞机制与高斯射程分布</title>
+<link rel="icon" href="../../assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../lib/engine.css">
+<link rel="expect" href="#bar" blocking="render">
+</head>
+<body>
+<script src="../lib/engine.js"></script>
+<script src="../lib/mathjax.js"></script>
+<script src="../lib/icfab.js"></script>
+<script src="audio/zh/timings.js"></script>
+<script>
+'use strict';
+const CHAPTER = { number: 16, title: '离子注入机、能量阻滞机制与高斯射程分布', minutes: 5, language: 'zh', next: '../ch17/' };
+
+const chHeader = (p, kicker, titleStr, t0 = 0.08) => {
+  const g = G(p, { o: 0, y: -8 });
+  T(g, kicker, { x: 84, y: 66, size: 19, fill: ICF_COL.dim, weight: 600, anchor: 'start' });
+  T(g, titleStr, { x: 84, y: 108, size: 35, fill: ICF_COL.chalk, weight: 700, anchor: 'start' });
+  tw(g, { o: 1, y: 0 }, t0, 0.42, out);
+  return g;
+};
+const chCard = (p, x, y, w, h, stroke = ICF_COL.dim, t0 = 0.18) => {
+  const g = G(p, { o: 0, y: 10 });
+  mk('rect', { x, y, width: w, height: h, rx: 14, fill: ICF_COL.card, stroke, 'stroke-width': 2.2, 'stroke-opacity': 0.68 }, g);
+  tw(g, { o: 1, y: 0 }, t0, 0.42, out);
+  return g;
+};
+
+const Q1_CARD = { x: 48, y: 155, w: 635, cls: 'side' };
+const Q2_CARD = { x: 48, y: 165, w: 680, cls: 'side' };
+
+const Q1_GRID_ROWS = [
+  { parts: ['重离子 / 低能阶段主导，造成显著晶格损伤'], ans: ['sn'], why: '核阻滞 Sn 来自与硅原子核的碰撞散射，传递能量给晶格原子导致损伤，集中在射程末段。' },
+  { parts: ['轻离子 / 高能阶段主导，主要激发热效应'], ans: ['se'], why: '电子阻滞 Se 类似粘滞拖力，与核外电子相互作用发热，几乎不破坏晶格。' },
+  { parts: ['射程末段损伤高峰（Sn > Se）'], ans: ['sn'], why: '离子减速至低能末段时核阻滞占主导，晶格损伤最为剧烈。' },
+];
+const Q1_GRID_COLS = [
+  ['sn', '核阻滞 Sn', ICF_COL.bad, '1'],
+  ['se', '电子阻滞 Se', ICF_COL.beam, '2'],
+];
+
+const Q2_CP_ROWS = [
+  {
+    parts: [TX(String.raw`C_p \approx `), { box: '5' }, TX(String.raw`\times 10^{17}\,\text{cm}^{-3}`)],
+    why: 'Cp ≈ 0.4 φ / ΔRp = 0.4 × 10¹³ / (8 × 10⁻⁶ cm) = 5 × 10¹⁷ cm⁻³。',
+    hint: '将 ΔRp = 0.08 μm 换算为 8×10⁻⁶ cm，再算 0.4×10¹³ / 8×10⁻⁶（填系数 5）。',
+  },
+];
+
+const BEATS = [
+  ['intro', '离子注入与射程分布', (m, D) => {
+    const g = G(scene, { o: 0, y: 18 });
+    T(g, 'UNIT 8 · 第 16 章', { x: 800, y: 255, size: 26, fill: ICF_COL.beam, weight: 700, anchor: 'middle' });
+    T(g, '离子注入机与高斯射程分布', { x: 800, y: 360, size: 64, fill: ICF_COL.chalk, weight: 700, anchor: 'middle' });
+    T(g, '法拉第杯剂量 · 核/电子阻滞 · Rp / ΔRp · 结深公式', { x: 800, y: 440, size: 27, fill: ICF_COL.dim, weight: 500, anchor: 'middle' });
+    tw(g, { o: 1, y: 0 }, 0.12, 0.85, out);
+
+    const art = G(scene, { x: 800, y: 585, o: 0 });
+    show(art, m('sub'), 0.45);
+    const beam = path(art, 'M-150 -48 H-50 L-50 42 H50 L50 -48 H150 M0 -68 V30', { stroke: ICF_COL.beam, 'stroke-width': 3.5, fill: 'none' }, { d: 0 });
+    draw(beam, m('sub') + 0.1, 0.9);
+    tw(g, { o: 0, y: -16 }, D - 0.75, 0.6);
+    hide(art, D - 0.75, 0.6);
+  }],
+
+  ['advantages', '离子注入优势与四大应用', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '01 · 现代主流掺杂技术', '离子注入的核心优势与 CMOS 四大典型应用');
+
+    const c1 = chCard(p, 84, 175, 690, 470, ICF_COL.good, m('adv'));
+    T(c1, '离子注入五大工程优势', { x: 120, y: 228, size: 25, fill: ICF_COL.good, weight: 700 });
+    T(c1, '• 剂量（束流积分）与深度（能量）完全独立可控', { x: 120, y: 300, size: 20, fill: ICF_COL.chalk });
+    T(c1, '• 室温工艺：可直接用光刻胶、SiO₂ 作掩模', { x: 120, y: 358, size: 20, fill: ICF_COL.light, weight: 700 });
+    T(c1, '• 物理轰击对表面清洗状态不敏感', { x: 120, y: 416, size: 20, fill: ICF_COL.chalk });
+    T(c1, '• 极佳均一性：8 寸晶圆片内不均匀度 < 1%', { x: 120, y: 474, size: 20, fill: ICF_COL.good, weight: 700 });
+    T(c1, '注意：注入后必须高温退火（>900 ℃）修复损伤并激活！', { x: 120, y: 552, size: 19, fill: ICF_COL.bad, weight: 700 });
+
+    const c2 = chCard(p, 822, 175, 690, 470, ICF_COL.beam, m('apps'));
+    T(c2, 'CMOS 器件四大注入应用', { x: 858, y: 228, size: 25, fill: ICF_COL.beam, weight: 700 });
+    const apps = [
+      ['(1) 阱注入 (Well)', '构建 CMOS 的 N 阱与 P 阱（高能深结）', ICF_COL.purp],
+      ['(2) 场注入 (Field)', '增强相邻 MOS 器件之间的隔离能力', ICF_COL.dim],
+      ['(3) 阈值电压调节 (Vt)', '精准微调器件开启电压', ICF_COL.light],
+      ['(4) 源漏注入 (S/D)', '重掺杂 N⁺/P⁺ 欧姆接触区（浅结高剂量）', ICF_COL.good],
+    ];
+    apps.forEach(([k, v, col], i) => {
+      const ay = 294 + i * 82;
+      mk('rect', { x: 858, y: ay - 22, width: 618, height: 64, rx: 10, fill: '#1b2824', stroke: col, 'stroke-opacity': 0.5 }, c2);
+      T(c2, k, { x: 884, y: ay + 18, size: 20, fill: col, weight: 700 });
+      T(c2, v, { x: 1110, y: ay + 18, size: 17, fill: ICF_COL.chalk });
+    });
+  }],
+
+  ['implanter', '离子注入机五大模块与法拉第杯', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '02 · 核心装备架构', '离子源 → 磁分析器 → 加速管 → 扫描偏转 → 法拉第杯靶室');
+
+    const mods = [
+      ['1. 离子源', '气体放电电离', ICF_COL.light],
+      ['2. 磁分析器', '洛伦兹力选质量', ICF_COL.purp],
+      ['3. 加速管', '静电场加速 1–200 kV', ICF_COL.beam],
+      ['4. 扫描偏转', '滤除中性粒子束', ICF_COL.metal],
+      ['5. 靶室法拉第杯', '积分测剂/抗二次电子', ICF_COL.good],
+    ];
+    const rowG = G(p); put(rowG, { o: 0 });
+    mods.forEach(([t, s, col], i) => {
+      const mx = 84 + i * 290;
+      mk('rect', { x: mx, y: 196, width: 256, height: 146, rx: 12, fill: ICF_COL.card, stroke: col, 'stroke-width': 2.2 }, rowG);
+      T(rowG, t, { x: mx + 128, y: 254, size: 21, fill: col, anchor: 'middle', weight: 700 });
+      T(rowG, s, { x: mx + 128, y: 300, size: 18, fill: ICF_COL.chalk, anchor: 'middle' });
+      if (i < 4) icfArrow(rowG, mx + 258, 269, mx + 288, 269, ICF_COL.light, 2.8);
+    });
+    show(rowG, m('mod'), 0.45);
+
+    const fCard = chCard(p, 84, 386, 1428, 246, ICF_COL.good, m('faraday'));
+    T(fCard, '法拉第杯剂量测量公式（正偏压收集二次电子，消除电流误差）', { x: 800, y: 446, size: 24, fill: ICF_COL.good, anchor: 'middle', weight: 700 });
+    M(fCard, [TX(String.raw`\phi = \frac{I \cdot t}{q \cdot A}\qquad \bigl(q = 1.6\times 10^{-19}\,\text{C}\bigr)`)], { x: 800, y: 526, size: 32, fill: ICF_COL.light, anchor: 'middle' });
+    T(fCard, '典型量产参数：加速电压 1–200 kV  |  剂量范围 10¹¹–10¹⁶ cm⁻²  |  控制精度 < 0.5%', { x: 800, y: 594, size: 19, fill: ICF_COL.dim, anchor: 'middle' });
+  }],
+
+  ['stopping', '核阻滞与电子阻滞机制', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '03 · 能量损失物理', '原子核弹性碰撞（损伤）vs 核外电子拖力（发热）');
+
+    const c1 = chCard(p, 84, 175, 690, 470, ICF_COL.bad, m('sn'));
+    T(c1, '核阻滞 Sn（Nuclear Stopping）', { x: 120, y: 228, size: 25, fill: ICF_COL.bad, weight: 700 });
+    T(c1, '• 与 Si 原子核弹性碰撞、散射偏转', { x: 120, y: 300, size: 20, fill: ICF_COL.chalk });
+    T(c1, '• 撞断共价键 → 产生晶格损伤（位错/非晶区）', { x: 120, y: 358, size: 20, fill: ICF_COL.bad, weight: 700 });
+    T(c1, '• 主导区间：重离子 / 低能区（射程末段）', { x: 120, y: 416, size: 20, fill: ICF_COL.light, weight: 700 });
+    M(c1, [TX(String.raw`S_n = -\left.\frac{dE}{dx}\right|_n`)], { x: 429, y: 516, size: 28, fill: ICF_COL.bad, anchor: 'middle' });
+
+    const c2 = chCard(p, 822, 175, 690, 470, ICF_COL.beam, m('se'));
+    T(c2, '电子阻滞 Se（Electronic Stopping）', { x: 858, y: 228, size: 25, fill: ICF_COL.beam, weight: 700 });
+    T(c2, '• 与电子云相互作用，如粘滞拖力般减速', { x: 858, y: 300, size: 20, fill: ICF_COL.chalk });
+    T(c2, '• 激发晶格电子产生热量，几乎不损伤晶格', { x: 858, y: 358, size: 20, fill: ICF_COL.good, weight: 700 });
+    T(c2, '• 主导区间：轻离子 / 高能区（射程初段）', { x: 858, y: 416, size: 20, fill: ICF_COL.light, weight: 700 });
+    M(c2, [TX(String.raw`S_e = -\left.\frac{dE}{dx}\right|_e = k_e\sqrt{E}`)], { x: 1167, y: 516, size: 28, fill: ICF_COL.beam, anchor: 'middle' });
+  }],
+
+  ['gaussian', '高斯射程分布互动实验', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '04 · 注入浓度分布', '投影射程 Rp、径向蔓延 ΔRp 与高斯峰值浓度 Cp');
+
+    const c1 = chCard(p, 84, 170, 620, 492, ICF_COL.light, m('eq'));
+    T(c1, '一维高斯分布近似', { x: 116, y: 220, size: 24, fill: ICF_COL.light, weight: 700 });
+    M(c1, [TX(String.raw`C(x) = C_p\exp\!\left(-\frac{(x-R_p)^2}{2\Delta R_p^2}\right)`)], { x: 394, y: 292, size: 25, fill: ICF_COL.chalk, anchor: 'middle' });
+    M(c1, [TX(String.raw`C_p = \frac{\phi}{\sqrt{2\pi}\,\Delta R_p} \approx \frac{0.4\,\phi}{\Delta R_p}`)], { x: 394, y: 382, size: 24, fill: ICF_COL.good, anchor: 'middle' });
+    M(c1, [TX(String.raw`\Delta R_p = \frac{2}{3}R_p\frac{\sqrt{M_i M_t}}{M_i + M_t}`)], { x: 394, y: 476, size: 24, fill: ICF_COL.beam, anchor: 'middle' });
+    T(c1, '• 能量 E ↑  ⇒  Rp 与 ΔRp 同步增大', { x: 116, y: 562, size: 19, fill: ICF_COL.chalk });
+    T(c1, '• 离子越轻（如 B），相同能量射程越大', { x: 116, y: 608, size: 19, fill: ICF_COL.dim });
+
+    const fig = icfImplantProfileExplorer(p, { x: 745, y: 165, w: 760, h: 500, initE: 60 });
+    put(fig.g, { o: 0 });
+    show(fig.g, 0.16, 0.45);
+    prog(q => {
+      fig.to(60 + Math.round(q * 14) * 10);
+    }, m('slide'), icfDur(m('slide'), 3.2, D));
+  }],
+
+  ['q1', '随堂测验 1', () => {
+    const p = panel(0);
+    chHeader(p, '随堂测验 1 · 注入能量与阻滞', '调节磷离子能量至 Rp ≥ 0.20 μm & 区分两种阻滞');
+    S.q1Fig = icfImplantProfileExplorer(p, { x: 745, y: 165, w: 760, h: 500, initE: 60 });
+  }, {
+    ask: done => quiz(Q1_CARD, [
+      {
+        id: 'c-imp-e',
+        prompt: ['向右拖动能量滑块（或按 →）提高磷离子注入能量，使投影射程 ', $tex('R_p \\ge 0.20\\,\\mu\\text{m}'), '。'],
+        build: icfSliderTask(S.q1Fig, {
+          getVal: () => S.q1Fig.getE(),
+          step: 10, min: 20, max: 200,
+          format: () => `当前：E = ${S.q1Fig.getE()} keV，Rp = ${S.q1Fig.getRp().toFixed(3)} μm`,
+          predicate: () => S.q1Fig.getRp() >= 0.20,
+          why: '正确！E ≥ 160 keV 时磷离子投影射程超过 0.20 μm（200 keV 时约 0.254 μm）。',
+          hintMsg: '还不对：当前 Rp < 0.20 μm，请继续向右提高注入能量。',
+          answerVal: 160,
+          hint: '拖动滑块或按 → 调至 E ≥ 160 keV，按 Enter 检查',
+        }),
+      },
+      {
+        id: 'c-stop-grid',
+        prompt: ['将下列能量损失与晶格损伤特征归类至核阻滞或电子阻滞：'],
+        build: grid(Q1_GRID_ROWS, Q1_GRID_COLS, { multi: false, text: true }),
+      },
+    ], done, '随堂测验 1'),
+  }],
+
+  ['junction', '结深公式与经典算例', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '05 · 结深计算', '高斯分布与衬底背景相交：xj = Rp ± ΔRp√(2 ln(Cp/CB))');
+
+    const c = chCard(p, 84, 180, 1432, 455, ICF_COL.light, m('xj'));
+    M(c, [TX(String.raw`x_j = R_p \pm \Delta R_p\sqrt{2\ln\!\left(\frac{C_p}{C_B}\right)}`)], { x: 800, y: 274, size: 40, fill: ICF_COL.light, anchor: 'middle' });
+    mk('rect', { x: 140, y: 344, width: 615, height: 225, rx: 14, fill: '#1b2824', stroke: ICF_COL.beam, 'stroke-width': 2 }, c);
+    T(c, '浅结 vs 深结埋层', { x: 447, y: 396, size: 24, fill: ICF_COL.beam, anchor: 'middle', weight: 700 });
+    T(c, '• 浅结：左侧被硅表面截断，仅取 “+” 解 xj', { x: 178, y: 458, size: 20, fill: ICF_COL.chalk });
+    T(c, '• 深结埋层：高能注入整峰在硅内，形成 xj1 / xj2', { x: 178, y: 514, size: 20, fill: ICF_COL.chalk });
+
+    const eG = G(c); put(eG, { o: 0 });
+    mk('rect', { x: 845, y: 344, width: 615, height: 225, rx: 14, fill: '#1b2824', stroke: ICF_COL.good, 'stroke-width': 2 }, eG);
+    T(eG, '经典算例：200 keV 磷注入硅', { x: 1152, y: 396, size: 24, fill: ICF_COL.good, anchor: 'middle', weight: 700 });
+    T(eG, 'φ = 10¹³ cm⁻², CB = 10¹⁶ cm⁻³, Rp = 0.254 μm', { x: 883, y: 454, size: 19, fill: ICF_COL.dim });
+    T(eG, '• ΔRp = 0.0775 μm → Cp ≈ 5.15×10¹⁷ cm⁻³', { x: 883, y: 498, size: 20, fill: ICF_COL.chalk });
+    T(eG, '• 结深 xj = 0.254 + 0.0775×2.81 ≈ 0.47 μm', { x: 883, y: 540, size: 20, fill: ICF_COL.good, weight: 700 });
+    show(eG, m('ex'), 0.45);
+  }],
+
+  ['q2', '随堂测验 2', () => {
+    const p = panel(0);
+    chHeader(p, '随堂测验 2 · 峰值与法拉第杯', '计算高斯峰值浓度 & 法拉第杯正偏压作用');
+    const ref = chCard(p, 785, 165, 725, 495, ICF_COL.dim, 0.05);
+    T(ref, '关键公式速查', { x: 820, y: 214, size: 24, fill: ICF_COL.light, weight: 700 });
+    M(ref, [TX(String.raw`C_p \approx \frac{0.4\,\phi}{\Delta R_p}`)], { x: 820, y: 294, size: 30, fill: ICF_COL.good, anchor: 'start' });
+    T(ref, '• 单位换算：1 μm = 10⁻⁴ cm（0.08 μm = 8×10⁻⁶ cm）', { x: 820, y: 384, size: 19, fill: ICF_COL.beam });
+  }, {
+    ask: done => quiz(Q2_CARD, [
+      {
+        id: 'c-cp-calc',
+        prompt: ['注入剂量 ', $tex('\\phi = 10^{13}\\,\\text{cm}^{-2}'), '，若 ', $tex('\\Delta R_p = 0.08\\,\\mu\\text{m}'), '，近似峰值浓度 ', $tex('C_p \\approx 0.4\\phi/\\Delta R_p'), ' 为多少？'],
+        build: blanks(Q2_CP_ROWS),
+      },
+      {
+        id: 'c-faraday-bias',
+        prompt: ['离子注入机的法拉第杯（Faraday Cup）杯体施加正偏压的主要目的是：'],
+        build: choice(
+          [
+            ['收集被撞出的二次电子，确保电流计读数等于真实离子束流'],
+            ['进一步加速高能离子至 MeV 级'],
+            ['将正离子转变成中性原子'],
+          ],
+          0,
+          '正确！若二次电子逃逸会导致测量电流虚高、剂量算错；加正偏压能有效消除二次电子效应。',
+          [
+            null,
+            '能量由前面的高压加速管决定。',
+            '中性粒子会被扫描前的偏转系统甩掉。',
+          ]
+        ),
+      },
+    ], done, '随堂测验 2'),
+  }],
+
+  ['wrap', '本章小结', (m) => {
+    const p = panel(0);
+    chHeader(p, '本章核心回顾', '离子注入机、能量阻滞与高斯射程四要点');
+    const items = [
+      ['室温注入，剂量（束流时间）与深度（能量）独立可控，均匀性优于 1%。', 'w1', ICF_COL.good],
+      ['五大模块：离子源 → 磁分析器 → 加速管 → 扫描偏转 → 法拉第杯靶室。', 'w2', ICF_COL.beam],
+      ['轻离子/高能以电子阻滞 Se 为主；重离子/低能以核阻滞 Sn 为主（末段损伤最大）。', 'w3', ICF_COL.bad],
+      ['高斯峰值 Cp ≈ 0.4φ/ΔRp，结深 xj = Rp ± ΔRp√(2 ln(Cp/CB))。', 'w4', ICF_COL.light],
+    ];
+    items.forEach(([str, mkName, col], i) => {
+      const y = 210 + i * 124;
+      const g = G(p, { x: -18, y, o: 0 });
+      mk('rect', { x: 110, y: -42, width: 1380, height: 92, rx: 14, fill: ICF_COL.card, stroke: col, 'stroke-width': 2, 'stroke-opacity': 0.55 }, g);
+      mk('circle', { cx: 165, cy: 4, r: 24, fill: col }, g);
+      T(g, String(i + 1), { x: 165, y: 14, size: 26, fill: COL.board, weight: 700, anchor: 'middle' });
+      T(g, str, { x: 218, y: 13, size: 23, fill: ICF_COL.chalk, weight: 600 });
+      tw(g, { o: 1, x: 0 }, m(mkName), 0.55, out);
+    });
+  }],
+
+  ['final1', '章节综合练习', () => { panel(0); }, {
+    ask: done => quiz(SCREEN, [
+      {
+        id: 'p-imp-mag',
+        prompt: ['离子注入机中，负责利用洛伦兹力按荷质比筛选目标掺杂离子、去除杂质的模块是：'],
+        build: choice(
+          [
+            ['磁分析器（Mass Analyzer）'],
+            ['法拉第杯（Faraday Cup）'],
+            ['光刻胶涂胶机（Track）'],
+          ],
+          0,
+          '正确！磁分析器只让特定荷质比的目标离子穿过狭缝进入加速管。',
+          [
+            null,
+            '法拉第杯负责积分测量总注入剂量。',
+            'Track 是光刻匀胶显影设备。',
+          ]
+        ),
+      },
+      {
+        id: 'p-imp-dmg',
+        prompt: ['高能离子注入硅衬底时，晶格损伤（缺陷密度）最严重的区域通常位于：'],
+        build: choice(
+          [
+            ['射程末段（能量降至低能区，核阻滞 Sn 占主导）'],
+            ['完全不在硅内部，只停留在空气中'],
+            ['晶圆背面支架处'],
+          ],
+          0,
+          '正确！射程初段电子阻滞占优损伤小；末段速度降低后核阻滞 Sn 占优，造成最大晶格损伤。',
+          [
+            null,
+            '注入腔处于高真空中。',
+            '离子停留在表面下约 Rp 附近。',
+          ]
+        ),
+      },
+      {
+        id: 'p-imp-range',
+        prompt: ['在相同的注入能量下，对比硼（B）与砷（As）注入硅衬底，哪种离子的投影射程 Rp 更大？'],
+        build: choice(
+          [
+            ['硼（B）—— 离子越轻，相同能量穿透越深'],
+            ['砷（As）—— 离子越重穿透越深'],
+            ['二者射程完全相同'],
+          ],
+          0,
+          '正确！硼质量仅 11，比砷（75）轻得多，核阻滞小、穿透深度显著更大。',
+          [
+            null,
+            '重离子更易与硅原子核发生大角度散射阻滞，射程更浅。',
+            '射程强烈依赖离子质量与原子序数。',
+          ]
+        ),
+      },
+    ], done, '章节综合练习'),
+  }],
+
+  ['finish', '完成成绩单', () => { panel(0); }, { ask: finishCard }],
+].map(([id, title, run, extra]) => ({ id, title, run, ...extra }));
+
+boot();
+</script>
+</body>
+</html>

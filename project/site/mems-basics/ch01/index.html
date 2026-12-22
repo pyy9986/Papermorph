@@ -1,0 +1,457 @@
+<!doctype html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>第 1 章：半导体电导率、晶面晶向与应力应变基础</title>
+<link rel="icon" href="../../assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../lib/engine.css">
+<link rel="expect" href="#bar" blocking="render">
+</head>
+<body>
+<script src="../lib/engine.js"></script>
+<script src="../lib/mathjax.js"></script>
+<script src="../lib/mems.js"></script>
+<script src="audio/zh/timings.js"></script>
+<script>
+'use strict';
+const CHAPTER = { number: 1, title: '半导体电导率、晶面晶向与应力应变基础', minutes: 7, language: 'zh', next: '../ch02/' };
+
+/* ---------- chapter helpers (prefixed ch_ to avoid engine clashes) ---------- */
+const chText = (p, str, x, y, t0, { size = 24, fill = MEMS_COL.chalk, anchor = 'start', weight = 500 } = {}) => {
+  const e = T(p, str, { x, y, size, fill, anchor, weight, o: 0 });
+  show(e, t0, 0.45);
+  return e;
+};
+const chHeader = (p, kicker, titleStr, t0 = 0.08) => {
+  const g = G(p, { o: 0, y: -8 });
+  T(g, kicker, { x: 84, y: 66, size: 19, fill: MEMS_COL.dim, weight: 600, anchor: 'start' });
+  T(g, titleStr, { x: 84, y: 108, size: 36, fill: MEMS_COL.chalk, weight: 700, anchor: 'start' });
+  tw(g, { o: 1, y: 0 }, t0, 0.45, out);
+  return g;
+};
+const chCard = (p, x, y, w, h, stroke = MEMS_COL.dim, t0 = 0.2) => {
+  const g = G(p, { o: 0, y: 12 });
+  mk('rect', { x, y, width: w, height: h, rx: 14, fill: '#243530', stroke, 'stroke-width': 2.2, 'stroke-opacity': 0.7 }, g);
+  tw(g, { o: 1, y: 0 }, t0, 0.45, out);
+  return g;
+};
+
+/* ---------- quiz card positions & data ---------- */
+const Q1_CARD = { x: 48, y: 140, w: 660, cls: 'side' };
+const Q2_CARD = { x: 48, y: 165, w: 680, cls: 'side' };
+
+const Q1_GRID_ROWS = [
+  { parts: ['单个晶向'], ans: ['1'], why: '方括号 [hkl] 表示单个特定晶向，如 [100]。' },
+  { parts: ['等效晶向族'], ans: ['2'], why: '尖括号 <hkl> 表示对称等效的一族晶向，如 <100>。' },
+  { parts: ['单个晶面'], ans: ['3'], why: '圆括号 (hkl) 表示某一个具体晶面，如 (110)。' },
+  { parts: ['等效晶面族'], ans: ['4'], why: '花括号 {hkl} 表示对称等效的一族晶面，如 {100}。' },
+];
+const Q1_GRID_COLS = [
+  ['1', '[hkl]', MEMS_COL.elec, '1'],
+  ['2', '<hkl>', MEMS_COL.hi,   '2'],
+  ['3', '(hkl)', MEMS_COL.mech, '3'],
+  ['4', '{hkl}', MEMS_COL.good, '4'],
+];
+
+const Q2_SHEET_ROWS = [
+  {
+    parts: [TX(String.raw`R_s = \frac{\rho}{t} = `), { box: '50' }, ' Ω/□'],
+    why: '0.005 Ω·cm ÷ 0.0001 cm = 50 Ω/□（注意 1 μm = 10⁻⁴ cm）。',
+    hint: '先把厚度 1 μm 换成 10⁻⁴ cm，再计算 ρ / t。',
+  },
+  {
+    parts: [TX(String.raw`R = R_s \cdot \frac{l}{w} = `), { box: '600' }, ' Ω'],
+    why: '50 Ω/□ × 12 = 600 Ω。',
+    hint: '用方块电阻 Rs 乘以长宽比 12。',
+  },
+];
+
+const FINAL_STRESS_ROWS = [
+  {
+    parts: [TX(String.raw`\sigma = \frac{F}{A} = `), { box: '2' }, ' MPa'],
+    why: '截面积 A = 5000 μm² = 5×10⁻⁹ m²，F = 10 mN = 10⁻² N，因此 σ = 2×10⁶ Pa = 2 MPa。',
+    hint: '注意单位换算：1 mN = 10⁻³ N，5000 μm² = 5×10⁻⁹ m²。',
+  },
+];
+
+/* ---------- BEATS (11 beats) ---------- */
+const BEATS = [
+  ['intro', '电学与机械学基本概念', (m, D) => {
+    const g = G(scene, { o: 0, y: 20 });
+    T(g, 'UNIT 1 · 第 1 章', { x: 800, y: 255, size: 26, fill: MEMS_COL.hi, weight: 700, anchor: 'middle' });
+    T(g, '电导率、晶面晶向与应力应变', { x: 800, y: 360, size: 68, fill: MEMS_COL.chalk, weight: 700, anchor: 'middle' });
+    T(g, '方块电阻 · 晶圆定位边 · 胡克定律 · 各向异性刚度', { x: 800, y: 440, size: 28, fill: MEMS_COL.dim, weight: 500, anchor: 'middle' });
+    tw(g, { o: 1, y: 0 }, 0.15, 0.9, out);
+
+    const art = G(scene, { x: 800, y: 585, o: 0 });
+    show(art, m('sub'), 0.45);
+    const cube = path(art, 'M-190 -25 L-135 -55 L-80 -25 L-80 35 L-135 65 L-190 35 Z M-190 -25 L-135 5 L-80 -25 M-135 5 V65', { stroke: MEMS_COL.elec, 'stroke-width': 3.5, fill: 'none', 'stroke-linejoin': 'round' }, { d: 0 });
+    const pl = path(art, 'M-190 -25 L-135 65 L-80 -25 Z', { stroke: MEMS_COL.hi, 'stroke-width': 3, fill: MEMS_COL.hi, 'fill-opacity': 0.16 }, { d: 0 });
+    const ax = path(art, 'M40 48 H210 M40 48 V-48', { stroke: MEMS_COL.dim, 'stroke-width': 2.6, fill: 'none' }, { d: 0 });
+    const sig = path(art, 'M40 48 L185 -35', { stroke: MEMS_COL.mech, 'stroke-width': 4.5, 'stroke-linecap': 'round', fill: 'none' }, { d: 0 });
+    draw(cube, m('sub') + 0.1, 0.8);
+    draw(pl, m('sub') + 0.65, 0.65);
+    draw(ax, m('sub') + 0.5, 0.6);
+    draw(sig, m('sub') + 0.9, 0.8);
+
+    tw(g, { o: 0, y: -18 }, D - 0.8, 0.65);
+    hide(art, D - 0.8, 0.65);
+  }],
+
+  ['cond_sheet', '电导率与方块电阻', (m) => {
+    const p = panel(0);
+    chHeader(p, '01 · 半导体电学基础', '电导率 σ、电阻率 ρ 与薄膜方块电阻 Rs');
+
+    // Left: Formulas + worked example
+    const c1 = chCard(p, 80, 165, 690, 210, MEMS_COL.elec, m('eq'));
+    T(c1, '电导率与电阻率', { x: 112, y: 210, size: 25, fill: MEMS_COL.elec, weight: 700 });
+    M(c1, [TX(String.raw`\sigma = q(n\mu_n + p\mu_p),\qquad \rho = \frac{1}{\sigma}`)], { x: 112, y: 280, size: 28, fill: MEMS_COL.chalk, anchor: 'start' });
+    T(c1, '电子迁移率 μn ≈ 1350，空穴 μp ≈ 480 cm²/(V·s)', { x: 112, y: 342, size: 20, fill: MEMS_COL.dim });
+
+    const c2 = chCard(p, 80, 405, 690, 250, MEMS_COL.hi, m('ex'));
+    T(c2, '室温掺磷硅片算例（n = 10¹⁸ cm⁻³）', { x: 112, y: 450, size: 24, fill: MEMS_COL.hi, weight: 700 });
+    T(c2, '• 本征载流子 ni = 1.5 × 10¹⁰ cm⁻³ ⇒ p ≈ ni²/n ≈ 225 cm⁻³', { x: 112, y: 498, size: 20, fill: MEMS_COL.chalk });
+    T(c2, '• 电子绝对主导：σ ≈ 216 S/cm ⇒ ρ ≈ 0.0046 Ω·cm', { x: 112, y: 540, size: 21, fill: MEMS_COL.good, weight: 600 });
+    T(c2, '• 若掺杂层厚 t = 1 μm = 10⁻⁴ cm：', { x: 112, y: 584, size: 20, fill: MEMS_COL.chalk });
+    M(c2, [TX(String.raw`R_s = \frac{\rho}{t} = \frac{0.0046}{10^{-4}} = 46\,\Omega/\square`)], { x: 425, y: 632, size: 25, fill: MEMS_COL.hi, anchor: 'middle' });
+
+    // Right: Resistor geometry illustration
+    const rg = chCard(p, 815, 165, 705, 490, MEMS_COL.mech, m('sheet'));
+    T(rg, '薄膜矩形电阻几何模型', { x: 850, y: 212, size: 25, fill: MEMS_COL.mech, weight: 700 });
+
+    // 3D-ish slab
+    mk('polygon', { points: '890,290 1330,290 1365,260 925,260', fill: MEMS_COL.elec, 'fill-opacity': 0.25, stroke: MEMS_COL.elec, 'stroke-width': 2 }, rg);
+    mk('rect', { x: 890, y: 290, width: 440, height: 68, fill: MEMS_COL.elec, 'fill-opacity': 0.45, stroke: MEMS_COL.elec, 'stroke-width': 2.2 }, rg);
+    mk('polygon', { points: '1330,290 1365,260 1365,328 1330,358', fill: MEMS_COL.elec, 'fill-opacity': 0.3, stroke: MEMS_COL.elec, 'stroke-width': 2 }, rg);
+
+    // Square grid ticks
+    for (let i = 1; i < 6; i++) {
+      const gx = 890 + i * (440 / 6);
+      mk('line', { x1: gx, y1: 290, x2: gx + 35, y2: 260, stroke: MEMS_COL.hi, 'stroke-width': 1.4, 'stroke-dasharray': '4 4' }, rg);
+    }
+    T(rg, '长度 l', { x: 1110, y: 392, size: 21, fill: MEMS_COL.chalk, anchor: 'middle', weight: 600 });
+    T(rg, '宽度 w', { x: 1412, y: 276, size: 20, fill: MEMS_COL.chalk, anchor: 'start', weight: 600 });
+    T(rg, '厚度 t', { x: 878, y: 332, size: 20, fill: MEMS_COL.hi, anchor: 'end', weight: 600 });
+
+    const calcG = G(rg, { o: 0 });
+    M(calcG, [TX(String.raw`R = R_s \cdot \frac{l}{w} = 46 \times 15 = 690\,\Omega`)], { x: 1168, y: 472, size: 27, fill: MEMS_COL.mech, anchor: 'middle' });
+    T(calcG, '偏置电流 I = 1 mA 时焦耳热功率：', { x: 1168, y: 530, size: 22, fill: MEMS_COL.dim, anchor: 'middle' });
+    M(calcG, [TX(String.raw`P = I^2 R = (10^{-3})^2 \times 690 = 0.69\,\text{mW}`)], { x: 1168, y: 580, size: 25, fill: MEMS_COL.good, anchor: 'middle' });
+    T(calcG, '提示：直角拐角约等效 0.56 个方块电阻', { x: 1168, y: 626, size: 19, fill: MEMS_COL.dim, anchor: 'middle' });
+    show(calcG, m('calc'), 0.5);
+  }],
+
+  ['crystal', '单晶硅晶面、晶向与定位边', (m) => {
+    const p = panel(0);
+    chHeader(p, '02 · 晶体学基础', '晶面与晶向记号及硅圆片定位边规则');
+
+    // Top row: 4 notation cards
+    const notes = [
+      ['[hkl]', '单个晶向', '例：[100]、[110]', MEMS_COL.elec],
+      ['<hkl>', '同族晶向', '例：<100> 含 6 条轴', MEMS_COL.hi],
+      ['(hkl)', '单个晶面', '例：(100)、(111)', MEMS_COL.mech],
+      ['{hkl}', '同族晶面', '例：{111} 八面体面', MEMS_COL.good],
+    ];
+    notes.forEach(([sym, zh, ex, col], i) => {
+      const cx = 80 + i * 365;
+      const g = chCard(p, cx, 155, 340, 128, col, m('not') + i * 0.14);
+      T(g, sym, { x: cx + 170, y: 205, size: 32, fill: col, weight: 700, anchor: 'middle' });
+      T(g, zh, { x: cx + 170, y: 239, size: 21, fill: MEMS_COL.chalk, weight: 600, anchor: 'middle' });
+      T(g, ex, { x: cx + 170, y: 266, size: 17, fill: MEMS_COL.dim, anchor: 'middle' });
+    });
+
+    // Bottom: 4 Silicon wafer flats
+    const wg = G(p, { o: 0 });
+    show(wg, m('flat'), 0.55);
+    const wafers = [
+      { title: '(100) n-type', sub: '180° 相对副边', sec: 'top' },
+      { title: '(100) p-type', sub: '90° 垂直副边', sec: 'left' },
+      { title: '(111) n-type', sub: '45° 斜向副边', sec: 'diag' },
+      { title: '(111) p-type', sub: '无副定位边', sec: 'none' },
+    ];
+    wafers.forEach((wf, i) => {
+      const wx = 250 + i * 365, wy = 468, r = 104;
+      const g = G(wg, { x: wx, y: wy });
+      // Wafer circle with flattened bottom primary flat
+      mk('circle', { cx: 0, cy: 0, r, fill: '#243530', stroke: i < 2 ? MEMS_COL.elec : MEMS_COL.mech, 'stroke-width': 3 }, g);
+      // Cover arc at bottom with flat chord
+      mk('line', { x1: -44, y1: 94, x2: 44, y2: 94, stroke: MEMS_COL.hi, 'stroke-width': 5.5 }, g);
+      mk('rect', { x: -46, y: 96, width: 92, height: 14, fill: COL.board }, g);
+      T(g, '主定位边', { x: 0, y: 128, size: 16, fill: MEMS_COL.hi, anchor: 'middle' });
+
+      if (wf.sec === 'top') {
+        mk('line', { x1: -28, y1: -100, x2: 28, y2: -100, stroke: MEMS_COL.good, 'stroke-width': 5 }, g);
+        mk('rect', { x: -30, y: -112, width: 60, height: 10, fill: COL.board }, g);
+        mk('line', { x1: 0, y1: -100, x2: 0, y2: 94, stroke: MEMS_COL.dim, 'stroke-dasharray': '4 4', 'stroke-width': 1.6 }, g);
+      } else if (wf.sec === 'left') {
+        mk('line', { x1: -100, y1: -28, x2: -100, y2: 28, stroke: MEMS_COL.good, 'stroke-width': 5 }, g);
+        mk('rect', { x: -112, y: -30, width: 10, height: 60, fill: COL.board }, g);
+        mk('line', { x1: -100, y1: 0, x2: 0, y2: 0, stroke: MEMS_COL.dim, 'stroke-dasharray': '4 4', 'stroke-width': 1.6 }, g);
+        mk('line', { x1: 0, y1: 0, x2: 0, y2: 94, stroke: MEMS_COL.dim, 'stroke-dasharray': '4 4', 'stroke-width': 1.6 }, g);
+        T(g, '90°', { x: -34, y: 26, size: 17, fill: MEMS_COL.good, weight: 700, anchor: 'middle' });
+      } else if (wf.sec === 'diag') {
+        mk('line', { x1: -88, y1: 54, x2: -54, y2: 88, stroke: MEMS_COL.good, 'stroke-width': 5 }, g);
+        mk('line', { x1: 0, y1: 0, x2: -71, y2: 71, stroke: MEMS_COL.dim, 'stroke-dasharray': '4 4', 'stroke-width': 1.6 }, g);
+        mk('line', { x1: 0, y1: 0, x2: 0, y2: 94, stroke: MEMS_COL.dim, 'stroke-dasharray': '4 4', 'stroke-width': 1.6 }, g);
+        T(g, '45°', { x: -22, y: 58, size: 16, fill: MEMS_COL.good, weight: 700, anchor: 'middle' });
+      }
+
+      T(g, wf.title, { x: 0, y: -12, size: 22, fill: MEMS_COL.chalk, weight: 700, anchor: 'middle' });
+      T(g, wf.sub, { x: 0, y: 158, size: 18, fill: MEMS_COL.good, anchor: 'middle', weight: 600 });
+    });
+
+    const idxTip = chCard(p, 80, 650, 1440, 60, MEMS_COL.hi, m('idx'));
+    T(idxTip, 'MEMS 工程意义：主定位边通常沿 <110> 晶向磨制，决定光刻掩膜对准与体硅各向异性刻蚀的棱边方向。', {
+      x: 800, y: 688, size: 21, fill: MEMS_COL.chalk, anchor: 'middle', weight: 600,
+    });
+  }],
+
+  ['stress_strain', '应力、应变与泊松比', (m) => {
+    const p = panel(0);
+    chHeader(p, '03 · 固体力学核心', '正应力、胡克定律、泊松比与剪应力');
+
+    const fig = memsStressStrain(p, { x: 75, y: 170, w: 680, h: 470, E: 130, nu: 0.22, epsMax: 0.8 });
+    put(fig.g, { o: 0 });
+    show(fig.g, 0.15, 0.45);
+    prog(q => fig.setStrain(q * 0.55), m('norm'), 1.8, io);
+    prog(q => fig.setStrain(0.55 + q * 0.2), m('poisson'), 1.4, io);
+
+    const c1 = chCard(p, 795, 170, 725, 138, MEMS_COL.mech, m('norm'));
+    T(c1, '正应力 σ 与正应变 ε', { x: 830, y: 214, size: 24, fill: MEMS_COL.mech, weight: 700 });
+    M(c1, [TX(String.raw`\sigma = \frac{F}{A},\qquad \varepsilon = \frac{\Delta L}{L}`)], { x: 830, y: 268, size: 27, fill: MEMS_COL.chalk, anchor: 'start' });
+
+    const c2 = chCard(p, 795, 332, 725, 145, MEMS_COL.hi, m('hooke'));
+    T(c2, '胡克定律与泊松比 ν', { x: 830, y: 376, size: 24, fill: MEMS_COL.hi, weight: 700 });
+    M(c2, [TX(String.raw`\sigma = E\varepsilon,\qquad \nu = -\frac{\varepsilon_{\perp}}{\varepsilon_{\parallel}}`)], { x: 830, y: 432, size: 27, fill: MEMS_COL.chalk, anchor: 'start' });
+
+    const c3 = chCard(p, 795, 502, 725, 138, MEMS_COL.purp, m('shear'));
+    T(c3, '剪应力 τ 与剪切模量 G', { x: 830, y: 546, size: 24, fill: MEMS_COL.purp, weight: 700 });
+    M(c3, [TX(String.raw`\tau = G\gamma,\qquad G = \frac{E}{2(1+\nu)}`)], { x: 830, y: 600, size: 27, fill: MEMS_COL.chalk, anchor: 'start' });
+  }],
+
+  ['q1', '随堂测验 1', () => {
+    const p = panel(0);
+    chHeader(p, '随堂测验 1 · 交互操作与分类', '拉伸硅棒实验 & 晶体学记号辨认');
+    const fig = memsStressStrain(p, { x: 740, y: 170, w: 720, h: 470, E: 130, nu: 0.22, epsMax: 0.8 });
+    put(fig.g, { o: 0 });
+    show(fig.g, 0.1, 0.4);
+    S.q1Fig = fig;
+  }, {
+    ask: done => quiz(Q1_CARD, [
+      {
+        id: 'c-strain-drag',
+        prompt: ['请拖动右侧曲线上的黄点（或按 ← / → 键），将单晶硅棒拉伸到目标应变区间 ', $tex('0.45\\% \\le \\varepsilon \\le 0.65\\%'), '。'],
+        build: (body, api) => {
+          const readout = h('div', { style: 'margin-top:10px;font-size:20px;color:#f3c95c;font-weight:700' }, '');
+          body.appendChild(readout);
+          const syncTxt = v => { readout.textContent = `当前应变：ε = ${v.toFixed(2)}%（σ = ${(130 * 10 * v).toFixed(0)} MPa）`; };
+          S.q1Fig.setStrain(0.10);
+          syncTxt(0.10);
+          let locked = false;
+          S.q1Fig.live(v => { if (!locked) syncTxt(v); });
+          return {
+            hint: '拖动黄点或用 ← / → 键微调，Enter 提交检查。',
+            reveal: () => { S.q1Fig.setStrain(0.55); syncTxt(0.55); },
+            check: () => {
+              const v = S.q1Fig.getStrain();
+              const ok = v >= 0.45 && v <= 0.65;
+              api.grade(ok, ok
+                ? `正确！ε = ${v.toFixed(2)}% 位于目标区间内，可以看到纵向伸长的同时横向按泊松比收缩。`
+                : `还不对：当前 ε = ${v.toFixed(2)}%，请调整到 0.45%–0.65% 之间再提交。`, { right: ok ? 1 : 0, total: 1 });
+            },
+            lock: () => { locked = true; S.q1Fig.live(null); },
+            key: e => {
+              if (locked) return false;
+              if (e.key === 'ArrowRight') { const q = S.q1Fig.setStrain(S.q1Fig.getStrain() + 0.05); syncTxt(q); return true; }
+              if (e.key === 'ArrowLeft') { const q = S.q1Fig.setStrain(S.q1Fig.getStrain() - 0.05); syncTxt(q); return true; }
+              return false;
+            },
+          };
+        },
+      },
+      {
+        id: 'c-miller-grid',
+        prompt: ['将四类晶体学概念与其标准符号一一匹配：'],
+        build: grid(Q1_GRID_ROWS, Q1_GRID_COLS, { multi: false, text: true }),
+      },
+    ], done, '随堂测验 1'),
+  }],
+
+  ['aniso_mat', '单晶硅各向异性与薄膜力学参数', (m) => {
+    const p = panel(0);
+    chHeader(p, '04 · MEMS 材料力学', '单晶硅各向异性杨氏模量与常见薄膜参数');
+
+    const pol = memsCrystalPolar(p, { x: 380, y: 428, rMax: 185 });
+    put(pol.g, { o: 0 });
+    show(pol.g, 0.12, 0.4);
+    draw(pol.curve, m('polar'), 1.2);
+
+    // Right: Material property table card
+    const tb = chCard(p, 745, 165, 770, 290, MEMS_COL.hi, m('film'));
+    T(tb, '典型 MEMS 材料力学参数对比', { x: 780, y: 210, size: 24, fill: MEMS_COL.hi, weight: 700 });
+    const rows = [
+      ['材料 / 晶向', '杨氏模量 E', '备注', MEMS_COL.dim],
+      ['单晶硅 [100]', '130 GPa', '{100} 面最小值', MEMS_COL.elec],
+      ['单晶硅 [110]', '168 GPa', '{100} 面最大值', MEMS_COL.mech],
+      ['单晶硅 [111]', '187 GPa', '{110} 面最大值', MEMS_COL.purp],
+      ['多晶硅薄膜', '120–175 GPa', '均值 ≈ 160 GPa', MEMS_COL.chalk],
+      ['氮化硅 Si₃N₄', '≈ 254 GPa', '断裂强度 6.4 GPa', MEMS_COL.good],
+    ];
+    rows.forEach(([n, eVal, note, col], i) => {
+      const ry = 252 + i * 33;
+      if (i > 0) mk('line', { x1: 778, y1: ry - 22, x2: 1482, y2: ry - 22, stroke: MEMS_COL.dim, 'stroke-opacity': 0.16, 'stroke-width': 1.2 }, tb);
+      T(tb, n, { x: 782, y: ry, size: 19, fill: i === 0 ? MEMS_COL.dim : col, weight: i === 0 ? 700 : 600 });
+      T(tb, eVal, { x: 1035, y: ry, size: 19, fill: i === 0 ? MEMS_COL.dim : MEMS_COL.chalk, weight: 600 });
+      T(tb, note, { x: 1235, y: ry, size: 18, fill: MEMS_COL.dim });
+    });
+
+    // Bottom-right: Fatigue life card
+    const fat = chCard(p, 745, 485, 770, 165, MEMS_COL.good, m('fatigue'));
+    T(fat, '尺寸效应与循环疲劳寿命', { x: 780, y: 530, size: 24, fill: MEMS_COL.good, weight: 700 });
+    T(fat, '• 脆性材料（Si、Poly-Si、Si₃N₄）断裂性能高度依赖微尺度和工艺批次。', { x: 780, y: 572, size: 20, fill: MEMS_COL.chalk });
+    T(fat, '• 单晶硅 / 多晶硅疲劳寿命可达 10¹¹ 次循环；RF 金悬臂梁可达 70 亿次。', { x: 780, y: 612, size: 20, fill: MEMS_COL.dim });
+  }],
+
+  ['stiffness', '三维刚度矩阵 C', (m) => {
+    const p = panel(0);
+    chHeader(p, '05 · 广义胡克定律', '三维应力应变向量与单晶硅立方刚度矩阵');
+
+    const top = chCard(p, 80, 168, 1440, 130, MEMS_COL.hi, m('mat'));
+    M(top, [TX(String.raw`\mathbf{T} = \mathbf{C}\,\mathbf{s},\qquad \mathbf{s} = \mathbf{S}\,\mathbf{T},\qquad \mathbf{S} = \mathbf{C}^{-1}`)], {
+      x: 800, y: 230, size: 32, fill: MEMS_COL.chalk, anchor: 'middle',
+    });
+    T(top, '平衡条件下共有 3 个独立正应力 + 3 个独立剪应力 = 6 个分量', { x: 800, y: 276, size: 20, fill: MEMS_COL.dim, anchor: 'middle' });
+
+    const matCard = chCard(p, 80, 330, 920, 340, MEMS_COL.elec, m('si'));
+    T(matCard, '单晶硅沿 <100> 坐标系的刚度矩阵 C（单位：10¹¹ Pa）', { x: 118, y: 378, size: 23, fill: MEMS_COL.elec, weight: 700 });
+    M(matCard, [TX(String.raw`C_{\text{Si},\langle 100\rangle} = \begin{bmatrix} 1.66 & 0.64 & 0.64 & 0 & 0 & 0 \\ 0.64 & 1.66 & 0.64 & 0 & 0 & 0 \\ 0.64 & 0.64 & 1.66 & 0 & 0 & 0 \\ 0 & 0 & 0 & 0.80 & 0 & 0 \\ 0 & 0 & 0 & 0 & 0.80 & 0 \\ 0 & 0 & 0 & 0 & 0 & 0.80 \end{bmatrix} \times 10^{11}\,\text{Pa}`)], {
+      x: 540, y: 525, size: 23, fill: MEMS_COL.chalk, anchor: 'middle',
+    });
+
+    const side = chCard(p, 1035, 330, 485, 340, MEMS_COL.mech, m('si') + 0.4);
+    T(side, '立方对称 3 个独立常数', { x: 1070, y: 382, size: 23, fill: MEMS_COL.mech, weight: 700 });
+    T(side, 'C₁₁ = 166 GPa', { x: 1070, y: 446, size: 25, fill: MEMS_COL.hi, weight: 700 });
+    T(side, '主轴拉压刚度', { x: 1290, y: 446, size: 19, fill: MEMS_COL.dim });
+    T(side, 'C₁₂ = 64 GPa', { x: 1070, y: 512, size: 25, fill: MEMS_COL.good, weight: 700 });
+    T(side, '横向泊松耦合', { x: 1290, y: 512, size: 19, fill: MEMS_COL.dim });
+    T(side, 'C₄₄ = 80 GPa', { x: 1070, y: 578, size: 25, fill: MEMS_COL.purp, weight: 700 });
+    T(side, '剪切弹性刚度', { x: 1290, y: 578, size: 19, fill: MEMS_COL.dim });
+    T(side, '其余 24 个非零元由对称性自动确定', { x: 1070, y: 634, size: 18, fill: MEMS_COL.dim });
+  }],
+
+  ['q2', '随堂测验 2', () => {
+    const p = panel(0);
+    chHeader(p, '随堂测验 2 · 计算与概念', '方块电阻计算 & 硅晶向弹性各向异性');
+    const ref = chCard(p, 785, 165, 730, 470, MEMS_COL.dim, 0.08);
+    T(ref, '核心公式备忘', { x: 822, y: 218, size: 24, fill: MEMS_COL.hi, weight: 700 });
+    M(ref, [TX(String.raw`R_s = \frac{\rho}{t},\qquad R = R_s \cdot \frac{l}{w}`)], { x: 822, y: 292, size: 28, fill: MEMS_COL.elec, anchor: 'start' });
+    mk('line', { x1: 822, y1: 344, x2: 1478, y2: 344, stroke: MEMS_COL.dim, 'stroke-opacity': 0.25, 'stroke-width': 1.5 }, ref);
+    T(ref, '单位提示：1 μm = 10⁻⁴ cm', { x: 822, y: 398, size: 21, fill: MEMS_COL.chalk });
+    T(ref, '硅 {100} 面杨氏模量参考：', { x: 822, y: 462, size: 22, fill: MEMS_COL.mech, weight: 700 });
+    T(ref, '• [100] 晶向：130 GPa', { x: 822, y: 510, size: 21, fill: MEMS_COL.chalk });
+    T(ref, '• [110] 晶向：168 GPa', { x: 822, y: 552, size: 21, fill: MEMS_COL.chalk });
+    T(ref, '• {110} 面 [111] 晶向：187 GPa', { x: 822, y: 594, size: 21, fill: MEMS_COL.dim });
+  }, {
+    ask: done => quiz(Q2_CARD, [
+      {
+        id: 'c-rs-calc',
+        prompt: ['某均匀掺杂硅层电阻率 ', $tex('\\rho = 0.005\\,\\Omega\\cdot\\text{cm}'), '，厚度 ', $tex('t = 1\\,\\mu\\text{m}'), '，长宽比 ', $tex('l/w = 12'), '，求方块电阻与总电阻：'],
+        build: blanks(Q2_SHEET_ROWS),
+      },
+      {
+        id: 'c-e-dir',
+        prompt: ['在单晶硅 {100} 晶面内，沿哪个晶向的杨氏模量最大？'],
+        build: choice(
+          [
+            ['[110] 晶向（约 168 GPa）'],
+            ['[100] 晶向（约 130 GPa）'],
+            ['各向同性，所有方向完全相等'],
+          ],
+          0,
+          '正确！在 {100} 晶面内 [110] 晶向最硬（168 GPa），[100] 最软（130 GPa）。',
+          [
+            null,
+            '[100] 是 {100} 面内杨氏模量最小的方向（130 GPa），[110] 才是最大。',
+            '单晶硅具有显著的立方各向异性，不同晶向的杨氏模量差异可达 40% 以上。',
+          ]
+        ),
+      },
+    ], done, '随堂测验 2'),
+  }],
+
+  ['wrap', '本章小结', (m) => {
+    const p = panel(0);
+    chHeader(p, '本章核心回顾', 'MEMS 电学与机械学基础四要点');
+    const items = [
+      ['电导率由电子/空穴浓度与迁移率决定，方块电阻 Rs = ρ/t 让薄膜电阻只需乘以长宽比。', 'w1', MEMS_COL.elec],
+      ['晶体记号：[hkl] 单晶向、<hkl> 晶向族、(hkl) 单晶面、{hkl} 晶面族；定位边用于对准。', 'w2', MEMS_COL.hi],
+      ['弹性范围内 σ = Eε，泊松比刻画横向收缩，剪切模量满足 G = E / 2(1+ν)。', 'w3', MEMS_COL.mech],
+      ['单晶硅呈各向异性，{100} 面内 [110] 最硬；三维分析使用三常数立方刚度矩阵 C。', 'w4', MEMS_COL.good],
+    ];
+    items.forEach(([str, mkName, col], i) => {
+      const y = 210 + i * 124;
+      const g = G(p, { x: -20, y, o: 0 });
+      mk('rect', { x: 110, y: -42, width: 1380, height: 92, rx: 14, fill: '#243530', stroke: col, 'stroke-width': 2, 'stroke-opacity': 0.55 }, g);
+      mk('circle', { cx: 165, cy: 4, r: 24, fill: col }, g);
+      T(g, String(i + 1), { x: 165, y: 14, size: 26, fill: COL.board, weight: 700, anchor: 'middle' });
+      T(g, str, { x: 218, y: 13, size: 25, fill: MEMS_COL.chalk, weight: 600 });
+      tw(g, { o: 1, x: 0 }, m(mkName), 0.55, out);
+    });
+  }],
+
+  ['final1', '章节综合练习', () => {
+    panel(0);
+  }, {
+    ask: done => quiz(SCREEN, [
+      {
+        id: 'p-stress',
+        prompt: ['一根微硅梁截面积 ', $tex('A = 5000\\,\\mu\\text{m}^2'), '，两端承受 ', $tex('F = 10\\,\\text{mN}'), ' 的轴向拉力，求其正应力：'],
+        build: blanks(FINAL_STRESS_ROWS),
+      },
+      {
+        id: 'p-poisson',
+        prompt: ['沿轴向拉伸一根弹性硅棒（正应变 εₓ > 0），由于泊松效应（ν > 0），其横向尺寸会：'],
+        build: choice(
+          [
+            ['收缩变细（横向应变 ε⊥ = −ν·εₓ < 0）'],
+            ['保持完全不变'],
+            ['随长度同步膨胀变粗'],
+          ],
+          0,
+          '正确！正泊松比材料受拉时纵向伸长、横向收缩，硅常用泊松比约为 0.22。',
+          [
+            null,
+            '只有 ν = 0 的理想材料横向才不变。',
+            '纵向拉伸同时横向膨胀属于负泊松比（拉胀）超材料。',
+          ]
+        ),
+      },
+      {
+        id: 'p-shear',
+        prompt: ['各向同性弹性材料中，剪切模量 G、杨氏模量 E 与泊松比 ν 满足：'],
+        build: choice(
+          [
+            ['G = E / [2(1 + ν)]'],
+            ['G = E · (1 + ν)'],
+            ['G = E / (1 − ν)'],
+          ],
+          0,
+          '正确！这是材料力学经典关系，也常用于估算扭转梁的剪切刚度。',
+          [
+            null,
+            '公式有误，正确形式应除以 2(1+ν)。',
+            'E/(1−ν) 是等双轴应力下的双轴模量，不是剪切模量 G。',
+          ]
+        ),
+      },
+    ], done, '章节综合练习'),
+  }],
+
+  ['finish', '完成成绩单', () => { panel(0); }, { ask: finishCard }],
+].map(([id, title, run, extra]) => ({ id, title, run, ...extra }));
+
+boot();
+</script>
+</body>
+</html>

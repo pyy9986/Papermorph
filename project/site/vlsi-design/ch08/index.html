@@ -1,0 +1,427 @@
+<!doctype html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>第 8 章：静态互补 CMOS 逻辑门与输入模式影响</title>
+<link rel="icon" href="../../assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../lib/engine.css">
+<link rel="expect" href="#bar" blocking="render">
+</head>
+<body>
+<script src="../lib/engine.js"></script>
+<script src="../lib/mathjax.js"></script>
+<script src="../lib/vlsi.js"></script>
+<script src="audio/zh/timings.js"></script>
+<script>
+'use strict';
+const CHAPTER = { number: 8, title: '静态互补 CMOS 逻辑门与输入模式影响', minutes: 6, language: 'zh', next: '../ch09/' };
+
+/* ---------- chapter helpers (all prefixed ch_ to avoid engine clashes) ---------- */
+const chDur = (t0, want, D) => Math.max(0.35, Math.min(want, (D || 10) - t0 - 0.15));
+const chText = (p, str, x, y, t0, { size = 24, fill = VLSI_COL.chalk, anchor = 'start', weight = 500 } = {}) => {
+  const e = T(p, str, { x, y, size, fill, anchor, weight, o: 0 });
+  show(e, t0, 0.45);
+  return e;
+};
+const chHeader = (p, kicker, titleStr, t0 = 0.08) => {
+  const g = G(p, { o: 0, y: -8 });
+  T(g, kicker, { x: 84, y: 66, size: 19, fill: VLSI_COL.dim, weight: 600, anchor: 'start' });
+  T(g, titleStr, { x: 84, y: 108, size: 36, fill: VLSI_COL.chalk, weight: 700, anchor: 'start' });
+  tw(g, { o: 1, y: 0 }, t0, 0.45, out);
+  return g;
+};
+const chCard = (p, x, y, w, h, stroke = VLSI_COL.dim, t0 = 0.2) => {
+  const g = G(p, { o: 0, y: 12 });
+  mk('rect', { x, y, width: w, height: h, rx: 14, fill: '#243530', stroke, 'stroke-width': 2.2, 'stroke-opacity': 0.7 }, g);
+  tw(g, { o: 1, y: 0 }, t0, 0.45, out);
+  return g;
+};
+
+/* ---------- quiz card positions & data ---------- */
+const Q1_CARD = { x: 48, y: 155, w: 690, cls: 'side' };
+const Q2_CARD = { x: 48, y: 165, w: 690, cls: 'side' };
+
+const Q1_LOSS_ROWS = [
+  { parts: ['NMOS 传送低电平 0'], ans: ['ok'], why: 'NMOS 传 0 毫无损失，可一直拉到 GND (0 V)。' },
+  { parts: ['NMOS 传送高电平 1'], ans: ['loss'], why: '输出最高只到 VDD − VTn，存在阈值损失。' },
+  { parts: ['PMOS 传送高电平 1'], ans: ['ok'], why: 'PMOS 传 1 满摆幅无损，可充到 VDD。' },
+  { parts: ['PMOS 传送低电平 0'], ans: ['loss'], why: '输出最低只到 |VTp|，存在阈值损失。' },
+];
+const Q1_LOSS_COLS = [
+  ['ok', '无损失 (强)', VLSI_COL.good, '1'],
+  ['loss', '有阈值损失 (弱)', VLSI_COL.bad, '2'],
+];
+
+const Q2_REQ_ROWS = [
+  {
+    parts: [TX(String.raw`A=0, B=0\text{ 上拉 } R_{eq} = `), { box: '0.5' }, ' Rp'],
+    why: '两只 PMOS 并联同时上拉导通，等效电阻减半为 0.5 Rp。',
+    hint: '两只相同电阻 Rp 并联后的等效电阻是多少？',
+  },
+  {
+    parts: [TX(String.raw`A=1, B=1\text{ 下拉 } R_{eq} = `), { box: '2' }, ' Rn'],
+    why: '两只 NMOS 串联下拉导通，等效电阻相加为 2 Rn。',
+    hint: '两只相同电阻 Rn 串联后的等效电阻是多少？',
+  },
+];
+
+const FINAL_LOSS_ROWS = [
+  {
+    parts: [TX(String.raw`\text{NMOS 传 1 最高} = V_{DD}-V_{Tn} = `), { box: '1.6' }, ' V'],
+    why: '2.0 − 0.4 = 1.6 V，当输出升至 1.6 V 时 NMOS 的 VGS 降至 VTn 而截止。',
+    hint: '用 VDD = 2.0 V 减去 NMOS 阈值 VTn = 0.4 V。',
+  },
+  {
+    parts: [TX(String.raw`\text{PMOS 传 0 最低} = |V_{Tp}| = `), { box: '0.5' }, ' V'],
+    why: '当输出降至 |VTp| = 0.5 V 时 PMOS 截止，无法进一步拉到 0 V。',
+    hint: 'PMOS 传 0 时停在 |VTp| 处，本题 |VTp| = 0.5 V。',
+  },
+];
+
+/* ---------- BEATS (11 beats, matching narration.zh.json) ---------- */
+const BEATS = [
+  ['intro', '静态互补 CMOS 与输入模式', (m, D) => {
+    const g = G(scene, { o: 0, y: 20 });
+    T(g, 'UNIT 4 · 第 8 章', { x: 800, y: 255, size: 26, fill: VLSI_COL.good, weight: 700, anchor: 'middle' });
+    T(g, '静态互补 CMOS 逻辑门', { x: 800, y: 360, size: 68, fill: VLSI_COL.chalk, weight: 700, anchor: 'middle' });
+    T(g, 'PUN/PDN 对偶 · 阈值损失 · 输入模式与延时', { x: 800, y: 440, size: 29, fill: VLSI_COL.dim, weight: 500, anchor: 'middle' });
+    tw(g, { o: 1, y: 0 }, 0.15, 0.85, out);
+
+    const art = G(scene, { x: 800, y: 585, o: 0 });
+    show(art, m('sub'), 0.4);
+    const nand = path(art, 'M-150 -40 H-90 A40 40 0 0 1 -90 40 H-150 Z M-30 0 H25', { stroke: VLSI_COL.nmos, 'stroke-width': 3.8, fill: 'none', 'stroke-linejoin': 'round' }, { d: 0 });
+    const nor = path(art, 'M65 -40 Q92 0, 65 40 Q125 38, 165 0 Q125 -38, 65 -40 Z', { stroke: VLSI_COL.pmos, 'stroke-width': 3.8, fill: 'none', 'stroke-linejoin': 'round' }, { d: 0 });
+    draw(nand, m('sub') + 0.15, 0.85);
+    draw(nor, m('sub') + 0.65, 0.85);
+
+    tw(g, { o: 0, y: -18 }, D - 0.8, 0.6);
+    hide(art, D - 0.8, 0.6);
+  }],
+
+  ['pun_pdn_dual', 'PUN / PDN 对偶拓扑原则', (m) => {
+    const p = panel(0);
+    chHeader(p, '01 · 静态互补结构', '上拉网络 PUN 与下拉网络 PDN 互为对偶（德摩根定律）');
+
+    // Top block diagram: VDD -> PUN -> Out -> PDN -> GND
+    const lc = chCard(p, 80, 168, 610, 495, VLSI_COL.dim, m('dual'));
+    T(lc, '通用静态互补 CMOS 架构', { x: 385, y: 215, size: 23, fill: VLSI_COL.vtc, weight: 700, anchor: 'middle' });
+    mk('line', { x1: 280, y1: 255, x2: 490, y2: 255, stroke: VLSI_COL.pmos, 'stroke-width': 4 }, lc);
+    T(lc, 'VDD', { x: 385, y: 244, size: 18, fill: VLSI_COL.pmos, weight: 700, anchor: 'middle' });
+    mk('rect', { x: 255, y: 278, width: 260, height: 112, rx: 14, fill: '#3f2a24', stroke: VLSI_COL.pmos, 'stroke-width': 3 }, lc);
+    T(lc, 'PUN（PMOS 上拉网络）', { x: 385, y: 326, size: 21, fill: VLSI_COL.pmos, weight: 700, anchor: 'middle' });
+    T(lc, '实现原函数 F 的拉高', { x: 385, y: 362, size: 17, fill: VLSI_COL.chalk, anchor: 'middle' });
+    mk('path', { d: 'M385 255 V278 M385 390 V455 M385 422 H575', stroke: VLSI_COL.vtc, 'stroke-width': 3.5, fill: 'none' }, lc);
+    T(lc, 'F (Out)', { x: 584, y: 428, size: 20, fill: VLSI_COL.vtc, weight: 700 });
+    mk('rect', { x: 255, y: 455, width: 260, height: 112, rx: 14, fill: '#1f3b46', stroke: VLSI_COL.nmos, 'stroke-width': 3 }, lc);
+    T(lc, 'PDN（NMOS 下拉网络）', { x: 385, y: 504, size: 21, fill: VLSI_COL.nmos, weight: 700, anchor: 'middle' });
+    T(lc, '串联 = AND   ·   并联 = OR', { x: 385, y: 540, size: 17, fill: VLSI_COL.chalk, anchor: 'middle' });
+    mk('path', { d: 'M385 567 V595 M345 595 H425 M360 605 H410 M374 615 H396', stroke: VLSI_COL.nmos, 'stroke-width': 3, fill: 'none' }, lc);
+    T(lc, 'GND', { x: 385, y: 642, size: 18, fill: VLSI_COL.nmos, weight: 700, anchor: 'middle' });
+
+    // Right: Dual rules & properties
+    const r1 = chCard(p, 730, 168, 790, 232, VLSI_COL.vtc, m('dual'));
+    T(r1, '对偶构造口诀（De Morgan 定律）', { x: 765, y: 214, size: 24, fill: VLSI_COL.vtc, weight: 700 });
+    M(r1, [TX(String.raw`\overline{A \cdot B} = \overline{A} + \overline{B},\qquad \overline{A + B} = \overline{A} \cdot \overline{B}`)], { x: 1125, y: 280, size: 25, fill: VLSI_COL.chalk, anchor: 'middle' });
+    T(r1, '• PDN 中串联的管子 → PUN 中对应管子并联；', { x: 765, y: 334, size: 20, fill: VLSI_COL.nmos });
+    T(r1, '• PDN 中并联的管子 → PUN 中对应管子串联。', { x: 765, y: 370, size: 20, fill: VLSI_COL.pmos });
+
+    const r2 = chCard(p, 730, 426, 790, 237, VLSI_COL.good, m('prop'));
+    T(r2, '静态互补 CMOS 的四大核心优点', { x: 765, y: 472, size: 24, fill: VLSI_COL.good, weight: 700 });
+    T(r2, '1. 满摆幅输出：稳态不是 VDD 就是 GND（无比逻辑）；', { x: 765, y: 518, size: 20, fill: VLSI_COL.chalk });
+    T(r2, '2. 零静态直流通路功耗：稳态有且仅有一个网络导通；', { x: 765, y: 556, size: 20, fill: VLSI_COL.chalk });
+    T(r2, '3. 抗噪强、输入阻抗高、输出阻抗低；', { x: 765, y: 594, size: 20, fill: VLSI_COL.chalk });
+    T(r2, '4. 本质反相：单级只能实现 NAND/NOR 等反相逻辑。', { x: 765, y: 632, size: 20, fill: VLSI_COL.vtc, weight: 600 });
+  }],
+
+  ['threshold_loss', 'NMOS / PMOS 阈值损失对比', (m) => {
+    const p = panel(0);
+    chHeader(p, '02 · 为何上拉用 PMOS、下拉用 NMOS', '阈值损失（Threshold Drop）：强 0 / 弱 1 与强 1 / 弱 0');
+
+    const boxes = [
+      { x: 80, y: 175, col: VLSI_COL.good, title: 'NMOS 传送 “0”（无损 ✓）', io: 'VDD → 0 V', why: '栅源压差 VGS 始终等于 VDD（源端在输出 0 一侧不断跟随降低），直至彻底拉到 0 V！', t: m('nmos') },
+      { x: 820, y: 175, col: VLSI_COL.bad, title: 'NMOS 传送 “1”（有损 ✗）', io: '0 → VDD − VTn', why: '输出就是源端，电压升至 VDD − VTn 时 VGS = VTn 提前截止，无法充到满摆幅 VDD！', t: m('nmos') + 0.3 },
+      { x: 80, y: 420, col: VLSI_COL.good, title: 'PMOS 传送 “1”（无损 ✓）', io: '0 → VDD', why: '源端固定接 VDD，|VGS| 始终等于 VDD，强力导通直至输出充满至 VDD！', t: m('pmos') },
+      { x: 820, y: 420, col: VLSI_COL.bad, title: 'PMOS 传送 “0”（有损 ✗）', io: 'VDD → |VTp|', why: '输出就是源端，降至 |VTp| 时 |VGS| = |VTp| 提前截止，最低停留在 |VTp|！', t: m('pmos') + 0.3 },
+    ];
+    boxes.forEach(b => {
+      const card = chCard(p, b.x, b.y, 700, 215, b.col, b.t);
+      mk('rect', { x: b.x + 1, y: b.y + 1, width: 698, height: 52, rx: 12, fill: b.col, opacity: 0.16 }, card);
+      T(card, b.title, { x: b.x + 32, y: b.y + 36, size: 23, fill: b.col, weight: 700 });
+      T(card, `输出摆幅：${b.io}`, { x: b.x + 32, y: b.y + 98, size: 24, fill: VLSI_COL.vtc, weight: 700 });
+      T(card, b.why.slice(0, 24), { x: b.x + 32, y: b.y + 146, size: 20, fill: VLSI_COL.chalk });
+      T(card, b.why.slice(24), { x: b.x + 32, y: b.y + 180, size: 20, fill: VLSI_COL.dim });
+    });
+
+    const rule = chCard(p, 160, 658, 1280, 50, VLSI_COL.vtc, m('rule'));
+    T(rule, '黄金法则：PMOS 负责传 “1”（PUN），NMOS 负责传 “0”（PDN） → 完美满摆幅！', {
+      x: 800, y: 691, size: 22, fill: VLSI_COL.vtc, weight: 700, anchor: 'middle',
+    });
+  }],
+
+  ['nand_nor_build', 'NAND2 / NOR2 与复合门对偶构造', (m) => {
+    const p = panel(0);
+    chHeader(p, '03 · 晶体管级实例', 'NAND2、NOR2 及任意复合门的对偶画法');
+
+    const c1 = chCard(p, 80, 168, 450, 495, VLSI_COL.nmos, m('nand'));
+    T(c1, 'NAND2：Y = (A·B)′', { x: 305, y: 215, size: 24, fill: VLSI_COL.nmos, weight: 700, anchor: 'middle' });
+    T(c1, 'PUN：PA ∥ PB（并联上拉）', { x: 305, y: 262, size: 19, fill: VLSI_COL.pmos, weight: 600, anchor: 'middle' });
+    T(c1, 'PDN：NA — NB（串联下拉）', { x: 305, y: 296, size: 19, fill: VLSI_COL.nmos, weight: 600, anchor: 'middle' });
+    // Compact visual blocks
+    mk('rect', { x: 175, y: 342, width: 110, height: 64, rx: 8, fill: '#3f2a24', stroke: VLSI_COL.pmos, 'stroke-width': 2.5 }, c1);
+    mk('rect', { x: 325, y: 342, width: 110, height: 64, rx: 8, fill: '#3f2a24', stroke: VLSI_COL.pmos, 'stroke-width': 2.5 }, c1);
+    T(c1, 'PA', { x: 230, y: 382, size: 20, fill: VLSI_COL.pmos, weight: 700, anchor: 'middle' });
+    T(c1, 'PB', { x: 380, y: 382, size: 20, fill: VLSI_COL.pmos, weight: 700, anchor: 'middle' });
+    mk('path', { d: 'M230 318 H380 M230 318 V342 M380 318 V342 M230 406 V430 H380 V406 M305 430 V458 M305 444 H420', stroke: VLSI_COL.vtc, 'stroke-width': 3, fill: 'none' }, c1);
+    mk('rect', { x: 245, y: 458, width: 120, height: 54, rx: 8, fill: '#1f3b46', stroke: VLSI_COL.nmos, 'stroke-width': 2.5 }, c1);
+    mk('rect', { x: 245, y: 528, width: 120, height: 54, rx: 8, fill: '#1f3b46', stroke: VLSI_COL.nmos, 'stroke-width': 2.5 }, c1);
+    T(c1, 'NA', { x: 305, y: 493, size: 20, fill: VLSI_COL.nmos, weight: 700, anchor: 'middle' });
+    T(c1, 'NB', { x: 305, y: 563, size: 20, fill: VLSI_COL.nmos, weight: 700, anchor: 'middle' });
+    mk('path', { d: 'M305 512 V528 M305 582 V608', stroke: VLSI_COL.nmos, 'stroke-width': 3 }, c1);
+    T(c1, '共 4 只晶体管（2N = 4）', { x: 305, y: 638, size: 19, fill: VLSI_COL.good, weight: 700, anchor: 'middle' });
+
+    const c2 = chCard(p, 575, 168, 450, 495, VLSI_COL.pmos, m('nor'));
+    T(c2, 'NOR2：Y = (A+B)′', { x: 800, y: 215, size: 24, fill: VLSI_COL.pmos, weight: 700, anchor: 'middle' });
+    T(c2, 'PUN：PA — PB（串联上拉）', { x: 800, y: 262, size: 19, fill: VLSI_COL.pmos, weight: 600, anchor: 'middle' });
+    T(c2, 'PDN：NA ∥ NB（并联下拉）', { x: 800, y: 296, size: 19, fill: VLSI_COL.nmos, weight: 600, anchor: 'middle' });
+    mk('rect', { x: 740, y: 332, width: 120, height: 54, rx: 8, fill: '#3f2a24', stroke: VLSI_COL.pmos, 'stroke-width': 2.5 }, c2);
+    mk('rect', { x: 740, y: 402, width: 120, height: 54, rx: 8, fill: '#3f2a24', stroke: VLSI_COL.pmos, 'stroke-width': 2.5 }, c2);
+    T(c2, 'PA', { x: 800, y: 367, size: 20, fill: VLSI_COL.pmos, weight: 700, anchor: 'middle' });
+    T(c2, 'PB', { x: 800, y: 437, size: 20, fill: VLSI_COL.pmos, weight: 700, anchor: 'middle' });
+    mk('path', { d: 'M800 386 V402 M800 456 V492 M800 474 H920 M725 492 H875 M725 492 V516 M875 492 V516', stroke: VLSI_COL.vtc, 'stroke-width': 3, fill: 'none' }, c2);
+    mk('rect', { x: 670, y: 516, width: 110, height: 64, rx: 8, fill: '#1f3b46', stroke: VLSI_COL.nmos, 'stroke-width': 2.5 }, c2);
+    mk('rect', { x: 820, y: 516, width: 110, height: 64, rx: 8, fill: '#1f3b46', stroke: VLSI_COL.nmos, 'stroke-width': 2.5 }, c2);
+    T(c2, 'NA', { x: 725, y: 556, size: 20, fill: VLSI_COL.nmos, weight: 700, anchor: 'middle' });
+    T(c2, 'NB', { x: 875, y: 556, size: 20, fill: VLSI_COL.nmos, weight: 700, anchor: 'middle' });
+    mk('path', { d: 'M725 580 V604 H875 V580', stroke: VLSI_COL.nmos, 'stroke-width': 3, fill: 'none' }, c2);
+    T(c2, '共 4 只晶体管（PMOS 串联更慢）', { x: 800, y: 638, size: 19, fill: VLSI_COL.pmos, weight: 700, anchor: 'middle' });
+
+    const c3 = chCard(p, 1070, 168, 450, 495, VLSI_COL.vtc, m('comp'));
+    T(c3, '复合门实例（OAI）', { x: 1295, y: 215, size: 24, fill: VLSI_COL.vtc, weight: 700, anchor: 'middle' });
+    M(c3, [TX(String.raw`F = \overline{D + A(B + C)}`)], { x: 1295, y: 280, size: 26, fill: VLSI_COL.chalk, anchor: 'middle' });
+    mk('line', { x1: 1105, y1: 326, x2: 1485, y2: 326, stroke: VLSI_COL.dim, 'stroke-opacity': 0.25 }, c3);
+    T(c3, 'PDN（按反号内直接写）：', { x: 1105, y: 372, size: 19, fill: VLSI_COL.nmos, weight: 700 });
+    T(c3, 'D  ∥  [ A — (B ∥ C) ]', { x: 1105, y: 412, size: 21, fill: VLSI_COL.chalk });
+    T(c3, 'PUN（串并联全部互换）：', { x: 1105, y: 478, size: 19, fill: VLSI_COL.pmos, weight: 700 });
+    T(c3, 'D  —  [ A ∥ (B — C) ]', { x: 1105, y: 518, size: 21, fill: VLSI_COL.chalk });
+    T(c3, '4 输入 → 仅需 2×4 = 8 只管子', { x: 1295, y: 590, size: 20, fill: VLSI_COL.good, weight: 700, anchor: 'middle' });
+    T(c3, '（比门级拼装更省面积更快！）', { x: 1295, y: 632, size: 18, fill: VLSI_COL.dim, anchor: 'middle' });
+  }],
+
+  ['q1', '随堂测验 1', () => {
+    const p = panel(0);
+    chHeader(p, '随堂测验 1 · NAND2 交互与阈值损失', '切换 AB 找最快上拉组合，并辨认传电平阈值损失');
+    S.q1Fig = vlsiNand2Explorer(p, {
+      x: 1140, y: 378, s: 1.0, idx: 3, showBanner: true, showSelector: true,
+    });
+  }, {
+    ask: done => quiz(Q1_CARD, [
+      {
+        id: 'c-nand2-fastest',
+        prompt: ['切换右侧 NAND2 原理图下方的滑块（或按 ← / →），找出两只 PMOS ', $tex('\\text{并联同时上拉}'), '（最快 0→1 翻转）的输入组合。'],
+        build: vlsiNand2Task(
+          S.q1Fig,
+          (v, s) => s.idx === 0,
+          '正确！A=0, B=0 时两只 PMOS 同时导通并联上拉，等效电阻降为 Rp/2，充电最快！',
+          '还不是双管并联上拉：只有 A=0 且 B=0 时，两只 PMOS 才会同时导通。',
+          0
+        ),
+      },
+      {
+        id: 'c-thresh-grid',
+        prompt: ['判断下列四种单管传输电平时是否会产生阈值损失：'],
+        build: grid(Q1_LOSS_ROWS, Q1_LOSS_COLS, { multi: false, text: true }),
+      },
+    ], done, '随堂测验 1'),
+  }],
+
+  ['input_pattern_vtc', '输入模式对 VTC 的影响', (m) => {
+    const p = panel(0);
+    chHeader(p, '04 · 静态特性新变化', '复杂逻辑门的 VTC 与 VM 强烈依赖输入模式');
+
+    const c1 = chCard(p, 80, 175, 670, 480, VLSI_COL.nmos, m('pattern'));
+    T(c1, 'NAND2 的三种典型翻转输入模式', { x: 415, y: 225, size: 24, fill: VLSI_COL.nmos, weight: 700, anchor: 'middle' });
+    const rows = [
+      ['1. A = B 同时翻转', '双 PMOS 并联 vs 双 NMOS 串联 → 上拉强、VM 最高', VLSI_COL.pmos],
+      ['2. B = 1, A 翻转', '单 PMOS vs 双 NMOS 串联 → 上管源极抬升（有体效应）', VLSI_COL.vtc],
+      ['3. A = 1, B 翻转', '单 PMOS vs 双 NMOS 串联 → 下管接地（无体效应）', VLSI_COL.good],
+    ];
+    rows.forEach(([hd, desc, col], i) => {
+      const yy = 282 + i * 116;
+      mk('rect', { x: 118, y: yy - 20, width: 594, height: 92, rx: 12, fill: '#1c2b26', stroke: col, 'stroke-width': 2 }, c1);
+      T(c1, hd, { x: 148, y: yy + 18, size: 22, fill: col, weight: 700 });
+      T(c1, desc, { x: 148, y: yy + 54, size: 19, fill: VLSI_COL.chalk });
+    });
+
+    const c2 = chCard(p, 795, 175, 725, 480, VLSI_COL.purp, m('body'));
+    T(c2, '与单反相器的异同对比', { x: 1158, y: 225, size: 24, fill: VLSI_COL.purp, weight: 700, anchor: 'middle' });
+    T(c2, '保持不变：', { x: 838, y: 292, size: 22, fill: VLSI_COL.good, weight: 700 });
+    T(c2, '• 满摆幅 VOH = VDD，VOL = 0 V；', { x: 838, y: 336, size: 21, fill: VLSI_COL.chalk });
+    T(c2, '• 静态功耗几乎为零。', { x: 838, y: 374, size: 21, fill: VLSI_COL.chalk });
+    mk('line', { x1: 838, y1: 416, x2: 1482, y2: 416, stroke: VLSI_COL.dim, 'stroke-opacity': 0.25 }, c2);
+    T(c2, '随输入模式改变：', { x: 838, y: 468, size: 22, fill: VLSI_COL.bad, weight: 700 });
+    T(c2, '• 等效上拉 / 下拉导通电阻 Req；', { x: 838, y: 512, size: 21, fill: VLSI_COL.chalk });
+    T(c2, '• 开关阈值 VM 与噪声容限 NMH / NML；', { x: 838, y: 550, size: 21, fill: VLSI_COL.chalk });
+    T(c2, '• 串联管体效应使不同引脚输入门限略有差别。', { x: 838, y: 588, size: 20, fill: VLSI_COL.dim });
+  }],
+
+  ['input_pattern_delay', '输入模式与实测延时对比', (m) => {
+    const p = panel(0);
+    chHeader(p, '05 · 输入模式决定传播延时', 'NAND2 SPICE 实测延时（0.25 µm, CL = 100 fF）与等效电阻');
+
+    // Left: SPICE measured bar chart (PPT p155)
+    const bc = chCard(p, 80, 168, 790, 505, VLSI_COL.vtc, m('fast'));
+    T(bc, '实测传播延时对比（单位：ps）', { x: 475, y: 214, size: 24, fill: VLSI_COL.vtc, weight: 700, anchor: 'middle' });
+    const bars = [
+      { lbl: 'A=B=1→0（双 PMOS 并联）', ps: 35, col: VLSI_COL.good },
+      { lbl: 'A=1→0, B=1（单 PMOS，不充 Cint）', ps: 57, col: VLSI_COL.vtc },
+      { lbl: 'A=1, B=1→0（单 PMOS + 充 Cint）', ps: 76, col: VLSI_COL.bad },
+      { lbl: 'A=0→1, B=1（下拉）', ps: 50, col: VLSI_COL.nmos },
+      { lbl: 'A=1, B=0→1（下拉）', ps: 62, col: VLSI_COL.nmos },
+      { lbl: 'A=B=0→1（双输入同升下拉）', ps: 69, col: VLSI_COL.purp },
+    ];
+    bars.forEach((b, i) => {
+      const yy = 262 + i * 62;
+      T(bc, b.lbl, { x: 112, y: yy + 16, size: 18, fill: VLSI_COL.chalk });
+      const bw = b.ps * 4.8;
+      mk('rect', { x: 112, y: yy + 25, width: bw, height: 22, rx: 5, fill: b.col, opacity: 0.85 }, bc);
+      T(bc, `${b.ps} ps`, { x: 122 + bw, y: yy + 43, size: 18, fill: b.col, weight: 700 });
+    });
+
+    // Right: Equivalent resistance table
+    const rc = chCard(p, 910, 168, 610, 505, VLSI_COL.nmos, m('slow'));
+    T(rc, 'NAND2 等效导通电阻 Req 表', { x: 1215, y: 214, size: 23, fill: VLSI_COL.nmos, weight: 700, anchor: 'middle' });
+    const tbl = [
+      ['输入 (A, B)', '上拉 PUN', '下拉 PDN'],
+      ['0, 0', 'Rp / 2 (最快)', '∞'],
+      ['0, 1', 'Rp', '∞'],
+      ['1, 0', 'Rp', '∞'],
+      ['1, 1', '∞', '2 Rn'],
+    ];
+    tbl.forEach((r, ri) => {
+      const yy = 278 + ri * 58;
+      if (ri === 0) mk('rect', { x: 945, y: yy - 26, width: 540, height: 48, rx: 8, fill: '#2a3d37' }, rc);
+      else if (ri % 2 === 1) mk('rect', { x: 945, y: yy - 24, width: 540, height: 46, rx: 6, fill: '#1c2b26', opacity: 0.7 }, rc);
+      T(rc, r[0], { x: 1030, y: yy + 6, size: 20, fill: ri === 0 ? VLSI_COL.dim : VLSI_COL.chalk, weight: 700, anchor: 'middle' });
+      T(rc, r[1], { x: 1215, y: yy + 6, size: 20, fill: ri === 0 ? VLSI_COL.dim : VLSI_COL.pmos, weight: 700, anchor: 'middle' });
+      T(rc, r[2], { x: 1400, y: yy + 6, size: 20, fill: ri === 0 ? VLSI_COL.dim : VLSI_COL.nmos, weight: 700, anchor: 'middle' });
+    });
+    T(rc, '最慢情况 A=1, B=1→0 的额外罪魁：内部节点 Cint！', { x: 1215, y: 616, size: 19, fill: VLSI_COL.bad, weight: 700, anchor: 'middle' });
+    T(rc, '（数据来源：课程 PPT p155–156）', { x: 1215, y: 648, size: 16, fill: VLSI_COL.dim, anchor: 'middle' });
+  }],
+
+  ['q2', '随堂测验 2', () => {
+    const p = panel(0);
+    chHeader(p, '随堂测验 2 · 等效电阻与最慢翻转', '计算 NAND2 上下拉等效电阻，并判断最慢原因');
+
+    const ref = chCard(p, 785, 165, 735, 480, VLSI_COL.dim, 0.05);
+    T(ref, '串并联等效电阻备忘', { x: 820, y: 215, size: 24, fill: VLSI_COL.vtc, weight: 700 });
+    T(ref, '• 两个 PMOS 并联（A=0, B=0）：', { x: 820, y: 280, size: 21, fill: VLSI_COL.pmos, weight: 700 });
+    T(ref, '  等效上拉电阻 = Rp ∥ Rp = Rp / 2', { x: 820, y: 318, size: 20, fill: VLSI_COL.chalk });
+    T(ref, '• 两个 NMOS 串联（A=1, B=1）：', { x: 820, y: 386, size: 21, fill: VLSI_COL.nmos, weight: 700 });
+    T(ref, '  等效下拉电阻 = Rn + Rn = 2 Rn', { x: 820, y: 424, size: 20, fill: VLSI_COL.chalk });
+    mk('line', { x1: 820, y1: 472, x2: 1485, y2: 472, stroke: VLSI_COL.dim, 'stroke-opacity': 0.25 }, ref);
+    T(ref, '提示：小数 1/2 请填写 0.5。', { x: 820, y: 525, size: 20, fill: VLSI_COL.good });
+  }, {
+    ask: done => quiz(Q2_CARD, [
+      {
+        id: 'c-nand-req',
+        prompt: ['填写标准 2 输入静态互补 CMOS ', $tex('\\text{NAND2}'), ' 在以下两种输入状态下的等效导通电阻系数：'],
+        build: blanks(Q2_REQ_ROWS),
+      },
+      {
+        id: 'c-slow-pattern',
+        prompt: ['在 NAND2 输出 0→1 上升翻转中，为什么 ', $tex('A=1,\\; B=1\\to 0'), '（76 ps）明显慢于 ', $tex('A=1\\to 0,\\; B=1'), '（57 ps）？'],
+        build: choice(
+          [
+            ['除了对 CL 充电，还必须通过上管 NA 给串联 NMOS 之间的内部节点电容 Cint 充电'],
+            ['因为 B=1→0 时两只 PMOS 同时关断了'],
+            ['因为 VDD 在 B 翻转时突然降为零'],
+          ],
+          0,
+          '正确！靠近输出端的上管 NA 导通，导致 PMOS 必须额外给内部节点 Cint 充电，显著拉长延时。',
+          [
+            null,
+            'B=0 时 PB 导通给输出充电，并未关断。',
+            '电源电压 VDD 保持恒定不变。',
+          ]
+        ),
+      },
+    ], done, '随堂测验 2'),
+  }],
+
+  ['wrap', '本章小结', (m) => {
+    const p = panel(0);
+    chHeader(p, '本章核心回顾', '静态互补 CMOS 逻辑门四要点');
+    const items = [
+      ['PUN（PMOS）与 PDN（NMOS）串并联对偶，稳态满摆幅、零静态功耗且本质反相。', 'w1', VLSI_COL.nmos],
+      ['NMOS 传强 0 弱 1（损 VTn），PMOS 传强 1 弱 0（损 |VTp|）。', 'w2', VLSI_COL.pmos],
+      ['多输入逻辑门的 VTC 和 VM 会随输入组合与串联管体效应发生偏移。', 'w3', VLSI_COL.vtc],
+      ['传播延时依赖输入模式：并联同翻最快，牵动内部电容 Cint 充放电最慢。', 'w4', VLSI_COL.good],
+    ];
+    items.forEach(([str, mkName, col], i) => {
+      const y = 210 + i * 124;
+      const g = G(p, { x: -20, y, o: 0 });
+      mk('rect', { x: 110, y: -42, width: 1380, height: 92, rx: 14, fill: '#243530', stroke: col, 'stroke-width': 2, 'stroke-opacity': 0.55 }, g);
+      mk('circle', { cx: 165, cy: 4, r: 24, fill: col }, g);
+      T(g, String(i + 1), { x: 165, y: 14, size: 26, fill: COL.board, weight: 700, anchor: 'middle' });
+      T(g, str, { x: 218, y: 13, size: 25, fill: VLSI_COL.chalk, weight: 600 });
+      tw(g, { o: 1, x: 0 }, m(mkName), 0.55, out);
+    });
+  }],
+
+  ['final1', '章节综合练习', () => {
+    panel(0);
+  }, {
+    ask: done => quiz(SCREEN, [
+      {
+        id: 'p-vdrop-calc',
+        prompt: ['某工艺 ', $tex('V_{DD}=2.0\\text{ V},\\; V_{Tn}=0.4\\text{ V},\\; |V_{Tp}|=0.5\\text{ V}'), '，分别计算单管传输的极限输出电平：'],
+        build: blanks(FINAL_LOSS_ROWS),
+      },
+      {
+        id: 'p-2n-count',
+        prompt: ['实现一个 ', $tex('N'), ' 输入的静态互补 CMOS 逻辑门（如 3 输入 NAND3），总共需要多少只晶体管？'],
+        build: choice(
+          [
+            ['2N 只晶体管（PUN 与 PDN 各 N 只），且单级天然反相'],
+            ['N + 1 只晶体管，且只能实现同相逻辑'],
+            ['N 只晶体管，与输入数无关'],
+          ],
+          0,
+          '正确！静态互补 CMOS 对每个输入都需要一对互补的 PMOS 和 NMOS，因此总计 2N 只晶体管。',
+          [
+            null,
+            'N + 1 只晶体管是伪 NMOS 有比逻辑的数目。',
+            '静态互补门需要成对互补管，不能只用 N 只。',
+          ]
+        ),
+      },
+      {
+        id: 'p-nand-nor-topo',
+        prompt: ['对比 2 输入 ', $tex('\\text{NAND2}'), ' 与 ', $tex('\\text{NOR2}'), ' 的晶体管级拓扑，下列描述正确的是：'],
+        build: choice(
+          [
+            ['NAND2 是 PMOS 并联 / NMOS 串联；NOR2 是 PMOS 串联 / NMOS 并联'],
+            ['NAND2 和 NOR2 的 PMOS 都是串联'],
+            ['NAND2 是 PMOS 串联 / NMOS 并联'],
+          ],
+          0,
+          '正确！由于空穴迁移率较低，PMOS 串联会显著拖慢 NOR 门，所以标准单元库更偏爱 NAND 门。',
+          [
+            null,
+            'NAND2 的 PMOS 是并联上拉，不是串联。',
+            '说反了：PMOS 串联 / NMOS 并联是 NOR2。',
+          ]
+        ),
+      },
+    ], done, '章节综合练习'),
+  }],
+
+  ['finish', '完成成绩单', () => { panel(0); }, { ask: finishCard }],
+].map(([id, title, run, extra]) => ({ id, title, run, ...extra }));
+
+boot();
+</script>
+</body>
+</html>

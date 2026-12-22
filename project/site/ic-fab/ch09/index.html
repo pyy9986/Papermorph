@@ -1,0 +1,358 @@
+<!doctype html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>第 9 章：投影光刻成像、斜入射照明（OAI）与瑞利分辨率极限</title>
+<link rel="icon" href="../../assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../lib/engine.css">
+<link rel="expect" href="#bar" blocking="render">
+</head>
+<body>
+<script src="../lib/engine.js"></script>
+<script src="../lib/mathjax.js"></script>
+<script src="../lib/icfab.js"></script>
+<script src="audio/zh/timings.js"></script>
+<script>
+'use strict';
+const CHAPTER = { number: 9, title: '投影光刻成像、斜入射照明（OAI）与瑞利分辨率极限', minutes: 5, language: 'zh', next: '../ch10/' };
+
+const chHeader = (p, kicker, titleStr, t0 = 0.08) => {
+  const g = G(p, { o: 0, y: -8 });
+  T(g, kicker, { x: 84, y: 66, size: 19, fill: ICF_COL.dim, weight: 600, anchor: 'start' });
+  T(g, titleStr, { x: 84, y: 108, size: 35, fill: ICF_COL.chalk, weight: 700, anchor: 'start' });
+  tw(g, { o: 1, y: 0 }, t0, 0.42, out);
+  return g;
+};
+const chCard = (p, x, y, w, h, stroke = ICF_COL.dim, t0 = 0.18) => {
+  const g = G(p, { o: 0, y: 10 });
+  mk('rect', { x, y, width: w, height: h, rx: 14, fill: ICF_COL.card, stroke, 'stroke-width': 2.2, 'stroke-opacity': 0.68 }, g);
+  tw(g, { o: 1, y: 0 }, t0, 0.42, out);
+  return g;
+};
+
+const Q1_CARD = { x: 48, y: 155, w: 635, cls: 'side' };
+const Q2_CARD = { x: 48, y: 165, w: 680, cls: 'side' };
+
+const Q1_GRID_ROWS = [
+  { parts: ['仅允许 0 级通过（Nmax = 0）'], ans: ['flat'], why: '零级是直流分量，不包含周期信息，晶圆光强恒为 I(x) = 1/4。' },
+  { parts: ['垂直入射透过 0 与 ±1 级（3-beam）'], ans: ['cos'], why: '三束平面波干涉得到 E(x) = 1/2 + (2/π)cos(2πx/p)，形成余弦轮廓。' },
+  { parts: ['透过 0、±1、±3 及更高奇数级'], ans: ['sharp'], why: '高阶奇数谐波不断加入，空间像边沿越来越陡峭，逐渐逼近掩模方波。' },
+];
+const Q1_GRID_COLS = [
+  ['flat', '无图形直流', ICF_COL.bad, '1'],
+  ['cos', '正弦调制度像', ICF_COL.light, '2'],
+  ['sharp', '陡峭近方波', ICF_COL.good, '3'],
+];
+
+const Q2_CUT_ROWS = [
+  {
+    parts: [TX(String.raw`NA/\lambda \approx `), { box: '4.82' }, TX(String.raw`\,\mu\text{m}^{-1}`)],
+    why: '0.93 / 0.193 μm ≈ 4.82 μm⁻¹，大于光栅一级频率 1 / 0.25 = 4.0 μm⁻¹，因此可实现三束成像。',
+    hint: '将 NA = 0.93 除以波长 λ = 0.193 μm（保留两位小数）。',
+  },
+];
+
+const BEATS = [
+  ['intro', '投影光刻成像与瑞利极限', (m, D) => {
+    const g = G(scene, { o: 0, y: 18 });
+    T(g, 'UNIT 4 · 第 9 章', { x: 800, y: 255, size: 26, fill: ICF_COL.beam, weight: 700, anchor: 'middle' });
+    T(g, '投影成像、斜入射与瑞利极限', { x: 800, y: 360, size: 64, fill: ICF_COL.chalk, weight: 700, anchor: 'middle' });
+    T(g, '光瞳函数 · 多衍射束干涉 · 斜入射照明 (OAI) · R = k₁λ/NA', { x: 800, y: 440, size: 27, fill: ICF_COL.dim, weight: 500, anchor: 'middle' });
+    tw(g, { o: 1, y: 0 }, 0.12, 0.85, out);
+
+    const art = G(scene, { x: 800, y: 585, o: 0 });
+    show(art, m('sub'), 0.45);
+    const rays = path(art, 'M-180 -40 L0 35 L180 -40 M0 -55 V35', { stroke: ICF_COL.light, 'stroke-width': 3.5, 'stroke-linecap': 'round', fill: 'none' }, { d: 0 });
+    const lens = path(art, 'M-190 -5 Q0 28 190 -5 Q0 -38 -190 -5', { stroke: ICF_COL.beam, 'stroke-width': 3.2, fill: 'none' }, { d: 0 });
+    draw(lens, m('sub') + 0.1, 0.7);
+    draw(rays, m('sub') + 0.4, 0.8);
+    tw(g, { o: 0, y: -16 }, D - 0.75, 0.6);
+    hide(art, D - 0.75, 0.6);
+  }],
+
+  ['pupil', '傅里叶光学与光瞳函数', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '01 · 投影光刻成像模型', '掩模衍射 → 光瞳低通滤波 → 透镜反傅里叶变换');
+
+    const c1 = chCard(p, 84, 175, 690, 470, ICF_COL.beam, m('ft'));
+    T(c1, '光路双变换模型', { x: 120, y: 228, size: 25, fill: ICF_COL.beam, weight: 700 });
+    mk('rect', { x: 120, y: 274, width: 170, height: 84, rx: 10, fill: '#1b2824', stroke: ICF_COL.light, 'stroke-width': 2 }, c1);
+    T(c1, '掩模 tm(x,y)', { x: 205, y: 324, size: 20, fill: ICF_COL.light, anchor: 'middle', weight: 700 });
+    icfArrow(c1, 294, 316, 352, 316, ICF_COL.beam, 3);
+    mk('rect', { x: 356, y: 274, width: 170, height: 84, rx: 10, fill: '#1b2824', stroke: ICF_COL.purp, 'stroke-width': 2 }, c1);
+    T(c1, '频谱 Tm(fx,fy)', { x: 441, y: 324, size: 19, fill: ICF_COL.purp, anchor: 'middle', weight: 700 });
+    icfArrow(c1, 530, 316, 588, 316, ICF_COL.good, 3);
+    mk('rect', { x: 592, y: 274, width: 146, height: 84, rx: 10, fill: '#1b2824', stroke: ICF_COL.good, 'stroke-width': 2 }, c1);
+    T(c1, '晶圆 E(x,y)', { x: 665, y: 324, size: 19, fill: ICF_COL.good, anchor: 'middle', weight: 700 });
+
+    T(c1, '• 掩模到透镜后焦面：远场衍射 = 正傅里叶变换 ℱ', { x: 120, y: 432, size: 20, fill: ICF_COL.chalk });
+    T(c1, '• 透镜组到晶圆像平面：汇聚干涉 = 反傅里叶变换 ℱ⁻¹', { x: 120, y: 486, size: 20, fill: ICF_COL.chalk });
+    T(c1, '• 孔径光阑截断高频大角度光线，导致边缘变圆滑', { x: 120, y: 540, size: 20, fill: ICF_COL.metal, weight: 700 });
+
+    const c2 = chCard(p, 822, 175, 690, 470, ICF_COL.purp, m('inv'));
+    T(c2, '光瞳函数 p(fx, fy)（低通滤波器）', { x: 858, y: 228, size: 25, fill: ICF_COL.purp, weight: 700 });
+    M(c2, [TX(String.raw`p(f_x,f_y) = \begin{cases} 1, & \sqrt{f_x^2+f_y^2} < NA/\lambda \\ 0, & \text{otherwise} \end{cases}`)], {
+      x: 1167, y: 332, size: 24, fill: ICF_COL.light, anchor: 'middle',
+    });
+    mk('rect', { x: 866, y: 416, width: 602, height: 104, rx: 12, fill: '#1b2824', stroke: ICF_COL.good, 'stroke-opacity': 0.5 }, c2);
+    M(c2, [TX(String.raw`E(x,y) = \mathcal{F}^{-1}\bigl\{p \cdot \mathcal{F}(t_m(x,y))\bigr\}`)], { x: 1167, y: 478, size: 26, fill: ICF_COL.good, anchor: 'middle' });
+    T(c2, '晶圆处光强：I(x, y) = |E(x, y)|²', { x: 1167, y: 576, size: 22, fill: ICF_COL.chalk, anchor: 'middle', weight: 700 });
+  }],
+
+  ['na_scale', '数值孔径缩放与算例', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '02 · 缩微投影透镜', '掩模侧与晶圆侧数值孔径关系 & ArF 截断算例');
+
+    const c1 = chCard(p, 84, 175, 690, 470, ICF_COL.beam, m('scale'));
+    T(c1, '缩微投影系统的孔径缩放关系', { x: 120, y: 228, size: 25, fill: ICF_COL.beam, weight: 700 });
+    M(c1, [TX(String.raw`n_m\sin\theta_m = M\,n_w\sin\theta_w \implies NA_m = \frac{NA_w}{M}`)], {
+      x: 429, y: 328, size: 24, fill: ICF_COL.light, anchor: 'middle',
+    });
+    T(c1, '• 常见投影倍率：M = 4（4× 缩微投影）', { x: 120, y: 426, size: 21, fill: ICF_COL.chalk });
+    T(c1, '• 晶圆侧收光能力由 NAw = nw sinθw 决定', { x: 120, y: 478, size: 21, fill: ICF_COL.chalk });
+    T(c1, '• 光瞳半径（归一化到晶圆坐标）= NAw / λ', { x: 120, y: 530, size: 21, fill: ICF_COL.good, weight: 700 });
+
+    const c2 = chCard(p, 822, 175, 690, 470, ICF_COL.light, m('ex'));
+    T(c2, '典型算例：ArF 干式光刻机', { x: 858, y: 228, size: 25, fill: ICF_COL.light, weight: 700 });
+    T(c2, '参数：p = 250 nm，NAw = 0.93，λ = 193 nm', { x: 858, y: 288, size: 21, fill: ICF_COL.chalk, weight: 600 });
+    mk('rect', { x: 866, y: 326, width: 602, height: 112, rx: 12, fill: '#1b2824', stroke: ICF_COL.light, 'stroke-opacity': 0.5 }, c2);
+    M(c2, [TX(String.raw`\frac{NA_w}{\lambda} = \frac{0.93}{0.193} \approx 4.82\,\mu\text{m}^{-1}`)], { x: 1167, y: 392, size: 26, fill: ICF_COL.light, anchor: 'middle' });
+    T(c2, '• 一级衍射：f₁ = 1/p = 4.0 μm⁻¹  < 4.82 ✓ 通过', { x: 858, y: 492, size: 21, fill: ICF_COL.good, weight: 700 });
+    T(c2, '• 三级衍射：f₃ = 3/p = 12.0 μm⁻¹ > 4.82 ✕ 截断', { x: 858, y: 544, size: 21, fill: ICF_COL.bad, weight: 700 });
+    T(c2, '结论：最大透过级次 Nmax = 1（0 与 ±1 级）', { x: 858, y: 598, size: 22, fill: ICF_COL.beam, weight: 700 });
+  }],
+
+  ['reconstruct', '多级干涉与空间像还原', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '03 · 谐波截断实验', '透过级次越多，晶圆处空间像越接近理想方波');
+
+    const c1 = chCard(p, 84, 170, 620, 492, ICF_COL.light, m('eq'));
+    T(c1, 'Nmax = 1（三衍射束相干叠加）', { x: 116, y: 220, size: 24, fill: ICF_COL.light, weight: 700 });
+    M(c1, [TX(String.raw`E(x) = \frac{1}{2} + \frac{2}{\pi}\cos\!\left(\frac{2\pi x}{p}\right)`)], { x: 394, y: 292, size: 25, fill: ICF_COL.chalk, anchor: 'middle' });
+    M(c1, [TX(String.raw`I(x) = \left|\frac{1}{2} + \frac{2}{\pi}\cos\!\left(\frac{2\pi x}{p}\right)\right|^2`)], { x: 394, y: 368, size: 24, fill: ICF_COL.beam, anchor: 'middle' });
+    const rows = [
+      ['Nmax = 0', 'I(x) = 1/4（平坦直流，无图形）', ICF_COL.bad],
+      ['Nmax = 1', '三束干涉，出现清晰周期亮暗条纹', ICF_COL.light],
+      ['Nmax = 3, 5, 9', '高阶奇数谐波使图形边沿显著变陡', ICF_COL.good],
+    ];
+    rows.forEach(([k, d, col], i) => {
+      const ry = 446 + i * 68;
+      mk('rect', { x: 112, y: ry - 26, width: 564, height: 54, rx: 10, fill: '#1b2824', stroke: col, 'stroke-opacity': 0.45 }, c1);
+      T(c1, k, { x: 132, y: ry + 8, size: 18, fill: col, weight: 700 });
+      T(c1, d, { x: 280, y: ry + 8, size: 18, fill: ICF_COL.chalk });
+    });
+
+    const fig = icfProjectionImagingExplorer(p, { x: 745, y: 165, w: 760, h: 500, initN: 0 });
+    put(fig.g, { o: 0 });
+    show(fig.g, 0.16, 0.45);
+    prog(q => {
+      fig.to(Math.round(q * 9));
+    }, m('more'), icfDur(m('more'), 3.2, D));
+  }],
+
+  ['q1', '随堂测验 1', () => {
+    const p = panel(0);
+    chHeader(p, '随堂测验 1 · 交互与成像', '调节光瞳截断级次 & 判断空间像形态');
+    S.q1Fig = icfProjectionImagingExplorer(p, { x: 745, y: 165, w: 760, h: 500, initN: 0 });
+  }, {
+    ask: done => quiz(Q1_CARD, [
+      {
+        id: 'c-pupil-n',
+        prompt: ['向右拖动右侧滑块（或按 →），使透镜光瞳至少允许 0、±1、±3 级通过（', $tex('N_{\\max} \\ge 3'), '）。'],
+        build: icfSliderTask(S.q1Fig, {
+          getVal: () => S.q1Fig.getN(),
+          step: 1, min: 0, max: 9,
+          format: () => `当前：Nmax = ${S.q1Fig.getN()}`,
+          predicate: () => S.q1Fig.getN() >= 3,
+          why: '正确！包含 ±3 级谐波后，晶圆空间像的上升沿明显变陡，更贴近掩模版图形。',
+          hintMsg: '还不对：当前 Nmax < 3，三级谐波仍被光阑截断，请继续向右拖动。',
+          answerVal: 3,
+          hint: '拖动滑块或按 → 调至 Nmax ≥ 3，按 Enter 检查',
+        }),
+      },
+      {
+        id: 'c-img-shape',
+        prompt: ['将下列不同光瞳透过级次与晶圆上的空间像特征一一对应：'],
+        build: grid(Q1_GRID_ROWS, Q1_GRID_COLS, { multi: false, text: true }),
+      },
+    ], done, '随堂测验 1'),
+  }],
+
+  ['oai', '斜入射照明（OAI）', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '04 · 分辨率增强技术', '斜入射照明（Off-Axis Illumination）：频谱平移实现双束成像');
+
+    const c1 = chCard(p, 84, 175, 690, 470, ICF_COL.beam, m('shift'));
+    T(c1, '频谱整体平移原理', { x: 120, y: 228, size: 25, fill: ICF_COL.beam, weight: 700 });
+    mk('rect', { x: 120, y: 278, width: 618, height: 108, rx: 12, fill: '#1b2824', stroke: ICF_COL.light, 'stroke-opacity': 0.5 }, c1);
+    M(c1, [TX(String.raw`\Delta f_x = \frac{n_0\sin\theta'}{\lambda}`)], { x: 429, y: 342, size: 30, fill: ICF_COL.light, anchor: 'middle' });
+    T(c1, '• 0 级沿原倾斜角传播，不因掩模而偏转', { x: 120, y: 446, size: 20, fill: ICF_COL.chalk });
+    T(c1, '• ±1、±3 等衍射级随 0 级整体平移相同距离 Δfx', { x: 120, y: 498, size: 20, fill: ICF_COL.chalk });
+    T(c1, '• 可将原本飞出光阑的高频 +1 级拉回透镜内！', { x: 120, y: 550, size: 20, fill: ICF_COL.good, weight: 700 });
+
+    const c2 = chCard(p, 822, 175, 690, 470, ICF_COL.purp, m('dual'));
+    T(c2, '光阑配合的两面性', { x: 858, y: 228, size: 25, fill: ICF_COL.purp, weight: 700 });
+    // Mini frequency comparison diagram
+    const cx = 1167, y1 = 330, y2 = 490;
+    mk('rect', { x: cx - 120, y: y1 - 44, width: 240, height: 68, rx: 8, fill: ICF_COL.good, opacity: 0.14, stroke: ICF_COL.good, 'stroke-width': 2 }, c2);
+    T(c2, '合理倾角：0 级 + 单侧 1 级进光瞳', { x: cx, y: y1 - 54, size: 17, fill: ICF_COL.good, anchor: 'middle', weight: 700 });
+    mk('line', { x1: cx - 70, y1: y1 + 14, x2: cx - 70, y2: y1 - 24, stroke: ICF_COL.light, 'stroke-width': 4 }, c2);
+    mk('line', { x1: cx + 70, y1: y1 + 14, x2: cx + 70, y2: y1 - 14, stroke: ICF_COL.beam, 'stroke-width': 4 }, c2);
+    T(c2, '0', { x: cx - 70, y: y1 + 36, size: 15, fill: ICF_COL.light, anchor: 'middle' });
+    T(c2, '+1', { x: cx + 70, y: y1 + 36, size: 15, fill: ICF_COL.beam, anchor: 'middle' });
+
+    mk('rect', { x: cx - 120, y: y2 - 44, width: 240, height: 68, rx: 8, fill: ICF_COL.bad, opacity: 0.14, stroke: ICF_COL.bad, 'stroke-width': 2 }, c2);
+    T(c2, '设置不当：高阶反被移出光瞳，分辨率下降', { x: cx, y: y2 - 54, size: 17, fill: ICF_COL.bad, anchor: 'middle', weight: 700 });
+    mk('line', { x1: cx - 60, y1: y2 + 14, x2: cx - 60, y2: y2 - 24, stroke: ICF_COL.light, 'stroke-width': 4 }, c2);
+    mk('line', { x1: cx + 158, y1: y2 + 14, x2: cx + 158, y2: y2 - 14, stroke: ICF_COL.dim, 'stroke-width': 3, 'stroke-dasharray': '4 3' }, c2);
+    T(c2, '0', { x: cx - 60, y: y2 + 36, size: 15, fill: ICF_COL.light, anchor: 'middle' });
+    T(c2, '+1 (出瞳)', { x: cx + 158, y: y2 + 36, size: 14, fill: ICF_COL.dim, anchor: 'middle' });
+    T(c2, '因此照明形状（环形/偶极/四极）需匹配掩模周期', { x: cx, y: 586, size: 18, fill: ICF_COL.chalk, anchor: 'middle', weight: 600 });
+  }],
+
+  ['rayleigh', '瑞利分辨率公式', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '05 · 理论衍射极限', '瑞利分辨率公式（Rayleigh Criterion）与 k₁ 物理下限');
+
+    const c = chCard(p, 84, 180, 1432, 465, ICF_COL.light, m('k1'));
+    M(c, [TX(String.raw`R_{HP} = k_1\,\frac{\lambda}{NA}`)], { x: 800, y: 274, size: 46, fill: ICF_COL.light, anchor: 'middle' });
+
+    mk('rect', { x: 140, y: 344, width: 615, height: 225, rx: 14, fill: '#1b2824', stroke: ICF_COL.beam, 'stroke-width': 2 }, c);
+    T(c, '垂直入射 · 三衍射束成像 (3-beam)', { x: 447, y: 394, size: 24, fill: ICF_COL.beam, anchor: 'middle', weight: 700 });
+    T(c, '• 需同时接住 0 与 ±1 级：1/pmin = NA/λ', { x: 178, y: 452, size: 20, fill: ICF_COL.chalk });
+    T(c, '• 半周期 R = pmin / 2 = 0.5 λ / NA', { x: 178, y: 498, size: 21, fill: ICF_COL.light, weight: 700 });
+    T(c, '• 工艺因子下限：k₁ ≥ 0.5', { x: 178, y: 542, size: 22, fill: ICF_COL.beam, weight: 700 });
+
+    const rG = G(c); put(rG, { o: 0 });
+    mk('rect', { x: 845, y: 344, width: 615, height: 225, rx: 14, fill: '#1b2824', stroke: ICF_COL.good, 'stroke-width': 2 }, rG);
+    T(rG, '斜入射 · 双衍射束成像 (2-beam)', { x: 1152, y: 394, size: 24, fill: ICF_COL.good, anchor: 'middle', weight: 700 });
+    T(rG, '• 只需接住 0 与单侧 1 级：1/pmin = 2 NA/λ', { x: 883, y: 452, size: 20, fill: ICF_COL.chalk });
+    T(rG, '• 半周期 R = pmin / 2 = 0.25 λ / NA', { x: 883, y: 498, size: 21, fill: ICF_COL.light, weight: 700 });
+    T(rG, '• 物理衍射极限：k₁ ≥ 0.25', { x: 883, y: 542, size: 22, fill: ICF_COL.good, weight: 700 });
+    show(rG, m('lim'), 0.45);
+    T(c, '注：实际系统存在像差与工艺波动，常配合 OPC / PSM / 多重曝光逼近极限', { x: 800, y: 616, size: 19, fill: ICF_COL.dim, anchor: 'middle' });
+  }],
+
+  ['q2', '随堂测验 2', () => {
+    const p = panel(0);
+    chHeader(p, '随堂测验 2 · 计算与极限', 'ArF 截断空间频率 & 双衍射束 k₁ 下限');
+    const ref = chCard(p, 785, 165, 725, 495, ICF_COL.dim, 0.05);
+    T(ref, '核心公式速查', { x: 820, y: 214, size: 24, fill: ICF_COL.light, weight: 700 });
+    M(ref, [TX(String.raw`f_{\text{cut}} = \frac{NA}{\lambda}`)], { x: 820, y: 282, size: 30, fill: ICF_COL.beam, anchor: 'start' });
+    M(ref, [TX(String.raw`R_{HP} = k_1\frac{\lambda}{NA}`)], { x: 820, y: 368, size: 30, fill: ICF_COL.good, anchor: 'start' });
+    T(ref, '• 三衍射束：k₁ ≥ 0.5   |   双衍射束：k₁ ≥ 0.25', { x: 820, y: 446, size: 20, fill: ICF_COL.chalk });
+  }, {
+    ask: done => quiz(Q2_CARD, [
+      {
+        id: 'c-cut-freq',
+        prompt: ['某 ArF 干式光刻机波长 ', $tex('\\lambda = 0.193\\,\\mu\\text{m}'), '、晶圆侧 ', $tex('NA = 0.93'), '，光瞳截断频率约为多少？'],
+        build: blanks(Q2_CUT_ROWS),
+      },
+      {
+        id: 'c-k1-limit',
+        prompt: ['采用理想斜入射照明实现双衍射束成像（2-beam imaging）时，瑞利公式中的 k₁ 理论下限是：'],
+        build: choice(
+          [
+            ['k₁ ≥ 0.25'],
+            ['k₁ ≥ 0.50'],
+            ['k₁ ≥ 1.00'],
+          ],
+          0,
+          '正确！双衍射束成像只需接住 0 级与一侧 1 级，空间频率跨度减半，理论极限 k₁ = 0.25。',
+          [
+            null,
+            '0.50 是垂直入射三衍射束成像的下限。',
+            '远低于 1.00 才是现代深亚微米光刻的工作区间。',
+          ]
+        ),
+      },
+    ], done, '随堂测验 2'),
+  }],
+
+  ['wrap', '本章小结', (m) => {
+    const p = panel(0);
+    chHeader(p, '本章核心回顾', '投影光刻成像与瑞利极限四要点');
+    const items = [
+      ['投影成像是远场衍射 ℱ、光瞳低通滤波 p 与反变换 ℱ⁻¹ 的串联。', 'w1', ICF_COL.beam],
+      ['仅 0 级光无周期信息；透过高阶奇数级越多，像边沿越陡峭。', 'w2', ICF_COL.light],
+      ['斜入射照明（OAI）将衍射频谱平移 Δfx = n₀sinθ′/λ 以实现双束成像。', 'w3', ICF_COL.purp],
+      ['瑞利公式 R = k₁λ/NA：三束下限 k₁=0.5，双束理论极限 k₁=0.25。', 'w4', ICF_COL.good],
+    ];
+    items.forEach(([str, mkName, col], i) => {
+      const y = 210 + i * 124;
+      const g = G(p, { x: -18, y, o: 0 });
+      mk('rect', { x: 110, y: -42, width: 1380, height: 92, rx: 14, fill: ICF_COL.card, stroke: col, 'stroke-width': 2, 'stroke-opacity': 0.55 }, g);
+      mk('circle', { cx: 165, cy: 4, r: 24, fill: col }, g);
+      T(g, String(i + 1), { x: 165, y: 14, size: 26, fill: COL.board, weight: 700, anchor: 'middle' });
+      T(g, str, { x: 218, y: 13, size: 24, fill: ICF_COL.chalk, weight: 600 });
+      tw(g, { o: 1, x: 0 }, m(mkName), 0.55, out);
+    });
+  }],
+
+  ['final1', '章节综合练习', () => { panel(0); }, {
+    ask: done => quiz(SCREEN, [
+      {
+        id: 'p-only-zero',
+        prompt: ['垂直入射下，如果等线宽光栅的 ±1 级衍射光全部被光阑截断，只有 0 级光到达晶圆，则晶圆光强为：'],
+        build: choice(
+          [
+            ['均匀常数 1/4，掩模图案信息完全丢失'],
+            ['与掩模一模一样的高对比度方波'],
+            ['周期减半的细条纹'],
+          ],
+          0,
+          '正确！只有直流分量时 I(x) = (1/2)² = 1/4，无法形成任何周期线条图形。',
+          [
+            null,
+            '没有一级及以上衍射光无法还原空间调制。',
+            '需要 ±1 级干涉才能形成周期条纹。',
+          ]
+        ),
+      },
+      {
+        id: 'p-oai-shift',
+        prompt: ['在投影光刻机中采用斜入射照明（OAI）时，衍射频谱发生的变化是：'],
+        build: choice(
+          [
+            ['0 级与各衍射级在空间频率轴上整体平移相同距离'],
+            ['仅 0 级移动，±1 级原地不动'],
+            ['波长自动减半'],
+          ],
+          0,
+          '正确！斜入射让整个衍射频谱整体平移 Δfx = n₀sinθ′/λ，从而让高阶光束重新落入光瞳。',
+          [
+            null,
+            '各衍射级相对间距 1/p 保持不变，随 0 级一起平移。',
+            '改变照明角度不改变光波长。',
+          ]
+        ),
+      },
+      {
+        id: 'p-scale-na',
+        prompt: ['若 4× 缩微投影光刻机的晶圆侧数值孔径为 NAw = 1.20，则掩模侧数值孔径 NAm 为：'],
+        build: choice(
+          [
+            ['0.30（即 NAw / M）'],
+            ['4.80（即 NAw × M）'],
+            ['1.20（两侧相等）'],
+          ],
+          0,
+          '正确！根据正弦关系 n_m sinθ_m = M n_w sinθ_w，按常见 4× 缩小投影定义 NAm = NAw / M = 0.30。',
+          [
+            null,
+            '掩模尺寸更大、角度更小，NAm 应小于 NAw。',
+            '缩放倍率 M = 4 会改变物像两侧的孔径角。',
+          ]
+        ),
+      },
+    ], done, '章节综合练习'),
+  }],
+
+  ['finish', '完成成绩单', () => { panel(0); }, { ask: finishCard }],
+].map(([id, title, run, extra]) => ({ id, title, run, ...extra }));
+
+boot();
+</script>
+</body>
+</html>

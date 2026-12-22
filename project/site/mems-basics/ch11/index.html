@@ -1,0 +1,548 @@
+<!doctype html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>第 11 章：MEMS 基础微纳工艺：外延、氧化、薄膜沉积与光刻</title>
+<link rel="icon" href="../../assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../lib/engine.css">
+<link rel="expect" href="#bar" blocking="render">
+</head>
+<body>
+<script src="../lib/engine.js"></script>
+<script src="../lib/mathjax.js"></script>
+<script src="../lib/mems.js"></script>
+<script src="audio/zh/timings.js"></script>
+<script>
+'use strict';
+const CHAPTER = { number: 11, title: 'MEMS 基础微纳工艺：外延、氧化、薄膜沉积与光刻', minutes: 9, language: 'zh', next: '../ch12/' };
+
+const chHeader = (p, kicker, titleStr, t0 = 0.08) => {
+  const g = G(p, { o: 0, y: -8 });
+  T(g, kicker, { x: 84, y: 66, size: 19, fill: MEMS_COL.dim, weight: 600, anchor: 'start' });
+  T(g, titleStr, { x: 84, y: 108, size: 36, fill: MEMS_COL.chalk, weight: 700, anchor: 'start' });
+  tw(g, { o: 1, y: 0 }, t0, 0.45, out);
+  return g;
+};
+const chCard = (p, x, y, w, h, stroke = MEMS_COL.dim, t0 = 0.2) => {
+  const g = G(p, { o: 0, y: 12 });
+  mk('rect', { x, y, width: w, height: h, rx: 14, fill: '#243530', stroke, 'stroke-width': 2.2, 'stroke-opacity': 0.7 }, g);
+  tw(g, { o: 1, y: 0 }, t0, 0.45, out);
+  return g;
+};
+
+const Q1_CARD = { x: 48, y: 120, w: 685, cls: 'side' };
+const Q2_CARD = { x: 48, y: 165, w: 680, cls: 'side' };
+
+const Q1_GRID_ROWS = [
+  { parts: ['Si + O₂ → SiO₂'], ans: ['1'], why: '干氧氧化：硅与氧气直接反应生成 SiO₂，速率慢但质量好。' },
+  { parts: ['Si + 2H₂O → SiO₂ + 2H₂'], ans: ['2'], why: '湿氧氧化：硅与水汽反应，生成 SiO₂ 并放出 H₂，速率快得多。' },
+  { parts: ['速率快，但膜质量稍差'], ans: ['2'], why: '水汽在氧化层中扩散快，湿氧生长快，但膜较疏松、质量稍差。' },
+];
+const Q1_GRID_COLS = [
+  ['1', '干氧（O₂）', MEMS_COL.elec, '1'],
+  ['2', '湿氧（H₂O）', MEMS_COL.good, '2'],
+];
+
+const FINAL_OXIDE_ROWS = [
+  {
+    parts: [TX(String.raw`\text{生成 }1\,\mu\text{m}\text{ SiO}_2\text{ 消耗 Si： } x_{\text{Si}} = 0.44\,x_{ox} = `), { box: '0.44' }, ' μm'],
+    why: '硅的消耗厚度约为氧化层厚度的 0.44 倍：1 μm × 0.44 = 0.44 μm。',
+    hint: '用 1 μm 乘以 0.44。',
+  },
+  {
+    parts: [TX(String.raw`\text{氧化层高出原表面： } x_{\text{up}} = 0.56\,x_{ox} = `), { box: '0.56' }, ' μm'],
+    why: '0.44 μm 沉入原表面之下，其余 0.56 μm 向上隆起：0.56 × 1 μm = 0.56 μm。',
+    hint: '用 1 μm 乘以 0.56。',
+  },
+];
+
+const LITHO_STEPS = [
+  { label: '旋涂光刻胶', note: '在晶圆表面均匀涂覆一层光刻胶（约 1 μm）' },
+  { label: '曝光', note: '透过光学掩膜曝光几秒，曝光区发生光化学反应' },
+  { label: '显影', note: '化学溶液溶去应去除的光刻胶，图形转移到胶层' },
+  { label: '刻蚀 / 离子注入', note: '以光刻胶为掩膜刻蚀下方薄膜，或进行离子注入' },
+  { label: '去胶', note: '去除残余光刻胶，图形永久保留在晶圆上' },
+];
+
+// Chapter-local cross-section renderer for the 5-step photolithography flow (positive resist)
+function lithoDraw(g, i, A) {
+  const xL = 80, xR = 610, xC1 = 285, xC2 = 405;
+  const yPR = 246, yFilm = 286, ySi = 300, yB = 400;
+  mk('rect', { x: xL, y: ySi, width: xR - xL, height: yB - ySi, fill: MEMS_COL.elec, 'fill-opacity': 0.3, stroke: MEMS_COL.elec, 'stroke-width': 1.8 }, g);
+  const filmOpts = { fill: MEMS_COL.good, 'fill-opacity': 0.62, stroke: MEMS_COL.good, 'stroke-width': 1.4 };
+  if (i <= 2) mk('rect', { x: xL, y: yFilm, width: xR - xL, height: ySi - yFilm, ...filmOpts }, g);
+  else {
+    mk('rect', { x: xL, y: yFilm, width: xC1 - xL, height: ySi - yFilm, ...filmOpts }, g);
+    mk('rect', { x: xC2, y: yFilm, width: xR - xC2, height: ySi - yFilm, ...filmOpts }, g);
+  }
+  const prOpts = { fill: MEMS_COL.mech, 'fill-opacity': 0.75, stroke: MEMS_COL.mech, 'stroke-width': 1.4 };
+  if (i <= 1) mk('rect', { x: xL, y: yPR, width: xR - xL, height: yFilm - yPR, ...prOpts }, g);
+  else if (i <= 3) {
+    mk('rect', { x: xL, y: yPR, width: xC1 - xL, height: yFilm - yPR, ...prOpts }, g);
+    mk('rect', { x: xC2, y: yPR, width: xR - xC2, height: yFilm - yPR, ...prOpts }, g);
+  }
+  if (i === 1) {
+    mk('rect', { x: xC1, y: yPR, width: xC2 - xC1, height: yFilm - yPR, fill: MEMS_COL.hi, 'fill-opacity': 0.5, stroke: MEMS_COL.hi, 'stroke-width': 1.6, 'stroke-dasharray': '5 4' }, g);
+    [300, 330, 360, 390].forEach(xx => mk('line', { x1: xx, y1: 178, x2: xx, y2: 240, stroke: MEMS_COL.hi, 'stroke-width': 2, 'stroke-opacity': 0.8 }, g));
+    mk('rect', { x: xL, y: 150, width: xC1 - xL, height: 22, fill: MEMS_COL.dim, 'fill-opacity': 0.55, stroke: MEMS_COL.dim, 'stroke-width': 1.2 }, g);
+    mk('rect', { x: xC2, y: 150, width: xR - xC2, height: 22, fill: MEMS_COL.dim, 'fill-opacity': 0.55, stroke: MEMS_COL.dim, 'stroke-width': 1.2 }, g);
+    T(g, '光学掩膜（遮光 / 透光开口）', { x: xL + 6, y: 166, size: 14, fill: MEMS_COL.chalk, weight: 600 });
+    T(g, 'UV', { x: 500, y: 214, size: 18, fill: MEMS_COL.hi, weight: 700 });
+  }
+  T(g, 'Si 衬底', { x: xL + 8, y: 386, size: 15, fill: MEMS_COL.elec, weight: 600 });
+  if (i <= 2) T(g, 'SiO₂ 薄膜', { x: xL + 8, y: 297, size: 11.5, fill: COL.board, weight: 700 });
+  if (i <= 3) T(g, i <= 1 ? '光刻胶 PR' : '光刻胶（已显影）', { x: xL + 8, y: 271, size: 15, fill: COL.board, weight: 700 });
+  const ann = [
+    '① 旋涂：整片晶圆覆盖光刻胶',
+    '② 曝光：UV 透过掩膜开口照射光刻胶',
+    '③ 显影：正胶曝光区被溶解去除',
+    '④ 刻蚀：光刻胶作掩膜，图形转入 SiO₂',
+    '⑤ 去胶：去除残余光刻胶，留下 SiO₂ 图形',
+  ][i];
+  T(g, ann, { x: 630, y: 140, size: 15, fill: MEMS_COL.hi, weight: 700, anchor: 'end' });
+}
+
+const BEATS = [
+  ['intro', 'MEMS 基础微纳工艺', (m, D) => {
+    const g = G(scene, { o: 0, y: 20 });
+    T(g, 'UNIT 4 · 第 11 章', { x: 800, y: 255, size: 26, fill: MEMS_COL.good, weight: 700, anchor: 'middle' });
+    T(g, 'MEMS 基础微纳工艺', { x: 800, y: 360, size: 66, fill: MEMS_COL.chalk, weight: 700, anchor: 'middle' });
+    T(g, '外延 · 热氧化 · PVD / CVD 薄膜沉积 · 光学光刻', { x: 800, y: 440, size: 27, fill: MEMS_COL.dim, weight: 500, anchor: 'middle' });
+    tw(g, { o: 1, y: 0 }, 0.15, 0.9, out);
+
+    const art = G(scene, { x: 800, y: 575, o: 0 });
+    show(art, m('sub'), 0.45);
+    const cols = [MEMS_COL.good, MEMS_COL.elec, MEMS_COL.mech, MEMS_COL.purp, MEMS_COL.hi];
+    cols.forEach((c, i) => {
+      const r = path(art, `M-200 ${50 - i * 22} H200`, { stroke: c, 'stroke-width': 12, 'stroke-linecap': 'round' }, { d: 0 });
+      draw(r, m('sub') + 0.15 + i * 0.18, 0.65);
+    });
+    T(art, '一层一层，把图形做进晶圆', { x: 0, y: 150, size: 21, fill: MEMS_COL.dim, weight: 600, anchor: 'middle', o: 0 });
+    tw(g, { o: 0, y: -18 }, D - 0.8, 0.65);
+    hide(art, D - 0.8, 0.65);
+  }],
+
+  ['epitaxy', '外延生长 Epitaxy', (m) => {
+    const p = panel(0);
+    chHeader(p, '02 · 外延生长 Epitaxy', '在单晶衬底上同晶向生长单晶层：厚度 1–100 μm，温度 > 800°C');
+
+    const c1 = chCard(p, 80, 150, 700, 520, MEMS_COL.elec, m('epi'));
+    T(c1, '外延生长（Epitaxy）', { x: 116, y: 200, size: 25, fill: MEMS_COL.elec, weight: 700 });
+    T(c1, '在单晶衬底上生长一层与衬底晶向相同的单晶层，', { x: 116, y: 248, size: 19, fill: MEMS_COL.chalk });
+    T(c1, '犹如原来的晶体向外延伸了一段。', { x: 116, y: 282, size: 19, fill: MEMS_COL.chalk });
+    const gd = G(c1, { o: 0 });
+    mk('rect', { x: 130, y: 470, width: 580, height: 110, fill: MEMS_COL.elec, 'fill-opacity': 0.3, stroke: MEMS_COL.elec, 'stroke-width': 1.8 }, gd);
+    mk('rect', { x: 130, y: 412, width: 580, height: 58, fill: MEMS_COL.good, 'fill-opacity': 0.38, stroke: MEMS_COL.good, 'stroke-width': 1.8 }, gd);
+    for (let c = 0; c < 10; c++) {
+      for (const yy of [428, 450, 486, 510, 538, 560]) {
+        mk('circle', { cx: 165 + c * 56, cy: yy, r: 5, fill: yy < 470 ? MEMS_COL.good : MEMS_COL.elec, 'fill-opacity': 0.9 }, gd);
+      }
+    }
+    T(gd, '外延层：单晶，晶向与衬底相同', { x: 142, y: 404, size: 16, fill: MEMS_COL.good, weight: 700 });
+    T(gd, '单晶衬底', { x: 142, y: 568, size: 16, fill: MEMS_COL.elec, weight: 700 });
+    show(gd, m('param'), 0.5);
+    T(c1, '• 厚度 1–100 μm；温度 > 800°C；速率 0.2–1.5 μm/min', { x: 116, y: 614, size: 18, fill: MEMS_COL.chalk });
+    T(c1, '• 同质外延：Si on Si；异质外延：Si on 蓝宝石 Al₂O₃', { x: 116, y: 648, size: 18, fill: MEMS_COL.dim });
+
+    const c2 = chCard(p, 800, 150, 720, 250, MEMS_COL.hi, m('param'));
+    T(c2, '外延工艺参数', { x: 836, y: 198, size: 24, fill: MEMS_COL.hi, weight: 700 });
+    const pr = [
+      ['厚度', '1–100 μm'],
+      ['温度', '> 800 °C'],
+      ['硅源气体', 'SiH₄、SiH₂Cl₂、SiCl₄'],
+      ['沉积速率', '0.2–1.5 μm/min'],
+      ['掺杂气体', 'AsH₃、PH₃（n 型）；B₂H₆（p 型）'],
+    ];
+    pr.forEach(([a, b], i) => {
+      const yy = 242 + i * 36;
+      T(c2, a, { x: 846, y: yy, size: 16, fill: MEMS_COL.dim, weight: 700 });
+      T(c2, b, { x: 956, y: yy, size: 19, fill: MEMS_COL.chalk, weight: 600 });
+    });
+
+    const c3 = chCard(p, 800, 416, 720, 254, MEMS_COL.purp, m('hetero'));
+    T(c3, '异质外延与高端设备', { x: 836, y: 464, size: 23, fill: MEMS_COL.purp, weight: 700 });
+    T(c3, '• 异质外延：在蓝宝石 Al₂O₃ 等异质衬底上生长 Si', { x: 836, y: 508, size: 19, fill: MEMS_COL.chalk });
+    T(c3, '• MOCVD：金属有机化学气相沉积 → LED 的 GaAs 外延主设备', { x: 836, y: 546, size: 18, fill: MEMS_COL.chalk });
+    T(c3, '• MBE：分子束外延 → 高真空、分子束，生长高质量 GaAs', { x: 836, y: 584, size: 18, fill: MEMS_COL.chalk });
+    T(c3, '• 外延可精确控制厚度、掺杂与界面，是器件层的关键', { x: 836, y: 622, size: 18, fill: MEMS_COL.dim });
+  }],
+
+  ['oxidation', '热氧化：干氧 vs 湿氧', (m) => {
+    const p = panel(0);
+    chHeader(p, '03 · 热氧化 Oxidation', '900–1200°C：干氧质量好、湿氧速率快；44% 的氧化层厚度消耗硅');
+
+    const c1 = chCard(p, 80, 150, 700, 520, MEMS_COL.good, m('ox'));
+    T(c1, '热氧化 Oxidation（900–1200°C）', { x: 116, y: 200, size: 24, fill: MEMS_COL.good, weight: 700 });
+    T(c1, '• 在硅表面形成高质量 SiO₂ 的热生长工艺', { x: 116, y: 244, size: 19, fill: MEMS_COL.chalk });
+    T(c1, '干氧：Si(s) + O₂ → SiO₂（质量好、速率慢）', { x: 116, y: 296, size: 19, fill: MEMS_COL.elec, weight: 600 });
+    T(c1, '湿氧：Si(s) + 2H₂O → SiO₂ + 2H₂↑（速率快）', { x: 116, y: 334, size: 19, fill: MEMS_COL.good, weight: 600 });
+    const gd = G(c1, { o: 0 });
+    mk('rect', { x: 130, y: 471, width: 580, height: 92, fill: MEMS_COL.elec, 'fill-opacity': 0.3, stroke: MEMS_COL.elec, 'stroke-width': 1.8 }, gd);
+    mk('rect', { x: 130, y: 431, width: 580, height: 70, fill: MEMS_COL.good, 'fill-opacity': 0.52, stroke: MEMS_COL.good, 'stroke-width': 1.8 }, gd);
+    mk('line', { x1: 120, y1: 471, x2: 720, y2: 471, stroke: MEMS_COL.dim, 'stroke-width': 1.6, 'stroke-dasharray': '6 4' }, gd);
+    T(gd, '原始 Si 表面', { x: 706, y: 463, size: 13, fill: MEMS_COL.dim, anchor: 'end', weight: 600 });
+    T(gd, '↑ 0.56 x_ox 隆起', { x: 146, y: 456, size: 15, fill: MEMS_COL.chalk, weight: 700 });
+    T(gd, '↓ 0.44 x_ox 消耗 Si', { x: 146, y: 493, size: 15, fill: MEMS_COL.chalk, weight: 700 });
+    T(gd, 'Si 衬底', { x: 146, y: 546, size: 15, fill: MEMS_COL.elec, weight: 600 });
+    show(gd, m('consume'), 0.5);
+    const gf = G(c1, { o: 0 });
+    T(gf, 'Deal-Grove：x₀² + A·x₀ = B·(t + τ)', { x: 116, y: 626, size: 19, fill: MEMS_COL.hi, weight: 700 });
+    T(gf, '→ 薄层线性（表面反应）· 厚层抛物线（扩散控制）', { x: 116, y: 656, size: 16, fill: MEMS_COL.dim });
+    show(gf, m('dg'), 0.5);
+
+    const c2 = chCard(p, 800, 150, 720, 250, MEMS_COL.elec, m('dry'));
+    T(c2, '干氧 Dry Oxidation', { x: 836, y: 198, size: 24, fill: MEMS_COL.elec, weight: 700 });
+    T(c2, '• O₂ 气氛，约 1000°C、1 atm', { x: 836, y: 244, size: 19, fill: MEMS_COL.chalk });
+    T(c2, '• Si(s) + O₂ → SiO₂', { x: 836, y: 284, size: 19, fill: MEMS_COL.chalk });
+    T(c2, '• 速率较慢，但膜致密、质量好（高质量栅介质）', { x: 836, y: 324, size: 19, fill: MEMS_COL.chalk });
+    T(c2, '• 适合薄氧化层与高质量界面', { x: 836, y: 364, size: 19, fill: MEMS_COL.dim });
+
+    const c3 = chCard(p, 800, 416, 720, 254, MEMS_COL.good, m('wet'));
+    T(c3, '湿氧 Wet Oxidation', { x: 836, y: 464, size: 24, fill: MEMS_COL.good, weight: 700 });
+    T(c3, '• H₂O 汽气氛，900–1200°C', { x: 836, y: 508, size: 19, fill: MEMS_COL.chalk });
+    T(c3, '• Si + 2H₂O → SiO₂ + 2H₂↑', { x: 836, y: 546, size: 19, fill: MEMS_COL.chalk });
+    T(c3, '• 速率快得多，但膜较疏松、质量稍差', { x: 836, y: 584, size: 19, fill: MEMS_COL.chalk });
+    T(c3, '• 适合厚氧化层、掩膜氧化与场氧化', { x: 836, y: 622, size: 19, fill: MEMS_COL.dim });
+  }],
+
+  ['oxide_explorer', '交互仿真：Deal-Grove 热氧化', (m) => {
+    const p = panel(0);
+    chHeader(p, '04 · 交互仿真 Deal-Grove', '可调时间与温度：湿氧 / 干氧厚度曲线、0.44 消耗 Si 与 0.56 隆起');
+
+    const fig = memsThermalOxideExplorer(p, { x: 75, y: 170, w: 690, h: 470 });
+    put(fig.g, { o: 0 });
+    show(fig.g, 0.12, 0.45);
+    prog(q => fig.setTemp(1000 - q * 70), m('drag'), 1.8, io);
+    prog(q => fig.setTime(q * 150), m('time'), 3.2, io);
+    prog(q => fig.setTemp(930 + q * 190), m('temp'), 2.8, io);
+    prog(q => fig.setTemp(1000), m('note'), 1.0, io);
+
+    const c1 = chCard(p, 800, 170, 720, 150, MEMS_COL.hi, m('time'));
+    T(c1, '薄层 → 线性；厚层 → 抛物线', { x: 836, y: 214, size: 22, fill: MEMS_COL.hi, weight: 700 });
+    T(c1, '• 很薄：速率由表面反应控制，x ∝ t', { x: 836, y: 252, size: 19, fill: MEMS_COL.chalk });
+    T(c1, '• 变厚：氧化剂扩散控制，x ∝ √t', { x: 836, y: 290, size: 19, fill: MEMS_COL.dim });
+
+    const c2 = chCard(p, 800, 336, 720, 150, MEMS_COL.mech, m('temp'));
+    T(c2, '温度：同时加快反应与扩散', { x: 836, y: 380, size: 22, fill: MEMS_COL.mech, weight: 700 });
+    T(c2, '• 温度升高 → 氧化层厚度迅速增加', { x: 836, y: 418, size: 19, fill: MEMS_COL.chalk });
+    T(c2, '• 代价：高温热预算更大，掺杂分布会再扩散', { x: 836, y: 456, size: 18, fill: MEMS_COL.dim });
+
+    const c3 = chCard(p, 800, 502, 720, 150, MEMS_COL.good, m('split'));
+    T(c3, '氧化层的体积膨胀：44% 沉入 / 56% 隆起', { x: 836, y: 546, size: 21, fill: MEMS_COL.good, weight: 700 });
+    T(c3, '• 每生长 x_ox 的 SiO₂，消耗 0.44 x_ox 的 Si', { x: 836, y: 584, size: 19, fill: MEMS_COL.chalk });
+    T(c3, '• 其余 0.56 x_ox 高出原表面 → 氧化层受压应力', { x: 836, y: 622, size: 18, fill: MEMS_COL.dim });
+
+    const nt = T(p, '注：教学简化模型（(100) Si、1000°C 典型 B/A、忽略 τ）；实际还受晶向与压力影响。', { x: 800, y: 700, size: 16, fill: MEMS_COL.dim, weight: 600, o: 0 });
+    show(nt, m('note'), 0.45);
+  }],
+
+  ['q1', '随堂测验 1', () => {
+    const p = panel(0);
+    chHeader(p, '随堂测验 1 · 交互与归类', '把湿氧氧化层推进到 0.5 μm 以上 & 对应干氧 / 湿氧反应');
+    const fig = memsThermalOxideExplorer(p, { x: 750, y: 170, w: 690, h: 470 });
+    put(fig.g, { o: 0 });
+    show(fig.g, 0.1, 0.4);
+    S.q1Fig = fig;
+  }, {
+    ask: done => quiz(Q1_CARD, [
+      {
+        id: 'c-oxide-drag',
+        prompt: ['把右侧湿氧仿真的氧化层厚度推进到 ', $tex('0.5\\,\\mu\\text{m}'), ' 以上（时间或温度均可调）。'],
+        build: (body, api) => {
+          const out = h('div', { style: 'margin-top:10px;font-size:20px;color:#f3c95c;font-weight:700' }, '');
+          body.appendChild(out);
+          const sync = (t, T) => { out.textContent = `当前：T = ${T} °C，t = ${t} min，x_ox = ${S.q1Fig.getOxide().toFixed(3)} μm`; };
+          S.q1Fig.setTime(30);
+          S.q1Fig.setTemp(1000);
+          sync(30, 1000);
+          let locked = false;
+          S.q1Fig.live((t, T) => { if (!locked) sync(t, T); });
+          return {
+            hint: '← / → 调时间（每次 ±10 min），↑ / ↓ 调温度（每次 ±25°C），或拖动滑块；Enter 提交。',
+            reveal: () => { S.q1Fig.setTemp(1000); S.q1Fig.setTime(120); sync(120, 1000); },
+            check: () => {
+              const x = S.q1Fig.getOxide(), t = S.q1Fig.getTime(), T = S.q1Fig.getTemp();
+              const ok = x >= 0.5;
+              api.grade(ok, ok
+                ? `正确！T = ${T} °C、t = ${t} min 时 x_ox = ${x.toFixed(3)} μm ≥ 0.5 μm（湿氧）。`
+                : `还不对：当前 T = ${T} °C、t = ${t} min，x_ox 只有 ${x.toFixed(3)} μm，请继续加长时间或升高温度。`, { right: ok ? 1 : 0, total: 1 });
+            },
+            lock: () => { locked = true; S.q1Fig.live(null); },
+            key: e => {
+              if (locked) return false;
+              if (e.key === 'ArrowRight') { const t = S.q1Fig.setTime(S.q1Fig.getTime() + 10); sync(t, S.q1Fig.getTemp()); return true; }
+              if (e.key === 'ArrowLeft') { const t = S.q1Fig.setTime(S.q1Fig.getTime() - 10); sync(t, S.q1Fig.getTemp()); return true; }
+              if (e.key === 'ArrowUp') { const T = S.q1Fig.setTemp(S.q1Fig.getTemp() + 25); sync(S.q1Fig.getTime(), T); return true; }
+              if (e.key === 'ArrowDown') { const T = S.q1Fig.setTemp(S.q1Fig.getTemp() - 25); sync(S.q1Fig.getTime(), T); return true; }
+              return false;
+            },
+          };
+        },
+      },
+      {
+        id: 'c-ox-grid',
+        prompt: ['把干氧、湿氧与它们的反应式和特点对应起来：'],
+        build: grid(Q1_GRID_ROWS, Q1_GRID_COLS, { multi: false, text: true }),
+      },
+    ], done, '随堂测验 1'),
+  }],
+
+  ['pvd', '物理气相沉积：溅射与蒸发', (m) => {
+    const p = panel(0);
+    chHeader(p, '06 · 物理气相沉积 PVD', '溅射：Ar⁺ 轰击靶材、低温；蒸发：加热汽化、高真空、台阶覆盖差');
+
+    const c1 = chCard(p, 80, 150, 700, 520, MEMS_COL.mech, m('sputter'));
+    T(c1, '溅射 Sputtering', { x: 116, y: 200, size: 25, fill: MEMS_COL.mech, weight: 700 });
+    T(c1, '• 物理轰击：氩离子轰击靶材，打出靶材原子沉积到衬底', { x: 116, y: 256, size: 19, fill: MEMS_COL.chalk });
+    T(c1, '• 方式：直流辉光放电、平面射频、磁控溅射', { x: 116, y: 300, size: 19, fill: MEMS_COL.chalk });
+    T(c1, '• 低温：< 150°C', { x: 116, y: 344, size: 19, fill: MEMS_COL.hi, weight: 600 });
+    T(c1, '• 台阶覆盖效应较好；薄膜应力从压应力向拉应力过渡', { x: 116, y: 388, size: 19, fill: MEMS_COL.chalk });
+    T(c1, '• 适用：金属与化合物薄膜；但可能再沉积、带来损伤', { x: 116, y: 432, size: 19, fill: MEMS_COL.dim });
+    mk('rect', { x: 116, y: 472, width: 628, height: 160, rx: 12, fill: '#243530', stroke: MEMS_COL.mech, 'stroke-width': 1.6, 'stroke-opacity': 0.6 }, c1);
+    T(c1, '溅射过程示意', { x: 140, y: 506, size: 17, fill: MEMS_COL.mech, weight: 700 });
+    mk('rect', { x: 150, y: 540, width: 150, height: 20, rx: 3, fill: MEMS_COL.purp, 'fill-opacity': 0.7 }, c1);
+    T(c1, '靶材', { x: 166, y: 555, size: 14, fill: MEMS_COL.chalk, weight: 600 });
+    mk('rect', { x: 540, y: 540, width: 160, height: 20, rx: 3, fill: MEMS_COL.elec, 'fill-opacity': 0.45 }, c1);
+    T(c1, '衬底', { x: 596, y: 555, size: 14, fill: MEMS_COL.chalk, weight: 600 });
+    for (let i = 0; i < 4; i++) mk('circle', { cx: 350, cy: 532 + i * 12, r: 5, fill: MEMS_COL.hi, 'fill-opacity': 0.85 }, c1);
+    T(c1, 'Ar⁺ → 靶材 → 靶材原子飞向衬底成膜', { x: 330, y: 612, size: 16, fill: MEMS_COL.dim, anchor: 'middle' });
+
+    const c2 = chCard(p, 800, 150, 720, 250, MEMS_COL.elec, m('evap'));
+    T(c2, '蒸发 Evaporation', { x: 836, y: 198, size: 24, fill: MEMS_COL.elec, weight: 700 });
+    T(c2, '• 加热靶材至高温 → 产生蒸汽 → 在衬底上凝结', { x: 836, y: 244, size: 19, fill: MEMS_COL.chalk });
+    T(c2, '• 适用：金属、玻璃、氧化铝、硅等', { x: 836, y: 284, size: 19, fill: MEMS_COL.chalk });
+    T(c2, '• 高真空约 5×10⁻⁷ Torr；基板加热可降低应力', { x: 836, y: 324, size: 19, fill: MEMS_COL.chalk });
+    T(c2, '• 局限：非原位清洁；台阶覆盖性较差（阴影效应）', { x: 836, y: 364, size: 19, fill: MEMS_COL.bad });
+
+    const c3 = chCard(p, 800, 416, 720, 254, MEMS_COL.hi, m('step'));
+    T(c3, '台阶覆盖与薄膜应力', { x: 836, y: 464, size: 23, fill: MEMS_COL.hi, weight: 700 });
+    T(c3, '• 溅射的台阶覆盖通常比蒸发好；蒸发存在阴影效应', { x: 836, y: 508, size: 19, fill: MEMS_COL.chalk });
+    T(c3, '• 薄膜残余应力从压应力过渡到拉应力', { x: 836, y: 546, size: 19, fill: MEMS_COL.chalk });
+    T(c3, '• 应力过高 → 薄膜卷曲、起皱或剥离', { x: 836, y: 584, size: 19, fill: MEMS_COL.chalk });
+    T(c3, '• 沉积时适当加热衬底 → 降低应力', { x: 836, y: 622, size: 19, fill: MEMS_COL.dim });
+  }],
+
+  ['cvd', '化学气相沉积 CVD', (m) => {
+    const p = panel(0);
+    chHeader(p, '07 · 化学气相沉积 CVD', '真空中的化学反应成膜：APCVD / LPCVD / PECVD，多晶硅、SiO₂ 与 Si₃N₄');
+
+    const c1 = chCard(p, 80, 150, 1440, 150, MEMS_COL.purp, m('cvd'));
+    T(c1, 'CVD：真空中化学反应成膜（通常 > 300°C）', { x: 116, y: 198, size: 24, fill: MEMS_COL.purp, weight: 700 });
+    T(c1, '可沉积：多晶硅、SiO₂、Si₃N₄、W、Ti、Ta、Cu、低 k 材料 …', { x: 116, y: 240, size: 20, fill: MEMS_COL.chalk });
+    T(c1, '常见形式：APCVD（常压）· LPCVD（低压，台阶覆盖好）· PECVD（等离子增强，低温）', { x: 116, y: 278, size: 18, fill: MEMS_COL.dim });
+
+    const c2 = chCard(p, 80, 320, 700, 350, MEMS_COL.hi, m('poly'));
+    T(c2, '多晶硅沉积（LPCVD，SiH₄）', { x: 116, y: 368, size: 23, fill: MEMS_COL.hi, weight: 700 });
+    T(c2, '• 550–700°C；630°C ≈ 10 nm/min，700°C 可达 70 nm/min', { x: 116, y: 414, size: 18, fill: MEMS_COL.chalk });
+    T(c2, '• 高于 600°C → 多晶硅；低于 600°C → 无定形硅', { x: 116, y: 454, size: 19, fill: MEMS_COL.chalk });
+    T(c2, '• 良好的台阶覆盖性；可原位掺杂', { x: 116, y: 494, size: 19, fill: MEMS_COL.chalk });
+    T(c2, '• AsH₃ / PH₃ → n 型；B₂H₆ → p 型', { x: 116, y: 534, size: 19, fill: MEMS_COL.chalk });
+    T(c2, '• 沉积后本征应力较大 → 900°C 退火可释放', { x: 116, y: 574, size: 19, fill: MEMS_COL.chalk });
+    T(c2, '• 用途：栅电极、互连、表面微加工的结构层', { x: 116, y: 614, size: 18, fill: MEMS_COL.dim });
+
+    const c3 = chCard(p, 800, 320, 720, 350, MEMS_COL.good, m('oxide_nitride'));
+    T(c3, 'SiO₂ 与 Si₃N₄ 的 CVD', { x: 836, y: 368, size: 23, fill: MEMS_COL.good, weight: 700 });
+    T(c3, '• SiO₂：SiH₄ + O₂（PSG / BPSG / LTO）', { x: 836, y: 414, size: 18, fill: MEMS_COL.chalk });
+    T(c3, '• TEOS 或 DCS + N₂O → 致密 SiO₂', { x: 836, y: 452, size: 18, fill: MEMS_COL.chalk });
+    T(c3, '• Si₃N₄：SiH₄ 或 DCS + NH₃，700–900°C', { x: 836, y: 490, size: 18, fill: MEMS_COL.chalk });
+    T(c3, '• PECVD SiNₓ：< 400°C；射频高频 → 拉应力，低频 → 压应力', { x: 836, y: 528, size: 17, fill: MEMS_COL.chalk });
+    T(c3, '• IC 用 Si₃N₄ < 300 nm；低应力膜可 > 1 μm', { x: 836, y: 566, size: 18, fill: MEMS_COL.chalk });
+    T(c3, '• 金属：W（WF₆ + H₂，~300°C）；Al（TIBA，200–300°C）', { x: 836, y: 604, size: 17, fill: MEMS_COL.dim });
+    T(c3, '• W 对 SiO₂ 附着差 → 常用 TiN 作粘附层', { x: 836, y: 640, size: 17, fill: MEMS_COL.dim });
+  }],
+
+  ['litho_flow', '光刻五步：涂胶 → 曝光 → 显影 → 刻蚀 → 去胶', (m) => {
+    const p = panel(0);
+    chHeader(p, '08 · 光学光刻 Photolithography', '把光学掩膜上的版图图形转移到晶圆：五步流程与套刻');
+
+    const fig = memsProcessStack(p, { x: 75, y: 170, w: 690, h: 470, steps: LITHO_STEPS, draw: lithoDraw, accent: MEMS_COL.hi });
+    put(fig.g, { o: 0 });
+    show(fig.g, 0.12, 0.45);
+    const adv = (t0, k) => prog(q => fig.setStep(q > 0.02 ? k : k - 1), t0, 0.5, lin);
+    adv(m('expose'), 1);
+    adv(m('develop'), 2);
+    adv(m('etch'), 3);
+    adv(m('strip'), 4);
+
+    const c1 = chCard(p, 800, 170, 720, 180, MEMS_COL.hi, m('litho'));
+    T(c1, '光刻：图形转移的核心', { x: 836, y: 216, size: 23, fill: MEMS_COL.hi, weight: 700 });
+    T(c1, '• 目标：把光学掩膜上的版图图形转移到晶圆', { x: 836, y: 258, size: 19, fill: MEMS_COL.chalk });
+    T(c1, '• 五步：涂胶 → 曝光 → 显影 → 刻蚀 → 去胶', { x: 836, y: 294, size: 19, fill: MEMS_COL.chalk });
+    T(c1, '• 以光刻胶为掩膜，把图形永久留在下层薄膜上', { x: 836, y: 330, size: 18, fill: MEMS_COL.dim });
+
+    const c2 = chCard(p, 800, 366, 720, 180, MEMS_COL.good, m('align'));
+    T(c2, '套刻（Overlay）：层与层的对准', { x: 836, y: 412, size: 23, fill: MEMS_COL.good, weight: 700 });
+    T(c2, '• 一层做完后，重新涂胶、对准、曝光、显影，再做下一层', { x: 836, y: 454, size: 18, fill: MEMS_COL.chalk });
+    T(c2, '• 套刻对准精度直接决定器件性能与成品率', { x: 836, y: 490, size: 18, fill: MEMS_COL.chalk });
+    T(c2, '• 掩膜版、对准标记与曝光设备是关键', { x: 836, y: 526, size: 18, fill: MEMS_COL.dim });
+  }],
+
+  ['litho_more', '正胶 / 负胶、厚胶与双面光刻', (m) => {
+    const p = panel(0);
+    chHeader(p, '09 · 光刻进阶：正胶 / 负胶 / 厚胶 / 双面', '不同光刻胶的图形相反；厚胶分辨率受限；双面光刻用红外对准');
+
+    const c1 = chCard(p, 80, 150, 700, 520, MEMS_COL.good, m('pos'));
+    T(c1, '光刻胶：正胶 vs 负胶', { x: 116, y: 200, size: 24, fill: MEMS_COL.good, weight: 700 });
+    const gp = G(c1, { o: 0 });
+    T(gp, '正胶（Positive）', { x: 116, y: 268, size: 24, fill: MEMS_COL.good, weight: 700 });
+    T(gp, '• 曝光区在显影液中溶解去除', { x: 116, y: 312, size: 20, fill: MEMS_COL.chalk });
+    T(gp, '• 留下的图形与掩膜的遮光区一致', { x: 116, y: 350, size: 20, fill: MEMS_COL.chalk });
+    T(gp, '• 分辨率高，适合精细图形与 MEMS 结构', { x: 116, y: 388, size: 18, fill: MEMS_COL.dim });
+    show(gp, m('positive'), 0.45);
+    const gn = G(c1, { o: 0 });
+    T(gn, '负胶（Negative）', { x: 116, y: 456, size: 24, fill: MEMS_COL.mech, weight: 700 });
+    T(gn, '• 曝光区交联变硬、保留下来', { x: 116, y: 500, size: 20, fill: MEMS_COL.chalk });
+    T(gn, '• 未曝光区被溶解，图形与掩膜透光区相反', { x: 116, y: 538, size: 20, fill: MEMS_COL.chalk });
+    T(gn, '• 常见于厚胶、封装与电镀模具', { x: 116, y: 576, size: 18, fill: MEMS_COL.dim });
+    show(gn, m('negative'), 0.45);
+
+    const c2 = chCard(p, 800, 150, 720, 250, MEMS_COL.hi, m('thick'));
+    T(c2, '厚胶与最小可分辨尺寸', { x: 836, y: 198, size: 24, fill: MEMS_COL.hi, weight: 700 });
+    T(c2, '• 深刻蚀、电镀金属、加工微结构 → 需要厚光刻胶', { x: 836, y: 244, size: 19, fill: MEMS_COL.chalk });
+    T(c2, '• 厚胶曝光会使最小可分辨特征尺寸变差', { x: 836, y: 284, size: 19, fill: MEMS_COL.chalk });
+    T(c2, '• 经验关系：最小特征尺寸 > 胶厚 ÷ 3', { x: 836, y: 324, size: 19, fill: MEMS_COL.hi, weight: 700 });
+    T(c2, '• 还要注意厚胶带来的表面起伏（thinning / accumulation）', { x: 836, y: 364, size: 18, fill: MEMS_COL.dim });
+
+    const c3 = chCard(p, 800, 416, 720, 254, MEMS_COL.elec, m('double'));
+    T(c3, '双面光刻 Double-side Lithography', { x: 836, y: 464, size: 23, fill: MEMS_COL.elec, weight: 700 });
+    T(c3, '• 需要双面抛光片（double-side polished wafer）', { x: 836, y: 508, size: 19, fill: MEMS_COL.chalk });
+    T(c3, '• 用红外光（IR）穿透硅片观察正面对准标记', { x: 836, y: 546, size: 19, fill: MEMS_COL.chalk });
+    T(c3, '• 实现正面与背面图形的精确对准', { x: 836, y: 584, size: 19, fill: MEMS_COL.chalk });
+    T(c3, '• 应用：背面刻蚀、双面加工、体硅悬空结构', { x: 836, y: 622, size: 18, fill: MEMS_COL.dim });
+  }],
+
+  ['q2', '随堂测验 2', () => {
+    const p = panel(0);
+    chHeader(p, '随堂测验 2 · 光刻流程与正胶', '把光刻步进器推进到第 4 步「刻蚀完成」& 正性光刻胶的曝光行为');
+    const fig = memsProcessStack(p, { x: 750, y: 170, w: 690, h: 470, steps: LITHO_STEPS, draw: lithoDraw, accent: MEMS_COL.hi });
+    put(fig.g, { o: 0 });
+    show(fig.g, 0.1, 0.4);
+    S.q2Fig = fig;
+  }, {
+    ask: done => quiz(Q2_CARD, [
+      {
+        id: 'c-litho-step',
+        prompt: ['把右侧的光刻步进器推进到 ', $tex('第\\,4\\,步'), '「刻蚀 / 离子注入完成，光刻胶尚未去除」（当前显示步骤 4 / 5）。'],
+        build: (body, api) => {
+          const out = h('div', { style: 'margin-top:10px;font-size:20px;color:#f3c95c;font-weight:700' }, '');
+          body.appendChild(out);
+          const sync = k => { out.textContent = `当前：第 ${k + 1} 步 · ${LITHO_STEPS[k].label}`; };
+          S.q2Fig.setStep(0);
+          sync(0);
+          let locked = false;
+          S.q2Fig.live(k => { if (!locked) sync(k); });
+          return {
+            hint: '按 → 前进一步（← 后退），或直接拖动上方编号圆点；Enter 提交。',
+            reveal: () => { S.q2Fig.setStep(3); sync(3); },
+            check: () => {
+              const k = S.q2Fig.getStep();
+              const ok = k === 3;
+              api.grade(ok, ok
+                ? '正确！第 4 步：以图形化的光刻胶为掩膜刻蚀下方的 SiO₂，图形已转入薄膜，而光刻胶尚未去除。'
+                : `还不对：当前是第 ${k + 1} 步「${LITHO_STEPS[k].label}」，请推进到第 4 步。`, { right: ok ? 1 : 0, total: 1 });
+            },
+            lock: () => { locked = true; S.q2Fig.live(null); },
+            key: e => {
+              if (locked) return false;
+              if (e.key === 'ArrowRight') { const k = S.q2Fig.setStep(S.q2Fig.getStep() + 1); sync(k); return true; }
+              if (e.key === 'ArrowLeft') { const k = S.q2Fig.setStep(S.q2Fig.getStep() - 1); sync(k); return true; }
+              return false;
+            },
+          };
+        },
+      },
+      {
+        id: 'c-positive-resist',
+        prompt: ['关于正性光刻胶（正胶），下列说法正确的是：'],
+        build: choice(
+          [
+            ['曝光区域在显影液中溶解去除，留下的图形与掩膜遮光区一致'],
+            ['曝光区域交联变硬留下来，未曝光区被溶解'],
+            ['曝光后不需要显影，即可直接刻蚀'],
+          ],
+          0,
+          '正确！正胶曝光区发生光化学反应、溶解度增大，显影后被去除；留下的是掩膜遮光区的图形。',
+          [
+            null,
+            '这是负性光刻胶（负胶）的行为：曝光区交联保留。',
+            '曝光后必须经过显影，把该去除的光刻胶溶掉，才能进行刻蚀。',
+          ]
+        ),
+      },
+    ], done, '随堂测验 2'),
+  }],
+
+  ['wrap', '本章小结', (m) => {
+    const p = panel(0);
+    chHeader(p, '本章核心回顾', '外延、热氧化、薄膜沉积与光刻四要点');
+    const items = [
+      ['外延：在单晶衬底上同晶向生长单晶层，厚度 1–100 μm、温度 > 800°C，可原位掺杂。', 'w1', MEMS_COL.elec],
+      ['热氧化 Deal-Grove：薄层线性、厚层抛物线；约 0.44 倍厚度消耗 Si，0.56 倍向外隆起（压应力）。', 'w2', MEMS_COL.good],
+      ['PVD：溅射低温、台阶覆盖较好；蒸发台阶覆盖差。CVD：APCVD / LPCVD / PECVD，可沉积多晶硅、SiO₂、Si₃N₄。', 'w3', MEMS_COL.hi],
+      ['光刻五步：涂胶 → 曝光 → 显影 → 刻蚀 → 去胶；正胶曝光区溶解、负胶保留；厚胶分辨率受限，双面光刻用红外对准。', 'w4', MEMS_COL.purp],
+    ];
+    items.forEach(([str, mkName, col], i) => {
+      const y = 210 + i * 124;
+      const g = G(p, { x: -20, y, o: 0 });
+      mk('rect', { x: 110, y: -42, width: 1380, height: 92, rx: 14, fill: '#243530', stroke: col, 'stroke-width': 2, 'stroke-opacity': 0.55 }, g);
+      mk('circle', { cx: 165, cy: 4, r: 24, fill: col }, g);
+      T(g, String(i + 1), { x: 165, y: 14, size: 26, fill: COL.board, weight: 700, anchor: 'middle' });
+      T(g, str, { x: 218, y: 13, size: 22, fill: MEMS_COL.chalk, weight: 600 });
+      tw(g, { o: 1, x: 0 }, m(mkName), 0.55, out);
+    });
+  }],
+
+  ['final1', '章节综合练习', () => { panel(0); }, {
+    ask: done => quiz(SCREEN, [
+      {
+        id: 'p-oxide-split',
+        prompt: ['热氧化生成 1 μm 厚的 SiO₂，消耗的硅厚度 x_Si 是多少？氧化层高出原表面的厚度 x_up 是多少？（按 0.44 / 0.56 比例，单位 μm）'],
+        build: blanks(FINAL_OXIDE_ROWS),
+      },
+      {
+        id: 'p-epitaxy',
+        prompt: ['下列哪一项最准确地描述了“外延生长（Epitaxy）”？'],
+        build: choice(
+          [
+            ['在单晶衬底上生长一层与衬底晶向相同的单晶层'],
+            ['在非晶玻璃上沉积一层无序的无定形硅'],
+            ['把硅片加热到熔化后再自由凝固'],
+          ],
+          0,
+          '正确！外延是在单晶衬底上按照衬底晶向继续生长单晶层，可精确控制厚度与掺杂。',
+          [
+            null,
+            '在非晶衬底上沉积无序硅是无定形硅（a-Si），不是外延。',
+            '外延温度 > 800°C，远低于硅的熔点（约 1414°C），靠的是化学气相外延。',
+          ]
+        ),
+      },
+      {
+        id: 'p-step-coverage',
+        prompt: ['要在深沟槽表面获得良好的多晶硅台阶覆盖，下列哪种沉积方法最合适？'],
+        build: choice(
+          [
+            ['低压化学气相沉积 LPCVD（如硅烷 550–700°C）'],
+            ['高真空热蒸发'],
+            ['旋涂法'],
+          ],
+          0,
+          '正确！LPCVD 多晶硅具有良好的台阶覆盖性；蒸发受阴影效应影响台阶覆盖差，旋涂法主要用于光刻胶或有机／介质膜。',
+          [
+            null,
+            '蒸发是视线沉积，深沟槽背面存在阴影，台阶覆盖性较差。',
+            '旋涂不适合在深沟槽上均匀沉积多晶硅结构层。',
+          ]
+        ),
+      },
+    ], done, '章节综合练习'),
+  }],
+
+  ['finish', '完成成绩单', () => { panel(0); }, { ask: finishCard }],
+].map(([id, title, run, extra]) => ({ id, title, run, ...extra }));
+
+boot();
+</script>
+</body>
+</html>

@@ -1,0 +1,430 @@
+<!doctype html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>第 9 章：等效定尺寸、逻辑努力与大扇入优化</title>
+<link rel="icon" href="../../assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../lib/engine.css">
+<link rel="expect" href="#bar" blocking="render">
+</head>
+<body>
+<script src="../lib/engine.js"></script>
+<script src="../lib/mathjax.js"></script>
+<script src="../lib/vlsi.js"></script>
+<script src="audio/zh/timings.js"></script>
+<script>
+'use strict';
+const CHAPTER = { number: 9, title: '等效反相器定尺寸、逻辑努力与大扇入优化', minutes: 6, language: 'zh', next: '../ch10/' };
+
+/* ---------- chapter helpers (all prefixed ch_ to avoid engine clashes) ---------- */
+const chDur = (t0, want, D) => Math.max(0.35, Math.min(want, (D || 10) - t0 - 0.15));
+const chText = (p, str, x, y, t0, { size = 24, fill = VLSI_COL.chalk, anchor = 'start', weight = 500 } = {}) => {
+  const e = T(p, str, { x, y, size, fill, anchor, weight, o: 0 });
+  show(e, t0, 0.45);
+  return e;
+};
+const chHeader = (p, kicker, titleStr, t0 = 0.08) => {
+  const g = G(p, { o: 0, y: -8 });
+  T(g, kicker, { x: 84, y: 66, size: 19, fill: VLSI_COL.dim, weight: 600, anchor: 'start' });
+  T(g, titleStr, { x: 84, y: 108, size: 36, fill: VLSI_COL.chalk, weight: 700, anchor: 'start' });
+  tw(g, { o: 1, y: 0 }, t0, 0.45, out);
+  return g;
+};
+const chCard = (p, x, y, w, h, stroke = VLSI_COL.dim, t0 = 0.2) => {
+  const g = G(p, { o: 0, y: 12 });
+  mk('rect', { x, y, width: w, height: h, rx: 14, fill: '#243530', stroke, 'stroke-width': 2.2, 'stroke-opacity': 0.7 }, g);
+  tw(g, { o: 1, y: 0 }, t0, 0.45, out);
+  return g;
+};
+const chPtsToD = (pts, px, py) => pts.map(([a, b], i) => `${i ? 'L' : 'M'}${px(a).toFixed(1)} ${py(b).toFixed(1)}`).join(' ');
+
+/* ---------- quiz card positions & data ---------- */
+const Q1_CARD = { x: 48, y: 165, w: 690, cls: 'side' };
+const Q2_CARD = { x: 48, y: 155, w: 920, cls: 'side' };
+
+const Q1_SIZE_ROWS = [
+  {
+    parts: [TX(String.raw`\text{NAND3 单个 PMOS 宽度} = `), { box: '2' }, ''],
+    why: 'NAND3 的 3 只 PMOS 并联上拉，保持与参考反相器相同宽度 2。',
+    hint: '并联支路宽度保持与参考反相器（PMOS=2, NMOS=1）一致。',
+  },
+  {
+    parts: [TX(String.raw`\text{NAND3 单个 NMOS 宽度} = `), { box: '3' }, ''],
+    why: 'NAND3 的 3 只 NMOS 串联下拉，每只须放大 3 倍为 3。',
+    hint: '串联 3 只 NMOS，为维持导通电阻 Rn，每只须乘以 3。',
+  },
+  {
+    parts: [TX(String.raw`g_{\text{NAND3}} = \frac{W_p + W_n}{3} = `), { box: '5/3' }, ''],
+    why: '每个输入接 1 只 PMOS (2) 和 1 只 NMOS (3)，输入电容 2+3=5，除以反相器 3 得 5/3。',
+    hint: '输入电容比例 (2 + 3) ÷ 3，可填分数 5/3。',
+  },
+];
+
+const Q2_OPT_ROWS = [
+  { parts: ['逐级变宽（靠地最宽）'], ans: ['prog'], why: '底层管承担全部电流、做宽降阻，上层做窄控输出寄生电容。' },
+  { parts: ['关键输入靠输出端'], ans: ['reord'], why: '最晚到达信号到来时内部节点已预充/预放，只需驱动 CL。' },
+  { parts: ['8 输入门拆成 2 输入树'], ans: ['tree'], why: '消除大串联堆栈平方延时，多级小扇入反而快近一倍。' },
+  { parts: ['大负载前插 FO4 缓冲链'], ans: ['buf'], why: '将逻辑功能与大电容负载隔离，保持每级等效扇出最优。' },
+];
+const Q2_OPT_COLS = [
+  ['prog', '逐级降阻', VLSI_COL.nmos, '1'],
+  ['reord', '免充 Cint', VLSI_COL.vtc, '2'],
+  ['tree', '拆树降 FI', VLSI_COL.good, '3'],
+  ['buf', '缓冲隔离', VLSI_COL.pmos, '4'],
+];
+
+const FINAL_LE_ROWS = [
+  {
+    parts: [TX(String.raw`\text{努力延时 } g \cdot f = \frac{4}{3} \times 3 = `), { box: '4' }, ''],
+    why: '4/3 × 3 = 4，表示扇出负载带来的归一化延时。',
+    hint: '计算三分之四乘以 3。',
+  },
+  {
+    parts: [TX(String.raw`\text{总归一化延时 } d = p + g \cdot f = `), { box: '6' }, ''],
+    why: 'd = 2 + 4 = 6（相当于 6 个反相器基本时间常数 τ）。',
+    hint: '把寄生延时 p = 2 加上努力延时 4。',
+  },
+];
+
+/* ---------- BEATS (10 beats, matching narration.zh.json) ---------- */
+const BEATS = [
+  ['intro', '定尺寸、逻辑努力与大扇入优化', (m, D) => {
+    const g = G(scene, { o: 0, y: 20 });
+    T(g, 'UNIT 4 · 第 9 章', { x: 800, y: 255, size: 26, fill: VLSI_COL.good, weight: 700, anchor: 'middle' });
+    T(g, '定尺寸、逻辑努力与大扇入优化', { x: 800, y: 360, size: 64, fill: VLSI_COL.chalk, weight: 700, anchor: 'middle' });
+    T(g, '等效反相器 · d = p + gf · Elmore 延时 · 树形重构', { x: 800, y: 440, size: 29, fill: VLSI_COL.dim, weight: 500, anchor: 'middle' });
+    tw(g, { o: 1, y: 0 }, 0.15, 0.85, out);
+
+    const art = G(scene, { x: 800, y: 585, o: 0 });
+    show(art, m('sub'), 0.4);
+    const ax = path(art, 'M-185 -42 V44 H195', { stroke: VLSI_COL.dim, 'stroke-width': 3, fill: 'none' }, { d: 0 });
+    const l1 = path(art, 'M-180 34 L175 0', { stroke: VLSI_COL.nmos, 'stroke-width': 3.6, fill: 'none' }, { d: 0 });
+    const l2 = path(art, 'M-180 22 L175 -20', { stroke: VLSI_COL.vtc, 'stroke-width': 3.6, fill: 'none' }, { d: 0 });
+    const l3 = path(art, 'M-180 18 L140 -42', { stroke: VLSI_COL.pmos, 'stroke-width': 3.6, fill: 'none' }, { d: 0 });
+    draw(ax, m('sub') + 0.1, 0.5);
+    draw(l1, m('sub') + 0.3, 0.7);
+    draw(l2, m('sub') + 0.55, 0.7);
+    draw(l3, m('sub') + 0.8, 0.7);
+
+    tw(g, { o: 0, y: -18 }, D - 0.8, 0.6);
+    hide(art, D - 0.8, 0.6);
+  }],
+
+  ['equiv_sizing', '等效反相器定尺寸法则', (m) => {
+    const p = panel(0);
+    chHeader(p, '01 · 对称定尺寸方法', '以参考反相器（Wp=2, Wn=1）为基准：串联放大 n 倍、并联不变');
+
+    // Top rules banner
+    const rb = chCard(p, 80, 155, 1440, 108, VLSI_COL.vtc, m('rule'));
+    T(rb, '• 目标：最坏上升延时 = 最坏下降延时 = 参考对称反相器延时', { x: 118, y: 202, size: 22, fill: VLSI_COL.vtc, weight: 700 });
+    T(rb, '• 口诀：某条最坏串联路径含 n 只管子 → 该路径每只管子尺寸放大 n 倍；并联支路保持原尺寸。', { x: 118, y: 242, size: 21, fill: VLSI_COL.chalk });
+
+    // 3 cards: INV, NAND2, NOR2
+    const cards = [
+      { x: 80, col: VLSI_COL.nmos, title: '参考 INV', pLbl: 'PMOS = 2', nLbl: 'NMOS = 1', cap: '输入电容 Cin = 2+1 = 3', note: '基准驱动力 = 1×' },
+      { x: 575, col: VLSI_COL.vtc, title: '对称 NAND2', pLbl: 'PMOS ∥：各 2', nLbl: 'NMOS —：各 2', cap: '输入电容 Cin = 2+2 = 4', note: '串联 2 只 NMOS 放大 2×' },
+      { x: 1070, col: VLSI_COL.pmos, title: '对称 NOR2', pLbl: 'PMOS —：各 4', nLbl: 'NMOS ∥：各 1', cap: '输入电容 Cin = 4+1 = 5', note: '串联 2 只 PMOS 放大 2×' },
+    ];
+    cards.forEach((c, i) => {
+      const g = chCard(p, c.x, 290, 450, 245, c.col, i === 0 ? 0.15 : m('ex'));
+      T(g, c.title, { x: c.x + 225, y: 338, size: 26, fill: c.col, weight: 700, anchor: 'middle' });
+      mk('rect', { x: c.x + 42, y: 364, width: 366, height: 48, rx: 8, fill: '#3f2a24', stroke: VLSI_COL.pmos, 'stroke-width': 2 }, g);
+      T(g, c.pLbl, { x: c.x + 225, y: 396, size: 21, fill: VLSI_COL.pmos, weight: 700, anchor: 'middle' });
+      mk('rect', { x: c.x + 42, y: 424, width: 366, height: 48, rx: 8, fill: '#1f3b46', stroke: VLSI_COL.nmos, 'stroke-width': 2 }, g);
+      T(g, c.nLbl, { x: c.x + 225, y: 456, size: 21, fill: VLSI_COL.nmos, weight: 700, anchor: 'middle' });
+      T(g, c.cap, { x: c.x + 225, y: 506, size: 19, fill: VLSI_COL.good, weight: 700, anchor: 'middle' });
+    });
+
+    // Bottom output-node rule
+    const outC = chCard(p, 80, 565, 1440, 118, VLSI_COL.good, m('out'));
+    T(outC, '复合门额外黄金准则（如 F = [D + A(B + C)]′）：', { x: 118, y: 612, size: 23, fill: VLSI_COL.good, weight: 700 });
+    T(outC, '同等串联等效电阻有多种尺寸组合（如 6-6-6 vs 4-4-2），应优先选「靠近输出节点管子尺寸最小」的方案以压低输出扩散电容！', { x: 118, y: 656, size: 21, fill: VLSI_COL.chalk });
+  }],
+
+  ['logical_effort', '逻辑努力 g 与斜率对比', (m) => {
+    const p = panel(0);
+    chHeader(p, '02 · 逻辑努力（Logical Effort）', '归一化门延时 d = p + g · f：斜率越小，带载越轻松');
+
+    // Left: Delay vs f plot
+    const lg = G(p, { o: 0 });
+    show(lg, 0.12, 0.45);
+    const x0 = 145, y0 = 195, w = 605, h = 405;
+    const px = f => x0 + (f / 5) * w;
+    const py = d => y0 + h - (d / 11) * h;
+    for (let k = 2; k <= 10; k += 2) {
+      mk('line', { x1: x0, y1: py(k), x2: x0 + w, y2: py(k), stroke: VLSI_COL.dim, 'stroke-opacity': 0.14 }, lg);
+      T(lg, String(k), { x: x0 - 12, y: py(k) + 6, size: 17, fill: VLSI_COL.dim, anchor: 'end' });
+    }
+    mk('path', { d: `M${x0} ${y0} V${y0 + h} H${x0 + w}`, stroke: VLSI_COL.chalk, 'stroke-width': 2.6, fill: 'none' }, lg);
+    [0, 1, 2, 3, 4, 5].forEach(f => {
+      T(lg, String(f), { x: px(f), y: y0 + h + 28, size: 17, fill: VLSI_COL.dim, anchor: 'middle' });
+    });
+    T(lg, '等效扇出 f = CL / Cin', { x: x0 + w / 2, y: y0 + h + 56, size: 19, fill: VLSI_COL.chalk, weight: 600, anchor: 'middle' });
+    T(lg, '归一化延时 d', { x: x0 - 10, y: y0 - 14, size: 19, fill: VLSI_COL.vtc, weight: 700 });
+
+    const lines = [
+      { lbl: 'INV: g=1, p=1', g: 1, p: 1, col: VLSI_COL.nmos, t: m('slope') },
+      { lbl: 'NAND2: g=4/3, p=2', g: 4 / 3, p: 2, col: VLSI_COL.vtc, t: m('cmp') },
+      { lbl: 'NOR2: g=5/3, p=2', g: 5 / 3, p: 2, col: VLSI_COL.pmos, t: m('cmp') + 0.35 },
+    ];
+    lines.forEach((ln, idx) => {
+      const lp = path(lg, `M${px(0)} ${py(ln.p)} L${px(5)} ${py(ln.p + ln.g * 5)}`, { stroke: ln.col, 'stroke-width': 4.4, fill: 'none' }, { d: 0 });
+      draw(lp, ln.t, 0.9);
+      const legY = y0 + 28 + idx * 34;
+      const lDot = mk('line', { x1: x0 + 24, y1: legY - 6, x2: x0 + 54, y2: legY - 6, stroke: ln.col, 'stroke-width': 4.4 }, lg);
+      put(lDot, { o: 0 });
+      show(lDot, ln.t + 0.25, 0.35);
+      chText(lg, ln.lbl, x0 + 66, legY, ln.t + 0.25, { size: 19, fill: ln.col, weight: 700, anchor: 'start' });
+    });
+
+    // Right formula & takeaway cards
+    const f1 = chCard(p, 825, 178, 695, 165, VLSI_COL.vtc, m('eq'));
+    T(f1, '逻辑努力延时模型（去除了工艺常数 τ）', { x: 860, y: 222, size: 23, fill: VLSI_COL.vtc, weight: 700 });
+    M(f1, [TX(String.raw`d = p + g \cdot f,\qquad g = \frac{C_{\text{in,gate}}}{C_{\text{in,inv}}}`)], { x: 1172, y: 292, size: 28, fill: VLSI_COL.chalk, anchor: 'middle' });
+
+    const f2 = chCard(p, 825, 368, 695, 150, VLSI_COL.nmos, m('slope'));
+    T(f2, '物理意义', { x: 860, y: 412, size: 23, fill: VLSI_COL.nmos, weight: 700 });
+    T(f2, '• p（截距）：本征寄生延时，仅与门拓扑和漏区电容有关；', { x: 860, y: 454, size: 20, fill: VLSI_COL.chalk });
+    T(f2, '• g（斜率）：同样驱动能力下，输入端给前级带来的电容负担。', { x: 860, y: 490, size: 20, fill: VLSI_COL.chalk });
+
+    const f3 = chCard(p, 825, 542, 695, 128, VLSI_COL.good, m('cmp'));
+    T(f3, '工程结论：为何芯片里 NAND 远多于 NOR？', { x: 860, y: 586, size: 22, fill: VLSI_COL.good, weight: 700 });
+    T(f3, 'g(NAND2) = 4/3 < g(NOR2) = 5/3，且随扇入扩大差距更悬殊！', { x: 860, y: 630, size: 20, fill: VLSI_COL.chalk });
+  }],
+
+  ['q1', '随堂测验 1', () => {
+    const p = panel(0);
+    chHeader(p, '随堂测验 1 · 定尺寸与逻辑努力', '为 3 输入 NAND3 定尺寸并计算逻辑努力 g');
+
+    const ref = chCard(p, 785, 165, 735, 480, VLSI_COL.dim, 0.05);
+    T(ref, '参考对称反相器与逻辑努力公式', { x: 820, y: 215, size: 24, fill: VLSI_COL.vtc, weight: 700 });
+    T(ref, '• 参考 INV：Wp = 2，Wn = 1 → Cin,inv = 3', { x: 820, y: 280, size: 22, fill: VLSI_COL.chalk });
+    T(ref, '• NAND3 结构：3 只 PMOS 并联 + 3 只 NMOS 串联', { x: 820, y: 332, size: 21, fill: VLSI_COL.nmos, weight: 600 });
+    M(ref, [TX(String.raw`g = \frac{W_p + W_n}{W_{p,\text{inv}} + W_{n,\text{inv}}} = \frac{W_p + W_n}{3}`)], { x: 1152, y: 425, size: 26, fill: VLSI_COL.vtc, anchor: 'middle' });
+    T(ref, '提示：分数答案请用 a/b 形式填写（例如 4/3）。', { x: 820, y: 515, size: 20, fill: VLSI_COL.dim });
+  }, {
+    ask: done => quiz(Q1_CARD, [
+      {
+        id: 'c-nand3-size',
+        prompt: ['以 ', $tex('(W_p=2, W_n=1)'), ' 为参考反相器，为对称 ', $tex('\\text{NAND3}'), ' 定尺寸并求其逻辑努力 ', $tex('g'), '：'],
+        build: blanks(Q1_SIZE_ROWS),
+      },
+      {
+        id: 'c-output-branch',
+        prompt: ['复合逻辑门在满足等效电阻要求且有多组尺寸解时，应该优先选择哪种方案靠近输出节点？'],
+        build: choice(
+          [
+            ['连接输出节点管子尺寸最小的方案（减少输出寄生电容）'],
+            ['连接输出节点管子尺寸最大的方案'],
+            ['任意随机摆放，对延时毫无影响'],
+          ],
+          0,
+          '正确！输出节点直接决定总负载电容 CL，减小连向输出端的扩散区宽度能有效提速。',
+          [
+            null,
+            '把最大的管子直接连在输出端会大幅增加输出节点扩散电容，拖慢翻转。',
+            '不同摆放方式会影响输出节点的寄生电容与充放电路径。',
+          ]
+        ),
+      },
+    ], done, '随堂测验 1'),
+  }],
+
+  ['fanin_elmore', '大扇入灾难与 Elmore 延时', (m) => {
+    const p = panel(0);
+    chHeader(p, '03 · 为何要限制扇入？', 'Elmore 分布 RC 延时公式与平方级扇入灾难');
+
+    // Left: Delay vs Fan-in plot (linear vs quadratic)
+    const cg = G(p, { o: 0 });
+    show(cg, 0.12, 0.45);
+    const x0 = 145, y0 = 195, w = 590, h = 395;
+    const px = fi => x0 + ((fi - 1) / 5) * w;
+    const py = d => y0 + h - (d / 38) * h;
+    mk('path', { d: `M${x0} ${y0} V${y0 + h} H${x0 + w}`, stroke: VLSI_COL.chalk, 'stroke-width': 2.6, fill: 'none' }, cg);
+    [1, 2, 3, 4, 5, 6].forEach(fi => T(cg, `FI=${fi}`, { x: px(fi), y: y0 + h + 28, size: 17, fill: VLSI_COL.dim, anchor: 'middle' }));
+    T(cg, '扇入数 Fan-in', { x: x0 + w / 2, y: y0 + h + 56, size: 19, fill: VLSI_COL.chalk, weight: 600, anchor: 'middle' });
+    T(cg, '相对延时', { x: x0 - 10, y: y0 - 14, size: 19, fill: VLSI_COL.bad, weight: 700 });
+
+    const linPts = Array.from({ length: 6 }, (_, i) => [i + 1, 2 + 2.2 * (i + 1)]);
+    const quadPts = Array.from({ length: 6 }, (_, i) => [i + 1, 1 + 1.0 * (i + 1) * (i + 1)]);
+    const lp = path(cg, chPtsToD(linPts, px, py), { stroke: VLSI_COL.nmos, 'stroke-width': 3.5, 'stroke-dasharray': '7 5', fill: 'none' }, { d: 0 });
+    const qp = path(cg, chPtsToD(quadPts, px, py), { stroke: VLSI_COL.bad, 'stroke-width': 4.5, fill: 'none' }, { d: 0 });
+    draw(lp, 0.25, 0.9);
+    draw(qp, m('quad'), 1.1);
+    chText(cg, '理想线性 (∝ FI)', px(5.9), py(18.5), 0.7, { size: 18, fill: VLSI_COL.nmos, weight: 700, anchor: 'end' });
+    chText(cg, '堆栈 CMOS 平方增长 (∝ FI²)!', px(5.2), py(32.5), m('quad') + 0.4, { size: 18, fill: VLSI_COL.bad, weight: 700, anchor: 'end' });
+
+    // Right: Elmore RC equation + rule
+    const e1 = chCard(p, 800, 178, 720, 265, VLSI_COL.vtc, m('elmore'));
+    T(e1, 'Elmore 分布 RC 延时公式（串联下拉链）', { x: 834, y: 224, size: 23, fill: VLSI_COL.vtc, weight: 700 });
+    M(e1, [TX(String.raw`t_{pHL} = 0.69\big[R_1 C_1 + (R_1\!+\!R_2)C_2 + \dots + (\textstyle\sum_{i=1}^{n} R_i) C_L\big]`)], {
+      x: 1160, y: 312, size: 21, fill: VLSI_COL.chalk, anchor: 'middle',
+    });
+    T(e1, 'n 个相同串联管：总和项数 1 + 2 + … + n = n(n+1)/2 ∝ n²！', { x: 1160, y: 394, size: 20, fill: VLSI_COL.bad, weight: 700, anchor: 'middle' });
+
+    const e2 = chCard(p, 800, 472, 720, 198, VLSI_COL.good, m('rule'));
+    T(e2, '工程设计铁律', { x: 834, y: 518, size: 24, fill: VLSI_COL.good, weight: 700 });
+    T(e2, '• 2 输入堆叠可忽略内部节点电容 Cint；', { x: 834, y: 564, size: 21, fill: VLSI_COL.chalk });
+    T(e2, '• 超过 4 扇入时晶体管数 2N 与平方延时双双恶化，', { x: 834, y: 604, size: 21, fill: VLSI_COL.chalk });
+    T(e2, '  实际芯片设计中尽量避免扇入 > 4 的单级门。', { x: 834, y: 642, size: 21, fill: VLSI_COL.vtc, weight: 600 });
+  }],
+
+  ['opt_methods', '大扇入四大优化绝招', (m) => {
+    const p = panel(0);
+    chHeader(p, '04 · 晶体管级延时优化', '逐级变宽、关键信号重排与树形重构降扇入');
+
+    const c1 = chCard(p, 80, 168, 450, 495, VLSI_COL.nmos, m('prog'));
+    T(c1, '1. 逐级变宽', { x: 305, y: 216, size: 25, fill: VLSI_COL.nmos, weight: 700, anchor: 'middle' });
+    T(c1, 'Progressive Sizing', { x: 305, y: 248, size: 17, fill: VLSI_COL.dim, anchor: 'middle' });
+    // Trapezoidal stacked boxes showing wider near GND
+    [[185, 290, 240, 'M1 最宽 (靠地)'], [215, 362, 180, 'M2 较宽'], [245, 434, 120, 'M3 较窄'], [265, 506, 80, 'M4']].forEach(([bx, by, bw, lbl], i) => {
+      mk('rect', { x: bx, y: by, width: bw, height: 52, rx: 8, fill: '#1f3b46', stroke: VLSI_COL.nmos, 'stroke-width': 2.2 }, c1);
+      T(c1, lbl, { x: 305, y: by + 33, size: 17, fill: VLSI_COL.chalk, weight: 700, anchor: 'middle' });
+    });
+    T(c1, '压低底层关键阻值，', { x: 305, y: 598, size: 19, fill: VLSI_COL.chalk, anchor: 'middle' });
+    T(c1, '同时控制上层输出电容！', { x: 305, y: 632, size: 19, fill: VLSI_COL.good, weight: 700, anchor: 'middle' });
+
+    const c2 = chCard(p, 575, 168, 450, 495, VLSI_COL.vtc, m('reorder'));
+    T(c2, '2. 关键输入重排', { x: 800, y: 216, size: 25, fill: VLSI_COL.vtc, weight: 700, anchor: 'middle' });
+    T(c2, 'Input Reordering', { x: 800, y: 248, size: 17, fill: VLSI_COL.dim, anchor: 'middle' });
+    mk('rect', { x: 645, y: 296, width: 310, height: 64, rx: 10, fill: '#3d331d', stroke: VLSI_COL.vtc, 'stroke-width': 2.5 }, c2);
+    T(c2, '最晚关键信号 In1（靠 Out）', { x: 800, y: 336, size: 19, fill: VLSI_COL.vtc, weight: 700, anchor: 'middle' });
+    mk('rect', { x: 665, y: 390, width: 270, height: 54, rx: 10, fill: '#1c2b26', stroke: VLSI_COL.dim, 'stroke-width': 2 }, c2);
+    T(c2, '早到信号 In2（已就绪）', { x: 800, y: 425, size: 18, fill: VLSI_COL.dim, anchor: 'middle' });
+    mk('rect', { x: 665, y: 472, width: 270, height: 54, rx: 10, fill: '#1c2b26', stroke: VLSI_COL.dim, 'stroke-width': 2 }, c2);
+    T(c2, '早到信号 In3（已预放电）', { x: 800, y: 507, size: 18, fill: VLSI_COL.dim, anchor: 'middle' });
+    T(c2, '到来时只需放电 CL，', { x: 800, y: 598, size: 19, fill: VLSI_COL.chalk, anchor: 'middle' });
+    T(c2, '典型可提速约 15%！', { x: 800, y: 632, size: 20, fill: VLSI_COL.vtc, weight: 700, anchor: 'middle' });
+
+    const c3 = chCard(p, 1070, 168, 450, 495, VLSI_COL.good, m('tree'));
+    T(c3, '3. 树形重构降扇入', { x: 1295, y: 216, size: 25, fill: VLSI_COL.good, weight: 700, anchor: 'middle' });
+    T(c3, 'F = ABCDEFGH（PPT p182）', { x: 1295, y: 248, size: 17, fill: VLSI_COL.dim, anchor: 'middle' });
+    const bars = [
+      ['单级 8 输入', 6.2, VLSI_COL.bad],
+      ['两级 4 输入', 5.2, VLSI_COL.pmos],
+      ['三级 2 输入树', 3.2, VLSI_COL.good],
+    ];
+    bars.forEach(([lbl, ns, col], i) => {
+      const yy = 310 + i * 90;
+      T(c3, lbl, { x: 1110, y: yy + 16, size: 19, fill: VLSI_COL.chalk });
+      mk('rect', { x: 1110, y: yy + 26, width: ns * 46, height: 28, rx: 6, fill: col, opacity: 0.85 }, c3);
+      T(c3, `${ns} ns`, { x: 1122 + ns * 46, y: yy + 48, size: 19, fill: col, weight: 700 });
+    });
+    T(c3, '深度增加但消除平方延时，', { x: 1295, y: 598, size: 19, fill: VLSI_COL.chalk, anchor: 'middle' });
+    T(c3, '速度接近翻倍（6.2 → 3.2 ns）', { x: 1295, y: 632, size: 19, fill: VLSI_COL.good, weight: 700, anchor: 'middle' });
+  }],
+
+  ['q2', '随堂测验 2', () => {
+    const p = panel(0);
+    chHeader(p, '随堂测验 2 · 扇入优化策略', '匹配四大优化手段机理，并判断关键信号接入位置');
+
+    const ref = chCard(p, 1005, 155, 520, 485, VLSI_COL.dim, 0.05);
+    T(ref, '优化目标速查', { x: 1038, y: 208, size: 24, fill: VLSI_COL.vtc, weight: 700 });
+    T(ref, '• 逐级变宽：M1(地) > M2 > M3', { x: 1038, y: 274, size: 20, fill: VLSI_COL.nmos });
+    T(ref, '• 输入重排：最晚信号靠近输出端', { x: 1038, y: 326, size: 20, fill: VLSI_COL.vtc });
+    T(ref, '• 树形拆分：控制单门 FI ≤ 4', { x: 1038, y: 378, size: 20, fill: VLSI_COL.good });
+    T(ref, '• 缓冲隔离：大电容接 FO4 反相链', { x: 1038, y: 430, size: 20, fill: VLSI_COL.pmos });
+  }, {
+    ask: done => quiz(Q2_CARD, [
+      {
+        id: 'c-opt-fanin-grid',
+        prompt: ['将下列四项大扇入/大扇出优化手段归入对应机理：'],
+        build: grid(Q2_OPT_ROWS, Q2_OPT_COLS, { multi: false, text: true }),
+      },
+      {
+        id: 'c-critical-pos',
+        prompt: ['在多输入串联 NMOS 栈中，最晚到达稳定的「关键输入信号」应该接在哪个位置？'],
+        build: choice(
+          [
+            ['最靠近输出端的位置（到来时只需放电 CL）'],
+            ['最靠近地 GND 的最底层'],
+            ['中间任意位置都可以'],
+          ],
+          0,
+          '正确！早到信号提前把内部节点电容放空，关键信号一到只需放电 CL，典型提速约 15%。',
+          [
+            null,
+            '接在底层的话，关键信号到达时仍需同时对所有内部电容和 CL 放电，最慢。',
+            '串联栈内各节点位置对称性不同，靠近输出端速度最快。',
+          ]
+        ),
+      },
+    ], done, '随堂测验 2'),
+  }],
+
+  ['wrap', '本章小结', (m) => {
+    const p = panel(0);
+    chHeader(p, '本章核心回顾', '定尺寸、逻辑努力与大扇入优化四要点');
+    const items = [
+      ['等效定尺寸：串联 n 管宽度放大 n 倍、并联不变，输出端优先接小尺寸管。', 'w1', VLSI_COL.nmos],
+      ['逻辑努力 g 为延时斜率：INV 为 1、NAND2 为 4/3、NOR2 为 5/3。', 'w2', VLSI_COL.vtc],
+      ['大扇入串联栈导致 Elmore 平方延时灾难，工程应避免扇入 > 4。', 'w3', VLSI_COL.bad],
+      ['逐级变宽、关键输入靠输出端、树形重构降扇入可大幅加速关键路径。', 'w4', VLSI_COL.good],
+    ];
+    items.forEach(([str, mkName, col], i) => {
+      const y = 210 + i * 124;
+      const g = G(p, { x: -20, y, o: 0 });
+      mk('rect', { x: 110, y: -42, width: 1380, height: 92, rx: 14, fill: '#243530', stroke: col, 'stroke-width': 2, 'stroke-opacity': 0.55 }, g);
+      mk('circle', { cx: 165, cy: 4, r: 24, fill: col }, g);
+      T(g, String(i + 1), { x: 165, y: 14, size: 26, fill: COL.board, weight: 700, anchor: 'middle' });
+      T(g, str, { x: 218, y: 13, size: 25, fill: VLSI_COL.chalk, weight: 600 });
+      tw(g, { o: 1, x: 0 }, m(mkName), 0.55, out);
+    });
+  }],
+
+  ['final1', '章节综合练习', () => {
+    panel(0);
+  }, {
+    ask: done => quiz(SCREEN, [
+      {
+        id: 'p-le-calc',
+        prompt: ['某 2 输入 ', $tex('\\text{NAND2}'), '（', $tex('g=4/3,\\; p=2'), '）驱动等效扇出 ', $tex('f=3'), ' 的负载，求其归一化努力延时与总延时：'],
+        build: blanks(FINAL_LE_ROWS),
+      },
+      {
+        id: 'p-tree-why',
+        prompt: ['实现 8 输入逻辑时，为何拆成多级 2 输入门树虽然增加了逻辑深度，却比单级 8 输入门快得多？'],
+        build: choice(
+          [
+            ['单级大扇入串联栈带来平方级 Elmore 延时，拆分后消除大串联堆栈'],
+            ['多级树形结构不需要任何晶体管'],
+            ['多级树形结构可以把电源电压自动翻倍'],
+          ],
+          0,
+          '正确！单级 FI=8 的串联阻容平方效应远大于拆分成三级 FI=2 的级数开销。',
+          [
+            null,
+            '树形拆分仍然由晶体管实现，只是改变了串联深度。',
+            '逻辑拓扑重构不会改变芯片供电电压。',
+          ]
+        ),
+      },
+      {
+        id: 'p-prog-widest',
+        prompt: ['在 4 输入串联 NMOS 下拉栈采用「逐级变宽（Progressive Sizing）」优化时，哪一只管子尺寸最大？'],
+        build: choice(
+          [
+            ['最靠近地 GND 的底层 NMOS 管（M1）'],
+            ['最靠近输出端 Out 的顶层 NMOS 管（M4）'],
+            ['4 只管子宽度完全相等'],
+          ],
+          0,
+          '正确！底层电阻出现在 Elmore 公式的每一项里，加宽底层管降低总延时效果最显著。',
+          [
+            null,
+            '把最宽的管子放在输出端会增大 CL 扩散电容，反而拖慢速度。',
+            '宽度完全相等属于均匀放大，不是逐级变宽。',
+          ]
+        ),
+      },
+    ], done, '章节综合练习'),
+  }],
+
+  ['finish', '完成成绩单', () => { panel(0); }, { ask: finishCard }],
+].map(([id, title, run, extra]) => ({ id, title, run, ...extra }));
+
+boot();
+</script>
+</body>
+</html>

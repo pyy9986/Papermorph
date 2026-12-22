@@ -1,0 +1,530 @@
+<!doctype html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>第 10 章：SOI 圆片、晶圆键合与 SCREAM 复合体硅工艺</title>
+<link rel="icon" href="../../assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../lib/engine.css">
+<link rel="expect" href="#bar" blocking="render">
+</head>
+<body>
+<script src="../lib/engine.js"></script>
+<script src="../lib/mathjax.js"></script>
+<script src="../lib/mems.js"></script>
+<script src="audio/zh/timings.js"></script>
+<script>
+'use strict';
+const CHAPTER = { number: 10, title: 'SOI 圆片、晶圆键合与 SCREAM 复合体硅工艺', minutes: 8, language: 'zh', next: '../ch11/' };
+
+const chHeader = (p, kicker, titleStr, t0 = 0.08) => {
+  const g = G(p, { o: 0, y: -8 });
+  T(g, kicker, { x: 84, y: 66, size: 19, fill: MEMS_COL.dim, weight: 600, anchor: 'start' });
+  T(g, titleStr, { x: 84, y: 108, size: 36, fill: MEMS_COL.chalk, weight: 700, anchor: 'start' });
+  tw(g, { o: 1, y: 0 }, t0, 0.45, out);
+  return g;
+};
+const chCard = (p, x, y, w, h, stroke = MEMS_COL.dim, t0 = 0.2) => {
+  const g = G(p, { o: 0, y: 12 });
+  mk('rect', { x, y, width: w, height: h, rx: 14, fill: '#243530', stroke, 'stroke-width': 2.2, 'stroke-opacity': 0.7 }, g);
+  tw(g, { o: 1, y: 0 }, t0, 0.45, out);
+  return g;
+};
+
+const Q1_CARD = { x: 48, y: 120, w: 685, cls: 'side' };
+const Q2_CARD = { x: 48, y: 165, w: 680, cls: 'side' };
+
+const Q1_GRID_ROWS = [
+  { parts: ['钠离子迁移'], ans: ['1'], why: '阳极键合：高温高压下玻璃中的 Na⁺ 向阴极迁移，界面耗尽层产生强静电力。' },
+  { parts: ['亲水羟基缩合'], ans: ['2'], why: '硅直接键合：亲水 OH 基 → 氢键桥接 → Si–O–Si 共价键 → Si–Si 键。' },
+  { parts: ['金硅合金熔化'], ans: ['3'], why: '共晶键合：Au–Si 合金在 450–550°C 熔化，冷却后形成共晶键。' },
+];
+const Q1_GRID_COLS = [
+  ['1', '阳极键合', MEMS_COL.hi, '1'],
+  ['2', '硅直接键合', MEMS_COL.good, '2'],
+  ['3', '共晶键合', MEMS_COL.purp, '3'],
+];
+
+const FINAL_ANODIC_ROWS = [
+  {
+    parts: [TX(String.raw`\text{阳极键合通常低于 }`), { box: '500' }, TX(String.raw`\,^\circ\text{C}`)],
+    why: '阳极键合属于相对低温的键合：通常低于 500°C，配合数百伏高压完成。',
+    hint: '教材写「less than 500°C」——填整数 500。',
+  },
+];
+
+const SCREAM_STEPS = [
+  { label: '光刻 + 硬掩膜图形化', note: '光刻定义光刻胶，RIE 刻蚀热氧化层 SiO₂ → 硬掩膜' },
+  { label: 'Si 深刻蚀（Bosch DRIE）', note: '以 SiO₂ 为掩膜深刻蚀单晶硅，结构从衬底中凸出' },
+  { label: '侧壁钝化（热氧化 / PECVD）', note: '生长侧壁 SiO₂ 约 100–200 nm，保护结构侧壁' },
+  { label: '底面清出（Floor Clear，RIE）', note: 'RIE 仅去除沟槽底部氧化层，顶部氧化帽保留' },
+  { label: '底面延伸（Floor Extension）', note: '再作一次深刻蚀，暴露下部新鲜的 Si 侧壁' },
+  { label: '各向同性释放（SF₆）', note: 'SF₆ 各向同性刻蚀暴露的硅 → 释放悬空单晶硅结构' },
+  { label: '金属化（溅射 / 蒸发）', note: '沉积金属层，为器件提供电学接触与引出电极' },
+];
+
+// Chapter-local cross-section renderer for memsProcessStack (step 0..6 of SCREAM)
+function screamDraw(g, i, A) {
+  const xL = 60, xR = 630, xW1 = 150, xW2 = 270, xW3 = 410, xW4 = 530;
+  const yCap = 152, yS = 166, yT1 = 284, yT2 = 338, yCav = 368, yB = 414;
+  const siFill = { fill: MEMS_COL.elec, 'fill-opacity': 0.3, stroke: MEMS_COL.elec, 'stroke-width': 2, 'stroke-linejoin': 'round' };
+  const oxFill = { fill: MEMS_COL.good, 'fill-opacity': 0.8, stroke: MEMS_COL.good, 'stroke-width': 1.2 };
+  if (i <= 3) {
+    if (i === 0) mk('path', { d: `M${xL} ${yS} H${xR} V${yB} H${xL} Z`, ...siFill }, g);
+    else mk('path', { d: `M${xL} ${yS} H${xW1} V${yT1} H${xW2} V${yS} H${xW3} V${yT1} H${xW4} V${yS} H${xR} V${yB} H${xL} Z`, ...siFill }, g);
+  } else if (i === 4) {
+    mk('path', { d: `M${xL} ${yS} H${xW1} V${yT2} H${xW2} V${yS} H${xW3} V${yT2} H${xW4} V${yS} H${xR} V${yB} H${xL} Z`, ...siFill }, g);
+  } else {
+    mk('path', { d: `M${xL} ${yS} H${xW1} V${yCav} H${xW4} V${yS} H${xR} V${yB} H${xL} Z`, ...siFill }, g);
+    mk('rect', { x: xW2, y: yS, width: xW3 - xW2, height: yT1 - yS, ...siFill }, g);
+    mk('path', { d: `M${xW1} ${yS} V${yCav} H${xW4} V${yS}`, fill: 'none', stroke: MEMS_COL.hi, 'stroke-width': 2.2, 'stroke-linejoin': 'round' }, g);
+  }
+  [[xL, xW1], [xW2, xW3], [xW4, xR]].forEach(([a, b]) => {
+    mk('rect', { x: a, y: yCap, width: b - a, height: yS - yCap, ...oxFill }, g);
+  });
+  if (i === 2) {
+    [[xW1, xW2], [xW3, xW4]].forEach(([a, b]) => {
+      mk('path', { d: `M${a} ${yS} V${yT1} H${b} V${yS}`, fill: 'none', stroke: MEMS_COL.good, 'stroke-width': 5, 'stroke-linejoin': 'round', 'stroke-linecap': 'round' }, g);
+    });
+  } else if (i === 3 || i === 4) {
+    [[xW1, xW2], [xW3, xW4]].forEach(([a, b]) => {
+      mk('path', { d: `M${a} ${yS} V${yT1}`, fill: 'none', stroke: MEMS_COL.good, 'stroke-width': 5, 'stroke-linecap': 'round' }, g);
+      mk('path', { d: `M${b} ${yS} V${yT1}`, fill: 'none', stroke: MEMS_COL.good, 'stroke-width': 5, 'stroke-linecap': 'round' }, g);
+    });
+  } else if (i >= 5) {
+    mk('path', { d: `M${xW2} ${yS} V${yT1}`, fill: 'none', stroke: MEMS_COL.good, 'stroke-width': 5, 'stroke-linecap': 'round' }, g);
+    mk('path', { d: `M${xW3} ${yS} V${yT1}`, fill: 'none', stroke: MEMS_COL.good, 'stroke-width': 5, 'stroke-linecap': 'round' }, g);
+  }
+  if (i === 6) {
+    [[xL, xW1], [xW2, xW3], [xW4, xR]].forEach(([a, b]) => {
+      mk('rect', { x: a, y: yCap - 7, width: b - a, height: 7, fill: MEMS_COL.hi, stroke: MEMS_COL.hi, 'stroke-width': 1 }, g);
+    });
+  }
+  const ann = [
+    '光刻胶图形 → RIE 刻蚀 SiO₂ 硬掩膜',
+    'Si-DRIE（Bosch）：形成垂直深沟槽',
+    '热氧化 / PECVD：侧壁 SiO₂ 约 100–200 nm',
+    'RIE 清底：仅沟槽底部氧化层被去除',
+    '再作 Si-DRIE：向下延伸，暴露下部 Si 侧壁',
+    'SF₆ 各向同性刻蚀：横向掏空 → 释放悬空梁',
+    '溅射 / 蒸发金属：形成电学接触与电极',
+  ][i];
+  T(g, ann, { x: 630, y: 140, size: 14.5, fill: MEMS_COL.hi, weight: 700, anchor: 'end' });
+  T(g, 'SiO₂ 硬掩膜', { x: 64, y: 146, size: 14, fill: MEMS_COL.good, weight: 600 });
+  T(g, '单晶硅 SCS 衬底', { x: 345, y: 402, size: 15, fill: MEMS_COL.elec, weight: 600, anchor: 'middle' });
+  if (i >= 5) T(g, '悬空 SCS 梁', { x: 340, y: 228, size: 15.5, fill: MEMS_COL.chalk, weight: 700, anchor: 'middle' });
+}
+
+const BEATS = [
+  ['intro', 'SOI 圆片、晶圆键合与 SCREAM', (m, D) => {
+    const g = G(scene, { o: 0, y: 20 });
+    T(g, 'UNIT 4 · 第 10 章', { x: 800, y: 255, size: 26, fill: MEMS_COL.good, weight: 700, anchor: 'middle' });
+    T(g, 'SOI 圆片、晶圆键合与 SCREAM', { x: 800, y: 360, size: 64, fill: MEMS_COL.chalk, weight: 700, anchor: 'middle' });
+    T(g, '本征氧化层 · SOI · 阳极键合 · 硅直接键合 · 共晶键合 · SCREAM 七步流程', { x: 800, y: 440, size: 25, fill: MEMS_COL.dim, weight: 500, anchor: 'middle' });
+    tw(g, { o: 1, y: 0 }, 0.15, 0.9, out);
+
+    const art = G(scene, { x: 760, y: 560, o: 0 });
+    show(art, m('sub'), 0.45);
+    const g1 = G(art, { o: 0 });
+    mk('rect', { x: -210, y: 0, width: 420, height: 26, rx: 4, fill: MEMS_COL.elec, 'fill-opacity': 0.6, stroke: MEMS_COL.elec, 'stroke-width': 1.8 }, g1);
+    show(g1, m('sub') + 0.15, 0.4);
+    T(art, '器件层 单晶 Si', { x: 228, y: 19, size: 17, fill: MEMS_COL.elec, weight: 600 });
+    const g2 = G(art, { o: 0 });
+    mk('rect', { x: -210, y: 30, width: 420, height: 18, rx: 2, fill: MEMS_COL.good, 'fill-opacity': 0.8, stroke: MEMS_COL.good, 'stroke-width': 1.4 }, g2);
+    show(g2, m('sub') + 0.45, 0.4);
+    T(art, '埋氧层 SiO₂（BOX）', { x: 228, y: 46, size: 17, fill: MEMS_COL.good, weight: 600 });
+    const g3 = G(art, { o: 0 });
+    mk('rect', { x: -210, y: 52, width: 420, height: 76, rx: 4, fill: MEMS_COL.elec, 'fill-opacity': 0.32, stroke: MEMS_COL.elec, 'stroke-width': 1.8 }, g3);
+    show(g3, m('sub') + 0.75, 0.4);
+    T(art, '支撑层 单晶 Si', { x: 228, y: 96, size: 17, fill: MEMS_COL.elec, weight: 600 });
+    T(art, 'SOI = 绝缘层上的硅', { x: 0, y: 162, size: 21, fill: MEMS_COL.hi, weight: 700, anchor: 'middle' });
+    tw(g, { o: 0, y: -18 }, D - 0.8, 0.65);
+    hide(art, D - 0.8, 0.65);
+  }],
+
+  ['native_oxide', '本征氧化层与亲水性判断', (m) => {
+    const p = panel(0);
+    chHeader(p, '01 · 本征氧化层 Native Oxide', '硅表面为什么自然长出一层极薄的 SiO₂？亲水性如何判断？');
+
+    const c1 = chCard(p, 80, 150, 700, 300, MEMS_COL.elec, m('native'));
+    T(c1, '本征氧化层（Native Oxide）', { x: 116, y: 200, size: 24, fill: MEMS_COL.elec, weight: 700 });
+    T(c1, '• 室温空气中，硅表面自然生长的一层极薄 SiO₂', { x: 116, y: 250, size: 20, fill: MEMS_COL.chalk });
+    T(c1, '• 厚度只有纳米量级，常规手段很难测量', { x: 116, y: 290, size: 20, fill: MEMS_COL.chalk });
+    T(c1, '• 可以借助亲水性 / 接触角间接判断', { x: 116, y: 330, size: 20, fill: MEMS_COL.chalk });
+    T(c1, '• 硅片暴露在空气中，无法避免', { x: 116, y: 376, size: 19, fill: MEMS_COL.dim });
+
+    const c2 = chCard(p, 80, 466, 700, 210, MEMS_COL.bad, m('remove'));
+    T(c2, '刻蚀前必须先去除本征氧化层', { x: 116, y: 512, size: 22, fill: MEMS_COL.bad, weight: 700 });
+    T(c2, '• 本征 SiO₂ 阻碍刻蚀剂接触硅 → 速率下降、刻蚀不均', { x: 116, y: 552, size: 19, fill: MEMS_COL.chalk });
+    T(c2, '• 常用稀释 HF 漂洗（HF dip）去除，再用去离子水冲净', { x: 116, y: 588, size: 19, fill: MEMS_COL.chalk });
+    T(c2, '• 去除氧化层后，硅表面恢复疏水（氢终止）', { x: 116, y: 624, size: 19, fill: MEMS_COL.dim });
+
+    const c3 = chCard(p, 800, 150, 720, 526, MEMS_COL.dim, m('thin'));
+    T(c3, '亲水性判断法：看水滴怎样停留', { x: 836, y: 198, size: 24, fill: MEMS_COL.dim, weight: 700 });
+    const gh = G(c3, { o: 0 });
+    T(gh, '疏水：裸 Si 表面（无氧化层）', { x: 850, y: 250, size: 21, fill: MEMS_COL.bad, weight: 700 });
+    mk('rect', { x: 850, y: 310, width: 620, height: 26, fill: MEMS_COL.elec, 'fill-opacity': 0.35, stroke: MEMS_COL.elec, 'stroke-width': 1.6 }, gh);
+    mk('path', { d: 'M930 310 Q940 252 1000 252 Q1060 252 1070 310 Z', fill: MEMS_COL.elec, 'fill-opacity': 0.5, stroke: MEMS_COL.hi, 'stroke-width': 2.2 }, gh);
+    T(gh, '→ 水滴聚成水珠，倾斜很容易滚落', { x: 850, y: 372, size: 19, fill: MEMS_COL.chalk });
+    show(gh, m('hydrophobic'), 0.5);
+    const gi = G(c3, { o: 0 });
+    T(gi, '亲水：表面长了本征氧化层', { x: 850, y: 444, size: 21, fill: MEMS_COL.good, weight: 700 });
+    mk('rect', { x: 850, y: 530, width: 620, height: 26, fill: MEMS_COL.elec, 'fill-opacity': 0.35, stroke: MEMS_COL.elec, 'stroke-width': 1.6 }, gi);
+    mk('rect', { x: 850, y: 522, width: 620, height: 8, fill: MEMS_COL.good, 'fill-opacity': 0.85 }, gi);
+    mk('ellipse', { cx: 1160, cy: 522, rx: 130, ry: 13, fill: MEMS_COL.elec, 'fill-opacity': 0.5, stroke: MEMS_COL.hi, 'stroke-width': 2 }, gi);
+    T(gi, '→ 水滴均匀铺展成一层薄膜', { x: 850, y: 592, size: 19, fill: MEMS_COL.chalk });
+    show(gi, m('hydrophilic'), 0.5);
+    T(c3, '结论：亲水 = 表面存在氧化层；疏水 = 裸硅', { x: 836, y: 646, size: 18, fill: MEMS_COL.dim, weight: 600 });
+  }],
+
+  ['soi', 'SOI 圆片的结构、优点与制备', (m) => {
+    const p = panel(0);
+    chHeader(p, '02 · SOI 圆片 Silicon-On-Insulator', '两层单晶硅 + 一层埋氧：SOI 的结构、优点与三条制备路线');
+
+    const c1 = chCard(p, 80, 150, 700, 520, MEMS_COL.elec, m('soi'));
+    T(c1, 'SOI = Silicon On Insulator（绝缘层上的硅）', { x: 116, y: 200, size: 21, fill: MEMS_COL.elec, weight: 700 });
+    const gs = G(c1, { o: 0 });
+    mk('rect', { x: 130, y: 262, width: 560, height: 38, fill: MEMS_COL.elec, 'fill-opacity': 0.55, stroke: MEMS_COL.elec, 'stroke-width': 1.8 }, gs);
+    T(gs, '器件层：单晶硅（无晶界、低应力）', { x: 150, y: 287, size: 17, fill: COL.board, weight: 700 });
+    mk('rect', { x: 130, y: 300, width: 560, height: 22, fill: MEMS_COL.good, 'fill-opacity': 0.8, stroke: MEMS_COL.good, 'stroke-width': 1.4 }, gs);
+    T(gs, '埋氧层 BOX：SiO₂（绝缘 + 刻蚀停止层）', { x: 150, y: 317, size: 15, fill: COL.board, weight: 700 });
+    mk('rect', { x: 130, y: 322, width: 560, height: 84, fill: MEMS_COL.elec, 'fill-opacity': 0.28, stroke: MEMS_COL.elec, 'stroke-width': 1.8 }, gs);
+    T(gs, '支撑层（衬底）：单晶硅', { x: 150, y: 370, size: 18, fill: MEMS_COL.chalk, weight: 600 });
+    T(gs, '三层结构：Si / SiO₂ / Si', { x: 410, y: 440, size: 18, fill: MEMS_COL.hi, weight: 700, anchor: 'middle' });
+    show(gs, m('stack'), 0.5);
+    const gt = G(c1, { o: 0 });
+    T(gt, '• 埋氧层：绝缘，并在湿法 / 干法刻蚀到它时自停止', { x: 116, y: 486, size: 19, fill: MEMS_COL.good });
+    T(gt, '• 器件层为单晶硅：无晶界、无应力，可做高质量压阻 / IC', { x: 116, y: 524, size: 19, fill: MEMS_COL.chalk });
+    T(gt, '• 单晶硅强度高、性能好，是高品质 MEMS 的优选', { x: 116, y: 562, size: 19, fill: MEMS_COL.dim });
+    show(gt, m('stop'), 0.5);
+
+    const c2 = chCard(p, 800, 150, 720, 165, MEMS_COL.hi, m('simox'));
+    T(c2, 'SIMOX：注氧 + 高温退火', { x: 836, y: 196, size: 23, fill: MEMS_COL.hi, weight: 700 });
+    T(c2, '• 高剂量 O⁺ 离子注入到硅片内部', { x: 836, y: 240, size: 19, fill: MEMS_COL.chalk });
+    T(c2, '• 高温退火：氧与硅反应，在硅中埋入一层 SiO₂', { x: 836, y: 278, size: 19, fill: MEMS_COL.chalk });
+
+    const c3 = chCard(p, 800, 328, 720, 165, MEMS_COL.good, m('smartcut'));
+    T(c3, 'Smart Cut：注氢 + 键合 + 劈裂转移', { x: 836, y: 374, size: 23, fill: MEMS_COL.good, weight: 700 });
+    T(c3, '• 氢离子注入施主片，形成一层脆化层', { x: 836, y: 418, size: 19, fill: MEMS_COL.chalk });
+    T(c3, '• 翻转键合到支撑片 → 加热沿氢层劈裂，转移单晶薄层', { x: 836, y: 456, size: 19, fill: MEMS_COL.chalk });
+
+    const c4 = chCard(p, 800, 506, 720, 150, MEMS_COL.purp, m('bsoi'));
+    T(c4, 'BSOI：键合 + 回磨（Bond & Grind Back）', { x: 836, y: 552, size: 23, fill: MEMS_COL.purp, weight: 700 });
+    T(c4, '• 先键合，再磨削、抛光，用 CMP 把一侧减薄', { x: 836, y: 596, size: 19, fill: MEMS_COL.chalk });
+    T(c4, '• 可得到较厚的单晶器件层，工艺成熟', { x: 836, y: 632, size: 19, fill: MEMS_COL.dim });
+  }],
+
+  ['anodic', '阳极键合：钠离子迁移与静电力', (m) => {
+    const p = panel(0);
+    chHeader(p, '03 · 阳极键合 Anodic Bonding', '热板 + 高压 + Pyrex 7740 玻璃：Na⁺ 迁移产生静电力');
+
+    const c1 = chCard(p, 80, 150, 760, 520, MEMS_COL.hi, m('anodic'));
+    T(c1, '阳极键合示意：玻璃 / 硅 / 热板', { x: 116, y: 200, size: 23, fill: MEMS_COL.hi, weight: 700 });
+    T(c1, '阴极（−）', { x: 200, y: 258, size: 17, fill: MEMS_COL.elec, weight: 700 });
+    T(c1, 'Pyrex 7740 玻璃（含 Na⁺）', { x: 720, y: 258, size: 17, fill: MEMS_COL.purp, weight: 700, anchor: 'end' });
+    mk('rect', { x: 200, y: 270, width: 520, height: 14, rx: 4, fill: MEMS_COL.dim, 'fill-opacity': 0.85 }, c1);
+    mk('rect', { x: 200, y: 284, width: 520, height: 116, fill: MEMS_COL.purp, 'fill-opacity': 0.28, stroke: MEMS_COL.purp, 'stroke-width': 1.8 }, c1);
+    mk('rect', { x: 200, y: 400, width: 520, height: 62, fill: MEMS_COL.elec, 'fill-opacity': 0.45, stroke: MEMS_COL.elec, 'stroke-width': 1.8 }, c1);
+    mk('rect', { x: 160, y: 462, width: 600, height: 34, rx: 6, fill: MEMS_COL.bad, 'fill-opacity': 0.35, stroke: MEMS_COL.bad, 'stroke-width': 1.6 }, c1);
+    T(c1, '硅片（阳极 ＋）', { x: 208, y: 438, size: 17, fill: MEMS_COL.elec, weight: 700 });
+    T(c1, '热板（加热 < 500°C）', { x: 460, y: 518, size: 17, fill: MEMS_COL.bad, weight: 700, anchor: 'middle' });
+    const ions = mk('g', {}, c1);
+    for (let i = 0; i < 7; i++) {
+      mk('circle', { cx: 250 + i * 64, cy: 340 + (i % 3) * 12, r: 7, fill: MEMS_COL.hi, 'fill-opacity': 0.9 }, ions);
+    }
+    const dep = G(c1, { o: 0 });
+    mk('rect', { x: 200, y: 388, width: 520, height: 12, fill: MEMS_COL.good, 'fill-opacity': 0.35, stroke: MEMS_COL.good, 'stroke-width': 1.6, 'stroke-dasharray': '6 4' }, dep);
+    T(dep, 'Na⁺ 耗尽层（带负电）→ 强静电力', { x: 500, y: 424, size: 15, fill: MEMS_COL.good, weight: 700, anchor: 'middle' });
+    show(dep, m('force'), 0.5);
+    prog(q => ions.setAttribute('transform', `translate(0 ${(-q * 56).toFixed(1)})`), m('na'), 2.6, io);
+    T(c1, '条件：< 500°C · 数百伏高压 · 玻璃接阴极 / 硅接阳极 · ● Na⁺ 向阴极迁移', { x: 460, y: 560, size: 17, fill: MEMS_COL.chalk, weight: 600, anchor: 'middle' });
+    T(c1, '无中间层、无需外加机械压力；静电力使界面紧密贴合', { x: 460, y: 600, size: 17, fill: MEMS_COL.dim, anchor: 'middle' });
+
+    const c2 = chCard(p, 860, 150, 660, 170, MEMS_COL.elec, m('cte'));
+    T(c2, '玻璃选型：Pyrex 7740', { x: 896, y: 196, size: 23, fill: MEMS_COL.elec, weight: 700 });
+    T(c2, '• 热膨胀系数与硅匹配 → 冷却后不翘曲、不开裂', { x: 896, y: 240, size: 19, fill: MEMS_COL.chalk });
+    T(c2, '• 可在 500°C 以下完成键合，属于相对低温工艺', { x: 896, y: 280, size: 19, fill: MEMS_COL.chalk });
+
+    const c3 = chCard(p, 860, 336, 660, 170, MEMS_COL.good, m('force'));
+    T(c3, '静电力的来源', { x: 896, y: 382, size: 23, fill: MEMS_COL.good, weight: 700 });
+    T(c3, '• Na⁺ 向阴极迁移 → 界面附近留下带负电的耗尽层', { x: 896, y: 426, size: 19, fill: MEMS_COL.chalk });
+    T(c3, '• 强静电力把玻璃与硅紧紧吸合（无需外加机械力）', { x: 896, y: 466, size: 19, fill: MEMS_COL.chalk });
+
+    const c4 = chCard(p, 860, 522, 660, 148, MEMS_COL.hi, m('bond'));
+    T(c4, '形成牢固的 Si–O–Si 共价键', { x: 896, y: 568, size: 23, fill: MEMS_COL.hi, weight: 700 });
+    T(c4, '• 界面氧化反应：氧与硅成键，形成共价键合', { x: 896, y: 610, size: 19, fill: MEMS_COL.chalk });
+    T(c4, '• 特点：低温柔和、气密性好，可键合硅 / 玻璃 / 金属', { x: 896, y: 646, size: 18, fill: MEMS_COL.dim });
+  }],
+
+  ['sdb', '硅直接键合与共晶键合', (m) => {
+    const p = panel(0);
+    chHeader(p, '04 · 硅直接键合与共晶键合', '亲水化 → 氢键 → Si–O–Si → Si–Si 的热演进；Au–Si 共晶');
+
+    const c1 = chCard(p, 80, 150, 760, 520, MEMS_COL.good, m('sdb'));
+    T(c1, '硅直接键合（SDB / 硅熔融键合）', { x: 116, y: 200, size: 24, fill: MEMS_COL.good, weight: 700 });
+    mk('line', { x1: 137, y1: 268, x2: 137, y2: 600, stroke: MEMS_COL.dim, 'stroke-width': 3 }, c1);
+    const stages = [
+      ['室温 · 预键合水化', '亲水处理：表面带有 OH 基；两片亲水表面贴合，靠氢键桥接', MEMS_COL.elec, 'hydrate'],
+      ['约 200°C · 加热', 'OH 基之间聚合，形成氢键桥接网络', MEMS_COL.hi, 'warm'],
+      ['> 300°C · 后键合退火', '氢键被替换为牢固的 Si–O–Si 共价键', MEMS_COL.good, 'anneal'],
+      ['> 400°C · 完成', '进一步致密化：Si–O–Si 键转变为 Si–Si 键', MEMS_COL.purp, 'anneal'],
+    ];
+    stages.forEach(([tt, dd, col, mkName], i) => {
+      const yy = 276 + i * 92;
+      const sg = G(c1, { o: 0 });
+      mk('circle', { cx: 137, cy: yy - 7, r: 11, fill: col }, sg);
+      T(sg, String(i + 1), { x: 137, y: yy - 2, size: 14, fill: COL.board, weight: 700, anchor: 'middle' });
+      T(sg, tt, { x: 172, y: yy, size: 21, fill: col, weight: 700 });
+      T(sg, dd, { x: 172, y: yy + 28, size: 17.5, fill: MEMS_COL.chalk });
+      show(sg, m(mkName), 0.45);
+    });
+
+    const c2 = chCard(p, 860, 150, 660, 250, MEMS_COL.hi, m('eutectic'));
+    T(c2, '共晶键合（Au–Si）', { x: 896, y: 198, size: 24, fill: MEMS_COL.hi, weight: 700 });
+    T(c2, '• 金硅合金在 450–550°C 熔化', { x: 896, y: 244, size: 20, fill: MEMS_COL.chalk });
+    T(c2, '• 冷却后形成共晶键，可作为金属中间层', { x: 896, y: 284, size: 20, fill: MEMS_COL.chalk });
+    T(c2, '• 常见于气密封装与芯片级 MEMS 封装', { x: 896, y: 324, size: 20, fill: MEMS_COL.chalk });
+    T(c2, '• 还有低温键合、胶粘键合、机械键合等路线', { x: 896, y: 364, size: 18, fill: MEMS_COL.dim });
+
+    const c3 = chCard(p, 860, 416, 660, 254, MEMS_COL.purp, m('cmp2'));
+    T(c3, '键合前处理：CMP 与亲水化', { x: 896, y: 464, size: 23, fill: MEMS_COL.purp, weight: 700 });
+    T(c3, '• 用 CMP（化学机械抛光）得到超平整表面', { x: 896, y: 508, size: 19, fill: MEMS_COL.chalk });
+    T(c3, '• 去除颗粒与残留，控制粗糙度 → 避免界面空洞', { x: 896, y: 546, size: 19, fill: MEMS_COL.chalk });
+    T(c3, '• 化学氧化 / RCA 清洗 → 获得亲水 OH 端基', { x: 896, y: 584, size: 19, fill: MEMS_COL.chalk });
+    T(c3, '• 键合后退火温度越高，键合强度越高（受热预算限制）', { x: 896, y: 622, size: 18, fill: MEMS_COL.dim });
+  }],
+
+  ['q1', '随堂测验 1', () => {
+    const p = panel(0);
+    chHeader(p, '随堂测验 1 · 键合分类与 SOI', '三种键合方法的特征归类 & SOI 埋氧层的作用');
+    const ref = chCard(p, 785, 165, 730, 420, MEMS_COL.dim, 0.08);
+    T(ref, '速查卡', { x: 822, y: 222, size: 24, fill: MEMS_COL.hi, weight: 700 });
+    T(ref, '• 阳极键合：玻璃 / Si，< 500°C、高压，Na⁺ 迁移 + 静电力', { x: 822, y: 286, size: 20, fill: MEMS_COL.chalk, weight: 600 });
+    T(ref, '• 硅直接键合：亲水 OH → 氢键 → Si–O–Si → Si–Si', { x: 822, y: 342, size: 20, fill: MEMS_COL.chalk, weight: 600 });
+    T(ref, '• 共晶键合：Au–Si 合金在 450–550°C 熔化', { x: 822, y: 398, size: 20, fill: MEMS_COL.chalk, weight: 600 });
+    T(ref, '• SOI：器件 Si / 埋氧层 SiO₂ / 支撑 Si 三明治', { x: 822, y: 470, size: 20, fill: MEMS_COL.good, weight: 600 });
+    T(ref, '  埋氧层 = 绝缘层 + 刻蚀自停止层；器件层为无应力单晶硅', { x: 822, y: 512, size: 18, fill: MEMS_COL.dim });
+  }, {
+    ask: done => quiz(Q1_CARD, [
+      {
+        id: 'c-bond-grid',
+        prompt: ['把三种键合方法与它们的典型特征归类：'],
+        build: grid(Q1_GRID_ROWS, Q1_GRID_COLS, { multi: false, text: true }),
+      },
+      {
+        id: 'c-soi-box',
+        prompt: ['在 SOI 圆片中，夹在两层单晶硅之间的埋氧层（BOX）最主要的作用是：'],
+        build: choice(
+          [
+            ['绝缘，并在硅刻蚀时充当自停止层'],
+            ['直接作为器件层使用，提供压阻效应'],
+            ['降低硅的熔点，方便高温退火'],
+          ],
+          0,
+          '正确！埋氧层既是绝缘层，又能在湿法或干法刻蚀到它时自停止；器件层才是单晶硅。',
+          [
+            null,
+            '器件层才是上面的单晶硅；埋氧层不用于压阻。',
+            'SiO₂ 不会降低硅的熔点；SOI 工艺反而要避免高温破坏埋氧层界面。',
+          ]
+        ),
+      },
+    ], done, '随堂测验 1'),
+  }],
+
+  ['scream_intro', 'SCREAM 复合体硅工艺思想', (m) => {
+    const p = panel(0);
+    chHeader(p, '05 · SCREAM 复合体硅工艺', '单晶硅反应离子刻蚀与金属化：一层掩膜的高深宽比结构');
+
+    const c1 = chCard(p, 80, 150, 700, 520, MEMS_COL.good, m('scs'));
+    T(c1, '为什么用单晶硅（SCS）做结构？', { x: 116, y: 200, size: 24, fill: MEMS_COL.good, weight: 700 });
+    T(c1, '• 单晶硅的强度比多晶硅高几个数量级', { x: 116, y: 256, size: 21, fill: MEMS_COL.chalk });
+    T(c1, '• 没有多晶薄膜的残余应力问题', { x: 116, y: 302, size: 21, fill: MEMS_COL.chalk });
+    T(c1, '• 能承受更大的力，工作频率更高', { x: 116, y: 348, size: 21, fill: MEMS_COL.chalk });
+    T(c1, '• 可实现很高的深宽比结构', { x: 116, y: 394, size: 21, fill: MEMS_COL.chalk });
+    mk('rect', { x: 116, y: 446, width: 628, height: 150, rx: 12, fill: '#243530', stroke: MEMS_COL.good, 'stroke-width': 1.6, 'stroke-opacity': 0.6 }, c1);
+    T(c1, 'SCS 对比多晶硅薄膜：', { x: 140, y: 490, size: 19, fill: MEMS_COL.good, weight: 700 });
+    T(c1, '强度 ↑↑ · 无残余应力 · 高深宽比 · 大驱动力 / 高频率', { x: 140, y: 528, size: 18, fill: MEMS_COL.chalk });
+    T(c1, '→ 非常适合做高性能谐振器、微镜与执行器', { x: 140, y: 566, size: 17, fill: MEMS_COL.dim });
+
+    const c2 = chCard(p, 800, 150, 720, 250, MEMS_COL.hi, m('scream'));
+    T(c2, 'SCREAM 是什么？', { x: 836, y: 198, size: 24, fill: MEMS_COL.hi, weight: 700 });
+    T(c2, 'Single Crystal Reactive Etching And Metallization', { x: 836, y: 244, size: 21, fill: MEMS_COL.hi, weight: 600 });
+    T(c2, '• 单晶硅反应离子刻蚀与金属化（SFB + RIE）', { x: 836, y: 288, size: 19, fill: MEMS_COL.chalk });
+    T(c2, '• 只需一层掩膜，就能得到高深宽比悬空单晶硅结构', { x: 836, y: 326, size: 19, fill: MEMS_COL.chalk });
+    T(c2, '• 适合大驱动力、高频率的 MEMS 谐振器与执行器', { x: 836, y: 364, size: 19, fill: MEMS_COL.dim });
+
+    const c3 = chCard(p, 800, 416, 720, 254, MEMS_COL.mech, m('why'));
+    T(c3, '关键思想：保护侧壁，清出底面', { x: 836, y: 464, size: 24, fill: MEMS_COL.mech, weight: 700 });
+    T(c3, '• 先 DRIE 深刻蚀 → 侧壁热氧化钝化', { x: 836, y: 508, size: 19, fill: MEMS_COL.chalk });
+    T(c3, '• RIE 只清底部氧化层 → 再深刻蚀暴露下部侧壁', { x: 836, y: 546, size: 19, fill: MEMS_COL.chalk });
+    T(c3, '• SF₆ 各向同性刻蚀 → 掏空硅，释放悬空结构', { x: 836, y: 584, size: 19, fill: MEMS_COL.chalk });
+    T(c3, '• 最后金属化 → 为器件提供电学引出', { x: 836, y: 622, size: 19, fill: MEMS_COL.dim });
+  }],
+
+  ['scream_stack', 'SCREAM 七步工艺流程', (m) => {
+    const p = panel(0);
+    chHeader(p, '06 · SCREAM 七步流程', '单掩膜：硬掩膜 → DRIE → 侧壁氧化 → 清底 → 延伸 → SF₆ 释放 → 金属化');
+
+    const fig = memsProcessStack(p, { x: 75, y: 170, w: 690, h: 470, steps: SCREAM_STEPS, draw: screamDraw, accent: MEMS_COL.good });
+    put(fig.g, { o: 0 });
+    show(fig.g, 0.12, 0.45);
+    const adv = (t0, k) => prog(q => fig.setStep(q > 0.02 ? k : k - 1), t0, 0.5, lin);
+    adv(m('step2'), 1);
+    adv(m('step3'), 2);
+    adv(m('step4'), 3);
+    adv(m('step5'), 4);
+    adv(m('step6'), 5);
+    adv(m('step7'), 6);
+
+    const c1 = chCard(p, 800, 170, 720, 470, MEMS_COL.good, m('step1'));
+    T(c1, 'SCREAM 七步流程速览', { x: 836, y: 218, size: 24, fill: MEMS_COL.good, weight: 700 });
+    const sum = [
+      '1  硬掩膜图形化：光刻 + RIE 刻蚀 SiO₂',
+      '2  硅深刻蚀：Bosch DRIE 形成深沟槽',
+      '3  侧壁钝化：热氧化 / PECVD SiO₂ 100–200 nm',
+      '4  底面清出：RIE 去除底部氧化层',
+      '5  底面延伸：再深刻蚀，暴露下部 Si 侧壁',
+      '6  各向同性释放：SF₆ 刻蚀硅，掏空悬空',
+      '7  金属化：溅射 / 蒸发金属引出电极',
+    ];
+    sum.forEach((s, i) => {
+      T(c1, s, { x: 836, y: 272 + i * 48, size: 19, fill: i === 2 || i === 5 ? MEMS_COL.hi : MEMS_COL.chalk });
+    });
+    T(c1, '→ 全程只需要一层光刻掩膜，工艺简洁', { x: 836, y: 616, size: 17, fill: MEMS_COL.dim });
+  }],
+
+  ['q2', '随堂测验 2', () => {
+    const p = panel(0);
+    chHeader(p, '随堂测验 2 · 流程步进与侧壁钝化', '把 SCREAM 流程推进到第 6 步「SF₆ 各向同性释放」');
+    const fig = memsProcessStack(p, { x: 750, y: 170, w: 690, h: 470, steps: SCREAM_STEPS, draw: screamDraw, accent: MEMS_COL.good });
+    put(fig.g, { o: 0 });
+    show(fig.g, 0.1, 0.4);
+    S.q2Fig = fig;
+  }, {
+    ask: done => quiz(Q2_CARD, [
+      {
+        id: 'c-scream-step',
+        prompt: ['把右侧的 SCREAM 步进器推进到 ', $tex('第\\,6\\,步'), '：SF₆ 各向同性刻蚀释放完成（当前显示步骤 6 / 7）。'],
+        build: (body, api) => {
+          const out = h('div', { style: 'margin-top:10px;font-size:20px;color:#f3c95c;font-weight:700' }, '');
+          body.appendChild(out);
+          const sync = k => { out.textContent = `当前：第 ${k + 1} 步 · ${SCREAM_STEPS[k].label}`; };
+          S.q2Fig.setStep(0);
+          sync(0);
+          let locked = false;
+          S.q2Fig.live(k => { if (!locked) sync(k); });
+          return {
+            hint: '按 → 前进一步（← 后退），或直接拖动上方编号圆点；Enter 提交。',
+            reveal: () => { S.q2Fig.setStep(5); sync(5); },
+            check: () => {
+              const k = S.q2Fig.getStep();
+              const ok = k === 5;
+              api.grade(ok, ok
+                ? '正确！第 6 步：SF₆ 各向同性刻蚀暴露的硅，把受侧壁氧化层保护的单晶硅梁从衬底中释放出来。'
+                : `还不对：当前是第 ${k + 1} 步「${SCREAM_STEPS[k].label}」，请推进到第 6 步。`, { right: ok ? 1 : 0, total: 1 });
+            },
+            lock: () => { locked = true; S.q2Fig.live(null); },
+            key: e => {
+              if (locked) return false;
+              if (e.key === 'ArrowRight') { const k = S.q2Fig.setStep(S.q2Fig.getStep() + 1); sync(k); return true; }
+              if (e.key === 'ArrowLeft') { const k = S.q2Fig.setStep(S.q2Fig.getStep() - 1); sync(k); return true; }
+              return false;
+            },
+          };
+        },
+      },
+      {
+        id: 'c-sidewall-oxide',
+        prompt: ['SCREAM 第三步生长侧壁钝化氧化层 SiO₂（约 100–200 nm），它之所以不可缺少，是因为：'],
+        build: choice(
+          [
+            ['保护结构侧壁，使后续 SF₆ 各向同性释放只掏空底部、不横向吃掉梁'],
+            ['作为最终器件的金属电极，直接导电'],
+            ['提高硅的熔点，防止硅在刻蚀中被熔化'],
+          ],
+          0,
+          '正确！没有侧壁氧化层的保护，SF₆ 的各向同性刻蚀会把结构侧壁一起横向吃掉，无法保形释放。',
+          [
+            null,
+            '侧壁氧化层是绝缘的 SiO₂，不是电极；金属电极在第七步才沉积。',
+            '刻蚀是化学反应不是熔化；氧化层的作用是钝化保护侧壁。',
+          ]
+        ),
+      },
+    ], done, '随堂测验 2'),
+  }],
+
+  ['wrap', '本章小结', (m) => {
+    const p = panel(0);
+    chHeader(p, '本章核心回顾', '本征氧化层、SOI、晶圆键合与 SCREAM 四要点');
+    const items = [
+      ['本征氧化层：硅表面自然生长的极薄 SiO₂，使表面亲水并阻碍刻蚀，刻蚀前需用稀释 HF 去除。', 'w1', MEMS_COL.elec],
+      ['SOI 三明治：器件 Si / 埋氧层 / 支撑 Si；埋氧层可作刻蚀停止层。制备：SIMOX、Smart Cut、键合 + CMP。', 'w2', MEMS_COL.good],
+      ['阳极键合靠 Na⁺ 迁移的静电力；硅直接键合靠亲水 OH → 氢键 → Si–O–Si；共晶键合靠 Au–Si 合金熔化。', 'w3', MEMS_COL.hi],
+      ['SCREAM 七步：单掩膜 → DRIE → 侧壁氧化 → 清底 → 延伸 → SF₆ 释放 → 金属化，得到高深宽比单晶硅结构。', 'w4', MEMS_COL.purp],
+    ];
+    items.forEach(([str, mkName, col], i) => {
+      const y = 210 + i * 124;
+      const g = G(p, { x: -20, y, o: 0 });
+      mk('rect', { x: 110, y: -42, width: 1380, height: 92, rx: 14, fill: '#243530', stroke: col, 'stroke-width': 2, 'stroke-opacity': 0.55 }, g);
+      mk('circle', { cx: 165, cy: 4, r: 24, fill: col }, g);
+      T(g, String(i + 1), { x: 165, y: 14, size: 26, fill: COL.board, weight: 700, anchor: 'middle' });
+      T(g, str, { x: 218, y: 13, size: 23, fill: MEMS_COL.chalk, weight: 600 });
+      tw(g, { o: 1, x: 0 }, m(mkName), 0.55, out);
+    });
+  }],
+
+  ['final1', '章节综合练习', () => { panel(0); }, {
+    ask: done => quiz(SCREEN, [
+      {
+        id: 'p-anodic-temp',
+        prompt: ['阳极键合通常可在较低温度下完成，一般低于多少摄氏度？（教材数值，填整数）'],
+        build: blanks(FINAL_ANODIC_ROWS),
+      },
+      {
+        id: 'p-anodic-na',
+        prompt: ['阳极键合中，玻璃里的钠离子在电场下向阴极迁移，其直接作用是：'],
+        build: choice(
+          [
+            ['在界面附近留下带负电的耗尽层，产生强静电力吸合玻璃与硅'],
+            ['把硅片加热到熔化，实现熔焊'],
+            ['在界面沉积一层金属铝作为中间层'],
+          ],
+          0,
+          '正确！Na⁺ 迁走后，界面附近的玻璃一侧留下带负电的耗尽层，强静电力使玻璃与硅紧密贴合并发生氧化键合。',
+          [
+            null,
+            '阳极键合温度低于 500°C，远未达到硅的熔点；靠的是静电力与界面氧化反应。',
+            '阳极键合不使用金属中间层；沉积金属是 SCREAM 的第七步。',
+          ]
+        ),
+      },
+      {
+        id: 'p-scream-sf6',
+        prompt: ['SCREAM 工艺第六步用 SF₆ 等离子体各向同性刻蚀硅，其目的是：'],
+        build: choice(
+          [
+            ['把已经由侧壁氧化层保护的结构从衬底中释放出来，形成悬空梁'],
+            ['把整个硅片抛光成镜面'],
+            ['让光刻胶曝光，完成图形转移'],
+          ],
+          0,
+          '正确！侧壁被 SiO₂ 保护，而暴露的下部硅被 SF₆ 各向同性地横向掏空，结构因此悬空释放。',
+          [
+            null,
+            '抛光 / 减薄由 CMP 等工艺完成，不是 SF₆ 等离子体刻蚀的目的。',
+            '光刻胶曝光属于光刻（第一步前），不在 SCREAM 的第六步。',
+          ]
+        ),
+      },
+    ], done, '章节综合练习'),
+  }],
+
+  ['finish', '完成成绩单', () => { panel(0); }, { ask: finishCard }],
+].map(([id, title, run, extra]) => ({ id, title, run, ...extra }));
+
+boot();
+</script>
+</body>
+</html>

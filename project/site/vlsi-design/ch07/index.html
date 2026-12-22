@@ -1,0 +1,400 @@
+<!doctype html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>第 7 章：CMOS 反相器功耗与综合优化</title>
+<link rel="icon" href="../../assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../lib/engine.css">
+<link rel="expect" href="#bar" blocking="render">
+</head>
+<body>
+<script src="../lib/engine.js"></script>
+<script src="../lib/mathjax.js"></script>
+<script src="../lib/vlsi.js"></script>
+<script src="audio/zh/timings.js"></script>
+<script>
+'use strict';
+const CHAPTER = { number: 7, title: 'CMOS 反相器：动态与静态功耗及综合优化', minutes: 6, language: 'zh', next: '../ch08/' };
+
+/* ---------- chapter helpers (all prefixed ch_ to avoid engine clashes) ---------- */
+const chDur = (t0, want, D) => Math.max(0.35, Math.min(want, (D || 10) - t0 - 0.15));
+const chText = (p, str, x, y, t0, { size = 24, fill = VLSI_COL.chalk, anchor = 'start', weight = 500 } = {}) => {
+  const e = T(p, str, { x, y, size, fill, anchor, weight, o: 0 });
+  show(e, t0, 0.45);
+  return e;
+};
+const chHeader = (p, kicker, titleStr, t0 = 0.08) => {
+  const g = G(p, { o: 0, y: -8 });
+  T(g, kicker, { x: 84, y: 66, size: 19, fill: VLSI_COL.dim, weight: 600, anchor: 'start' });
+  T(g, titleStr, { x: 84, y: 108, size: 36, fill: VLSI_COL.chalk, weight: 700, anchor: 'start' });
+  tw(g, { o: 1, y: 0 }, t0, 0.45, out);
+  return g;
+};
+const chCard = (p, x, y, w, h, stroke = VLSI_COL.dim, t0 = 0.2) => {
+  const g = G(p, { o: 0, y: 12 });
+  mk('rect', { x, y, width: w, height: h, rx: 14, fill: '#243530', stroke, 'stroke-width': 2.2, 'stroke-opacity': 0.7 }, g);
+  tw(g, { o: 1, y: 0 }, t0, 0.45, out);
+  return g;
+};
+const chPtsToD = (pts, px, py) => pts.map(([a, b], i) => `${i ? 'L' : 'M'}${px(a).toFixed(1)} ${py(b).toFixed(1)}`).join(' ');
+
+/* ---------- quiz card positions & data ---------- */
+const Q1_CARD = { x: 48, y: 165, w: 690, cls: 'side' };
+const Q2_CARD = { x: 48, y: 155, w: 910, cls: 'side' };
+
+const Q1_PWR_ROWS = [
+  {
+    parts: [TX(String.raw`P_{\text{dyn}} = \alpha C_L V_{DD}^2 f = `), { box: '50' }, ' µW'],
+    why: '0.5 × 100 fF × 1.0² × 1 GHz = 0.5 × 100 × 10⁻¹⁵ × 10⁹ = 50 µW。',
+    hint: '记住 1 fF × 1 GHz = 10⁻⁶ = 1 µW（当 VDD = 1 V），计算 0.5 × 100 × 1。',
+  },
+  {
+    parts: [TX(String.raw`V_{DD}\text{ 减半时 } P_{\text{dyn}}\text{ 变为原来的 }`), { box: '0.25' }, ' 倍'],
+    why: '动态功耗与 VDD 的平方成正比，(1/2)² = 1/4 = 0.25 倍。',
+    hint: '因为公式中有 VDD²，电压乘以 0.5 后功耗乘以 0.5²。',
+  },
+];
+
+const Q2_OPT_ROWS = [
+  { parts: ['降低电源电压 VDD'], ans: ['lp'], why: 'VDD² 项使降压成为降低动态功耗最有效手段，但会拉长延时并压缩噪声容限。' },
+  { parts: ['缩小漏区扩散面积'], ans: ['cap'], why: '扩散结电容 Cdiff 与面积和周长成正比，减小漏区直接压低寄生电容。' },
+  { parts: ['时钟门控减少无效翻转'], ans: ['act'], why: '冻结空闲模块的时钟能直接压低翻转活动因子 α。' },
+  { parts: ['适度加大晶体管 W/L'], ans: ['spd'], why: '降低等效导通电阻 Req 从而提速，但代价是面积、电容和功耗上升。' },
+];
+const Q2_OPT_COLS = [
+  ['lp', '降压省电', VLSI_COL.good, '1'],
+  ['cap', '减容', VLSI_COL.nmos, '2'],
+  ['act', '降 α', VLSI_COL.vtc, '3'],
+  ['spd', '提速', VLSI_COL.pmos, '4'],
+];
+
+const FINAL_PWR_ROWS = [
+  {
+    parts: [TX(String.raw`V_{DD}, f\text{ 同减半时 } P_{\text{dyn}}\text{ 变为 }`), { box: '0.125' }, ' 倍'],
+    why: '(1/2)² × (1/2) = 1/8 = 0.125 倍，降压降频协同效果极为显著。',
+    hint: '计算 0.5² × 0.5（或填分数 1/8）。',
+  },
+  {
+    parts: [TX(String.raw`\text{PDP 与 } V_{DD}\text{ 的 }`), { box: '2' }, ' 次方成正比'],
+    why: 'PDP = ½ CL VDD²（单次开关能耗），与电源电压的 2 次方成正比。',
+    hint: '单次充放电能量公式中含有 VDD 的几次方？',
+  },
+];
+
+/* ---------- BEATS (10 beats, matching narration.zh.json) ---------- */
+const BEATS = [
+  ['intro', 'CMOS 反相器功耗与优化', (m, D) => {
+    const g = G(scene, { o: 0, y: 20 });
+    T(g, 'UNIT 3 · 第 7 章', { x: 800, y: 255, size: 26, fill: VLSI_COL.vtc, weight: 700, anchor: 'middle' });
+    T(g, 'CMOS 反相器：功耗与优化', { x: 800, y: 360, size: 68, fill: VLSI_COL.chalk, weight: 700, anchor: 'middle' });
+    T(g, '动态功耗 · 静态漏电 · PDP / EDP · 综合权衡', { x: 800, y: 440, size: 29, fill: VLSI_COL.dim, weight: 500, anchor: 'middle' });
+    tw(g, { o: 1, y: 0 }, 0.15, 0.85, out);
+
+    const art = G(scene, { x: 800, y: 585, o: 0 });
+    show(art, m('sub'), 0.4);
+    const ax = path(art, 'M-185 -42 V44 H195', { stroke: VLSI_COL.dim, 'stroke-width': 3, fill: 'none' }, { d: 0 });
+    const quad = path(art, 'M-180 42 Q-20 40, 185 -38', { stroke: VLSI_COL.pmos, 'stroke-width': 4.4, fill: 'none', 'stroke-linecap': 'round' }, { d: 0 });
+    draw(ax, m('sub') + 0.1, 0.6);
+    draw(quad, m('sub') + 0.45, 1.0);
+    chText(art, 'P ∝ VDD²', 105, -22, m('sub') + 0.85, { size: 20, fill: VLSI_COL.vtc, weight: 700 });
+
+    tw(g, { o: 0, y: -18 }, D - 0.8, 0.6);
+    hide(art, D - 0.8, 0.6);
+  }],
+
+  ['dyn_power', '动态功耗与短路功耗', (m) => {
+    const p = panel(0);
+    chHeader(p, '01 · 开关动态功耗', '一次 0→1→0 翻转的能量去向与 Pdyn = α CL VDD² f');
+
+    // Left: Energy split bar visualization
+    const ec = chCard(p, 80, 165, 690, 505, VLSI_COL.pmos, m('chg'));
+    T(ec, '单周期充放电能量账本（总消耗 = CL VDD²）', { x: 425, y: 215, size: 23, fill: VLSI_COL.pmos, weight: 700, anchor: 'middle' });
+
+    // Charging phase
+    T(ec, '充电 (0 → VDD)', { x: 145, y: 295, size: 21, fill: VLSI_COL.pmos, weight: 700 });
+    mk('rect', { x: 145, y: 315, width: 255, height: 64, rx: 10, fill: VLSI_COL.pmos, opacity: 0.78 }, ec);
+    mk('rect', { x: 408, y: 315, width: 255, height: 64, rx: 10, fill: VLSI_COL.nmos, opacity: 0.78 }, ec);
+    T(ec, '½ CL VDD² 热耗在 PMOS', { x: 272, y: 355, size: 18, fill: COL.board, weight: 700, anchor: 'middle' });
+    T(ec, '½ CL VDD² 存入电容 CL', { x: 536, y: 355, size: 18, fill: COL.board, weight: 700, anchor: 'middle' });
+    T(ec, '电源输出总能量：EVDD = ∫ IVDD·VDD dt = CL VDD²', { x: 405, y: 416, size: 19, fill: VLSI_COL.chalk, anchor: 'middle' });
+
+    // Discharging phase
+    const disG = G(ec, { o: 0 });
+    T(disG, '放电 (VDD → 0)', { x: 145, y: 492, size: 21, fill: VLSI_COL.nmos, weight: 700 });
+    mk('rect', { x: 145, y: 512, width: 255, height: 64, rx: 10, fill: VLSI_COL.nmos, opacity: 0.78 }, disG);
+    T(disG, '½ CL VDD² 耗在 NMOS', { x: 272, y: 552, size: 18, fill: COL.board, weight: 700, anchor: 'middle' });
+    mk('rect', { x: 408, y: 512, width: 255, height: 64, rx: 10, fill: '#1c2b26', stroke: VLSI_COL.dim, 'stroke-dasharray': '6 4' }, disG);
+    T(disG, '电源不消耗新能量', { x: 536, y: 552, size: 18, fill: VLSI_COL.dim, anchor: 'middle' });
+    T(disG, '整个充放电过程，总计 100% 的 CL VDD² 最终转化为热量！', { x: 405, y: 626, size: 19, fill: VLSI_COL.vtc, weight: 700, anchor: 'middle' });
+    show(disG, m('dis'), 0.45);
+
+    // Right: Dynamic formula + Short circuit power
+    const fc = chCard(p, 810, 165, 710, 240, VLSI_COL.vtc, m('eq'));
+    T(fc, '平均动态功耗公式', { x: 845, y: 212, size: 24, fill: VLSI_COL.vtc, weight: 700 });
+    M(fc, [TX(String.raw`P_{\text{dyn}} = \alpha \, C_L \, V_{DD}^2 \, f`)], { x: 1165, y: 288, size: 34, fill: VLSI_COL.vtc, anchor: 'middle' });
+    T(fc, 'α：节点 0→1 翻转活动因子  ·  f：时钟频率', { x: 1165, y: 356, size: 20, fill: VLSI_COL.chalk, anchor: 'middle' });
+
+    const sc = chCard(p, 810, 430, 710, 240, VLSI_COL.bad, m('sc'));
+    T(sc, '短路功耗（Short-Circuit Power）', { x: 845, y: 478, size: 24, fill: VLSI_COL.bad, weight: 700 });
+    T(sc, '• 输入边沿有限斜率期间，VTn < Vin < VDD − |VTp|；', { x: 845, y: 526, size: 20, fill: VLSI_COL.chalk });
+    T(sc, '• PMOS 与 NMOS 短暂同时导通形成直流通路电流；', { x: 845, y: 568, size: 20, fill: VLSI_COL.chalk });
+    T(sc, '• 输入边沿越慢，短路功耗占比越大（通常 < 10%–15%）。', { x: 845, y: 610, size: 19, fill: VLSI_COL.dim });
+  }],
+
+  ['stat_power', '静态漏电功耗', (m) => {
+    const p = panel(0);
+    chHeader(p, '02 · 静态功耗', '不翻转也在耗电：漏电三途径与 VT 缩小的指数代价');
+
+    // Left: 3 leakage channels card
+    const lc = chCard(p, 80, 168, 670, 505, VLSI_COL.purp, m('src'));
+    T(lc, '静态功耗 Pstat = Istat · VDD', { x: 415, y: 218, size: 25, fill: VLSI_COL.purp, weight: 700, anchor: 'middle' });
+    const items = [
+      ['1. 亚阈值漏电（Subthreshold）', '最主要来源！VGS=0 仍有指数尾流，随 VT 下降暴涨。', VLSI_COL.bad, 285],
+      ['2. 栅氧隧穿漏电（Gate Leakage）', '超薄氧化层（1–2 nm）中电子量子隧穿直穿栅极。', VLSI_COL.pmos, 412],
+      ['3. 源漏 PN 结漏电（Junction）', '反偏 PN 结热产生/隧穿漏电，随温度升高增大。', VLSI_COL.nmos, 539],
+    ];
+    items.forEach(([hd, desc, col, yy]) => {
+      mk('rect', { x: 118, y: yy - 24, width: 594, height: 100, rx: 12, fill: '#1c2b26', stroke: col, 'stroke-width': 2 }, lc);
+      T(lc, hd, { x: 145, y: yy + 14, size: 22, fill: col, weight: 700 });
+      T(lc, desc, { x: 145, y: yy + 54, size: 19, fill: VLSI_COL.chalk });
+    });
+
+    // Right: Trend chart showing static power share rising as node shrinks / VT drops
+    const rc = chCard(p, 790, 168, 730, 505, VLSI_COL.bad, m('curve'));
+    T(rc, '工艺微缩趋势：静态漏电功耗急剧上升', { x: 1155, y: 218, size: 23, fill: VLSI_COL.bad, weight: 700, anchor: 'middle' });
+    const x0 = 880, y0 = 268, w = 565, h = 285;
+    const px = u => x0 + (u / 4) * w;
+    const py = v => y0 + h - (v / 100) * h;
+    mk('path', { d: `M${x0} ${y0} V${y0 + h} H${x0 + w}`, stroke: VLSI_COL.chalk, 'stroke-width': 2.5, fill: 'none' }, rc);
+    ['250nm', '130nm', '90nm', '45nm', '7nm'].forEach((nd, i) => {
+      T(rc, nd, { x: px(i), y: y0 + h + 28, size: 16, fill: VLSI_COL.dim, anchor: 'middle' });
+    });
+    [0, 50, 100].forEach(pct => {
+      T(rc, `${pct}%`, { x: x0 - 12, y: py(pct) + 6, size: 16, fill: VLSI_COL.dim, anchor: 'end' });
+    });
+    const stPts = [[0, 4], [1, 12], [2, 26], [3, 42], [4, 52]];
+    const stP = path(rc, chPtsToD(stPts, px, py), { stroke: VLSI_COL.bad, 'stroke-width': 4.5, fill: 'none', 'stroke-linecap': 'round' }, { d: 0 });
+    draw(stP, m('curve') + 0.15, 1.1);
+    chText(rc, '静态功耗占总功耗比例（示意趋势）', px(2.0), py(62), m('curve') + 0.4, { size: 18, fill: VLSI_COL.bad, weight: 700, anchor: 'middle' });
+    T(rc, '提示：高温与低 VT 都会让静态漏电恶化，需多阈值工艺与电源门控！', { x: 1155, y: 636, size: 19, fill: VLSI_COL.vtc, anchor: 'middle' });
+  }],
+
+  ['q1', '随堂测验 1', () => {
+    const p = panel(0);
+    chHeader(p, '随堂测验 1 · 动态功耗计算', '计算翻转动态功耗，并理解充电能量去向');
+
+    const ref = chCard(p, 785, 165, 735, 480, VLSI_COL.dim, 0.05);
+    T(ref, '动态功耗公式速查', { x: 820, y: 215, size: 24, fill: VLSI_COL.vtc, weight: 700 });
+    M(ref, [TX(String.raw`P_{\text{dyn}} = \alpha \, C_L \, V_{DD}^2 \, f`)], { x: 1152, y: 295, size: 32, fill: VLSI_COL.vtc, anchor: 'middle' });
+    mk('line', { x1: 820, y1: 365, x2: 1485, y2: 365, stroke: VLSI_COL.dim, 'stroke-opacity': 0.25, 'stroke-width': 1.5 }, ref);
+    T(ref, '单位提示：1 fF × 1 V² × 1 GHz = 10⁻¹⁵ × 10⁹ = 1 µW。', { x: 820, y: 430, size: 20, fill: VLSI_COL.good, weight: 600 });
+    T(ref, '每次 0→1 充电电源放出 CL·VDD² 能量。', { x: 820, y: 482, size: 20, fill: VLSI_COL.chalk });
+  }, {
+    ask: done => quiz(Q1_CARD, [
+      {
+        id: 'c-pdyn-calc',
+        prompt: ['某反相器负载 ', $tex('C_L=100\\text{ fF},\\; V_{DD}=1.0\\text{ V},\\; f=1\\text{ GHz},\\; \\alpha=0.5'), '，求动态功耗及 ', $tex('V_{DD}'), ' 减半时的倍率：'],
+        build: blanks(Q1_PWR_ROWS),
+      },
+      {
+        id: 'c-energy-split',
+        prompt: ['CMOS 反相器将输出电容从 0 充电到 ', $tex('V_{DD}'), ' 的单次过程中，电源提供的总能量 ', $tex('C_L V_{DD}^2'), ' 去向如何？'],
+        build: choice(
+          [
+            ['一半存入负载电容，另一半耗散在导通的 PMOS 电阻上'],
+            ['全部存入负载电容，PMOS 上完全不发热'],
+            ['全部在输入端栅极消耗'],
+          ],
+          0,
+          '正确！无论 PMOS 阻值多大，充电过程中总有一半能量（½ CL VDD²）耗散为热量。',
+          [
+            null,
+            '即使导通电阻很小，RC 充电过程的积分损耗恒等于 ½ CL VDD²。',
+            '这里统计的是电源通过 PMOS 对输出电容充电的能量。',
+          ]
+        ),
+      },
+    ], done, '随堂测验 1'),
+  }],
+
+  ['pdp_edp', 'PDP / EDP 与降功耗四大杠杆', (m) => {
+    const p = panel(0);
+    chHeader(p, '03 · 能效评估与降功耗方法', 'PDP、EDP 指标与降低动态功耗的四大杠杆');
+
+    const c1 = chCard(p, 80, 165, 690, 215, VLSI_COL.good, m('pdp'));
+    T(c1, 'PDP：功耗延时积（Power-Delay Product）', { x: 115, y: 214, size: 23, fill: VLSI_COL.good, weight: 700 });
+    M(c1, [TX(String.raw`\text{PDP} = P_{\text{av}} \cdot t_p = \frac{1}{2} C_L V_{DD}^2`)], { x: 425, y: 288, size: 28, fill: VLSI_COL.chalk, anchor: 'middle' });
+    T(c1, '物理意义：完成一次开关翻转所消耗的能量（单位 J / fJ）。', { x: 425, y: 348, size: 19, fill: VLSI_COL.dim, anchor: 'middle' });
+
+    const c2 = chCard(p, 820, 165, 700, 215, VLSI_COL.vtc, m('edp'));
+    T(c2, 'EDP：能量延时积（Energy-Delay Product）', { x: 855, y: 214, size: 23, fill: VLSI_COL.vtc, weight: 700 });
+    M(c2, [TX(String.raw`\text{EDP} = \text{PDP} \cdot t_p = E_{\text{sw}} \cdot t_p`)], { x: 1170, y: 288, size: 28, fill: VLSI_COL.chalk, anchor: 'middle' });
+    T(c2, '同时惩罚高能耗与慢速度，避免靠无限降压掩盖延时恶化。', { x: 1170, y: 348, size: 19, fill: VLSI_COL.dim, anchor: 'middle' });
+
+    // Bottom 4 levers
+    const lv = chCard(p, 80, 412, 1440, 265, VLSI_COL.nmos, m('levers'));
+    T(lv, '降低动态功耗的四大核心杠杆', { x: 800, y: 460, size: 24, fill: VLSI_COL.nmos, weight: 700, anchor: 'middle' });
+    const levers = [
+      ['1. 降低电源电压 VDD', '平方级收益（最有效）\n注意延时↑ 与 NM↓', VLSI_COL.good],
+      ['2. 减少物理电容 CL', '缩漏区面积与连线长度\n优化密勒耦合电容', VLSI_COL.nmos],
+      ['3. 降低翻转活动率 α', '时钟门控 / 逻辑重构\n避免无意义毛刺翻转', VLSI_COL.vtc],
+      ['4. 缩减器件尺寸', '只在关键路径放大尺寸\n避免全盘盲目加宽', VLSI_COL.pmos],
+    ];
+    levers.forEach(([hd, body, col], i) => {
+      const bx = 115 + i * 348;
+      mk('rect', { x: bx, y: 492, width: 324, height: 155, rx: 12, fill: '#1c2b26', stroke: col, 'stroke-width': 2.2 }, lv);
+      T(lv, hd, { x: bx + 162, y: 538, size: 21, fill: col, weight: 700, anchor: 'middle' });
+      body.split('\n').forEach((ln, li) => T(lv, ln, { x: bx + 162, y: 582 + li * 34, size: 18, fill: VLSI_COL.chalk, anchor: 'middle' }));
+    });
+  }],
+
+  ['inv_tradeoffs', '反相器三大设计目标权衡', (m) => {
+    const p = panel(0);
+    chHeader(p, '04 · 设计指标权衡矩阵', '高速、低功耗、高噪声容限不可能同时免费获得');
+
+    const cols = [
+      {
+        x: 80, col: VLSI_COL.pmos, t: m('fast'), title: '目标 1：高速反相器',
+        act: '手段：加大 W/L、适当提高 VDD',
+        cost: ['① 硅片面积增大', '② 自载效应（Self-loading）', '③ Cint 与 CL 上升 → 功耗增加'],
+      },
+      {
+        x: 575, col: VLSI_COL.good, t: m('lowp'), title: '目标 2：低功耗反相器',
+        act: '手段：降低电源电压 VDD、控 α',
+        cost: ['① 导通电阻增大 → 延时拉长', '② 噪声容限 NM 缩小', '③ 抗干扰与可靠性下降'],
+      },
+      {
+        x: 1070, col: VLSI_COL.nmos, t: m('nm'), title: '目标 3：高噪声容限',
+        act: '手段：调 Wp/Wn 使 VM ≈ VDD/2',
+        cost: ['① 宽 PMOS 使面积增加', '② 寄生电容增大 → 功耗上升', '③ 对称延时未必等于最短延时'],
+      },
+    ];
+    cols.forEach(c => {
+      const card = chCard(p, c.x, 175, 450, 480, c.col, c.t);
+      mk('rect', { x: c.x + 1, y: 176, width: 448, height: 64, rx: 12, fill: c.col, opacity: 0.16 }, card);
+      T(card, c.title, { x: c.x + 225, y: 218, size: 25, fill: c.col, weight: 700, anchor: 'middle' });
+      T(card, c.act, { x: c.x + 32, y: 292, size: 21, fill: VLSI_COL.vtc, weight: 700 });
+      mk('line', { x1: c.x + 30, y1: 326, x2: c.x + 420, y2: 326, stroke: VLSI_COL.dim, 'stroke-opacity': 0.25 }, card);
+      T(card, '必须付出的代价：', { x: c.x + 32, y: 374, size: 20, fill: VLSI_COL.dim, weight: 600 });
+      c.cost.forEach((ln, li) => {
+        T(card, ln, { x: c.x + 32, y: 428 + li * 58, size: 21, fill: VLSI_COL.chalk });
+      });
+    });
+  }],
+
+  ['q2', '随堂测验 2', () => {
+    const p = panel(0);
+    chHeader(p, '随堂测验 2 · 优化手段归类', '区分四项设计举措的主效，并选出最强降功耗杠杆');
+
+    const ref = chCard(p, 995, 155, 535, 485, VLSI_COL.dim, 0.05);
+    T(ref, '功耗公式四要素对照', { x: 1025, y: 208, size: 23, fill: VLSI_COL.vtc, weight: 700 });
+    M(ref, [TX(String.raw`P_{\text{dyn}} = \alpha C_L V_{DD}^2 f`)], { x: 1262, y: 288, size: 28, fill: VLSI_COL.chalk, anchor: 'middle' });
+    mk('line', { x1: 1025, y1: 350, x2: 1500, y2: 350, stroke: VLSI_COL.dim, 'stroke-opacity': 0.25 }, ref);
+    T(ref, '• 降 α：时钟门控 / 减少毛刺', { x: 1025, y: 410, size: 20, fill: VLSI_COL.vtc });
+    T(ref, '• 降 CL：压缩扩散区 / 缩短走线', { x: 1025, y: 458, size: 20, fill: VLSI_COL.nmos });
+    T(ref, '• 降 VDD：二次方压低动态功耗', { x: 1025, y: 506, size: 20, fill: VLSI_COL.good });
+    T(ref, '• 增 W/L：降低导通电阻以提速', { x: 1025, y: 554, size: 20, fill: VLSI_COL.pmos });
+  }, {
+    ask: done => quiz(Q2_CARD, [
+      {
+        id: 'c-opt-grid',
+        prompt: ['将下列四项优化举措匹配到它们最直接改善的目标：'],
+        build: grid(Q2_OPT_ROWS, Q2_OPT_COLS, { multi: false, text: true }),
+      },
+      {
+        id: 'c-best-lever',
+        prompt: ['在动态功耗公式 ', $tex('P_{\\text{dyn}} = \\alpha C_L V_{DD}^2 f'), ' 中，哪种单一手段通常最有效？'],
+        build: choice(
+          [
+            ['适当降低电源电压 VDD（呈二次方收益）'],
+            ['无限放大晶体管尺寸 W/L'],
+            ['提高时钟频率 f'],
+          ],
+          0,
+          '正确！降低 VDD 以平方关系压低动态功耗与 PDP，是低功耗设计的第一利器。',
+          [
+            null,
+            '放大 W/L 会增加寄生电容，反而推高动态功耗。',
+            '提高时钟频率 f 会成比例增加动态功耗。',
+          ]
+        ),
+      },
+    ], done, '随堂测验 2'),
+  }],
+
+  ['wrap', '本章小结', (m) => {
+    const p = panel(0);
+    chHeader(p, '第 7 章 & Unit 3 收官回顾', 'CMOS 反相器功耗与优化四要点');
+    const items = [
+      ['每次充放电消耗 CL VDD² 能量，平均动态功耗 Pdyn = α CL VDD² f。', 'w1', VLSI_COL.pmos],
+      ['输入边沿双管同导产生短路功耗，亚阈值/隧穿/结漏电构成静态功耗。', 'w2', VLSI_COL.bad],
+      ['PDP 衡量单次翻转能耗（½ CL VDD²），EDP 同时权衡能量与速度。', 'w3', VLSI_COL.vtc],
+      ['降 VDD 最省电但牺牲延时与噪声容限；下章进入 Unit 4 组合逻辑电路！', 'w4', VLSI_COL.good],
+    ];
+    items.forEach(([str, mkName, col], i) => {
+      const y = 210 + i * 124;
+      const g = G(p, { x: -20, y, o: 0 });
+      mk('rect', { x: 110, y: -42, width: 1380, height: 92, rx: 14, fill: '#243530', stroke: col, 'stroke-width': 2, 'stroke-opacity': 0.55 }, g);
+      mk('circle', { cx: 165, cy: 4, r: 24, fill: col }, g);
+      T(g, String(i + 1), { x: 165, y: 14, size: 26, fill: COL.board, weight: 700, anchor: 'middle' });
+      T(g, str, { x: 218, y: 13, size: 25, fill: VLSI_COL.chalk, weight: 600 });
+      tw(g, { o: 1, x: 0 }, m(mkName), 0.55, out);
+    });
+  }],
+
+  ['final1', '章节综合练习', () => {
+    panel(0);
+  }, {
+    ask: done => quiz(SCREEN, [
+      {
+        id: 'p-pwr-scale',
+        prompt: ['根据动态功耗与能耗公式，请填写以下两个缩放数值：'],
+        build: blanks(FINAL_PWR_ROWS),
+      },
+      {
+        id: 'p-sc-cond',
+        prompt: ['CMOS 反相器在什么瞬间会产生「短路功耗」（Short-Circuit Power）？'],
+        build: choice(
+          [
+            ['输入边沿处于 VTn < Vin < VDD − |VTp| 期间，PMOS 与 NMOS 同时导通'],
+            ['输入稳定保持在 0 V 时的静止稳态'],
+            ['输入稳定保持在 VDD 时的静止稳态'],
+          ],
+          0,
+          '正确！只有过渡翻转期间两管同时导通才会产生短暂的电源到地直流通路电流。',
+          [
+            null,
+            '输入为 0 V 时 NMOS 截止，无短路直流通路电流。',
+            '输入为 VDD 时 PMOS 截止，无短路直流通路电流。',
+          ]
+        ),
+      },
+      {
+        id: 'p-tradeoff-pick',
+        prompt: ['关于反相器性能优化的权衡关系，下列说法正确的是：'],
+        build: choice(
+          [
+            ['降低 VDD 显著降功耗，但会同时增大延时并压缩噪声容限'],
+            ['加大 W/L 可以同时减小延时、缩小面积并降低动态功耗'],
+            ['提高 VDD 总是能无限缩短延时且不增加任何功耗'],
+          ],
+          0,
+          '正确！没有免费的午餐：降压省电的代价是速度下降与噪声容限收缩。',
+          [
+            null,
+            '加大 W/L 会增大面积和寄生电容，动态功耗反而上升。',
+            '提高 VDD 会按平方增加动态功耗，且高电压区提速收益递减。',
+          ]
+        ),
+      },
+    ], done, '章节综合练习'),
+  }],
+
+  ['finish', '完成成绩单', () => { panel(0); }, { ask: finishCard }],
+].map(([id, title, run, extra]) => ({ id, title, run, ...extra }));
+
+boot();
+</script>
+</body>
+</html>

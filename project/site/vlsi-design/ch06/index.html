@@ -1,0 +1,494 @@
+<!doctype html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>第 6 章：CMOS 反相器动态特性与扇出链</title>
+<link rel="icon" href="../../assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../lib/engine.css">
+<link rel="expect" href="#bar" blocking="render">
+</head>
+<body>
+<script src="../lib/engine.js"></script>
+<script src="../lib/mathjax.js"></script>
+<script src="../lib/vlsi.js"></script>
+<script src="audio/zh/timings.js"></script>
+<script>
+'use strict';
+const CHAPTER = { number: 6, title: 'CMOS 反相器：动态特性、RC 延时与扇出链', minutes: 6, language: 'zh', next: '../ch07/' };
+
+/* ---------- chapter helpers (all prefixed ch_ to avoid engine clashes) ---------- */
+const chDur = (t0, want, D) => Math.max(0.35, Math.min(want, (D || 10) - t0 - 0.15));
+const chText = (p, str, x, y, t0, { size = 24, fill = VLSI_COL.chalk, anchor = 'start', weight = 500 } = {}) => {
+  const e = T(p, str, { x, y, size, fill, anchor, weight, o: 0 });
+  show(e, t0, 0.45);
+  return e;
+};
+const chHeader = (p, kicker, titleStr, t0 = 0.08) => {
+  const g = G(p, { o: 0, y: -8 });
+  T(g, kicker, { x: 84, y: 66, size: 19, fill: VLSI_COL.dim, weight: 600, anchor: 'start' });
+  T(g, titleStr, { x: 84, y: 108, size: 36, fill: VLSI_COL.chalk, weight: 700, anchor: 'start' });
+  tw(g, { o: 1, y: 0 }, t0, 0.45, out);
+  return g;
+};
+const chCard = (p, x, y, w, h, stroke = VLSI_COL.dim, t0 = 0.2) => {
+  const g = G(p, { o: 0, y: 12 });
+  mk('rect', { x, y, width: w, height: h, rx: 14, fill: '#243530', stroke, 'stroke-width': 2.2, 'stroke-opacity': 0.7 }, g);
+  tw(g, { o: 1, y: 0 }, t0, 0.45, out);
+  return g;
+};
+const chPtsToD = (pts, px, py) => pts.map(([a, b], i) => `${i ? 'L' : 'M'}${px(a).toFixed(1)} ${py(b).toFixed(1)}`).join(' ');
+
+/* ---------- quiz card positions & data ---------- */
+const Q1_CARD = { x: 48, y: 165, w: 690, cls: 'side' };
+const Q2_CARD = { x: 48, y: 165, w: 540, cls: 'side' };
+
+const Q1_RC_ROWS = [
+  {
+    parts: [TX(String.raw`t_p = 0.69 \cdot R_{eq} \cdot C_L = `), { box: '138' }, ' ps'],
+    why: '0.69 × 10 kΩ × 20 fF = 0.69 × 200 ps = 138 ps。',
+    hint: '注意单位：1 kΩ × 1 fF = 1 ps，计算 0.69 × 10 × 20。',
+  },
+  {
+    parts: [TX(String.raw`C_{\text{Miller}} = 2 \cdot C_{gd} = `), { box: '10' }, ' fF'],
+    why: '反相器输入输出反相同幅摆动，密勒等效系数为 2：2 × 5 fF = 10 fF。',
+    hint: '跨接在反相节点上的电容需乘以密勒系数 2。',
+  },
+];
+
+const FINAL_CHAIN_ROWS = [
+  {
+    parts: [TX(String.raw`F = 256,\; f = 4 \;\Rightarrow\; N = \log_4 256 = `), { box: '4' }, ' 级'],
+    why: '4⁴ = 256，因此取 N = 4 级反相器链可实现每级扇出正好为 4。',
+    hint: '想一想 4 的几次方等于 256。',
+  },
+  {
+    parts: [TX(String.raw`t_{\text{stage}} = t_{p0}\left(1 + \frac{f}{\gamma}\right) = `), { box: '75' }, ' ps'],
+    why: '15 × (1 + 4 / 1) = 15 × 5 = 75 ps，4 级总延时为 300 ps（远小于单级 15×257 = 3 855 ps）。',
+    hint: '代入 tp0 = 15 ps, f = 4, γ = 1 计算 15 × (1 + 4)。',
+  },
+];
+
+/* ---------- BEATS (11 beats, matching narration.zh.json) ---------- */
+const BEATS = [
+  ['intro', 'CMOS 反相器动态特性与扇出链', (m, D) => {
+    const g = G(scene, { o: 0, y: 20 });
+    T(g, 'UNIT 3 · 第 6 章', { x: 800, y: 255, size: 26, fill: VLSI_COL.vtc, weight: 700, anchor: 'middle' });
+    T(g, 'CMOS 反相器：动态特性', { x: 800, y: 360, size: 68, fill: VLSI_COL.chalk, weight: 700, anchor: 'middle' });
+    T(g, 'RC 充放电延时 · 密勒效应 · 对称 β · FO4 反相器链', { x: 800, y: 440, size: 29, fill: VLSI_COL.dim, weight: 500, anchor: 'middle' });
+    tw(g, { o: 1, y: 0 }, 0.15, 0.85, out);
+
+    // Decorative step input & RC exponential response
+    const art = G(scene, { x: 800, y: 585, o: 0 });
+    show(art, m('sub'), 0.4);
+    const inP = path(art, 'M-195 36 H-95 V-36 H195', { stroke: VLSI_COL.nmos, 'stroke-width': 3.5, fill: 'none', 'stroke-linejoin': 'round' }, { d: 0 });
+    const outP = path(art, 'M-195 -36 H-95 C-70 28, -10 34, 195 36', { stroke: VLSI_COL.vtc, 'stroke-width': 4.2, fill: 'none', 'stroke-linecap': 'round' }, { d: 0 });
+    draw(inP, m('sub') + 0.15, 0.75);
+    draw(outP, m('sub') + 0.55, 1.0);
+
+    tw(g, { o: 0, y: -18 }, D - 0.8, 0.6);
+    hide(art, D - 0.8, 0.6);
+  }],
+
+  ['delay_defs', '传播延时与翻转时间定义', (m) => {
+    const p = panel(0);
+    chHeader(p, '01 · 瞬态响应指标', '传播延时 tpHL / tpLH（50%）与翻转时间 tr / tf（10%–90%）');
+
+    // Full waveform card
+    const wc = chCard(p, 80, 162, 1440, 390, VLSI_COL.dim, 0.12);
+    const x0 = 195, x1 = 1445;
+    // Vin waveform (top band y: 215..295)
+    T(wc, 'Vin', { x: 155, y: 262, size: 22, fill: VLSI_COL.nmos, weight: 700, anchor: 'end' });
+    mk('line', { x1: x0, y1: 255, x2: x1, y2: 255, stroke: VLSI_COL.dim, 'stroke-opacity': 0.25, 'stroke-dasharray': '5 5' }, wc);
+    const vinP = path(wc, `M${x0} 295 H370 L420 215 H900 L950 295 H${x1}`, { stroke: VLSI_COL.nmos, 'stroke-width': 4, fill: 'none', 'stroke-linejoin': 'round' }, { d: 0 });
+    draw(vinP, 0.2, 1.0);
+
+    // Vout waveform (bottom band y: 365..485)
+    T(wc, 'Vout', { x: 138, y: 432, size: 22, fill: VLSI_COL.vtc, weight: 700, anchor: 'end' });
+    [365, 377, 425, 473, 485].forEach((yy, i) => {
+      if (i === 1 || i === 2 || i === 3) {
+        mk('line', { x1: x0, y1: yy, x2: x1, y2: yy, stroke: VLSI_COL.dim, 'stroke-opacity': i === 2 ? 0.35 : 0.18, 'stroke-dasharray': '5 5' }, wc);
+      }
+    });
+    T(wc, '90%', { x: 185, y: 382, size: 15, fill: VLSI_COL.dim, anchor: 'end' });
+    T(wc, '50%', { x: 185, y: 431, size: 15, fill: VLSI_COL.vtc, weight: 700, anchor: 'end' });
+    T(wc, '10%', { x: 185, y: 479, size: 15, fill: VLSI_COL.dim, anchor: 'end' });
+    const voutP = path(wc, `M${x0} 365 H395 C430 370, 480 475, 585 485 H925 C965 480, 1020 375, 1135 365 H${x1}`, { stroke: VLSI_COL.vtc, 'stroke-width': 4.4, fill: 'none', 'stroke-linecap': 'round' }, { d: 0 });
+    draw(voutP, 0.45, 1.2);
+
+    // tpHL & tpLH markers (50% to 50%)
+    const tpG = G(wc, { o: 0 });
+    mk('line', { x1: 395, y1: 255, x2: 395, y2: 510, stroke: VLSI_COL.pmos, 'stroke-width': 2, 'stroke-dasharray': '4 4' }, tpG);
+    mk('line', { x1: 455, y1: 425, x2: 455, y2: 510, stroke: VLSI_COL.pmos, 'stroke-width': 2, 'stroke-dasharray': '4 4' }, tpG);
+    mk('path', { d: 'M395 502 H455', stroke: VLSI_COL.pmos, 'stroke-width': 3.5 }, tpG);
+    T(tpG, 'tpHL', { x: 425, y: 530, size: 19, fill: VLSI_COL.pmos, weight: 700, anchor: 'middle' });
+
+    mk('line', { x1: 925, y1: 255, x2: 925, y2: 510, stroke: VLSI_COL.good, 'stroke-width': 2, 'stroke-dasharray': '4 4' }, tpG);
+    mk('line', { x1: 995, y1: 425, x2: 995, y2: 510, stroke: VLSI_COL.good, 'stroke-width': 2, 'stroke-dasharray': '4 4' }, tpG);
+    mk('path', { d: 'M925 502 H995', stroke: VLSI_COL.good, 'stroke-width': 3.5 }, tpG);
+    T(tpG, 'tpLH', { x: 960, y: 530, size: 19, fill: VLSI_COL.good, weight: 700, anchor: 'middle' });
+    show(tpG, m('tp'), 0.45);
+
+    // tf & tr markers (10% to 90%)
+    const trG = G(wc, { o: 0 });
+    mk('path', { d: 'M505 377 V473', stroke: VLSI_COL.bad, 'stroke-width': 2.5 }, trG);
+    T(trG, 'tf (90%→10%)', { x: 520, y: 405, size: 18, fill: VLSI_COL.bad, weight: 700 });
+    mk('path', { d: 'M1055 377 V473', stroke: VLSI_COL.nmos, 'stroke-width': 2.5 }, trG);
+    T(trG, 'tr (10%→90%)', { x: 1070, y: 455, size: 18, fill: VLSI_COL.nmos, weight: 700 });
+    show(trG, m('trf'), 0.45);
+
+    // Bottom formula strip
+    const b1 = chCard(p, 80, 578, 460, 108, VLSI_COL.pmos, m('tp'));
+    T(b1, '传播延时：50% → 50%', { x: 310, y: 620, size: 22, fill: VLSI_COL.pmos, weight: 700, anchor: 'middle' });
+    T(b1, 'tp = (tpHL + tpLH) / 2', { x: 310, y: 658, size: 20, fill: VLSI_COL.chalk, anchor: 'middle' });
+
+    const b2 = chCard(p, 570, 578, 460, 108, VLSI_COL.nmos, m('trf'));
+    T(b2, '翻转时间：10% ↔ 90%', { x: 800, y: 620, size: 22, fill: VLSI_COL.nmos, weight: 700, anchor: 'middle' });
+    T(b2, '衡量输出边沿的陡峭度', { x: 800, y: 658, size: 20, fill: VLSI_COL.chalk, anchor: 'middle' });
+
+    const b3 = chCard(p, 1060, 578, 460, 108, VLSI_COL.vtc, m('max'));
+    T(b3, '速度瓶颈判据', { x: 1290, y: 620, size: 22, fill: VLSI_COL.vtc, weight: 700, anchor: 'middle' });
+    T(b3, '由 max(tpHL, tpLH) 决定！', { x: 1290, y: 658, size: 20, fill: VLSI_COL.good, weight: 700, anchor: 'middle' });
+  }],
+
+  ['rc_model', '一阶 RC 延时与 VDD 关系', (m) => {
+    const p = panel(0);
+    chHeader(p, '02 · 一阶 RC 等效模型', 'tp = 0.69 Req CL 以及电源电压 VDD 对延时的剧烈影响');
+
+    // Left: RC switch diagrams + formula
+    const lc = chCard(p, 80, 168, 660, 505, VLSI_COL.nmos, 0.12);
+    T(lc, '阶跃输入下的一阶 RC 充放电等效', { x: 410, y: 215, size: 23, fill: VLSI_COL.nmos, weight: 700, anchor: 'middle' });
+
+    // Charging (Rp)
+    const chG = G(lc, { x: 245, y: 340 });
+    T(chG, '上拉充电 (0 → VDD)', { x: 0, y: -76, size: 19, fill: VLSI_COL.pmos, weight: 700, anchor: 'middle' });
+    mk('path', { d: 'M0 -55 V-32 M-14 -32 H14 V18 H-14 Z M0 18 V44 H55 V58 M40 58 H70 M40 68 H70 M55 68 V88 M43 88 H67', stroke: VLSI_COL.pmos, 'stroke-width': 3, fill: 'none' }, chG);
+    T(chG, 'Rp', { x: -24, y: 0, size: 19, fill: VLSI_COL.pmos, weight: 700, anchor: 'end' });
+    T(chG, 'CL', { x: 78, y: 70, size: 19, fill: VLSI_COL.chalk, weight: 700 });
+
+    // Discharging (Rn)
+    const dG = G(lc, { x: 555, y: 340 });
+    T(dG, '下拉放电 (VDD → 0)', { x: 0, y: -76, size: 19, fill: VLSI_COL.nmos, weight: 700, anchor: 'middle' });
+    mk('path', { d: 'M0 -55 V-32 M-14 -32 H14 V18 H-14 Z M0 18 V42 M-16 42 H16 M0 -50 H55 V-32 M40 -32 H70 M40 -22 H70 M55 -22 V4 M43 4 H67', stroke: VLSI_COL.nmos, 'stroke-width': 3, fill: 'none' }, dG);
+    T(dG, 'Rn', { x: -24, y: 0, size: 19, fill: VLSI_COL.nmos, weight: 700, anchor: 'end' });
+    T(dG, 'CL', { x: 78, y: -20, size: 19, fill: VLSI_COL.chalk, weight: 700 });
+
+    const eqG = G(lc, { o: 0 });
+    mk('line', { x1: 118, y1: 465, x2: 702, y2: 465, stroke: VLSI_COL.dim, 'stroke-opacity': 0.25, 'stroke-width': 1.5 }, eqG);
+    M(eqG, [TX(String.raw`t_{pHL} = \ln(2)\,R_{eqn} C_L \approx 0.69\,R_{eqn} C_L`)], { x: 410, y: 530, size: 26, fill: VLSI_COL.nmos, anchor: 'middle' });
+    M(eqG, [TX(String.raw`t_{pLH} = \ln(2)\,R_{eqp} C_L \approx 0.69\,R_{eqp} C_L`)], { x: 410, y: 590, size: 26, fill: VLSI_COL.pmos, anchor: 'middle' });
+    T(eqG, '等效导通电阻 Req 与宽长比 (W/L) 成反比', { x: 410, y: 644, size: 19, fill: VLSI_COL.dim, anchor: 'middle' });
+    show(eqG, m('eq'), 0.45);
+
+    // Right: tp vs VDD normalized curve
+    const rc = chCard(p, 780, 168, 740, 505, VLSI_COL.vtc, m('vdd'));
+    T(rc, '归一化传播延时 tp 随电源电压 VDD 变化', { x: 1150, y: 215, size: 23, fill: VLSI_COL.vtc, weight: 700, anchor: 'middle' });
+    const x0 = 875, y0 = 262, w = 570, h = 290;
+    const px = u => x0 + ((u - 0.6) / 1.9) * w;
+    const py = tp => y0 + h - ((tp - 0.8) / 5.0) * h;
+    mk('path', { d: `M${x0} ${y0} V${y0 + h} H${x0 + w}`, stroke: VLSI_COL.chalk, 'stroke-width': 2.5, fill: 'none' }, rc);
+    [0.8, 1.2, 1.6, 2.0, 2.4].forEach(u => {
+      mk('line', { x1: px(u), y1: y0 + h, x2: px(u), y2: y0 + h + 6, stroke: VLSI_COL.chalk, 'stroke-width': 2 }, rc);
+      T(rc, u.toFixed(1), { x: px(u), y: y0 + h + 26, size: 16, fill: VLSI_COL.dim, anchor: 'middle' });
+    });
+    [1, 2, 3, 4, 5].forEach(tp => {
+      mk('line', { x1: x0 - 6, y1: py(tp), x2: x0, y2: py(tp), stroke: VLSI_COL.chalk, 'stroke-width': 2 }, rc);
+      T(rc, `${tp}×`, { x: x0 - 12, y: py(tp) + 6, size: 16, fill: VLSI_COL.dim, anchor: 'end' });
+    });
+    T(rc, 'VDD (V)', { x: x0 + w / 2, y: y0 + h + 52, size: 18, fill: VLSI_COL.chalk, weight: 600, anchor: 'middle' });
+    const vPts = Array.from({ length: 65 }, (_, i) => {
+      const vd = 0.72 + (1.75 * i) / 64;
+      const val = 0.92 * vd / Math.pow(vd - 0.43, 1.15);
+      return [vd, Math.min(5.6, val)];
+    });
+    const vp = path(rc, chPtsToD(vPts, px, py), { stroke: VLSI_COL.vtc, 'stroke-width': 4.4, fill: 'none' }, { d: 0 });
+    draw(vp, m('vdd') + 0.15, 1.1);
+    T(rc, '逼近 VT 时延时剧增！', { x: px(0.95), y: py(4.6), size: 18, fill: VLSI_COL.bad, weight: 700 });
+    T(rc, '高 VDD 区间平缓（提压收益递减）', { x: px(2.4), y: py(1.7), size: 17, fill: VLSI_COL.good, weight: 700, anchor: 'end' });
+    T(rc, '工程结论：VDD > VT + VDSAT/2 后，Req 对 VDD 变化不再敏感', { x: 1150, y: 644, size: 19, fill: VLSI_COL.dim, anchor: 'middle' });
+  }],
+
+  ['cap_miller', '电容分解与密勒效应', (m) => {
+    const p = panel(0);
+    chHeader(p, '03 · 级联反相器负载电容模型', '本征电容 Cint + 外部电容 Cext 与密勒效应（2 Cgd）');
+
+    // Left: Two cascaded inverters capacitor schematic
+    const sch = chCard(p, 80, 168, 725, 495, VLSI_COL.dim, 0.12);
+    T(sch, '输出节点 Vout 处的全部寄生电容', { x: 442, y: 215, size: 23, fill: VLSI_COL.chalk, weight: 700, anchor: 'middle' });
+
+    // Inv1 & Inv2 triangles
+    mk('polygon', { points: '175,335 280,395 175,455', fill: '#1f4f66', stroke: VLSI_COL.nmos, 'stroke-width': 3 }, sch);
+    mk('circle', { cx: 290, cy: 395, r: 9, fill: COL.board, stroke: VLSI_COL.nmos, 'stroke-width': 3 }, sch);
+    T(sch, 'Inv1', { x: 210, y: 403, size: 20, fill: VLSI_COL.chalk, weight: 700, anchor: 'middle' });
+
+    mk('polygon', { points: '575,335 680,395 575,455', fill: '#263d34', stroke: VLSI_COL.good, 'stroke-width': 3 }, sch);
+    mk('circle', { cx: 690, cy: 395, r: 9, fill: COL.board, stroke: VLSI_COL.good, 'stroke-width': 3 }, sch);
+    T(sch, 'Inv2', { x: 610, y: 403, size: 20, fill: VLSI_COL.chalk, weight: 700, anchor: 'middle' });
+
+    // Wires
+    mk('path', { d: 'M125 395 H175 M299 395 H575 M699 395 H745', stroke: VLSI_COL.vtc, 'stroke-width': 3.5, fill: 'none' }, sch);
+    T(sch, 'Vin', { x: 118, y: 386, size: 18, fill: VLSI_COL.chalk, anchor: 'end' });
+    T(sch, 'Vout', { x: 435, y: 380, size: 20, fill: VLSI_COL.vtc, weight: 700, anchor: 'middle' });
+
+    // Miller cap bridge Cgd12
+    const milG = G(sch, { o: 0 });
+    mk('path', { d: 'M145 395 V288 H230 M242 288 H340 V395 M230 270 V306 M242 270 V306', stroke: VLSI_COL.bad, 'stroke-width': 3, fill: 'none' }, milG);
+    T(milG, 'Cgd12（密勒 ×2 → 2Cgd）', { x: 245, y: 256, size: 18, fill: VLSI_COL.bad, weight: 700, anchor: 'middle' });
+    show(milG, m('miller'), 0.45);
+
+    // Grounded caps along Vout
+    const gCap = (cx, lbl, col) => {
+      mk('path', { d: `M${cx} 395 V465 M${cx - 18} 465 H${cx + 18} M${cx - 18} 477 H${cx + 18} M${cx} 477 V515 M${cx - 12} 515 H${cx + 12}`, stroke: col, 'stroke-width': 2.8, fill: 'none' }, sch);
+      T(sch, lbl, { x: cx, y: 544, size: 17, fill: col, weight: 700, anchor: 'middle' });
+    };
+    gCap(365, 'Cdb1+Cdb2', VLSI_COL.pmos);
+    gCap(455, 'Cw (连线)', VLSI_COL.dim);
+    gCap(540, 'Cg3+Cg4', VLSI_COL.good);
+
+    T(sch, '← 本征电容 Cint →', { x: 280, y: 605, size: 18, fill: VLSI_COL.pmos, weight: 700, anchor: 'middle' });
+    T(sch, '← 外部电容 Cext →', { x: 525, y: 605, size: 18, fill: VLSI_COL.good, weight: 700, anchor: 'middle' });
+
+    // Right breakdown cards
+    const c1 = chCard(p, 840, 168, 680, 150, VLSI_COL.pmos, m('cint'));
+    T(c1, '本征电容 Cint（门自身寄生）', { x: 874, y: 212, size: 23, fill: VLSI_COL.pmos, weight: 700 });
+    T(c1, '• 扩散结电容 Cdb1 + Cdb2（近似与宽度 W 成正比）；', { x: 874, y: 256, size: 20, fill: VLSI_COL.chalk });
+    T(c1, '• 栅漏覆盖电容 Cgd1 + Cgd2（须按密勒效应折算）。', { x: 874, y: 292, size: 20, fill: VLSI_COL.chalk });
+
+    const c2 = chCard(p, 840, 342, 680, 150, VLSI_COL.bad, m('miller'));
+    T(c2, '密勒效应（Miller Effect）：为什么乘 2？', { x: 874, y: 386, size: 23, fill: VLSI_COL.bad, weight: 700 });
+    M(c2, [TX(String.raw`\Delta V = V_{DD} - (-V_{DD}) = 2 V_{DD} \;\Rightarrow\; C_{\text{eq}} = 2 C_{gd}`)], { x: 1180, y: 446, size: 22, fill: VLSI_COL.chalk, anchor: 'middle' });
+
+    const c3 = chCard(p, 840, 516, 680, 147, VLSI_COL.good, m('cext'));
+    T(c3, '外部负载电容 Cext（连线 + 扇出）', { x: 874, y: 560, size: 23, fill: VLSI_COL.good, weight: 700 });
+    T(c3, '• 金属互连线电容 Cw；', { x: 874, y: 602, size: 20, fill: VLSI_COL.chalk });
+    T(c3, '• 后级扇出逻辑门的输入栅电容 Cg3 + Cg4。', { x: 874, y: 636, size: 20, fill: VLSI_COL.chalk });
+  }],
+
+  ['q1', '随堂测验 1', () => {
+    const p = panel(0);
+    chHeader(p, '随堂测验 1 · RC 延时与密勒电容', '计算一阶 RC 传播延时与密勒等效接地电容');
+
+    const ref = chCard(p, 785, 165, 735, 480, VLSI_COL.dim, 0.05);
+    T(ref, 'RC 与密勒公式速查', { x: 820, y: 215, size: 24, fill: VLSI_COL.vtc, weight: 700 });
+    M(ref, [TX(String.raw`t_p = 0.69 \cdot R_{eq} \cdot C_L`)], { x: 1152, y: 290, size: 30, fill: VLSI_COL.nmos, anchor: 'middle' });
+    M(ref, [TX(String.raw`C_{\text{Miller}} = 2 \cdot C_{gd}`)], { x: 1152, y: 375, size: 28, fill: VLSI_COL.bad, anchor: 'middle' });
+    mk('line', { x1: 820, y1: 430, x2: 1485, y2: 430, stroke: VLSI_COL.dim, 'stroke-opacity': 0.25, 'stroke-width': 1.5 }, ref);
+    T(ref, '常用单位换算：1 kΩ × 1 fF = 10³ × 10⁻¹⁵ s = 1 ps。', { x: 820, y: 492, size: 21, fill: VLSI_COL.good, weight: 600 });
+  }, {
+    ask: done => quiz(Q1_CARD, [
+      {
+        id: 'c-rc-calc',
+        prompt: ['某 CMOS 反相器等效导通电阻 ', $tex('R_{eq}=10\\text{ k}\\Omega'), '，总负载电容 ', $tex('C_L=20\\text{ fF}'), '；另有跨接反相输入输出的栅漏电容 ', $tex('C_{gd}=5\\text{ fF}'), '。求：'],
+        build: blanks(Q1_RC_ROWS),
+      },
+      {
+        id: 'c-miller-choice',
+        prompt: ['为什么跨接在反相器输入与输出之间的栅漏电容 ', $tex('C_{gd}'), ' 在延时估算中要等效为 ', $tex('2 C_{gd}'), '？'],
+        build: choice(
+          [
+            ['输入输出翻转幅度相同且相位相反，电容两端电压总变化量为 2 VDD'],
+            ['因为 PMOS 和 NMOS 串联导致电容值自动相加翻倍'],
+            ['因为漏端 PN 结处于正偏状态'],
+          ],
+          0,
+          '正确！输入升 VDD 的同时输出降 VDD，电容两端压差变化 2 VDD，需充放双倍电荷。',
+          [
+            null,
+            '密勒系数 2 来自反相节点的双倍压差摆幅，不是因为串联。',
+            '漏端 PN 结始终反偏，与密勒效应无关。',
+          ]
+        ),
+      },
+    ], done, '随堂测验 1'),
+  }],
+
+  ['sizing_sym', '对称反相器与尺寸系数 S', (m) => {
+    const p = panel(0);
+    chHeader(p, '04 · 尺寸优化与自载效应', '对称比 β ≈ 2 与增大尺寸系数 S 的收益边界');
+
+    // Left: Symmetrical beta = 2
+    const cSym = chCard(p, 80, 168, 675, 495, VLSI_COL.good, m('sym'));
+    T(cSym, '对称反相器设计：β = Wp / Wn ≈ 2', { x: 418, y: 215, size: 24, fill: VLSI_COL.good, weight: 700, anchor: 'middle' });
+    T(cSym, '• 性能由 max(tpHL, tpLH) 决定，最优目标是 tpHL = tpLH；', { x: 115, y: 268, size: 20, fill: VLSI_COL.chalk });
+    T(cSym, '• 短沟道中电子与空穴有效驱动比约 2:1，取 β ≈ 2 最平衡；', { x: 115, y: 306, size: 20, fill: VLSI_COL.chalk });
+    T(cSym, '• 此时开关阈值 VM ≈ 0.45 VDD，总延时接近极小值。', { x: 115, y: 344, size: 20, fill: VLSI_COL.dim });
+
+    // Mini tpHL / tpLH crossing curves vs beta
+    const bx = 175, by = 385, bw = 485, bh = 195;
+    const bpx = u => bx + ((u - 0.5) / 3.5) * bw;
+    const bpy = v => by + bh - ((v - 0.6) / 1.4) * bh;
+    mk('path', { d: `M${bx} ${by} V${by + bh} H${bx + bw}`, stroke: VLSI_COL.chalk, 'stroke-width': 2.2, fill: 'none' }, cSym);
+    const hlPts = Array.from({ length: 40 }, (_, i) => { const b = 0.5 + 3.5 * i / 39; return [b, 0.72 + 0.14 * b]; });
+    const lhPts = Array.from({ length: 40 }, (_, i) => { const b = 0.5 + 3.5 * i / 39; return [b, 0.68 + 0.75 / b]; });
+    mk('path', { d: chPtsToD(hlPts, bpx, bpy), stroke: VLSI_COL.nmos, 'stroke-width': 3.5, fill: 'none' }, cSym);
+    mk('path', { d: chPtsToD(lhPts, bpx, bpy), stroke: VLSI_COL.pmos, 'stroke-width': 3.5, fill: 'none' }, cSym);
+    mk('line', { x1: bpx(2.0), y1: by, x2: bpx(2.0), y2: by + bh, stroke: VLSI_COL.vtc, 'stroke-width': 2, 'stroke-dasharray': '5 5' }, cSym);
+    T(cSym, 'tpHL↑', { x: bpx(3.8), y: bpy(1.38), size: 17, fill: VLSI_COL.nmos, weight: 700, anchor: 'end' });
+    T(cSym, 'tpLH↓', { x: bpx(3.8), y: bpy(0.95), size: 17, fill: VLSI_COL.pmos, weight: 700, anchor: 'end' });
+    T(cSym, 'β ≈ 2 最优', { x: bpx(2.0), y: by + bh + 28, size: 17, fill: VLSI_COL.vtc, weight: 700, anchor: 'middle' });
+    T(cSym, 'β = Wp / Wn', { x: bx + bw, y: by + bh + 50, size: 16, fill: VLSI_COL.dim, anchor: 'end' });
+
+    // Right: Sizing factor S & Self-loading
+    const cS = chCard(p, 795, 168, 725, 495, VLSI_COL.vtc, m('size'));
+    T(cS, '尺寸系数 S：放大晶体管能无限提速吗？', { x: 1158, y: 215, size: 24, fill: VLSI_COL.vtc, weight: 700, anchor: 'middle' });
+    M(cS, [TX(String.raw`t_p = 0.69 \frac{R_{\text{ref}}}{S}(S C_{i,\text{ref}} + C_{\text{ext}}) = t_{p0}\left(1 + \frac{C_{\text{ext}}}{S C_{i,\text{ref}}}\right)`)], {
+      x: 1158, y: 288, size: 22, fill: VLSI_COL.chalk, anchor: 'middle',
+    });
+
+    const sCard1 = G(cS, { o: 0 });
+    mk('rect', { x: 830, y: 345, width: 655, height: 118, rx: 12, fill: '#1c2b26', stroke: VLSI_COL.nmos, 'stroke-width': 2 }, sCard1);
+    T(sCard1, '本征延时 tp0 = 0.69 Rref · Ci,ref（常数）', { x: 860, y: 390, size: 21, fill: VLSI_COL.nmos, weight: 700 });
+    T(sCard1, '放大 S 倍时 R÷S 与 Cint×S 恰好抵消 → tp0 永远不变！', { x: 860, y: 432, size: 20, fill: VLSI_COL.chalk });
+    show(sCard1, m('size') + 0.25, 0.45);
+
+    const sCard2 = G(cS, { o: 0 });
+    mk('rect', { x: 830, y: 486, width: 655, height: 140, rx: 12, fill: '#2e1f1e', stroke: VLSI_COL.bad, 'stroke-width': 2 }, sCard2);
+    T(sCard2, '警惕自载效应（Self-loading）', { x: 860, y: 530, size: 22, fill: VLSI_COL.bad, weight: 700 });
+    T(sCard2, '• 若 Cint 远大于 Cext，继续加大 S（如 > 5–10）几乎零收益；', { x: 860, y: 570, size: 19, fill: VLSI_COL.chalk });
+    T(sCard2, '• 反而暴增面积、动态功耗与前级驱动负担！', { x: 860, y: 604, size: 19, fill: VLSI_COL.dim });
+    show(sCard2, m('self'), 0.45);
+  }],
+
+  ['inv_chain', '反相器链与 FO4 法则', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '05 · 驱动大电容的黄金方案', '等比缩放反相器链与 FO4 最优级数法则（F = 64）');
+
+    const fig = vlsiChainExplorer(p, {
+      x: 80, y: 162, w: 1440, h: 488,
+      F: 64, gamma: 1.0, N: 1,
+    });
+    put(fig.root, { o: 0 });
+    show(fig.root, 0.12, 0.45);
+
+    const tGeom = m('geom'), tFo4 = m('fo4');
+    const endT = Math.max(0.5, D - 0.15);
+    const segs = [[0, 1], [tGeom, 2], [tGeom + 3.0, 5], [tFo4, 3], [endT, 3]];
+    prog(q => {
+      const t = q * endT;
+      let nNow = 3;
+      for (let i = 0; i < segs.length - 1; i++) {
+        if (t >= segs[i][0] && t <= segs[i + 1][0]) {
+          nNow = segs[i][1];
+          break;
+        }
+      }
+      fig.set({ N: nNow });
+    }, 0, endT, lin);
+  }],
+
+  ['q2', '随堂测验 2', () => {
+    const p = panel(0);
+    chHeader(p, '随堂测验 2 · 寻找最优级数', '调整反相器链级数使总延时最小（F = 64, γ = 1）');
+    S.q2Fig = vlsiChainExplorer(p, {
+      x: 625, y: 162, w: 895, h: 488,
+      F: 64, gamma: 1.0, N: 1,
+    });
+  }, {
+    ask: done => quiz(Q2_CARD, [
+      {
+        id: 'c-chain-opt',
+        prompt: ['已知总扇出 ', $tex('F = 64,\\; \\gamma = 1'), '。拖动右侧图上黄色圆点（或按 ← / →）选择级数 ', $tex('N'), '，使反相器链总延时达到最小值。'],
+        build: vlsiChainTask(
+          S.q2Fig,
+          (v, s) => s.N === 3,
+          '完美！当 N = 3 时每级扇出 f = 64^(1/3) = 4，总延时仅为 15.0 tp0，正是经典 FO4 法则！',
+          '还不是全局最小值：观察曲线最低点，比较 N=2 (18)、N=3 (15)、N=4 (15.3) 的延时。',
+          3
+        ),
+      },
+      {
+        id: 'c-self-load',
+        prompt: ['当某反相器本征电容 ', $tex('C_{\\text{int}}'), ' 已远大于外部负载 ', $tex('C_{\\text{ext}}'), ' 时，继续大幅增加其尺寸系数 ', $tex('S'), ' 会发生：'],
+        build: choice(
+          [
+            ['延时几乎不再缩短（逼近 tp0），但面积、前级负载和功耗大幅增加'],
+            ['本征延时 tp0 按 1/S 急剧下降趋近于零'],
+            ['逻辑门的噪声容限下降到零'],
+          ],
+          0,
+          '正确！这就是「自载效应（Self-loading）」，过度放大尺寸得不偿失。',
+          [
+            null,
+            '本征延时 tp0 与尺寸系数 S 无关，永远无法靠放大自身尺寸消除。',
+            'CMOS 是无比逻辑，等比例放大不会把噪声容限降为零。',
+          ]
+        ),
+      },
+    ], done, '随堂测验 2'),
+  }],
+
+  ['wrap', '本章小结', (m) => {
+    const p = panel(0);
+    chHeader(p, '本章核心回顾', 'CMOS 反相器动态特性四要点');
+    const items = [
+      ['传播延时取 50% 点、翻转时间取 10%–90% 点，门性能由 max(tpHL, tpLH) 决定。', 'w1', VLSI_COL.nmos],
+      ['一阶 RC 模型 tp = 0.69 Req CL；跨接反相节点的 Cgd 按密勒效应乘 2 折算。', 'w2', VLSI_COL.pmos],
+      ['对称反相器取 β ≈ 2；放大尺寸不减本征延时 tp0，过度放大会导致自载。', 'w3', VLSI_COL.vtc],
+      ['大负载采用等比缩放反相器链 f = F^(1/N)，经验最佳扇出约为 4（FO4 法则）。', 'w4', VLSI_COL.good],
+    ];
+    items.forEach(([str, mkName, col], i) => {
+      const y = 210 + i * 124;
+      const g = G(p, { x: -20, y, o: 0 });
+      mk('rect', { x: 110, y: -42, width: 1380, height: 92, rx: 14, fill: '#243530', stroke: col, 'stroke-width': 2, 'stroke-opacity': 0.55 }, g);
+      mk('circle', { cx: 165, cy: 4, r: 24, fill: col }, g);
+      T(g, String(i + 1), { x: 165, y: 14, size: 26, fill: COL.board, weight: 700, anchor: 'middle' });
+      T(g, str, { x: 218, y: 13, size: 25, fill: VLSI_COL.chalk, weight: 600 });
+      tw(g, { o: 1, x: 0 }, m(mkName), 0.55, out);
+    });
+  }],
+
+  ['final1', '章节综合练习', () => {
+    panel(0);
+  }, {
+    ask: done => quiz(SCREEN, [
+      {
+        id: 'p-fo4-calc',
+        prompt: ['若用反相器链驱动总扇出 ', $tex('F = 256'), ' 的总线负载（已知单级本征延时 ', $tex('t_{p0}=15\\text{ ps},\\; \\gamma=1'), '），按 ', $tex('f = 4'), ' 最优设计求：'],
+        build: blanks(FINAL_CHAIN_ROWS),
+      },
+      {
+        id: 'p-sym-beta',
+        prompt: ['短沟道 CMOS 对称反相器工程设计常取 ', $tex('\\beta = W_p/W_n \\approx 2'), '，其主要目的是：'],
+        build: choice(
+          [
+            ['补偿 PMOS 较低的驱动能力，使 tpHL 与 tpLH 均衡相等且整体延时接近最小'],
+            ['让 PMOS 的导通电阻远大于 NMOS，故意拉大上升延时'],
+            ['彻底消除输出节点的全部扩散电容'],
+          ],
+          0,
+          '正确！均衡上升与下降延时能避免短板效应，并让 VM 处于 0.45 VDD 附近的良好区间。',
+          [
+            null,
+            '拉大上升延时反而会恶化 max(tpHL, tpLH) 速度瓶颈。',
+            '加大 PMOS 宽度会增大扩散电容而非消除它。',
+          ]
+        ),
+      },
+      {
+        id: 'p-s-factor',
+        prompt: ['保持外部负载 ', $tex('C_{\\text{ext}}'), ' 不变，将单个反相器尺寸系数 ', $tex('S'), ' 增大为原来的 2 倍，则：'],
+        build: choice(
+          [
+            ['努力延时减半，但本征延时 tp0 保持不变'],
+            ['本征延时 tp0 和努力延时同时减半'],
+            ['努力延时翻倍，本征延时 tp0 减半'],
+          ],
+          0,
+          '正确！驱动电阻减半使努力延时减半，而本征电容同步翻倍恰好抵消了抵抗下降，tp0 恒定。',
+          [
+            null,
+            '本征延时 tp0 = 0.69 Rref·Ci,ref 与尺寸 S 无关。',
+            '方向正好说反了：放大尺寸会减小努力延时，不会使它翻倍。',
+          ]
+        ),
+      },
+    ], done, '章节综合练习'),
+  }],
+
+  ['finish', '完成成绩单', () => { panel(0); }, { ask: finishCard }],
+].map(([id, title, run, extra]) => ({ id, title, run, ...extra }));
+
+boot();
+</script>
+</body>
+</html>

@@ -1,0 +1,15 @@
+/* MEMS Basics Book settings (overrides engine.css defaults; preserved across engine syncs). */
+:root {
+  --caption-chars: 56;
+}
+
+body {
+  font-family: "PingFang SC", "Microsoft YaHei", "Noto Sans SC", system-ui, -apple-system, sans-serif;
+}
+
+:root .mems-knob-hit {
+  cursor: ew-resize;
+}
+:root .mems-knob-hit.live {
+  touch-action: none;
+}

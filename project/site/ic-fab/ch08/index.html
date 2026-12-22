@@ -1,0 +1,348 @@
+<!doctype html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>第 8 章：远场夫琅禾费衍射与一维光栅频谱分析</title>
+<link rel="icon" href="../../assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../lib/engine.css">
+<link rel="expect" href="#bar" blocking="render">
+</head>
+<body>
+<script src="../lib/engine.js"></script>
+<script src="../lib/mathjax.js"></script>
+<script src="../lib/icfab.js"></script>
+<script src="audio/zh/timings.js"></script>
+<script>
+'use strict';
+const CHAPTER = { number: 8, title: '远场夫琅禾费衍射与一维光栅频谱分析', minutes: 5, language: 'zh', next: '../ch09/' };
+
+const chHeader = (p, kicker, titleStr, t0 = 0.08) => {
+  const g = G(p, { o: 0, y: -8 });
+  T(g, kicker, { x: 84, y: 66, size: 19, fill: ICF_COL.dim, weight: 600, anchor: 'start' });
+  T(g, titleStr, { x: 84, y: 108, size: 36, fill: ICF_COL.chalk, weight: 700, anchor: 'start' });
+  tw(g, { o: 1, y: 0 }, t0, 0.42, out);
+  return g;
+};
+const chCard = (p, x, y, w, h, stroke = ICF_COL.dim, t0 = 0.18) => {
+  const g = G(p, { o: 0, y: 10 });
+  mk('rect', { x, y, width: w, height: h, rx: 14, fill: ICF_COL.card, stroke, 'stroke-width': 2.2, 'stroke-opacity': 0.68 }, g);
+  tw(g, { o: 1, y: 0 }, t0, 0.42, out);
+  return g;
+};
+
+const Q1_CARD = { x: 48, y: 155, w: 635, cls: 'side' };
+const Q2_CARD = { x: 48, y: 165, w: 680, cls: 'side' };
+
+const Q1_GRID_ROWS = [
+  { parts: ['连续 sinc 包络，第一零点在 ±1/w'], ans: ['slit'], why: '单个矩形孔的傅里叶变换是连续的 sinc 函数，第一零点位于 fx = ±1/w。' },
+  { parts: ['离散 δ 脉冲梳，峰值间距为 1/p'], ans: ['grat'], why: '周期一维光栅相当于单缝与周期冲激串卷积，频谱被采样为间距 1/p 的离散级次。' },
+  { parts: ['等线宽间距（w=p/2）时偶数级全部缺级'], ans: ['grat'], why: '等占空比光栅傅里叶系数 aₙ = sin(nπ/2)/(nπ)，非零偶数级恒为 0。' },
+];
+const Q1_GRID_COLS = [
+  ['slit', '单缝掩模', ICF_COL.purp, '1'],
+  ['grat', '周期光栅', ICF_COL.beam, '2'],
+];
+
+const Q2_A0_ROWS = [
+  {
+    parts: [TX(String.raw`a_0 = `), { box: '0.5' }],
+    why: '等线宽间距光栅占空比为 50%，零级直流分量振幅 a₀ = w/p = 0.5。',
+    hint: '零级振幅等于透光缝宽 w 除以周期 p（即 1/2 = 0.5）。',
+  },
+];
+
+const BEATS = [
+  ['intro', '远场衍射与光栅频谱', (m, D) => {
+    const g = G(scene, { o: 0, y: 18 });
+    T(g, 'UNIT 4 · 第 8 章', { x: 800, y: 255, size: 26, fill: ICF_COL.beam, weight: 700, anchor: 'middle' });
+    T(g, '夫琅禾费衍射与光栅频谱', { x: 800, y: 360, size: 68, fill: ICF_COL.chalk, weight: 700, anchor: 'middle' });
+    T(g, '空间频率 · 傅里叶变换 · 单缝 sinc · 周期光栅离散级次', { x: 800, y: 440, size: 28, fill: ICF_COL.dim, weight: 500, anchor: 'middle' });
+    tw(g, { o: 1, y: 0 }, 0.12, 0.85, out);
+
+    const art = G(scene, { x: 800, y: 585, o: 0 });
+    show(art, m('sub'), 0.45);
+    const sincP = path(art, 'M-220 28 C-160 28, -110 52, -70 28 C-35 -6, -20 -58, 0 -58 C20 -58, 35 -6, 70 28 C110 52, 160 28, 220 28', { stroke: ICF_COL.purp, 'stroke-width': 3.5, 'stroke-dasharray': '7 5', fill: 'none' }, { d: 0 });
+    const spikes = path(art, 'M-110 28 V-10 M0 28 V-58 M110 28 V-10', { stroke: ICF_COL.light, 'stroke-width': 4.5, 'stroke-linecap': 'round' }, { d: 0 });
+    draw(sincP, m('sub') + 0.1, 0.8);
+    draw(spikes, m('sub') + 0.5, 0.7);
+    tw(g, { o: 0, y: -16 }, D - 0.75, 0.6);
+    hide(art, D - 0.75, 0.6);
+  }],
+
+  ['fraunhofer', '远场衍射与傅里叶变换', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '01 · 投影光刻光学基础', '夫琅禾费远场衍射 = 掩模透光率函数的傅里叶变换');
+
+    const c1 = chCard(p, 84, 175, 690, 470, ICF_COL.beam, m('freq'));
+    T(c1, '空间频率定义（Spatial Frequency）', { x: 120, y: 228, size: 25, fill: ICF_COL.beam, weight: 700 });
+    M(c1, [TX(String.raw`f_x = \frac{\sin\theta_x}{\lambda},\qquad f_y = \frac{\sin\theta_y}{\lambda}`)], { x: 429, y: 326, size: 32, fill: ICF_COL.light, anchor: 'middle' });
+    T(c1, '物理含义：', { x: 120, y: 416, size: 22, fill: ICF_COL.good, weight: 700 });
+    T(c1, '• 把衍射光线偏转角 θ 与波长 λ 合并为统一坐标', { x: 120, y: 466, size: 20, fill: ICF_COL.chalk });
+    T(c1, '• 图形变化越密（周期越短）→ 空间频率 fx 越高', { x: 120, y: 514, size: 20, fill: ICF_COL.chalk });
+
+    const c2 = chCard(p, 822, 175, 690, 470, ICF_COL.purp, m('ft'));
+    T(c2, '夫琅禾费衍射积分公式', { x: 858, y: 228, size: 25, fill: ICF_COL.purp, weight: 700 });
+    M(c2, [TX(String.raw`T_m(f_x,f_y) = \iint_{-\infty}^{\infty} t_m(x,y)\,e^{-2\pi i(xf_x+yf_y)}\,dx\,dy`)], {
+      x: 1167, y: 326, size: 20, fill: ICF_COL.chalk, anchor: 'middle',
+    });
+    mk('rect', { x: 866, y: 392, width: 602, height: 100, rx: 12, fill: '#1b2824', stroke: ICF_COL.light, 'stroke-opacity': 0.45 }, c2);
+    M(c2, [TX(String.raw`T_m(f_x,f_y) = \mathcal{F}\bigl\{t_m(x,y)\bigr\}`)], { x: 1167, y: 454, size: 30, fill: ICF_COL.light, anchor: 'middle' });
+    T(c2, '掩模空间图形  ⇄  透镜后焦面衍射频谱', { x: 1167, y: 558, size: 21, fill: ICF_COL.good, anchor: 'middle', weight: 700 });
+  }],
+
+  ['single_slit', '单缝掩模 sinc 衍射', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '02 · 经典算例', '单缝矩形孔（宽 w）：连续 sinc 波函数与缝宽反比律');
+
+    const c1 = chCard(p, 84, 175, 690, 470, ICF_COL.purp, m('sinc'));
+    T(c1, '波函数与光强解析式', { x: 120, y: 228, size: 25, fill: ICF_COL.purp, weight: 700 });
+    M(c1, [TX(String.raw`T_m(f_x) = \int_{-w/2}^{w/2} e^{-2\pi i f_x x}\,dx = \frac{\sin(\pi f_x w)}{\pi f_x}`)], {
+      x: 429, y: 324, size: 21, fill: ICF_COL.chalk, anchor: 'middle',
+    });
+    T(c1, '• 光强分布：I(fx) = |Tm(fx)|²（非负，旁瓣更低）', { x: 120, y: 422, size: 20, fill: ICF_COL.light });
+    T(c1, '• 第一零点位置：fx = ± 1 / w', { x: 120, y: 472, size: 21, fill: ICF_COL.good, weight: 700 });
+    T(c1, '• 主瓣宽度 = 2 / w  ∝  1 / w', { x: 120, y: 522, size: 21, fill: ICF_COL.chalk });
+
+    const c2 = chCard(p, 822, 175, 690, 470, ICF_COL.light, m('narrow'));
+    T(c2, '缝宽对比：w₁ < w₂（尺寸越小，衍射越强）', { x: 858, y: 228, size: 23, fill: ICF_COL.light, weight: 700 });
+    const px0 = 888, py0 = 280, pw = 556, ph = 240, yB = py0 + ph - 36;
+    mk('line', { x1: px0, y1: yB, x2: px0 + pw, y2: yB, stroke: ICF_COL.chalk, 'stroke-width': 2 }, c2);
+    // Wide slit (narrow sinc)
+    const wPts = [], nPts = [];
+    for (let i = 0; i <= 90; i++) {
+      const fx = -3 + (i / 90) * 6;
+      const a1 = Math.PI * fx * 1.4, a2 = Math.PI * fx * 0.65;
+      const s1 = Math.abs(a1) < 1e-3 ? 1 : Math.sin(a1) / a1;
+      const s2 = Math.abs(a2) < 1e-3 ? 1 : Math.sin(a2) / a2;
+      const xx = px0 + ((fx + 3) / 6) * pw;
+      wPts.push(`${i ? 'L' : 'M'}${xx.toFixed(1)} ${(yB - s1 * s1 * 170).toFixed(1)}`);
+      nPts.push(`${i ? 'L' : 'M'}${xx.toFixed(1)} ${(yB - s2 * s2 * 170).toFixed(1)}`);
+    }
+    mk('path', { d: wPts.join(' '), stroke: ICF_COL.beam, 'stroke-width': 3.2, fill: 'none' }, c2);
+    mk('path', { d: nPts.join(' '), stroke: ICF_COL.metal, 'stroke-width': 3.5, fill: 'none' }, c2);
+    T(c2, '宽缝 w₂（能量集中）', { x: 960, y: 318, size: 17, fill: ICF_COL.beam, weight: 700 });
+    T(c2, '窄缝 w₁（衍射显著展宽）', { x: 1320, y: 360, size: 17, fill: ICF_COL.metal, weight: 700, anchor: 'middle' });
+    T(c2, '特征尺寸 ↓  ⇒  主瓣宽度 2/w ↑↑', { x: 1167, y: 582, size: 22, fill: ICF_COL.metal, anchor: 'middle', weight: 700 });
+  }],
+
+  ['grating_spec', '周期一维光栅离散频谱', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '03 · 周期性掩模图形', '一维光栅频谱：狄拉克梳采样与布拉格条件');
+
+    const c1 = chCard(p, 84, 175, 690, 470, ICF_COL.beam, m('comb'));
+    T(c1, '周期光栅（周期 p，缝宽 w）的频谱', { x: 120, y: 228, size: 25, fill: ICF_COL.beam, weight: 700 });
+    M(c1, [TX(String.raw`T_m(f_x) = \frac{1}{p}\sum_{n=-\infty}^{\infty}\frac{\sin(\pi f_x w)}{\pi f_x}\,\delta\!\left(f_x-\frac{n}{p}\right)`)], {
+      x: 429, y: 334, size: 20, fill: ICF_COL.chalk, anchor: 'middle',
+    });
+    T(c1, '• 包络由单个缝宽 w 决定（sinc 函数）', { x: 120, y: 432, size: 20, fill: ICF_COL.purp });
+    T(c1, '• 离散采样间隔由周期 p 决定（Δfx = 1/p）', { x: 120, y: 484, size: 20, fill: ICF_COL.light, weight: 700 });
+    T(c1, '• 级次 n = 0, ±1, ±2, ±3, …', { x: 120, y: 536, size: 20, fill: ICF_COL.chalk });
+
+    const c2 = chCard(p, 822, 175, 690, 470, ICF_COL.good, m('bragg'));
+    T(c2, '干涉视角：布拉格相长条件', { x: 858, y: 228, size: 25, fill: ICF_COL.good, weight: 700 });
+    mk('rect', { x: 866, y: 288, width: 602, height: 112, rx: 12, fill: '#1b2824', stroke: ICF_COL.good, 'stroke-opacity': 0.45 }, c2);
+    M(c2, [TX(String.raw`p\sin\theta_n = n\lambda \;\Longleftrightarrow\; f_n = \frac{n}{p}`)], { x: 1167, y: 354, size: 28, fill: ICF_COL.good, anchor: 'middle' });
+    T(c2, '• 相邻两缝光程差 = 整数倍波长 → 相长干涉亮纹', { x: 858, y: 462, size: 20, fill: ICF_COL.chalk });
+    T(c2, '• 相位差为 (2n+1)π → 相消干涉暗纹', { x: 858, y: 514, size: 20, fill: ICF_COL.dim });
+    T(c2, '周期 p 越小 → 各衍射级偏转角 θn 越大！', { x: 858, y: 572, size: 21, fill: ICF_COL.light, weight: 700 });
+  }],
+
+  ['equal_ls', '等线宽间距光栅与缺级', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '04 · 典型半导体图形', '等线宽与间距（w = p/2）：傅里叶系数与偶数级缺级');
+
+    const c1 = chCard(p, 84, 170, 620, 488, ICF_COL.light, m('coeff'));
+    T(c1, '各衍射级振幅系数 an', { x: 116, y: 218, size: 24, fill: ICF_COL.light, weight: 700 });
+    M(c1, [TX(String.raw`a_n = \frac{\sin(n\pi/2)}{n\pi}`)], { x: 394, y: 286, size: 30, fill: ICF_COL.chalk, anchor: 'middle' });
+    const rows = [
+      ['n = 0', 'a₀ = 1/2 = 0.50', '直流背景（无周期信息）', ICF_COL.light],
+      ['n = ±2, ±4, …', 'an = 0', '恰好落在 sinc 零点 → 缺级', ICF_COL.dim],
+      ['n = ±1', 'a±₁ = +1/π ≈ 0.32', '基频（携带周期 p 信息）', ICF_COL.beam],
+      ['n = ±3', 'a±₃ = −1/(3π) ≈ −0.11', '三次谐波（让边沿更陡）', ICF_COL.purp],
+    ];
+    rows.forEach(([k, v, d, col], i) => {
+      const ry = 362 + i * 70;
+      mk('rect', { x: 112, y: ry - 26, width: 564, height: 56, rx: 10, fill: '#1b2824', stroke: col, 'stroke-opacity': 0.45 }, c1);
+      T(c1, k, { x: 132, y: ry + 8, size: 18, fill: col, weight: 700 });
+      T(c1, v, { x: 266, y: ry + 8, size: 18, fill: ICF_COL.chalk, weight: 600 });
+      T(c1, d, { x: 452, y: ry + 8, size: 16, fill: ICF_COL.dim });
+    });
+
+    const fig = icfGratingDiffractionExplorer(p, { x: 745, y: 165, w: 760, h: 498, initPitch: 1.15 });
+    put(fig.g, { o: 0 });
+    show(fig.g, 0.16, 0.45);
+    prog(q => {
+      fig.to(1.15 - Math.round(q * 13) * 0.05);
+    }, m('even'), icfDur(m('even'), 2.6, D));
+  }],
+
+  ['q1', '随堂测验 1', () => {
+    const p = panel(0);
+    chHeader(p, '随堂测验 1 · 交互与频谱', '缩小光栅周期观察频移 & 区分单缝与周期光栅');
+    S.q1Fig = icfGratingDiffractionExplorer(p, { x: 745, y: 165, w: 760, h: 500, initPitch: 1.0 });
+  }, {
+    ask: done => quiz(Q1_CARD, [
+      {
+        id: 'c-grating-p',
+        prompt: ['拖动右侧滑块（或按 ← / →）缩小光栅周期 ', $tex('p'), '，使一级衍射空间频率 ', $tex('f_1 = 1/p \\ge 2.0\\,\\mu\\text{m}^{-1}'), '。'],
+        build: icfSliderTask(S.q1Fig, {
+          getVal: () => S.q1Fig.getP(),
+          step: 0.05, min: 0.35, max: 1.50,
+          format: () => `当前：p = ${S.q1Fig.getP().toFixed(2)} μm，f₁ = ${S.q1Fig.getF1().toFixed(2)} μm⁻¹`,
+          predicate: () => S.q1Fig.getF1() >= 2.0,
+          why: '正确！当 p ≤ 0.50 μm 时，一级衍射频率升至 2.0 μm⁻¹ 以上，衍射角大幅增大。',
+          hintMsg: '还不对：当前 p > 0.50 μm（f₁ < 2.0 μm⁻¹），请向左减小光栅周期。',
+          answerVal: 0.45,
+          hint: '拖动滑块或按 ← / → 减小周期 p ≤ 0.50 μm，按 Enter 检查',
+        }),
+      },
+      {
+        id: 'c-slit-grat',
+        prompt: ['判断下列衍射频谱特征分别属于单缝掩模还是周期一维光栅：'],
+        build: grid(Q1_GRID_ROWS, Q1_GRID_COLS, { multi: false, text: true }),
+      },
+    ], done, '随堂测验 1'),
+  }],
+
+  ['scale_rule', '微缩对光刻分辨率的启示', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '05 · 物理极限伏笔', '为什么线宽越小，投影透镜就越难“接住”衍射光？');
+
+    const c = chCard(p, 84, 185, 1432, 445, ICF_COL.light, m('law'));
+    T(c, 'p ↓  ⇒  间距 1/p ↑  ⇒  一级衍射角 θ₁ = arcsin(λ/p) ↑↑', { x: 800, y: 274, size: 32, fill: ICF_COL.light, weight: 700, anchor: 'middle' });
+    mk('rect', { x: 160, y: 332, width: 570, height: 225, rx: 14, fill: '#1b2824', stroke: ICF_COL.good, 'stroke-opacity': 0.5 }, c);
+    T(c, '疏线条（大周期 p）', { x: 445, y: 386, size: 25, fill: ICF_COL.good, weight: 700, anchor: 'middle' });
+    T(c, '• 衍射角小，0、±1、±3 级全进透镜', { x: 205, y: 448, size: 20, fill: ICF_COL.chalk });
+    T(c, '• 多级干涉还原陡峭清晰方波像', { x: 205, y: 498, size: 20, fill: ICF_COL.chalk });
+
+    const nG = G(c); put(nG, { o: 0 });
+    mk('rect', { x: 870, y: 332, width: 570, height: 225, rx: 14, fill: '#1b2824', stroke: ICF_COL.bad, 'stroke-opacity': 0.5 }, nG);
+    T(nG, '密线条（小周期 p）', { x: 1155, y: 386, size: 25, fill: ICF_COL.bad, weight: 700, anchor: 'middle' });
+    T(nG, '• 衍射角巨大，高阶甚至 ±1 级被光阑挡住', { x: 915, y: 448, size: 20, fill: ICF_COL.chalk });
+    T(nG, '• 仅剩 0 级直流光 → 晶圆上无任何图形！', { x: 915, y: 498, size: 20, fill: ICF_COL.bad, weight: 700 });
+    show(nG, m('next'), 0.45);
+  }],
+
+  ['q2', '随堂测验 2', () => {
+    const p = panel(0);
+    chHeader(p, '随堂测验 2 · 频谱系数', '等线宽光栅零级振幅 & 偶数级缺级规律');
+    const ref = chCard(p, 785, 165, 725, 495, ICF_COL.dim, 0.05);
+    T(ref, '关键公式备忘', { x: 820, y: 214, size: 24, fill: ICF_COL.light, weight: 700 });
+    M(ref, [TX(String.raw`a_n = \frac{\sin(nw\pi/p)}{n\pi}`)], { x: 820, y: 282, size: 30, fill: ICF_COL.good, anchor: 'start' });
+    T(ref, '• w = p/2 时：a₀ = 0.5，a±₁ = 1/π，a±₂ = 0', { x: 820, y: 364, size: 21, fill: ICF_COL.chalk });
+    T(ref, '• 偶数级恰落在单缝 sinc 零点位置而缺级', { x: 820, y: 420, size: 21, fill: ICF_COL.beam });
+  }, {
+    ask: done => quiz(Q2_CARD, [
+      {
+        id: 'c-a0-val',
+        prompt: ['等线宽与间距的一维周期光栅（', $tex('w = p/2'), '）中，零级衍射系数 ', $tex('a_0'), ' 等于多少？'],
+        build: blanks(Q2_A0_ROWS),
+      },
+      {
+        id: 'c-even-miss',
+        prompt: ['在等线宽与间距光栅（w = p/2）的远场衍射频谱中，±2、±4 等非零偶数级衍射消失的原因是：'],
+        build: choice(
+          [
+            ['sin(nπ/2) = 0，这些离散频率恰好落在单缝 sinc 包络的零点上'],
+            ['透镜把偶数级光束全部吸收成热量'],
+            ['偶数级波长自动翻倍逃出可见区'],
+          ],
+          0,
+          '正确！偶数级满足 nπ/2 为 π 的整数倍，恰好处于单缝衍射包络零点而发生缺级。',
+          [
+            null,
+            '缺级发生在掩模版衍射频谱本身，与透镜吸收无关。',
+            '衍射不会改变光的波长。',
+          ]
+        ),
+      },
+    ], done, '随堂测验 2'),
+  }],
+
+  ['wrap', '本章小结', (m) => {
+    const p = panel(0);
+    chHeader(p, '本章核心回顾', '夫琅禾费衍射与一维光栅频谱四要点');
+    const items = [
+      ['夫琅禾费远场衍射波函数是掩模透光率函数的二维傅里叶变换。', 'w1', ICF_COL.beam],
+      ['单缝产生连续 sinc 包络（第一零点 ±1/w），缝越窄衍射展宽越剧烈。', 'w2', ICF_COL.purp],
+      ['周期光栅频谱离散为间距 1/p 的衍射级，满足布拉格条件 p sinθ = nλ。', 'w3', ICF_COL.light],
+      ['等线宽光栅（w=p/2）偶数级缺级，a₀ = 0.5，a±₁ = 1/π。', 'w4', ICF_COL.good],
+    ];
+    items.forEach(([str, mkName, col], i) => {
+      const y = 210 + i * 124;
+      const g = G(p, { x: -18, y, o: 0 });
+      mk('rect', { x: 110, y: -42, width: 1380, height: 92, rx: 14, fill: ICF_COL.card, stroke: col, 'stroke-width': 2, 'stroke-opacity': 0.55 }, g);
+      mk('circle', { cx: 165, cy: 4, r: 24, fill: col }, g);
+      T(g, String(i + 1), { x: 165, y: 14, size: 26, fill: COL.board, weight: 700, anchor: 'middle' });
+      T(g, str, { x: 218, y: 13, size: 25, fill: ICF_COL.chalk, weight: 600 });
+      tw(g, { o: 1, x: 0 }, m(mkName), 0.55, out);
+    });
+  }],
+
+  ['final1', '章节综合练习', () => { panel(0); }, {
+    ask: done => quiz(SCREEN, [
+      {
+        id: 'p-fx-def',
+        prompt: ['夫琅禾费衍射分析中，x 方向空间频率 fx 的定义为：'],
+        build: choice(
+          [
+            ['sinθx / λ'],
+            ['λ · sinθx'],
+            ['cosθx / p'],
+          ],
+          0,
+          '正确！空间频率 fx = sinθx / λ，单位常为 μm⁻¹。',
+          [
+            null,
+            '量纲不对，空间频率是长度的倒数。',
+            '定义中是正弦 sinθx 除以波长 λ。',
+          ]
+        ),
+      },
+      {
+        id: 'p-slit-w',
+        prompt: ['将单缝掩模宽度 w 缩小为原来的一半，其远场衍射主瓣宽度会：'],
+        build: choice(
+          [
+            ['扩大为原来的 2 倍（第一零点 ±1/w 移远）'],
+            ['缩小为原来的一半'],
+            ['保持不变'],
+          ],
+          0,
+          '正确！主瓣宽度与缝宽成反比，特征尺寸越小衍射现象越显著。',
+          [
+            null,
+            '那是与缝宽成正比的错误直觉。',
+            '单缝傅里叶变换尺度严格反比于 w。',
+          ]
+        ),
+      },
+      {
+        id: 'p-grat-pitch',
+        prompt: ['如果把周期光栅的周期 p 增大一倍，各衍射级在空间频率坐标 fx 上的间距 Δfx = 1/p 会：'],
+        build: choice(
+          [
+            ['减小为原来的一半（衍射级排布更紧密）'],
+            ['增大为原来的 2 倍'],
+            ['全部合并为一个 0 级峰'],
+          ],
+          0,
+          '正确！Δfx = 1/p，周期 p 越大衍射级越密集，越容易被投影透镜同时收集成像。',
+          [
+            null,
+            'Δfx 与 p 成反比而非正比。',
+            '只有周期趋于无穷大时才趋于连续分布。',
+          ]
+        ),
+      },
+    ], done, '章节综合练习'),
+  }],
+
+  ['finish', '完成成绩单', () => { panel(0); }, { ask: finishCard }],
+].map(([id, title, run, extra]) => ({ id, title, run, ...extra }));
+
+boot();
+</script>
+</body>
+</html>

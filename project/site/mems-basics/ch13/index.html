@@ -1,0 +1,392 @@
+<!doctype html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>第 13 章：表面微加工核心薄膜材料体系与多层工艺</title>
+<link rel="icon" href="../../assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../lib/engine.css">
+<link rel="expect" href="#bar" blocking="render">
+</head>
+<body>
+<script src="../lib/engine.js"></script>
+<script src="../lib/mathjax.js"></script>
+<script src="../lib/mems.js"></script>
+<script src="audio/zh/timings.js"></script>
+<script>
+'use strict';
+const CHAPTER = { number: 13, title: '表面微加工核心薄膜材料体系与多层工艺', minutes: 7, language: 'zh' };
+
+const chHeader = (p, kicker, titleStr, t0 = 0.08) => {
+  const g = G(p, { o: 0, y: -8 });
+  T(g, kicker, { x: 84, y: 66, size: 19, fill: MEMS_COL.dim, weight: 600, anchor: 'start' });
+  T(g, titleStr, { x: 84, y: 108, size: 36, fill: MEMS_COL.chalk, weight: 700, anchor: 'start' });
+  tw(g, { o: 1, y: 0 }, t0, 0.45, out);
+  return g;
+};
+const chCard = (p, x, y, w, h, stroke = MEMS_COL.dim, t0 = 0.2) => {
+  const g = G(p, { o: 0, y: 12 });
+  mk('rect', { x, y, width: w, height: h, rx: 14, fill: '#243530', stroke, 'stroke-width': 2.2, 'stroke-opacity': 0.7 }, g);
+  tw(g, { o: 1, y: 0 }, t0, 0.45, out);
+  return g;
+};
+
+const Q1_CARD = { x: 48, y: 120, w: 685, cls: 'side' };
+const Q2_CARD = { x: 48, y: 165, w: 680, cls: 'side' };
+
+const Q1_GRID_ROWS = [
+  { parts: ['低于 580°C'], ans: ['1'], why: '200 mTorr SiH₄ 下低于 580°C 沉积为无定形硅 (a-Si)。' },
+  { parts: ['600–650°C'], ans: ['2'], why: '600–650°C 呈现 <110> 柱状多晶硅取向，伴随本征压应力。' },
+  { parts: ['650–700°C'], ans: ['3'], why: '650–700°C 转变为 <100> 织构晶粒，应力梯度显著降低。' },
+];
+const Q1_GRID_COLS = [
+  ['1', '无定形硅', MEMS_COL.purp, '1'],
+  ['2', '<110> 多晶', MEMS_COL.hi, '2'],
+  ['3', '<100> 多晶', MEMS_COL.good, '3'],
+];
+
+const Q2_RATE_ROWS = [
+  {
+    parts: [TX(String.raw`\text{LPCVD Poly-Si (10 nm/min)} \times 30 = `), { box: '300' }, ' nm'],
+    why: '630°C 下速率约 10 nm/min，30 分钟淀积 300 nm。',
+    hint: '10 nm/min 乘以 30 分钟。',
+  },
+  {
+    parts: [TX(String.raw`\text{PECVD SiO}_2\text{ (40 nm/min)} \times 5 = `), { box: '200' }, ' nm'],
+    why: '100:1 HF 刻蚀 PECVD SiO₂ 速率为 40 nm/min，5 分钟刻蚀 200 nm。',
+    hint: '40 nm/min 乘以 5 分钟。',
+  },
+];
+
+const FINAL_NIT_ROWS = [
+  {
+    parts: [TX(String.raw`\text{LPCVD Si}_3\text{N}_4\text{ 电阻率} = 10^{n}\,\Omega\cdot\text{cm},\quad n = `), { box: '16' }],
+    why: 'LPCVD 氮化硅是极佳绝缘体，体电阻率高达 10¹⁶ Ω·cm，击穿场强 10⁷ V/cm。',
+    hint: '记住教材 p278/p279 数值：10 的 16 次方 Ω·cm。',
+  },
+];
+
+const BEATS = [
+  ['intro', '核心薄膜材料与多层工艺', (m, D) => {
+    const g = G(scene, { o: 0, y: 20 });
+    T(g, 'UNIT 5 · 第 13 章', { x: 800, y: 255, size: 26, fill: MEMS_COL.purp, weight: 700, anchor: 'middle' });
+    T(g, '核心薄膜材料体系与多层工艺', { x: 800, y: 360, size: 68, fill: MEMS_COL.chalk, weight: 700, anchor: 'middle' });
+    T(g, '多晶硅 LPCVD · SiO₂ · Si₃N₄ · SiC · PSG · 金属薄膜', { x: 800, y: 440, size: 28, fill: MEMS_COL.dim, weight: 500, anchor: 'middle' });
+    tw(g, { o: 1, y: 0 }, 0.15, 0.9, out);
+
+    const art = G(scene, { x: 800, y: 585, o: 0 });
+    show(art, m('sub'), 0.45);
+    const cols = [MEMS_COL.elec, MEMS_COL.purp, MEMS_COL.good, MEMS_COL.mech, MEMS_COL.hi];
+    cols.forEach((c, i) => {
+      const r = path(art, `M-200 ${46 - i * 20} H200`, { stroke: c, 'stroke-width': 12, 'stroke-linecap': 'round' }, { d: 0 });
+      draw(r, m('sub') + 0.15 + i * 0.18, 0.65);
+    });
+    tw(g, { o: 0, y: -18 }, D - 0.8, 0.65);
+    hide(art, D - 0.8, 0.65);
+  }],
+
+  ['poly_intro', '多晶硅优势与 LPCVD 工艺', (m) => {
+    const p = panel(0);
+    chHeader(p, '01 · 第一主力材料：多晶硅', '多晶硅六大优势与 LPCVD 硅烷淀积工艺');
+
+    const c1 = chCard(p, 80, 170, 760, 480, MEMS_COL.mech, m('adv'));
+    T(c1, '多晶硅薄膜六大工程优势', { x: 118, y: 222, size: 25, fill: MEMS_COL.mech, weight: 700 });
+    const advs = [
+      '1. 生长温度相对低（最低约 200°C），不破坏前道有源区',
+      '2. 对衬底不苛刻，耐受工艺温度且平整即可',
+      '3. 电阻率大幅可调：绝缘体 → 半导体 → 导体',
+      '4. 可像单晶硅一样掺杂、氧化、光刻、刻蚀，形成 pn 结',
+      '5. 膜厚可控、兼容性极佳，利于多层结构叠堆',
+      '6. 支持大批量、大面积低成本生长',
+    ];
+    advs.forEach((s, i) => {
+      T(c1, s, { x: 118, y: 288 + i * 56, size: 20, fill: i % 2 === 0 ? MEMS_COL.chalk : MEMS_COL.dim });
+    });
+
+    const c2 = chCard(p, 875, 170, 645, 480, MEMS_COL.hi, m('lpcvd'));
+    T(c2, '主力制备：热壁炉 LPCVD', { x: 912, y: 222, size: 25, fill: MEMS_COL.hi, weight: 700 });
+    M(c2, [TX(String.raw`\text{SiH}_4 \xrightarrow{580\text{–}650\,^\circ\text{C}} \text{Si(s)} + 2\text{H}_2\uparrow`)], {
+      x: 1198, y: 318, size: 25, fill: MEMS_COL.chalk, anchor: 'middle',
+    });
+    const params = [
+      ['气源', '100% 硅烷（SiH₄）', MEMS_COL.elec],
+      ['温度范围', '580°C – 650°C', MEMS_COL.mech],
+      ['反应压力', '100 – 400 mTorr', MEMS_COL.purp],
+      ['典型速率', '630°C 下 ≈ 10 nm/min', MEMS_COL.good],
+    ];
+    params.forEach(([k, v, col], i) => {
+      const py = 408 + i * 56;
+      T(c2, k, { x: 918, y: py, size: 21, fill: MEMS_COL.dim, weight: 600 });
+      T(c2, v, { x: 1085, y: py, size: 22, fill: col, weight: 700 });
+    });
+  }],
+
+  ['poly_temp', '温度对晶粒与残余应力的影响', (m) => {
+    const p = panel(0);
+    chHeader(p, '02 · 微观结构与应力控制', 'LPCVD 多晶硅温度-晶粒-应力演变与再结晶退火');
+
+    const fig = memsPolyTempExplorer(p, { x: 75, y: 170, w: 690, h: 470 });
+    put(fig.g, { o: 0 });
+    show(fig.g, 0.12, 0.45);
+    prog(q => fig.setTemp(555 + q * 65), m('c110'), 1.8, io);
+    prog(q => fig.setTemp(620 + q * 60), m('c100'), 1.8, io);
+
+    const c1 = chCard(p, 800, 170, 720, 140, MEMS_COL.purp, m('am'));
+    T(c1, '温区一：T < 580°C（200 mTorr）', { x: 836, y: 214, size: 23, fill: MEMS_COL.purp, weight: 700 });
+    T(c1, '薄膜为无定形硅（a-Si），原子排列无序，表面极光滑。', { x: 836, y: 264, size: 20, fill: MEMS_COL.chalk });
+
+    const c2 = chCard(p, 800, 336, 720, 148, MEMS_COL.hi, m('c110'));
+    T(c2, '温区二：600–650°C（<110>）与 >650°C（<100>）', { x: 836, y: 380, size: 22, fill: MEMS_COL.hi, weight: 700 });
+    T(c2, '600°C 晶粒细小，625°C 长成垂直柱状晶；[110] 方向应力值最大！', { x: 836, y: 428, size: 19, fill: MEMS_COL.chalk });
+    T(c2, '应力梯度会产生弯矩，导致细长微悬臂梁翘曲失效。', { x: 836, y: 462, size: 19, fill: MEMS_COL.dim });
+
+    const c3 = chCard(p, 800, 510, 720, 130, MEMS_COL.good, m('anneal'));
+    T(c3, '消除本征压应力：再结晶高温退火', { x: 836, y: 554, size: 23, fill: MEMS_COL.good, weight: 700 });
+    T(c3, 'LPCVD 压应力源于晶粒长大交互作用，必须经高温退火释放！', { x: 836, y: 602, size: 20, fill: MEMS_COL.chalk });
+  }],
+
+  ['q1', '随堂测验 1', () => {
+    const p = panel(0);
+    chHeader(p, '随堂测验 1 · 交互与分类', '调节 LPCVD 沉积温度 & 辨认温区相态');
+    const fig = memsPolyTempExplorer(p, { x: 750, y: 170, w: 690, h: 470 });
+    put(fig.g, { o: 0 });
+    show(fig.g, 0.1, 0.4);
+    S.q1Fig = fig;
+  }, {
+    ask: done => quiz(Q1_CARD, [
+      {
+        id: 'c-poly-drag',
+        prompt: ['拖动右侧沉积温度滑块（或按 ← / → 键），将 LPCVD 工艺调入 ', $tex('600\\text{–}650\\,^\\circ\\text{C}'), ' 的 <110> 柱状晶区。'],
+        build: (body, api) => {
+          const out = h('div', { style: 'margin-top:10px;font-size:20px;color:#f3c95c;font-weight:700' }, '');
+          body.appendChild(out);
+          const sync = t => { out.textContent = `当前温度：T = ${t}°C`; };
+          S.q1Fig.setTemp(560);
+          sync(560);
+          let locked = false;
+          S.q1Fig.live(t => { if (!locked) sync(t); });
+          return {
+            hint: '请将温度调到 600°C 至 650°C 之间，Enter 提交。',
+            reveal: () => { S.q1Fig.setTemp(625); sync(625); },
+            check: () => {
+              const t = S.q1Fig.getTemp();
+              const ok = t >= 600 && t <= 650;
+              api.grade(ok, ok
+                ? `正确！T = ${t}°C 处于 <110> 柱状多晶硅生长窗口。`
+                : `还不对：当前 T = ${t}°C，请调到 600–650°C。`, { right: ok ? 1 : 0, total: 1 });
+            },
+            lock: () => { locked = true; S.q1Fig.live(null); },
+            key: e => {
+              if (locked) return false;
+              if (e.key === 'ArrowRight') { const q = S.q1Fig.setTemp(S.q1Fig.getTemp() + 10); sync(q); return true; }
+              if (e.key === 'ArrowLeft') { const q = S.q1Fig.setTemp(S.q1Fig.getTemp() - 10); sync(q); return true; }
+              return false;
+            },
+          };
+        },
+      },
+      {
+        id: 'c-poly-grid',
+        prompt: ['将三个 LPCVD 温度区间与其微观相态一一对应：'],
+        build: grid(Q1_GRID_ROWS, Q1_GRID_COLS, { multi: false, text: true }),
+      },
+    ], done, '随堂测验 1'),
+  }],
+
+  ['sio2', '二氧化硅制备与性质对比', (m) => {
+    const p = panel(0);
+    chHeader(p, '03 · 第二主力介质：SiO₂', '热氧化、LPCVD / PECVD 制备与 100:1 HF 刻蚀速率表');
+
+    const top = chCard(p, 80, 162, 1440, 126, MEMS_COL.mech, m('prep'));
+    T(top, '• 干法：Si + O₂ → SiO₂   |   湿法：Si + H₂O → SiO₂ + 2H₂   |   CVD：SiH₄ + O₂、TEOS 分解、DCS + N₂O', { x: 118, y: 212, size: 20, fill: MEMS_COL.chalk });
+    T(top, '⚠ 铝镀层工艺红线：温度必须 < 350°C（防铝熔化），须选用 PECVD 或硅烷 LTO！', { x: 118, y: 260, size: 20, fill: MEMS_COL.bad, weight: 700 });
+    void m('al');
+
+    const tb = chCard(p, 80, 314, 1440, 344, MEMS_COL.good, m('table'));
+    T(tb, '五类二氧化硅薄膜关键性质对比', { x: 118, y: 364, size: 24, fill: MEMS_COL.good, weight: 700 });
+    const rows = [
+      ['工艺类型', '典型温度', '应力 (MPa)', '介电强度 (MV/cm)', '100:1 HF 速率 (nm/min)', '核心特征'],
+      ['PECVD', '200°C', '−300 ~ +300 可调', '3–6', '40（极快！）', '唯一可任意调应力，脱模最快'],
+      ['SiH₄ + O₂ (LTO)', '450°C', '+300 (拉)', '8', '6', '较疏松，退火可致密化'],
+      ['TEOS', '700°C', '−100 (压)', '10', '3', '台阶覆盖一致、稳定'],
+      ['SiCl₂H₂ + N₂O', '900°C', '−300 (压)', '10', '3', '致密一致，含微量 Cl'],
+      ['热氧化（天然）', '1100°C', '−300 (压)', '10', '3', '致密优质栅介质'],
+    ];
+    rows.forEach(([tp, tm, st, br, rt, nt], i) => {
+      const ry = 420 + i * 42;
+      if (i > 0) mk('line', { x1: 114, y1: ry - 25, x2: 1486, y2: ry - 25, stroke: MEMS_COL.dim, 'stroke-opacity': 0.16, 'stroke-width': 1.2 }, tb);
+      T(tb, tp, { x: 120, y: ry, size: 18, fill: i === 0 ? MEMS_COL.dim : (i === 1 ? MEMS_COL.hi : MEMS_COL.chalk), weight: 700 });
+      T(tb, tm, { x: 350, y: ry, size: 18, fill: i === 0 ? MEMS_COL.dim : MEMS_COL.elec, weight: 600 });
+      T(tb, st, { x: 500, y: ry, size: 18, fill: i === 0 ? MEMS_COL.dim : MEMS_COL.mech, weight: 600 });
+      T(tb, br, { x: 745, y: ry, size: 18, fill: MEMS_COL.chalk });
+      T(tb, rt, { x: 965, y: ry, size: 18, fill: i === 0 ? MEMS_COL.dim : MEMS_COL.good, weight: 700 });
+      T(tb, nt, { x: 1200, y: ry, size: 17, fill: MEMS_COL.dim });
+    });
+  }],
+
+  ['si3n4', '氮化硅 LPCVD vs PECVD 与刻蚀', (m) => {
+    const p = panel(0);
+    chHeader(p, '04 · 第三主力介质：Si₃N₄', '抗 HF 绝缘钝化层、富硅低应力与湿法刻蚀警示');
+
+    const tb = chCard(p, 80, 170, 920, 470, MEMS_COL.purp, m('cmp'));
+    T(tb, 'LPCVD vs PECVD 氮化硅核心对比', { x: 118, y: 222, size: 24, fill: MEMS_COL.purp, weight: 700 });
+    const rows = [
+      ['参数指标', 'LPCVD Si₃N₄', 'PECVD SiNxHy'],
+      ['常用温度', '700 – 800°C', '< 250 – 350°C'],
+      ['Si / N 原子比', '0.75（化学计量）', '0.8 – 1.2'],
+      ['氢含量 (%)', '4 – 8%', '20 – 25%（较高）'],
+      ['体电阻率 (Ω·cm)', '10¹⁶（极佳绝缘）', '10⁶ – 10¹⁵'],
+      ['击穿强度 (MV/cm)', '10', '5'],
+      ['密度 (g/cm³)', '2.9 – 3.1（致密）', '2.4 – 2.8'],
+      ['本征应力 (MPa)', '+1000 拉（富硅可近零！）', '−200 压 ~ +500 拉'],
+    ];
+    rows.forEach(([k, lp, pe], i) => {
+      const ry = 278 + i * 48;
+      if (i > 0) mk('line', { x1: 114, y1: ry - 27, x2: 966, y2: ry - 27, stroke: MEMS_COL.dim, 'stroke-opacity': 0.16, 'stroke-width': 1.2 }, tb);
+      T(tb, k, { x: 120, y: ry, size: 19, fill: i === 0 ? MEMS_COL.dim : MEMS_COL.chalk, weight: 700 });
+      T(tb, lp, { x: 385, y: ry, size: 19, fill: i === 0 ? MEMS_COL.dim : MEMS_COL.good, weight: 600 });
+      T(tb, pe, { x: 705, y: ry, size: 19, fill: i === 0 ? MEMS_COL.dim : MEMS_COL.elec, weight: 600 });
+    });
+
+    const warn = chCard(p, 1035, 170, 485, 470, MEMS_COL.bad, m('etch'));
+    T(warn, '刻蚀与覆盖关键警示', { x: 1072, y: 222, size: 24, fill: MEMS_COL.bad, weight: 700 });
+    T(warn, '• 极度耐腐蚀：抗 HF 与碱金属', { x: 1072, y: 294, size: 20, fill: MEMS_COL.good, weight: 600 });
+    T(warn, '• 有效湿法刻蚀液：沸腾磷酸', { x: 1072, y: 350, size: 20, fill: MEMS_COL.hi, weight: 600 });
+    T(warn, '  （H₃PO₄），通常改用等离子刻蚀。', { x: 1072, y: 386, size: 19, fill: MEMS_COL.chalk });
+    mk('rect', { x: 1068, y: 428, width: 418, height: 126, rx: 10, fill: MEMS_COL.bad, 'fill-opacity': 0.14, stroke: MEMS_COL.bad, 'stroke-width': 1.6 }, warn);
+    T(warn, '⚠ 绝不可用 HF 刻覆在 SiO₂', { x: 1090, y: 472, size: 19, fill: MEMS_COL.bad, weight: 700 });
+    T(warn, '  上的 Si₃N₄：HF 会迅速溶解', { x: 1090, y: 506, size: 18, fill: MEMS_COL.chalk });
+    T(warn, '  下层 SiO₂ 造成严重钻蚀！', { x: 1090, y: 538, size: 18, fill: MEMS_COL.chalk });
+    T(warn, '与 SiO₂ 折射率匹配可做光学增透膜', { x: 1072, y: 600, size: 17, fill: MEMS_COL.dim });
+  }],
+
+  ['sic_psg_metal', 'SiC、PSG、金属薄膜与多层工艺', (m) => {
+    const p = panel(0);
+    chHeader(p, '05 · 扩展薄膜与三维堆叠', '碳化硅、磷硅玻璃（PSG）、金属薄膜与多层表面工艺');
+
+    const cards = [
+      ['碳化硅（SiC）', 'SiH₄ + CH₄ → SiC + 4H₂ (PECVD)\n硬度极高、极耐 HF 与化学腐蚀\n适用：HF 电化学传感器、玻璃刻蚀掩膜', MEMS_COL.good, 'sic'],
+      ['磷硅玻璃（PSG）', '由硅烷 (SiH₄)、O₂ 与 PH₃ 掺磷沉积\n应力比 SiO₂ 更小，BHF 释放速度极快\n表面微加工最常用的王牌牺牲层材料', MEMS_COL.hi, 'psg'],
+      ['金属薄膜（Al 等）', '导线、电极、反射镜与微机械构件\n工艺：蒸镀、磁控溅射（≤1 μm）\n或电镀（≥2 μm），Al 最广泛兼容 IC', MEMS_COL.mech, 'metal'],
+      ['多层表面微加工', '交替堆叠 3–5 层多晶硅与 PSG 牺牲层\n可一次性制造复杂齿轮、铰链与微光台\n关键挑战：台阶覆盖平面化与应力匹配', MEMS_COL.purp, 'metal'],
+    ];
+    cards.forEach(([title, body, col, mk], i) => {
+      const colI = i % 2, rowI = Math.floor(i / 2);
+      const cx = 80 + colI * 735, cy = 175 + rowI * 238;
+      const g = chCard(p, cx, cy, 705, 206, col, m(mk));
+      T(g, title, { x: cx + 38, y: cy + 52, size: 25, fill: col, weight: 700 });
+      body.split('\n').forEach((line, li) => {
+        T(g, line, { x: cx + 38, y: cy + 98 + li * 36, size: 20, fill: MEMS_COL.chalk });
+      });
+    });
+  }],
+
+  ['q2', '随堂测验 2', () => {
+    const p = panel(0);
+    chHeader(p, '随堂测验 2 · 速率与选型', '沉积/刻蚀厚度计算 & 铝层上方低温工艺');
+    const ref = chCard(p, 785, 165, 730, 420, MEMS_COL.dim, 0.08);
+    T(ref, '速率参考备忘', { x: 822, y: 222, size: 24, fill: MEMS_COL.hi, weight: 700 });
+    T(ref, '• LPCVD Poly-Si（630°C）：10 nm/min', { x: 822, y: 298, size: 22, fill: MEMS_COL.mech, weight: 700 });
+    T(ref, '• PECVD SiO₂（100:1 HF）：40 nm/min', { x: 822, y: 356, size: 22, fill: MEMS_COL.good, weight: 700 });
+    T(ref, '• 铝互连安全温度上限：< 350°C', { x: 822, y: 440, size: 21, fill: MEMS_COL.bad, weight: 700 });
+  }, {
+    ask: done => quiz(Q2_CARD, [
+      {
+        id: 'c-rate-calc',
+        prompt: ['按教材典型速率估算：① 630°C LPCVD 淀积多晶硅 30 min 的膜厚；② 100:1 HF 刻蚀 PECVD SiO₂ 5 min 的深度：'],
+        build: blanks(Q2_RATE_ROWS),
+      },
+      {
+        id: 'c-al-sio2',
+        prompt: ['若芯片表面已有铝（Al）金属布线，想在其上方继续淀积二氧化硅介质层，应优先选用：'],
+        build: choice(
+          [
+            ['PECVD 或低温硅烷 LTO（温度 < 350°C）'],
+            ['1100°C 高温干氧热氧化'],
+            ['900°C 高温 DCS 化学气相沉积'],
+          ],
+          0,
+          '正确！铝层上方工艺温度必须低于 350°C 以防铝熔化扩散。',
+          [
+            null,
+            '1100°C 远超铝熔点（660°C），会彻底毁坏金属布线！',
+            '900°C 同样会熔化铝层。',
+          ]
+        ),
+      },
+    ], done, '随堂测验 2'),
+  }],
+
+  ['wrap', '本章小结', (m) => {
+    const p = panel(0);
+    chHeader(p, 'Unit 5 收官回顾', '表面微加工核心薄膜材料体系四要点');
+    const items = [
+      ['LPCVD 多晶硅随温度呈 a-Si → <110> → <100> 演变，本征压应力须高温退火消除。', 'w1', MEMS_COL.mech],
+      ['PECVD SiO₂ 温度 < 350°C、应力唯一可任意调控，100:1 HF 刻蚀快达 40 nm/min。', 'w2', MEMS_COL.good],
+      ['LPCVD Si₃N₄ 电阻率 10¹⁶ Ω·cm 且抗 HF，富硅膜可近零应力；湿法需沸腾 H₃PO₄。', 'w3', MEMS_COL.purp],
+      ['SiC 耐极端腐蚀，PSG 是低应力王牌牺牲层，配合金属薄膜实现多层三维集成。', 'w4', MEMS_COL.hi],
+    ];
+    items.forEach(([str, mkName, col], i) => {
+      const y = 210 + i * 124;
+      const g = G(p, { x: -20, y, o: 0 });
+      mk('rect', { x: 110, y: -42, width: 1380, height: 92, rx: 14, fill: '#243530', stroke: col, 'stroke-width': 2, 'stroke-opacity': 0.55 }, g);
+      mk('circle', { cx: 165, cy: 4, r: 24, fill: col }, g);
+      T(g, String(i + 1), { x: 165, y: 14, size: 26, fill: COL.board, weight: 700, anchor: 'middle' });
+      T(g, str, { x: 218, y: 13, size: 25, fill: MEMS_COL.chalk, weight: 600 });
+      tw(g, { o: 1, x: 0 }, m(mkName), 0.55, out);
+    });
+  }],
+
+  ['final1', '章节综合练习', () => { panel(0); }, {
+    ask: done => quiz(SCREEN, [
+      {
+        id: 'p-nit-res',
+        prompt: ['LPCVD 化学计量氮化硅（Si₃N₄）是极佳的绝缘层，其体电阻率高达 ', $tex('10^{n}\\,\\Omega\\cdot\\text{cm}'), '，指数 n 为多少？'],
+        build: blanks(FINAL_NIT_ROWS),
+      },
+      {
+        id: 'p-nit-etch',
+        prompt: ['若要对氮化硅（Si₃N₄）薄膜进行有效的湿法刻蚀，通常需要使用哪种溶液？'],
+        build: choice(
+          [
+            ['沸腾磷酸（H₃PO₄ 混合液）'],
+            ['常温去离子水'],
+            ['稀酒精溶液'],
+          ],
+          0,
+          '正确！Si₃N₄ 非常致密抗 HF，湿法通常需沸腾 H₃PO₄，工程上更多采用干法等离子刻蚀。',
+          [
+            null,
+            '去离子水完全不能刻蚀氮化硅。',
+            '酒精不能刻蚀氮化硅。',
+          ]
+        ),
+      },
+      {
+        id: 'p-si-rich',
+        prompt: ['化学计量 LPCVD Si₃N₄ 往往具有高达 1000 MPa 的拉应力，在 MEMS 中为了将其应力降到接近零，常采用：'],
+        build: choice(
+          [
+            ['富硅氮化硅（Si-rich SiNx，提高 Si/N 比）'],
+            ['提高到 2000°C 熔化'],
+            ['完全不沉积氮化硅'],
+          ],
+          0,
+          '正确！增加薄膜中硅的比例（Si-rich）可大幅降低拉应力至近零，非常适合做超薄窗膜与谐振梁。',
+          [
+            null,
+            '这会破坏整个硅圆片与前道器件。',
+            '通过调节 Si/N 比即可获得极低应力氮化硅。',
+          ]
+        ),
+      },
+    ], done, '章节综合练习'),
+  }],
+
+  ['finish', '完成成绩单', () => { panel(0); }, { ask: finishCard }],
+].map(([id, title, run, extra]) => ({ id, title, run, ...extra }));
+
+boot();
+</script>
+</body>
+</html>

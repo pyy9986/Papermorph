@@ -1,0 +1,542 @@
+<!doctype html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>第 2 章：MOS 晶体管结构、反型与阈值电压 VT</title>
+<link rel="icon" href="../../assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../lib/engine.css">
+<link rel="expect" href="#bar" blocking="render">
+</head>
+<body>
+<script src="../lib/engine.js"></script>
+<script src="../lib/mathjax.js"></script>
+<script src="../lib/vlsi.js"></script>
+<script src="audio/zh/timings.js"></script>
+<script>
+'use strict';
+const CHAPTER = { number: 2, title: 'MOS 晶体管结构、反型与阈值电压 VT', minutes: 7, language: 'zh', next: '../ch03/' };
+
+/* ---------- chapter helpers (all prefixed ch_ to avoid engine clashes) ---------- */
+const chDur = (t0, want, D) => Math.max(0.35, Math.min(want, (D || 10) - t0 - 0.15));
+const chText = (p, str, x, y, t0, { size = 24, fill = VLSI_COL.chalk, anchor = 'start', weight = 500 } = {}) => {
+  const e = T(p, str, { x, y, size, fill, anchor, weight, o: 0 });
+  show(e, t0, 0.45);
+  return e;
+};
+const chHeader = (p, kicker, titleStr, t0 = 0.08) => {
+  const g = G(p, { o: 0, y: -8 });
+  T(g, kicker, { x: 84, y: 66, size: 19, fill: VLSI_COL.dim, weight: 600, anchor: 'start' });
+  T(g, titleStr, { x: 84, y: 108, size: 36, fill: VLSI_COL.chalk, weight: 700, anchor: 'start' });
+  tw(g, { o: 1, y: 0 }, t0, 0.45, out);
+  return g;
+};
+const chCard = (p, x, y, w, h, stroke = VLSI_COL.dim, t0 = 0.2) => {
+  const g = G(p, { o: 0, y: 12 });
+  mk('rect', { x, y, width: w, height: h, rx: 14, fill: '#243530', stroke, 'stroke-width': 2.2, 'stroke-opacity': 0.7 }, g);
+  tw(g, { o: 1, y: 0 }, t0, 0.45, out);
+  return g;
+};
+
+/* ---------- quiz card positions & data ---------- */
+const Q1_CARD = { x: 48, y: 155, w: 610, cls: 'side' };
+const Q2_CARD = { x: 48, y: 165, w: 685, cls: 'side' };
+
+const Q1_SURF_ROWS = [
+  { parts: [$tex('V_{GS} = -0.5\\text{ V}')], ans: ['acc'], why: '负栅压在 P 衬底表面吸引大量正空穴聚集，处于积累区。' },
+  { parts: [$tex('V_{GS} = 0.2\\text{ V}')], ans: ['dep'], why: '正栅压低于 VT (0.4 V)，排斥空穴留下负离子，但尚无自由电子沟道。' },
+  { parts: [$tex('V_{GS} = 1.0\\text{ V}')], ans: ['inv'], why: '栅压超过 VT (0.4 V)，表面自由电子浓度超过衬底掺杂，形成强反型导电沟道。' },
+];
+const Q1_SURF_COLS = [
+  ['acc', '积累区', VLSI_COL.pmos, '1'],
+  ['dep', '耗尽区', VLSI_COL.purp, '2'],
+  ['inv', '强反型', VLSI_COL.nmos, '3'],
+];
+
+const Q2_BODY_ROWS = [
+  {
+    parts: [TX(String.raw`\Delta V_T = \gamma(\sqrt{1.0} - \sqrt{0.64}) = `), { box: '0.1' }, ' V'],
+    why: '√1.0 = 1.0，√0.64 = 0.8，差值 0.2 乘以 γ = 0.5 得到 ΔVT = 0.1 V。',
+    hint: '先算 √(0.64 + 0.36) = 1.0 和 √0.64 = 0.8，再乘以 γ = 0.5。',
+  },
+  {
+    parts: [TX(String.raw`V_T = V_{T0} + \Delta V_T = `), { box: '0.5' }, ' V'],
+    why: '0.4 + 0.1 = 0.5 V；源极电位抬升使阈值电压升高了 25%。',
+    hint: '把零偏阈值 VT0 = 0.4 V 加上刚刚算出的 ΔVT。',
+  },
+];
+
+const FINAL_KN_ROWS = [
+  {
+    parts: [TX(String.raw`K_n = k'_n \cdot \frac{W}{L} = `), { box: '400' }, ' µA/V²'],
+    why: 'Kn = 100 × 4 = 400 µA/V²，它综合了工艺跨导与器件几何尺寸比。',
+    hint: '用 k\'n = 100 µA/V² 乘以宽长比 W/L = 4。',
+  },
+  {
+    parts: [TX(String.raw`t_{ox}\text{ 减半时 } C_{ox}\text{ 变为原来的 }`), { box: '2' }, ' 倍'],
+    why: 'Cox = εox / tox 与栅氧化层厚度成反比，厚度减半使单位面积电容翻倍。',
+    hint: '回忆平行板电容公式 Cox = εox / tox。',
+  },
+];
+
+/* ---------- BEATS (12 beats, matching narration.zh.json) ---------- */
+const BEATS = [
+  ['intro', 'MOS 结构、反型与阈值电压 VT', (m, D) => {
+    const g = G(scene, { o: 0, y: 20 });
+    T(g, 'UNIT 2 · 第 2 章', { x: 800, y: 255, size: 26, fill: VLSI_COL.nmos, weight: 700, anchor: 'middle' });
+    T(g, 'MOS 晶体管结构、反型与 VT', { x: 800, y: 360, size: 68, fill: VLSI_COL.chalk, weight: 700, anchor: 'middle' });
+    T(g, 'CMOS 双管截面 · 反型沟道形成 · 体效应与 FD-SOI', { x: 800, y: 440, size: 29, fill: VLSI_COL.dim, weight: 500, anchor: 'middle' });
+    tw(g, { o: 1, y: 0 }, 0.15, 0.85, out);
+
+    // Decorative MOS cross-section accent
+    const art = G(scene, { x: 800, y: 590, o: 0 });
+    show(art, m('sub'), 0.4);
+    const subP = path(art, 'M-185 -10 H185 V58 H-185 Z', { stroke: VLSI_COL.dim, 'stroke-width': 3, fill: 'none', 'stroke-linejoin': 'round' }, { d: 0 });
+    const sdP = path(art, 'M-165 -10 V22 H-92 V-10 M92 -10 V22 H165 V-10', { stroke: VLSI_COL.nmos, 'stroke-width': 3.5, fill: 'none', 'stroke-linejoin': 'round' }, { d: 0 });
+    const gP = path(art, 'M-84 -24 H84 V-46 H-84 Z M0 -46 V-68', { stroke: VLSI_COL.pmos, 'stroke-width': 3.5, fill: 'none', 'stroke-linejoin': 'round' }, { d: 0 });
+    const chGlow = path(art, 'M-90 -2 H90', { stroke: VLSI_COL.vtc, 'stroke-width': 7, fill: 'none', 'stroke-linecap': 'round' }, { d: 0 });
+    draw(subP, m('sub') + 0.1, 0.7);
+    draw(sdP, m('sub') + 0.35, 0.7);
+    draw(gP, m('sub') + 0.65, 0.65);
+    draw(chGlow, m('sub') + 1.15, 0.9);
+
+    tw(g, { o: 0, y: -18 }, D - 0.8, 0.6);
+    hide(art, D - 0.8, 0.6);
+  }],
+
+  ['semicon_struct', '半导体基础与 CMOS 双管截面', (m) => {
+    const p = panel(0);
+    chHeader(p, '01 · 物理结构', 'CMOS 双管截面：P 衬底 NMOS + N 阱 PMOS');
+
+    // Left: Semiconductor primer cards
+    const c1 = chCard(p, 80, 165, 510, 170, VLSI_COL.nmos, 0.15);
+    T(c1, '半导体关键概念回顾', { x: 110, y: 208, size: 23, fill: VLSI_COL.nmos, weight: 700 });
+    T(c1, '• 载流子：带负电电子 / 带正电空穴', { x: 110, y: 250, size: 19, fill: VLSI_COL.chalk });
+    T(c1, '• N 型多子为电子；P 型多子为空穴', { x: 110, y: 284, size: 19, fill: VLSI_COL.chalk });
+    T(c1, '• P-N 交界处形成内建电场过渡区（PN 结）', { x: 110, y: 318, size: 19, fill: VLSI_COL.dim });
+
+    const c2 = chCard(p, 80, 360, 510, 140, VLSI_COL.pmos, m('ox'));
+    T(c2, 'MOS 平行板电容结构', { x: 110, y: 403, size: 23, fill: VLSI_COL.pmos, weight: 700 });
+    T(c2, '栅极 (Metal/Poly) — SiO2 绝缘层 — 硅衬底', { x: 110, y: 444, size: 19, fill: VLSI_COL.chalk });
+    T(c2, '栅极与源/漏/衬底之间直流绝缘，靠电场控沟道', { x: 110, y: 478, size: 19, fill: VLSI_COL.dim });
+
+    const c3 = chCard(p, 80, 525, 510, 145, VLSI_COL.bad, m('rev'));
+    T(c3, '铁律：PN 结必须始终反偏！', { x: 110, y: 568, size: 23, fill: VLSI_COL.bad, weight: 700 });
+    T(c3, '• NMOS：P 衬底接最低电位 GND (0 V)', { x: 110, y: 610, size: 19, fill: VLSI_COL.chalk });
+    T(c3, '• PMOS：N 阱接最高电位 VDD，防止正偏导通', { x: 110, y: 644, size: 19, fill: VLSI_COL.chalk });
+
+    // Right: Full CMOS inverter cross-section (NMOS in P-sub, PMOS in N-well)
+    const cg = chCard(p, 625, 165, 900, 505, VLSI_COL.dim, m('cmos'));
+    T(cg, '标准 N 阱 CMOS 工艺物理截面', { x: 1075, y: 210, size: 24, fill: VLSI_COL.vtc, weight: 700, anchor: 'middle' });
+
+    // P-substrate
+    mk('rect', { x: 675, y: 345, width: 800, height: 245, rx: 10, fill: '#22332e', stroke: VLSI_COL.dim, 'stroke-width': 2.5 }, cg);
+    T(cg, '共用 P 型衬底 (P-Substrate → 接 GND)', { x: 870, y: 558, size: 20, fill: VLSI_COL.nmos, weight: 600, anchor: 'middle' });
+
+    // N-well on right
+    mk('rect', { x: 1095, y: 345, width: 350, height: 175, rx: 16, fill: '#352a26', stroke: VLSI_COL.pmos, 'stroke-width': 2.5, 'stroke-dasharray': '7 5' }, cg);
+    T(cg, '独立 N 阱 (N-well → 接 VDD)', { x: 1270, y: 496, size: 18, fill: VLSI_COL.pmos, weight: 600, anchor: 'middle' });
+
+    // NMOS diffusions (left)
+    mk('rect', { x: 720, y: 345, width: 76, height: 48, rx: 6, fill: '#1f4f66', stroke: VLSI_COL.nmos, 'stroke-width': 2.4 }, cg);
+    mk('rect', { x: 920, y: 345, width: 76, height: 48, rx: 6, fill: '#1f4f66', stroke: VLSI_COL.nmos, 'stroke-width': 2.4 }, cg);
+    T(cg, 'N+', { x: 758, y: 376, size: 19, fill: VLSI_COL.chalk, weight: 700, anchor: 'middle' });
+    T(cg, 'N+', { x: 958, y: 376, size: 19, fill: VLSI_COL.chalk, weight: 700, anchor: 'middle' });
+    mk('rect', { x: 794, y: 325, width: 128, height: 20, fill: '#f2efe6', 'fill-opacity': 0.25, stroke: VLSI_COL.chalk, 'stroke-width': 1.5 }, cg);
+    mk('rect', { x: 798, y: 295, width: 120, height: 30, rx: 4, fill: '#4b3b34', stroke: VLSI_COL.nmos, 'stroke-width': 2.4 }, cg);
+    T(cg, 'NMOS', { x: 858, y: 438, size: 22, fill: VLSI_COL.nmos, weight: 700, anchor: 'middle' });
+    T(cg, 'G', { x: 858, y: 317, size: 17, fill: VLSI_COL.chalk, weight: 700, anchor: 'middle' });
+    T(cg, 'S (GND)', { x: 758, y: 322, size: 16, fill: VLSI_COL.nmos, anchor: 'middle' });
+    T(cg, 'D (Vout)', { x: 966, y: 282, size: 16, fill: VLSI_COL.vtc, anchor: 'start' });
+
+    // PMOS diffusions (right)
+    mk('rect', { x: 1140, y: 345, width: 76, height: 48, rx: 6, fill: '#5b3329', stroke: VLSI_COL.pmos, 'stroke-width': 2.4 }, cg);
+    mk('rect', { x: 1340, y: 345, width: 76, height: 48, rx: 6, fill: '#5b3329', stroke: VLSI_COL.pmos, 'stroke-width': 2.4 }, cg);
+    T(cg, 'P+', { x: 1178, y: 376, size: 19, fill: VLSI_COL.chalk, weight: 700, anchor: 'middle' });
+    T(cg, 'P+', { x: 1378, y: 376, size: 19, fill: VLSI_COL.chalk, weight: 700, anchor: 'middle' });
+    mk('rect', { x: 1214, y: 325, width: 128, height: 20, fill: '#f2efe6', 'fill-opacity': 0.25, stroke: VLSI_COL.chalk, 'stroke-width': 1.5 }, cg);
+    mk('rect', { x: 1218, y: 295, width: 120, height: 30, rx: 4, fill: '#4b3b34', stroke: VLSI_COL.pmos, 'stroke-width': 2.4 }, cg);
+    T(cg, 'PMOS', { x: 1278, y: 438, size: 22, fill: VLSI_COL.pmos, weight: 700, anchor: 'middle' });
+    T(cg, 'G', { x: 1278, y: 317, size: 17, fill: VLSI_COL.chalk, weight: 700, anchor: 'middle' });
+    T(cg, 'D (Vout)', { x: 1170, y: 282, size: 16, fill: VLSI_COL.vtc, anchor: 'end' });
+    T(cg, 'S (VDD)', { x: 1378, y: 322, size: 16, fill: VLSI_COL.pmos, anchor: 'middle' });
+
+    // Metal bridge Vout connecting Drain_n & Drain_p
+    mk('path', { d: 'M958 345 V262 H1178 V345 M1068 262 V240', stroke: VLSI_COL.vtc, 'stroke-width': 3.5, fill: 'none' }, cg);
+    T(cg, 'Vout (金属互连)', { x: 1068, y: 234, size: 17, fill: VLSI_COL.vtc, weight: 700, anchor: 'middle' });
+
+    // Reverse bias callout badges
+    const revG = G(cg, { o: 0 });
+    mk('rect', { x: 705, y: 605, width: 740, height: 46, rx: 10, fill: '#2e1f1e', stroke: VLSI_COL.bad, 'stroke-width': 2 }, revG);
+    T(revG, '寄生 PN 结（N+/P 衬底、P+/N 阱、N 阱/P 衬底）反偏实现天然电隔离', { x: 1075, y: 636, size: 19, fill: VLSI_COL.chalk, weight: 600, anchor: 'middle' });
+    show(revG, m('rev'), 0.45);
+  }],
+
+  ['inversion', '栅压诱导反型沟道三阶段', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '02 · 阈值电压物理起源', '随 VGS 升高：积累 → 耗尽 → 强反型导通');
+
+    const fig = vlsiMosCrossSection(p, {
+      x: 415, y: 385, s: 1.12, vgs: -0.6, vds: 0, vsb: 0, showSlider: true,
+    });
+    put(fig.root, { o: 0 });
+    show(fig.root, 0.12, 0.45);
+
+    // Right 3 stage cards highlighted in sync
+    const cards = [
+      { id: 'acc', y: 170, col: VLSI_COL.pmos, title: '1. 积累区（VGS < 0 V）', l1: '栅极聚集负电荷，吸引衬底正空穴到表面。', l2: 'N+ 源漏间仍被 P 型区域隔开 → 截止。' },
+      { id: 'dep', y: 345, col: VLSI_COL.purp, title: '2. 耗尽区（0 ≤ VGS < VT）', l1: '栅极正电排斥表面空穴，留下固定负离子。', l2: '形成耗尽层，但尚无自由电子 → 仍截止。' },
+      { id: 'inv', y: 520, col: VLSI_COL.nmos, title: '3. 强反型（VGS ≥ VT = 0.40 V）', l1: '表面自由电子浓度 ≥ 衬底掺杂浓度（P 变 N）。', l2: '源漏被 N 型反型沟道连通 → 正式导通！' },
+    ];
+    const hlRects = cards.map(c => {
+      const g = chCard(p, 785, c.y, 735, 148, c.col, 0.25);
+      const r = mk('rect', { x: 785, y: c.y, width: 735, height: 148, rx: 14, fill: c.col, opacity: 0 }, g);
+      T(g, c.title, { x: 818, y: c.y + 46, size: 24, fill: c.col, weight: 700 });
+      T(g, c.l1, { x: 818, y: c.y + 88, size: 21, fill: VLSI_COL.chalk });
+      T(g, c.l2, { x: 818, y: c.y + 122, size: 20, fill: VLSI_COL.dim });
+      return r;
+    });
+
+    const tAcc = m('acc'), tDep = m('dep'), tInv = m('inv');
+    const endT = Math.max(0.5, D - 0.15);
+    const segs = [
+      [0, -0.6],
+      [tAcc, -0.55],
+      [tDep, 0.22],
+      [tInv, 0.25],
+      [tInv + 1.8, 1.35],
+      [endT, 1.45],
+    ];
+    prog(q => {
+      const t = Math.min(endT, Math.max(0, q * endT));
+      let vNow = segs[segs.length - 1][1];
+      for (let i = 0; i < segs.length - 1; i++) {
+        const [t0, v0] = segs[i], [t1, v1] = segs[i + 1];
+        if (t >= t0 && t <= t1) {
+          const span = Math.max(0.01, t1 - t0);
+          const u = Math.min(1, Math.max(0, (t - t0) / Math.min(span, 1.6)));
+          vNow = v0 + (v1 - v0) * io(u);
+          break;
+        }
+      }
+      const st = fig.set({ vgs: vNow });
+      const activeIdx = st.mode === 'acc' ? 0 : (st.mode === 'dep' ? 1 : 2);
+      hlRects.forEach((r, idx) => r.setAttribute('opacity', idx === activeIdx ? '0.13' : '0'));
+    }, 0, endT, lin);
+  }],
+
+  ['q1', '随堂测验 1', () => {
+    const p = panel(0);
+    chHeader(p, '随堂测验 1 · 动手建沟道', '拖动 VGS 建立强反型沟道，并判别表面状态');
+    S.q1Fig = vlsiMosCrossSection(p, {
+      x: 1125, y: 385, s: 1.15, vgs: -0.4, vds: 0, vsb: 0, showSlider: true,
+    });
+  }, {
+    ask: done => quiz(Q1_CARD, [
+      {
+        id: 'c-inversion-drag',
+        prompt: ['拖动右侧 NMOS 截面下方的黄色滑块（或按方向键），使器件进入 ', $tex('\\text{强反型}'), ' 导通状态（', $tex('V_{GS} \\ge V_T = 0.40\\text{ V}'), '）。'],
+        build: vlsiMosTask(
+          S.q1Fig,
+          (v, s) => s.mode === 'inv',
+          '正确！当 VGS 达到或超过 VT = 0.40 V 时，电子反型层打通源漏，开关导通。',
+          '还没形成反型沟道：继续向右调高 VGS，直到超过刻度 VT（0.40 V）。',
+          0.90
+        ),
+      },
+      {
+        id: 'c-surface-grid',
+        prompt: ['已知某 NMOS 阈值电压 ', $tex('V_T = 0.4\\text{ V}'), '，判断下列三个栅压对应的表面状态：'],
+        build: grid(Q1_SURF_ROWS, Q1_SURF_COLS, { multi: false, text: true }),
+      },
+    ], done, '随堂测验 1'),
+  }],
+
+  ['switch_model', '数字视角：MOS 开关模型', (m) => {
+    const p = panel(0);
+    chHeader(p, '03 · 电路抽象', '从物理器件到数字开关：理想 vs 真实 MOS');
+
+    const ideal = chCard(p, 80, 170, 675, 250, VLSI_COL.good, m('ideal'));
+    T(ideal, '理想数字开关', { x: 115, y: 218, size: 26, fill: VLSI_COL.good, weight: 700 });
+    T(ideal, '• 关断（OFF）：电阻 R = ∞，电流 I = 0', { x: 115, y: 270, size: 22, fill: VLSI_COL.chalk });
+    T(ideal, '• 导通（ON）：电阻 R = 0，电流无限强', { x: 115, y: 314, size: 22, fill: VLSI_COL.chalk });
+    T(ideal, '• 动态：瞬时切换，零延时、零功耗', { x: 115, y: 358, size: 22, fill: VLSI_COL.dim });
+
+    const real = chCard(p, 825, 170, 695, 250, VLSI_COL.bad, m('real'));
+    T(real, '真实 MOS 管开关（存在非理想性）', { x: 860, y: 218, size: 26, fill: VLSI_COL.bad, weight: 700 });
+    T(real, '• 需要 VGS ≥ VT 才导通，关断仍有亚阈值漏电', { x: 860, y: 270, size: 21, fill: VLSI_COL.chalk });
+    T(real, '• 导通存在等效电阻 Req（限制驱动电流）', { x: 860, y: 314, size: 21, fill: VLSI_COL.chalk });
+    T(real, '• 存在寄生电容 → 状态切换产生 RC 延时', { x: 860, y: 358, size: 21, fill: VLSI_COL.dim });
+
+    // Bottom comparison: NMOS vs PMOS switch symbols
+    const comp = chCard(p, 80, 455, 1440, 235, VLSI_COL.vtc, m('comp'));
+    T(comp, '互补双剑客：NMOS 与 PMOS 开关规则对照', { x: 800, y: 500, size: 24, fill: VLSI_COL.vtc, weight: 700, anchor: 'middle' });
+
+    // NMOS mini symbol
+    const nG = G(comp, { x: 250, y: 595 });
+    mk('path', { d: 'M-55 0 H-18 M-18 -28 V28 M-6 -32 V32 M-6 -20 H22 V-48 M-6 20 H22 V48', stroke: VLSI_COL.nmos, 'stroke-width': 3.8, fill: 'none', 'stroke-linecap': 'round' }, nG);
+    T(comp, 'NMOS（无圆圈）', { x: 345, y: 572, size: 24, fill: VLSI_COL.nmos, weight: 700 });
+    T(comp, '• 栅极加高电平 “1” 导通', { x: 345, y: 612, size: 20, fill: VLSI_COL.chalk });
+    T(comp, '• 擅长传强 “0”（下拉到 GND）', { x: 345, y: 648, size: 20, fill: VLSI_COL.dim });
+
+    mk('line', { x1: 800, y1: 525, x2: 800, y2: 668, stroke: VLSI_COL.dim, 'stroke-opacity': 0.28, 'stroke-width': 2 }, comp);
+
+    // PMOS mini symbol
+    const pG = G(comp, { x: 965, y: 595 });
+    mk('circle', { cx: -27, cy: 0, r: 8, fill: COL.board, stroke: VLSI_COL.pmos, 'stroke-width': 3.2 }, pG);
+    mk('path', { d: 'M-58 0 H-35 M-16 -28 V28 M-4 -32 V32 M-4 -20 H24 V-48 M-4 20 H24 V48', stroke: VLSI_COL.pmos, 'stroke-width': 3.8, fill: 'none', 'stroke-linecap': 'round' }, pG);
+    T(comp, 'PMOS（带反相圆圈）', { x: 1060, y: 572, size: 24, fill: VLSI_COL.pmos, weight: 700 });
+    T(comp, '• 栅极加低电平 “0” 导通', { x: 1060, y: 612, size: 20, fill: VLSI_COL.chalk });
+    T(comp, '• 擅长传强 “1”（上拉到 VDD）', { x: 1060, y: 648, size: 20, fill: VLSI_COL.dim });
+  }],
+
+  ['body_effect', '衬底偏置与体效应', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '04 · 衬底偏置（Body Effect）', 'VSB > 0 使耗尽层展宽、阈值电压 VT 升高');
+
+    const fig = vlsiMosCrossSection(p, {
+      x: 405, y: 375, s: 1.05, vgs: 0.95, vds: 0, vsb: 0.0, gamma: 0.5, phi2: 0.64,
+      showSlider: false, bannerText: '随 VSB 增大 → 紫色耗尽区变厚、VT 升高',
+    });
+    put(fig.root, { o: 0 });
+    show(fig.root, 0.12, 0.45);
+
+    // Right top: Body effect formula card
+    const eqCard = chCard(p, 765, 160, 755, 155, VLSI_COL.vtc, m('eq'));
+    T(eqCard, '体效应阈值电压方程（NMOS，VSB ≥ 0）', { x: 798, y: 202, size: 22, fill: VLSI_COL.vtc, weight: 700 });
+    M(eqCard, [TX(String.raw`V_T = V_{T0} + \gamma\left(\sqrt{|-2\phi_F| + V_{SB}} - \sqrt{|-2\phi_F|}\right)`)], {
+      x: 1142, y: 266, size: 25, fill: VLSI_COL.chalk, anchor: 'middle',
+    });
+
+    // Right bottom: Dynamic VT vs VSB plot
+    const pCard = chCard(p, 765, 338, 755, 360, VLSI_COL.purp, 0.25);
+    const x0 = 865, y0 = 376, w = 595, h = 200;
+    const px = u => x0 + (u / 2.0) * w;
+    const py = vt => y0 + h - ((vt - 0.3) / 0.6) * h;
+
+    mk('path', { d: `M${x0} ${y0} V${y0 + h} H${x0 + w}`, stroke: VLSI_COL.chalk, 'stroke-width': 2.4, fill: 'none' }, pCard);
+    [0, 0.5, 1.0, 1.5, 2.0].forEach(u => {
+      mk('line', { x1: px(u), y1: y0 + h, x2: px(u), y2: y0 + h + 6, stroke: VLSI_COL.chalk, 'stroke-width': 2 }, pCard);
+      T(pCard, u.toFixed(1), { x: px(u), y: y0 + h + 26, size: 17, fill: VLSI_COL.dim, anchor: 'middle' });
+    });
+    [0.4, 0.6, 0.8].forEach(vt => {
+      mk('line', { x1: x0 - 6, y1: py(vt), x2: x0, y2: py(vt), stroke: VLSI_COL.chalk, 'stroke-width': 2 }, pCard);
+      T(pCard, vt.toFixed(1), { x: x0 - 12, y: py(vt) + 6, size: 17, fill: VLSI_COL.dim, anchor: 'end' });
+    });
+    T(pCard, '源体偏压 VSB (V)', { x: x0 + w / 2, y: y0 + h + 52, size: 18, fill: VLSI_COL.chalk, weight: 600, anchor: 'middle' });
+    T(pCard, 'VT (V)', { x: x0 - 10, y: y0 - 10, size: 18, fill: VLSI_COL.purp, weight: 700 });
+
+    const curvePts = Array.from({ length: 61 }, (_, i) => {
+      const u = (2.0 * i) / 60;
+      return [u, vlsiVt(u, { vt0: 0.4, gamma: 0.5, phi2: 0.64 })];
+    });
+    const curveD = curvePts.map(([u, vt], i) => `${i ? 'L' : 'M'}${px(u).toFixed(1)} ${py(vt).toFixed(1)}`).join(' ');
+    mk('path', { d: curveD, stroke: VLSI_COL.purp, 'stroke-width': 4, fill: 'none', 'stroke-linecap': 'round' }, pCard);
+
+    const dot = mk('circle', { cx: px(0), cy: py(0.4), r: 8.5, fill: VLSI_COL.vtc, stroke: COL.board, 'stroke-width': 2.5 }, pCard);
+    const valLbl = T(pCard, 'VSB = 0.00 V → VT = 0.40 V', { x: 1142, y: 676, size: 20, fill: VLSI_COL.vtc, weight: 700, anchor: 'middle' });
+
+    const tDep = m('dep');
+    prog(q => {
+      const vsbNow = 1.8 * q;
+      const vtNow = vlsiVt(vsbNow, { vt0: 0.4, gamma: 0.5, phi2: 0.64 });
+      fig.set({ vsb: vsbNow });
+      dot.setAttribute('cx', px(vsbNow).toFixed(1));
+      dot.setAttribute('cy', py(vtNow).toFixed(1));
+      valLbl.textContent = `VSB = ${vsbNow.toFixed(2)} V → VT = ${vtNow.toFixed(2)} V  (过驱动 VGS − VT 减小)`;
+    }, tDep, chDur(tDep, Math.max(2.6, D - tDep - 0.8), D), io);
+
+    // Impact badge on 'impact'
+    chText(p, '串联 NMOS 上管：源极抬升 → VT↑ → 电流↓ → 延时↑', 405, 678, m('impact'), {
+      size: 20, fill: VLSI_COL.bad, weight: 700, anchor: 'middle',
+    });
+  }],
+
+  ['fdsoi_bias', 'FD-SOI 与动态体偏置', (m) => {
+    const p = panel(0);
+    chHeader(p, '05 · 前沿工艺拓展', 'FD-SOI 超薄体硅：把体效应变成性能与功耗旋钮');
+
+    // Top structural diagram
+    const st = chCard(p, 80, 165, 1440, 235, VLSI_COL.nmos, m('struct'));
+    T(st, 'FD-SOI（完全耗尽型绝缘体上硅）截面特征', { x: 115, y: 208, size: 23, fill: VLSI_COL.nmos, weight: 700 });
+    const dx = 140;
+    mk('rect', { x: dx, y: 318, width: 640, height: 48, rx: 4, fill: '#2a3d37', stroke: VLSI_COL.dim, 'stroke-width': 2 }, st);
+    T(st, '背栅 / 衬底（Back Gate 动态加偏压）', { x: dx + 320, y: 349, size: 19, fill: VLSI_COL.chalk, anchor: 'middle' });
+    mk('rect', { x: dx, y: 288, width: 640, height: 30, fill: '#f2efe6', 'fill-opacity': 0.25, stroke: VLSI_COL.vtc, 'stroke-width': 2 }, st);
+    T(st, '超薄埋氧层 Thin BOX (~25 nm) —— 阻断衬底穿通漏电', { x: dx + 320, y: 310, size: 18, fill: VLSI_COL.vtc, weight: 700, anchor: 'middle' });
+    mk('rect', { x: dx + 120, y: 258, width: 400, height: 30, rx: 4, fill: '#1f4f66', stroke: VLSI_COL.nmos, 'stroke-width': 2.5 }, st);
+    T(st, '超薄体硅沟道 (~7 nm)', { x: dx + 320, y: 280, size: 18, fill: VLSI_COL.chalk, weight: 700, anchor: 'middle' });
+    mk('rect', { x: dx + 220, y: 230, width: 200, height: 28, rx: 4, fill: '#4b3b34', stroke: VLSI_COL.pmos, 'stroke-width': 2.4 }, st);
+    T(st, '前栅 Gate', { x: dx + 320, y: 251, size: 17, fill: VLSI_COL.pmos, weight: 700, anchor: 'middle' });
+
+    T(st, '• 常规体硅很难独立改变 VT；', { x: 840, y: 262, size: 22, fill: VLSI_COL.chalk });
+    T(st, '• Thin BOX 的强静电耦合让背栅成为“第二控制端”；', { x: 840, y: 306, size: 22, fill: VLSI_COL.vtc, weight: 600 });
+    T(st, '• 同一颗芯片可按负载实时在高速与超低漏电间切换。', { x: 840, y: 350, size: 22, fill: VLSI_COL.chalk });
+
+    // Bottom FBB vs RBB cards
+    const fbb = chCard(p, 80, 435, 695, 240, VLSI_COL.good, m('fbb'));
+    T(fbb, '正向体偏置 FBB（Forward Body Bias）', { x: 118, y: 486, size: 25, fill: VLSI_COL.good, weight: 700 });
+    T(fbb, '• 作用：降低阈值电压 VT（过驱动电压增大）', { x: 118, y: 538, size: 22, fill: VLSI_COL.chalk });
+    T(fbb, '• 效果：显著提升导通电流与运行主频', { x: 118, y: 580, size: 22, fill: VLSI_COL.chalk });
+    T(fbb, '• 场景：高性能计算、突发加速模式（Turbo）', { x: 118, y: 626, size: 20, fill: VLSI_COL.good, weight: 600 });
+
+    const rbb = chCard(p, 825, 435, 695, 240, VLSI_COL.pmos, m('rbb'));
+    T(rbb, '反向体偏置 RBB（Reverse Body Bias）', { x: 863, y: 486, size: 25, fill: VLSI_COL.pmos, weight: 700 });
+    T(rbb, '• 作用：抬高阈值电压 VT（增强关断能力）', { x: 863, y: 538, size: 22, fill: VLSI_COL.chalk });
+    T(rbb, '• 效果：大幅压低芯片待机静态漏电流', { x: 863, y: 580, size: 22, fill: VLSI_COL.chalk });
+    T(rbb, '• 场景：物联网可穿戴设备、长待机休眠模式', { x: 863, y: 626, size: 20, fill: VLSI_COL.pmos, weight: 600 });
+  }],
+
+  ['q2', '随堂测验 2', () => {
+    const p = panel(0);
+    chHeader(p, '随堂测验 2 · 体效应计算与影响', '求解阈值电压偏移量 ΔVT，并判断速度变化');
+
+    const ref = chCard(p, 785, 165, 735, 480, VLSI_COL.dim, 0.05);
+    T(ref, '体效应公式备忘', { x: 820, y: 215, size: 24, fill: VLSI_COL.vtc, weight: 700 });
+    M(ref, [TX(String.raw`V_T = V_{T0} + \gamma\left(\sqrt{|-2\phi_F| + V_{SB}} - \sqrt{|-2\phi_F|}\right)`)], {
+      x: 1152, y: 288, size: 23, fill: VLSI_COL.chalk, anchor: 'middle',
+    });
+    mk('line', { x1: 820, y1: 345, x2: 1485, y2: 345, stroke: VLSI_COL.dim, 'stroke-opacity': 0.25, 'stroke-width': 1.5 }, ref);
+    T(ref, '常用平方根速查：', { x: 820, y: 396, size: 22, fill: VLSI_COL.purp, weight: 700 });
+    T(ref, '• √0.64 = 0.80', { x: 820, y: 444, size: 22, fill: VLSI_COL.chalk });
+    T(ref, '• √1.00 = 1.00', { x: 820, y: 486, size: 22, fill: VLSI_COL.chalk });
+    T(ref, '• 提示：本题中 |-2φF| + VSB = 0.64 + 0.36 = 1.00 V', { x: 820, y: 546, size: 20, fill: VLSI_COL.good });
+    T(ref, '（单位：电压 V，γ 单位为 V^0.5）', { x: 820, y: 590, size: 19, fill: VLSI_COL.dim });
+  }, {
+    ask: done => quiz(Q2_CARD, [
+      {
+        id: 'c-body-calc',
+        prompt: ['某 NMOS 参数为 ', $tex('V_{T0}=0.4\\text{ V},\\; \\gamma=0.5\\text{ V}^{0.5},\\; |-2\\phi_F|=0.64\\text{ V}'), '。当 ', $tex('V_{SB}=0.36\\text{ V}'), ' 时，求阈值电压增量与新阈值：'],
+        build: blanks(Q2_BODY_ROWS),
+      },
+      {
+        id: 'c-stack-speed',
+        prompt: ['在多输入串联 NMOS 逻辑门（如 NAND）中，位于上方的 NMOS 源极电位抬升（', $tex('V_{SB} > 0'), '），会导致：'],
+        build: choice(
+          [
+            ['VT 升高、过驱动电压减小，导通电流下降且延时增大'],
+            ['VT 降低、导通电流增大，开关速度变快'],
+            ['VT 与导通电流完全不受源体压差影响'],
+          ],
+          0,
+          '正确！体效应让上层串联管 VT 升高，(VGS−VT) 变小导致驱动电流下降、放电变慢。',
+          [
+            null,
+            '那是正向体偏置（VSB < 0）的情况；VSB > 0 会使耗尽层展宽、VT 升高。',
+            '只要源极与衬底间存在压差且 γ > 0，体效应就会改变阈值电压。',
+          ]
+        ),
+      },
+    ], done, '随堂测验 2'),
+  }],
+
+  ['drift_bridge', '从沟道电荷积分到增益因子 Kn', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '06 · 承上启下', '沿沟道积分得到工艺跨导 k\'n 与增益因子 Kn');
+
+    // Step 1: Charge
+    const s1 = chCard(p, 80, 165, 680, 155, VLSI_COL.nmos, m('charge'));
+    T(s1, '1. 沟道 x 处的反型电荷密度', { x: 112, y: 206, size: 22, fill: VLSI_COL.nmos, weight: 700 });
+    M(s1, [TX(String.raw`Q_i(x) = -C_{ox}\,[V_{GS} - V_T - V(x)]`)], { x: 420, y: 272, size: 27, fill: VLSI_COL.chalk, anchor: 'middle' });
+
+    // Step 2: Velocity
+    const s2 = chCard(p, 825, 165, 695, 155, VLSI_COL.pmos, m('vel'));
+    T(s2, '2. 电子漂移速度（横向电场驱动）', { x: 857, y: 206, size: 22, fill: VLSI_COL.pmos, weight: 700 });
+    M(s2, [TX(String.raw`v_n(x) = -\mu_n E(x) = -\mu_n \frac{dV}{dx}`)], { x: 1172, y: 272, size: 27, fill: VLSI_COL.chalk, anchor: 'middle' });
+
+    // Arrow down to integral
+    const arr = path(p, 'M800 326 V362 M789 351 L800 364 L811 351', { stroke: VLSI_COL.vtc, 'stroke-width': 3.5, fill: 'none', 'stroke-linecap': 'round' }, { d: 0 });
+    draw(arr, m('int') - 0.1, 0.35);
+
+    // Step 3: Integral result
+    const s3 = chCard(p, 80, 372, 1440, 315, VLSI_COL.vtc, m('int'));
+    T(s3, '3. 沿沟道长度 0 → L 积分得到基本电流方程', { x: 118, y: 418, size: 23, fill: VLSI_COL.vtc, weight: 700 });
+    M(s3, [TX(String.raw`I_D = \underbrace{\mu_n C_{ox}}_{k'_n} \cdot \frac{W}{L} \left[(V_{GS}-V_T)V_{DS} - \frac{V_{DS}^2}{2}\right]`)], {
+      x: 800, y: 498, size: 32, fill: VLSI_COL.chalk, anchor: 'middle',
+    });
+
+    // Two highlight sub-boxes
+    mk('rect', { x: 120, y: 562, width: 620, height: 96, rx: 12, fill: '#1c2b26', stroke: VLSI_COL.nmos, 'stroke-width': 2 }, s3);
+    M(s3, [TX(String.raw`k'_n = \mu_n C_{ox} = \mu_n \frac{\varepsilon_{ox}}{t_{ox}}`)], { x: 430, y: 604, size: 24, fill: VLSI_COL.nmos, anchor: 'middle' });
+    T(s3, '工艺跨导参数（由晶圆工艺材料与氧化层厚度决定）', { x: 430, y: 642, size: 18, fill: VLSI_COL.dim, anchor: 'middle' });
+
+    mk('rect', { x: 860, y: 562, width: 620, height: 96, rx: 12, fill: '#1c2b26', stroke: VLSI_COL.good, 'stroke-width': 2 }, s3);
+    M(s3, [TX(String.raw`K_n = k'_n \left(\frac{W}{L}\right)`)], { x: 1170, y: 604, size: 26, fill: VLSI_COL.good, anchor: 'middle' });
+    T(s3, '增益因子（设计师通过调宽长比 W/L 控制电流大小）', { x: 1170, y: 642, size: 18, fill: VLSI_COL.dim, anchor: 'middle' });
+  }],
+
+  ['wrap', '本章小结', (m) => {
+    const p = panel(0);
+    chHeader(p, '本章核心回顾', 'MOS 结构、反型与阈值电压四要点');
+    const items = [
+      ['NMOS 共用 P 衬底、PMOS 位于 N 阱；所有源漏-衬底 PN 结必须始终保持反偏隔离。', 'w1', VLSI_COL.nmos],
+      ['随 VGS 升高表面经历积累 → 耗尽 → 强反型，在 VT 处形成导电沟道打开开关。', 'w2', VLSI_COL.vtc],
+      ['VSB > 0 引发体效应抬高 VT 拖慢速度；FD-SOI 可通过 FBB/RBB 主动调控。', 'w3', VLSI_COL.pmos],
+      ['积分导出工艺跨导 k\'n = µnCox 与增益因子 Kn = k\'n(W/L)，开启 I-V 特性分析。', 'w4', VLSI_COL.good],
+    ];
+    items.forEach(([str, mkName, col], i) => {
+      const y = 210 + i * 124;
+      const g = G(p, { x: -20, y, o: 0 });
+      mk('rect', { x: 110, y: -42, width: 1380, height: 92, rx: 14, fill: '#243530', stroke: col, 'stroke-width': 2, 'stroke-opacity': 0.55 }, g);
+      mk('circle', { cx: 165, cy: 4, r: 24, fill: col }, g);
+      T(g, String(i + 1), { x: 165, y: 14, size: 26, fill: COL.board, weight: 700, anchor: 'middle' });
+      T(g, str, { x: 218, y: 13, size: 25, fill: VLSI_COL.chalk, weight: 600 });
+      tw(g, { o: 1, x: 0 }, m(mkName), 0.55, out);
+    });
+  }],
+
+  ['final1', '章节综合练习', () => {
+    panel(0);
+  }, {
+    ask: done => quiz(SCREEN, [
+      {
+        id: 'p-pn-rev',
+        prompt: ['在 CMOS 芯片中，为何源/漏扩散区与衬底（或 N 阱）之间的 PN 结必须始终保持反偏？'],
+        build: choice(
+          [
+            ['保证结处于截止隔离状态，防止载流子大量注入衬底导致器件间短路漏电'],
+            ['为了增大扩散结电容，提高电路的抗噪能力'],
+            ['因为正偏会立刻击穿 SiO2 栅氧化层'],
+          ],
+          0,
+          '正确！反偏 PN 结只有微弱漏电流，从而在共用硅衬底上实现各晶体管之间的电学隔离。',
+          [
+            null,
+            '实际上我们希望寄生结电容越小越好，反偏的主要目的是电学隔离。',
+            '正偏引发的是衬底短路和大电流甚至闩锁，而不是直接击穿栅氧层。',
+          ]
+        ),
+      },
+      {
+        id: 'p-kn-calc',
+        prompt: ['已知某 NMOS 的工艺跨导 ', $tex("k'_n = 100\\,\\mu\\text{A/V}^2"), '，几何宽长比 ', $tex('W/L = 4'), '。请计算增益因子 ', $tex('K_n'), ' 与氧化层厚度减半时的电容倍率：'],
+        build: blanks(FINAL_KN_ROWS),
+      },
+      {
+        id: 'p-fdsoi-pick',
+        prompt: ['一台基于 FD-SOI 工艺的可穿戴芯片，在「待机休眠省电」和「高性能突发运算」两种模式下，应分别施加：'],
+        build: choice(
+          [
+            ['休眠施加反向体偏置 RBB（升 VT 降漏电）；突发施加正向体偏置 FBB（降 VT 提速）'],
+            ['休眠施加 FBB 降 VT；突发施加 RBB 升 VT'],
+            ['两种模式下背栅都必须悬空不接'],
+          ],
+          0,
+          '正确！RBB 抬高 VT 压低待机漏电，FBB 降低 VT 增大过驱动电压实现瞬间提速。',
+          [
+            null,
+            '正好说反了：FBB 降低 VT 会让漏电增大、速度变快，适合高性能模式而非休眠。',
+            'FD-SOI 的最大优势正是通过 Thin BOX 动态调节背栅偏压实现能效最优化。',
+          ]
+        ),
+      },
+    ], done, '章节综合练习'),
+  }],
+
+  ['finish', '完成成绩单', () => { panel(0); }, { ask: finishCard }],
+].map(([id, title, run, extra]) => ({ id, title, run, ...extra }));
+
+boot();
+</script>
+</body>
+</html>

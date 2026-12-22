@@ -1,0 +1,429 @@
+<!doctype html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>第 14 章：时钟分布网络、异步电路与锁相环（PLL）</title>
+<link rel="icon" href="../../assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../lib/engine.css">
+<link rel="expect" href="#bar" blocking="render">
+</head>
+<body>
+<script src="../lib/engine.js"></script>
+<script src="../lib/mathjax.js"></script>
+<script src="../lib/vlsi.js"></script>
+<script src="audio/zh/timings.js"></script>
+<script>
+'use strict';
+const CHAPTER = { number: 14, title: '时钟分布网络、异步电路与锁相环（PLL）', minutes: 6, language: 'zh', next: '../ch15/' };
+
+/* ---------- chapter helpers (all prefixed ch_ to avoid engine clashes) ---------- */
+const chHeader = (p, kicker, titleStr, t0 = 0.08) => {
+  const g = G(p, { o: 0, y: -8 });
+  T(g, kicker, { x: 84, y: 66, size: 19, fill: VLSI_COL.dim, weight: 600, anchor: 'start' });
+  T(g, titleStr, { x: 84, y: 108, size: 36, fill: VLSI_COL.chalk, weight: 700, anchor: 'start' });
+  tw(g, { o: 1, y: 0 }, t0, 0.45, out);
+  return g;
+};
+const chCard = (p, x, y, w, h, stroke = VLSI_COL.dim, t0 = 0.2) => {
+  const g = G(p, { o: 0, y: 12 });
+  mk('rect', { x, y, width: w, height: h, rx: 14, fill: '#243530', stroke, 'stroke-width': 2.2, 'stroke-opacity': 0.7 }, g);
+  tw(g, { o: 1, y: 0 }, t0, 0.45, out);
+  return g;
+};
+
+/* ---------- quiz card positions & data ---------- */
+const Q1_CARD = { x: 48, y: 155, w: 920, cls: 'side' };
+const Q2_CARD = { x: 48, y: 165, w: 690, cls: 'side' };
+
+const Q1_CLK_ROWS = [
+  { parts: ['H-tree 等长树'], ans: ['ht'], why: '从中心出发对称等长分支，适合规整阵列实现理想零偏差。' },
+  { parts: ['RC 匹配层次瓦片树'], ans: ['rc'], why: '分均衡瓦片并插入多级缓冲器，隔离负载并恢复陡直时钟沿。' },
+  { parts: ['末级 Clock Grid 网格'], ans: ['gr'], why: '允许设计后期灵活修改与优化，但互连线功耗较大。' },
+  { parts: ['局部条件门控时钟'], ans: ['gt'], why: '空闲时关断子时钟省电降载，但需警惕数据相关抖动。' },
+];
+const Q1_CLK_COLS = [
+  ['ht', '等长对称', VLSI_COL.nmos, '1'],
+  ['rc', '缓冲瓦片', VLSI_COL.good, '2'],
+  ['gr', '灵活耗电', VLSI_COL.pmos, '3'],
+  ['gt', '闲时关断', VLSI_COL.vtc, '4'],
+];
+
+const Q2_PLL_ROWS = [
+  {
+    parts: [TX(String.raw`f_{\text{out}} = N \cdot f_{\text{ref}} = 16 \times 50 = `), { box: '800' }, ' MHz'],
+    why: '反馈环锁定后 f_out / N = f_ref，故 f_out = 16 × 50 = 800 MHz。',
+    hint: '将分频比 N = 16 乘以参考频率 50 MHz。',
+  },
+  {
+    parts: [TX(String.raw`T_{\text{out}} = \frac{1}{800\text{ MHz}} = `), { box: '1.25' }, ' ns'],
+    why: '1 / (800×10^6) s = 1.25×10^-9 s = 1.25 ns。',
+    hint: '计算 1000 ÷ 800 得到周期（单位 ns）。',
+  },
+];
+
+/* ---------- BEATS (11 beats, matching narration.zh.json) ---------- */
+const BEATS = [
+  ['intro', '时钟分布网络、异步电路与 PLL', (m, D) => {
+    const g = G(scene, { o: 0, y: 20 });
+    T(g, 'UNIT 6 · 第 14 章', { x: 800, y: 255, size: 26, fill: VLSI_COL.nmos, weight: 700, anchor: 'middle' });
+    T(g, '时钟分布网络与锁相环 PLL', { x: 800, y: 360, size: 62, fill: VLSI_COL.chalk, weight: 700, anchor: 'middle' });
+    T(g, 'H-tree · RC 瓦片树 · Alpha 案例 · 异步握手 · 闭环 PLL', { x: 800, y: 440, size: 28, fill: VLSI_COL.dim, weight: 500, anchor: 'middle' });
+    tw(g, { o: 1, y: 0 }, 0.15, 0.85, out);
+
+    const art = G(scene, { x: 800, y: 590, o: 0 });
+    show(art, m('sub'), 0.4);
+    const ht = path(art, 'M-150 0 H150 M-150 -48 V48 M150 -48 V48 M-180 -48 H-120 M-180 48 H-120 M120 -48 H180 M120 48 H180', { stroke: VLSI_COL.nmos, 'stroke-width': 3.5, fill: 'none', 'stroke-linecap': 'round' }, { d: 0 });
+    const ring = path(art, 'M0 -55 A55 55 0 1 1 -0.1 -55', { stroke: VLSI_COL.vtc, 'stroke-width': 3, 'stroke-dasharray': '7 6', fill: 'none' }, { d: 0 });
+    draw(ht, m('sub') + 0.15, 0.9);
+    draw(ring, m('sub') + 0.65, 0.8);
+
+    tw(g, { o: 0, y: -18 }, D - 0.8, 0.6);
+    hide(art, D - 0.8, 0.6);
+  }],
+
+  ['clock_dist', '三种全局时钟分布网络', (m) => {
+    const p = panel(0);
+    chHeader(p, '01 · 全局时钟分布技术', '把参考时钟低偏差送达全芯片：H-tree、RC 瓦片树与网格');
+
+    const c1 = chCard(p, 80, 170, 455, 490, VLSI_COL.nmos, m('htree'));
+    T(c1, '1. H-tree 等长树', { x: 307, y: 220, size: 25, fill: VLSI_COL.nmos, weight: 700, anchor: 'middle' });
+    // Mini H-tree drawing
+    mk('path', { d: 'M185 335 H430 M185 275 V395 M430 275 V395 M150 275 H220 M150 395 H220 M395 275 H465 M395 395 H465', stroke: VLSI_COL.nmos, 'stroke-width': 3.6, fill: 'none', 'stroke-linecap': 'round' }, c1);
+    mk('circle', { cx: 307, cy: 335, r: 9, fill: VLSI_COL.vtc }, c1);
+    T(c1, '• 芯片中央统一馈入时钟；', { x: 118, y: 472, size: 20, fill: VLSI_COL.chalk });
+    T(c1, '• 各终点到源头路径严格等长；', { x: 118, y: 516, size: 20, fill: VLSI_COL.chalk });
+    T(c1, '• 适合规整均匀的阵列结构。', { x: 118, y: 560, size: 20, fill: VLSI_COL.nmos, weight: 600 });
+    T(c1, '（理想相对相位差 = 0）', { x: 307, y: 618, size: 18, fill: VLSI_COL.dim, anchor: 'middle' });
+
+    const c2 = chCard(p, 572, 170, 455, 490, VLSI_COL.good, m('rc'));
+    T(c2, '2. RC 匹配层次瓦片树', { x: 799, y: 220, size: 25, fill: VLSI_COL.good, weight: 700, anchor: 'middle' });
+    // Mini buffered tree
+    mk('rect', { x: 645, y: 270, width: 130, height: 55, rx: 8, fill: '#223833', stroke: VLSI_COL.good, 'stroke-width': 2.2 }, c2);
+    mk('rect', { x: 825, y: 270, width: 130, height: 55, rx: 8, fill: '#223833', stroke: VLSI_COL.good, 'stroke-width': 2.2 }, c2);
+    mk('rect', { x: 645, y: 350, width: 130, height: 55, rx: 8, fill: '#223833', stroke: VLSI_COL.good, 'stroke-width': 2.2 }, c2);
+    mk('rect', { x: 825, y: 350, width: 130, height: 55, rx: 8, fill: '#223833', stroke: VLSI_COL.good, 'stroke-width': 2.2 }, c2);
+    mk('circle', { cx: 800, cy: 337, r: 10, fill: VLSI_COL.vtc }, c2);
+    T(c2, '• 划为均衡瓦片分级驱动；', { x: 610, y: 472, size: 20, fill: VLSI_COL.chalk });
+    T(c2, '• 缓冲器隔离负载并缩短延时；', { x: 610, y: 516, size: 20, fill: VLSI_COL.chalk });
+    T(c2, '• 恢复因 RC 退化的陡直沿！', { x: 610, y: 560, size: 20, fill: VLSI_COL.good, weight: 600 });
+    T(c2, '（Restle 1998 层次化方案）', { x: 799, y: 618, size: 18, fill: VLSI_COL.dim, anchor: 'middle' });
+
+    const c3 = chCard(p, 1064, 170, 456, 490, VLSI_COL.pmos, m('grid'));
+    T(c3, '3. 末级 Clock Grid 网格', { x: 1292, y: 220, size: 25, fill: VLSI_COL.pmos, weight: 700, anchor: 'middle' });
+    // Mini clock grid
+    for (let i = 0; i < 4; i++) {
+      const gx = 1175 + i * 78;
+      const gy = 272 + i * 42;
+      mk('line', { x1: gx, y1: 272, x2: gx, y2: 398, stroke: VLSI_COL.pmos, 'stroke-width': 2.6 }, c3);
+      mk('line', { x1: 1175, y1: gy, x2: 1409, y2: gy, stroke: VLSI_COL.pmos, 'stroke-width': 2.6 }, c3);
+    }
+    T(c3, '• 用于时钟网络的最末级；', { x: 1102, y: 472, size: 20, fill: VLSI_COL.chalk });
+    T(c3, '• 允许后期灵活改动与优化；', { x: 1102, y: 516, size: 20, fill: VLSI_COL.chalk });
+    T(c3, '• 代价：互连电容大、功耗高。', { x: 1102, y: 560, size: 20, fill: VLSI_COL.bad, weight: 600 });
+    T(c3, '（高性能 CPU 常用组合方案）', { x: 1292, y: 618, size: 18, fill: VLSI_COL.dim, anchor: 'middle' });
+  }],
+
+  ['alpha_cases', 'Alpha 21164 与 21264 时钟实测对比', (m) => {
+    const p = panel(0);
+    chHeader(p, '02 · 经典微处理器案例', 'Alpha 处理器演进：门控局部时钟显著降低负载与偏差');
+
+    const a1 = chCard(p, 80, 175, 695, 470, VLSI_COL.bad, m('a1'));
+    T(a1, 'Alpha 21164（750 nm · 300 MHz）', { x: 118, y: 226, size: 25, fill: VLSI_COL.bad, weight: 700 });
+    T(a1, '两级全局时钟网格（Metal 3 / Metal 4），9.3M 晶体管', { x: 118, y: 266, size: 18, fill: VLSI_COL.dim });
+    const rows1 = [
+      ['总时钟负载', '3.75 nF', 0.94, VLSI_COL.pmos],
+      ['末级驱动总宽', '58 cm', 0.90, VLSI_COL.vtc],
+      ['时钟功耗占比', '20 W / 50 W（40%！）', 0.80, VLSI_COL.bad],
+      ['全局时钟偏差', '150 ps（周期 3.3 ns）', 0.75, VLSI_COL.pmos],
+    ];
+    rows1.forEach(([lbl, val, frac, col], i) => {
+      const yy = 328 + i * 76;
+      T(a1, lbl, { x: 118, y: yy, size: 19, fill: VLSI_COL.chalk, weight: 600 });
+      T(a1, val, { x: 732, y: yy, size: 19, fill: col, weight: 700, anchor: 'end' });
+      mk('rect', { x: 118, y: yy + 14, width: 614, height: 18, rx: 6, fill: '#1a2723' }, a1);
+      mk('rect', { x: 118, y: yy + 14, width: Math.round(614 * frac), height: 18, rx: 6, fill: col, 'fill-opacity': 0.85 }, a1);
+    });
+
+    const a2 = chCard(p, 825, 175, 695, 470, VLSI_COL.good, m('a2'));
+    T(a2, 'Alpha 21264（条件门控局部时钟）', { x: 863, y: 226, size: 25, fill: VLSI_COL.good, weight: 700 });
+    T(a2, '两相多缓冲门控时钟，闲时关断子时钟省电降热', { x: 863, y: 266, size: 18, fill: VLSI_COL.dim });
+    const rows2 = [
+      ['总时钟负载', '2.8 nF（降 25%）', 0.70, VLSI_COL.good],
+      ['末级驱动总宽', '40 cm（缩 31%）', 0.62, VLSI_COL.nmos],
+      ['全局时钟偏差', '50 ps（降 67%！）', 0.25, VLSI_COL.good],
+      ['时钟周期', '1.67 ns（翻倍提速！）', 0.50, VLSI_COL.vtc],
+    ];
+    rows2.forEach(([lbl, val, frac, col], i) => {
+      const yy = 328 + i * 76;
+      T(a2, lbl, { x: 863, y: yy, size: 19, fill: VLSI_COL.chalk, weight: 600 });
+      T(a2, val, { x: 1477, y: yy, size: 19, fill: col, weight: 700, anchor: 'end' });
+      mk('rect', { x: 863, y: yy + 14, width: 614, height: 18, rx: 6, fill: '#1a2723' }, a2);
+      mk('rect', { x: 863, y: yy + 14, width: Math.round(614 * frac), height: 18, rx: 6, fill: col, 'fill-opacity': 0.85 }, a2);
+    });
+  }],
+
+  ['skew_jitter_guide', '抗 Skew 与抗 Jitter 工程清单', (m) => {
+    const p = panel(0);
+    chHeader(p, '03 · 工程设计清单（PPT p316–317）', '双管齐下：物理平衡压 Skew，稳压控温压 Jitter');
+
+    const sCard = chCard(p, 80, 175, 695, 470, VLSI_COL.nmos, m('sk'));
+    T(sCard, '抑制时钟偏差（Skew）清单', { x: 118, y: 228, size: 25, fill: VLSI_COL.nmos, weight: 700 });
+    const skItems = [
+      '1. 采用 H-tree 或 RC 匹配树平衡时钟路径；',
+      '2. 确保各支路挂接的等效时钟负载相等；',
+      '3. 时钟与数据反向布线可换取零竞争裕量；',
+      '4. 时钟线旁配置 VDD/GND 屏蔽线隔绝耦合；',
+      '5. 插入 Dummy 虚假金属匀化层间介质厚度。',
+    ];
+    skItems.forEach((txt, i) => T(sCard, txt, { x: 118, y: 298 + i * 64, size: 21, fill: VLSI_COL.chalk }));
+
+    const jCard = chCard(p, 825, 175, 695, 470, VLSI_COL.pmos, m('jt'));
+    T(jCard, '抑制时钟抖动（Jitter）清单', { x: 863, y: 228, size: 25, fill: VLSI_COL.pmos, weight: 700 });
+    const jtItems = [
+      '1. 充分降低电源轨 IR drop，稳住驱动电压；',
+      '2. 时钟缓冲器附近插入去耦电容（Decap）；',
+      '3. 采用差分寄存器减轻门控数据相关抖动；',
+      '4. 屏蔽相邻信号线，阻断数据相关串扰噪声；',
+      '5. 引入 DLL（延迟锁定环）动态补偿温漂！',
+    ];
+    jtItems.forEach((txt, i) => T(jCard, txt, { x: 863, y: 298 + i * 64, size: 21, fill: VLSI_COL.chalk }));
+  }],
+
+  ['q1', '随堂测验 1', () => {
+    const p = panel(0);
+    chHeader(p, '随堂测验 1 · 时钟分布与 Alpha 案例', '匹配四种时钟分布策略，并回忆 Alpha 21164 功耗占比');
+
+    const ref = chCard(p, 1005, 155, 520, 485, VLSI_COL.dim, 0.05);
+    T(ref, '时钟网络速查', { x: 1038, y: 208, size: 24, fill: VLSI_COL.vtc, weight: 700 });
+    T(ref, '• H-tree：规整阵列，路径等长', { x: 1038, y: 274, size: 20, fill: VLSI_COL.nmos });
+    T(ref, '• RC 瓦片树：缓冲隔载、恢复陡沿', { x: 1038, y: 326, size: 20, fill: VLSI_COL.good });
+    T(ref, '• Clock Grid：后期好改、功耗较高', { x: 1038, y: 378, size: 20, fill: VLSI_COL.pmos });
+    T(ref, '• 门控时钟：闲时关断、省电降热', { x: 1038, y: 430, size: 20, fill: VLSI_COL.vtc });
+  }, {
+    ask: done => quiz(Q1_CARD, [
+      {
+        id: 'c-clk-net-grid',
+        prompt: ['将下列四项时钟分布与控耗策略匹配到对应的核心特点：'],
+        build: grid(Q1_CLK_ROWS, Q1_CLK_COLS, { multi: false, text: true }),
+      },
+      {
+        id: 'c-alpha-power',
+        prompt: ['经典 Alpha 21164 处理器总功耗 50 W，其中全局时钟网络功耗约占多少？'],
+        build: choice(
+          [
+            ['约 40%（20 W）'],
+            ['约 5%（2.5 W）'],
+            ['约 1%（0.5 W）'],
+          ],
+          0,
+          '正确！3.75 nF 大电容与 58 cm 末级驱动令时钟功耗飙升至 20 W，占芯片总功耗 40%。',
+          [
+            null,
+            '远不止 5%，高速处理器全局时钟往往是全芯片头号耗电大户。',
+            '1% 严重低估了全局时钟网格的充放电功耗。',
+          ]
+        ),
+      },
+    ], done, '随堂测验 1'),
+  }],
+
+  ['async_circuits', '异步电路与 IBM SyNAPSE 案例', (m) => {
+    const p = panel(0);
+    chHeader(p, '04 · 摆脱全局时钟束缚', '异步输入同步化、自定时握手与非冯类脑芯片（PPT p318–320）');
+
+    const c1 = chCard(p, 80, 175, 695, 225, VLSI_COL.nmos, m('sync'));
+    T(c1, '方法一：同步器接入（引入等待延时）', { x: 118, y: 224, size: 23, fill: VLSI_COL.nmos, weight: 700 });
+    T(c1, '• 检测任意时刻跳变的异步外部信号；', { x: 118, y: 276, size: 20, fill: VLSI_COL.chalk });
+    T(c1, '• 经两级触发器引入延迟以压低亚稳态概率；', { x: 118, y: 318, size: 20, fill: VLSI_COL.chalk });
+    T(c1, '• 规整纳入本地同步时钟域数据流。', { x: 118, y: 360, size: 20, fill: VLSI_COL.dim });
+
+    const c2 = chCard(p, 80, 428, 695, 225, VLSI_COL.good, m('sync') + 0.25);
+    T(c2, '方法二：自定时异步电路（握手协议）', { x: 118, y: 477, size: 23, fill: VLSI_COL.good, weight: 700 });
+    T(c2, '• 彻底取消全局时钟，无时钟树功耗与 Skew；', { x: 118, y: 529, size: 20, fill: VLSI_COL.chalk });
+    T(c2, '• 通过 Req / Ack 握手按实际完成顺序推进；', { x: 118, y: 571, size: 20, fill: VLSI_COL.chalk });
+    T(c2, '• 痛点：设计验证困难，控制电路面积偏大。', { x: 118, y: 613, size: 20, fill: VLSI_COL.pmos });
+
+    const syn = chCard(p, 825, 175, 695, 478, VLSI_COL.purp, m('syn'));
+    T(syn, '经典案例：IBM SyNAPSE（2014）', { x: 1172, y: 230, size: 26, fill: VLSI_COL.purp, weight: 700, anchor: 'middle' });
+    T(syn, '模仿人脑神经结构的异步类脑协处理器', { x: 1172, y: 274, size: 19, fill: VLSI_COL.dim, anchor: 'middle' });
+    T(syn, '63 mW', { x: 1172, y: 374, size: 74, fill: VLSI_COL.vtc, weight: 700, anchor: 'middle' });
+    T(syn, '超低全芯片运行功耗！', { x: 1172, y: 416, size: 21, fill: VLSI_COL.good, weight: 700, anchor: 'middle' });
+    const stats = [
+      [885, '256', '神经元（处理）'],
+      [1095, '256', '轴突（存储）'],
+      [1305, '64k', '突触（通信）'],
+    ];
+    stats.forEach(([sx, num, lbl]) => {
+      mk('rect', { x: sx, y: 462, width: 155, height: 110, rx: 12, fill: '#1c2b26', stroke: VLSI_COL.purp, 'stroke-width': 2 }, syn);
+      T(syn, num, { x: sx + 77, y: 514, size: 32, fill: VLSI_COL.purp, weight: 700, anchor: 'middle' });
+      T(syn, lbl, { x: sx + 77, y: 550, size: 16, fill: VLSI_COL.chalk, anchor: 'middle' });
+    });
+    T(syn, '事件驱动 + 非冯·诺依曼架构 → 极高能效比', { x: 1172, y: 616, size: 19, fill: VLSI_COL.chalk, anchor: 'middle' });
+  }],
+
+  ['pll_arch', '锁相环 PLL 闭环架构与 PFD', (m) => {
+    const p = panel(0);
+    chHeader(p, '05 · 时钟综合与同步：PLL', '负反馈实现频率倍增、缓冲校准与片间相位锁定（PPT p321–324）');
+
+    const blk = chCard(p, 80, 168, 1440, 265, VLSI_COL.vtc, m('blk'));
+    T(blk, '锁相环 PLL 经典闭环框图（对 PVT 变化敏感）', { x: 800, y: 214, size: 22, fill: VLSI_COL.vtc, weight: 700, anchor: 'middle' });
+    const boxes = [
+      [115, 130, '参考晶振', 'f_ref', VLSI_COL.dim],
+      [295, 175, '鉴相鉴频器', 'PFD', VLSI_COL.nmos],
+      [520, 155, '电荷泵', 'CP', VLSI_COL.pmos],
+      [725, 175, '低通滤波器', 'LPF', VLSI_COL.good],
+      [950, 175, '压控振荡器', 'VCO', VLSI_COL.vtc],
+      [1230, 150, 'N 分频器', '÷ N', VLSI_COL.purp],
+    ];
+    boxes.forEach(([bx, bw, t1, t2, col], i) => {
+      const by = i === 5 ? 328 : 244;
+      mk('rect', { x: bx, y: by, width: bw, height: 74, rx: 10, fill: '#1c2b26', stroke: col, 'stroke-width': 2.5 }, blk);
+      T(blk, t1, { x: bx + bw / 2, y: by + 32, size: 18, fill: col, weight: 700, anchor: 'middle' });
+      T(blk, t2, { x: bx + bw / 2, y: by + 58, size: 17, fill: VLSI_COL.chalk, anchor: 'middle' });
+    });
+    // Forward arrows + output + feedback loop
+    mk('path', { d: 'M245 281 H295 M470 281 H520 M675 281 H725 M900 281 H950 M1125 281 H1445', stroke: VLSI_COL.vtc, 'stroke-width': 3, fill: 'none' }, blk);
+    T(blk, 'f_out = N · f_ref', { x: 1410, y: 266, size: 18, fill: VLSI_COL.good, weight: 700, anchor: 'end' });
+    mk('path', { d: 'M1305 281 V328 M1230 365 H382 V318', stroke: VLSI_COL.purp, 'stroke-width': 3, 'stroke-dasharray': '7 5', fill: 'none' }, blk);
+    T(blk, '反馈相位比对', { x: 800, y: 392, size: 17, fill: VLSI_COL.purp, anchor: 'middle' });
+
+    const f1 = chCard(p, 80, 462, 695, 200, VLSI_COL.good, m('blk') + 0.25);
+    T(f1, 'PLL 四大核心功能', { x: 116, y: 508, size: 23, fill: VLSI_COL.good, weight: 700 });
+    T(f1, '1. 放大晶振频率（倍频产生高速主时钟）；', { x: 116, y: 556, size: 20, fill: VLSI_COL.chalk });
+    T(f1, '2. 芯片间高速同步通信；  3. 校准时钟缓冲延时；', { x: 116, y: 596, size: 20, fill: VLSI_COL.chalk });
+    T(f1, '4. 关键指标：锁相范围、锁相时间、输出抖动。', { x: 116, y: 636, size: 20, fill: VLSI_COL.dim });
+
+    const f2 = chCard(p, 825, 462, 695, 200, VLSI_COL.nmos, m('pfd'));
+    T(f2, '鉴相器对比：XOR vs 三态 PFD', { x: 861, y: 508, size: 23, fill: VLSI_COL.nmos, weight: 700 });
+    T(f2, '• XOR 门：仅比较相位差，易误锁谐波；', { x: 861, y: 558, size: 20, fill: VLSI_COL.chalk });
+    T(f2, '• 三态状态机 PFD：同时检测频率差 + 相位差，', { x: 861, y: 598, size: 20, fill: VLSI_COL.vtc, weight: 600 });
+    T(f2, '  输出 Up/Down 脉冲控电荷泵，锁定范围更宽！', { x: 861, y: 636, size: 20, fill: VLSI_COL.good });
+  }],
+
+  ['q2', '随堂测验 2', () => {
+    const p = panel(0);
+    chHeader(p, '随堂测验 2 · PLL 倍频与 PFD', '计算锁相环锁定输出频率与周期，对比三态 PFD 优势');
+
+    const ref = chCard(p, 785, 165, 735, 480, VLSI_COL.dim, 0.05);
+    T(ref, '锁相环稳态锁定关系', { x: 820, y: 218, size: 24, fill: VLSI_COL.vtc, weight: 700 });
+    T(ref, '• 反馈支路将 VCO 输出分频 N 倍；', { x: 820, y: 282, size: 21, fill: VLSI_COL.chalk });
+    T(ref, '• 稳态锁定时分频频率等于参考频率：', { x: 820, y: 332, size: 21, fill: VLSI_COL.chalk });
+    M(ref, [TX(String.raw`f_{\text{out}} = N \cdot f_{\text{ref}},\qquad T_{\text{out}} = \frac{1}{f_{\text{out}}}`)], { x: 1152, y: 422, size: 26, fill: VLSI_COL.vtc, anchor: 'middle' });
+    T(ref, '本题已知：f_ref = 50 MHz，N = 16。', { x: 820, y: 520, size: 21, fill: VLSI_COL.good, weight: 600 });
+  }, {
+    ask: done => quiz(Q2_CARD, [
+      {
+        id: 'c-pll-calc',
+        prompt: ['某整数分频 PLL 参考晶振为 ', $tex('50\\text{ MHz}'), '，反馈分频比 ', $tex('N=16'), '，求锁定后的输出时钟频率与周期：'],
+        build: blanks(Q2_PLL_ROWS),
+      },
+      {
+        id: 'c-pfd-vs-xor',
+        prompt: ['相比简单的 XOR 异或门鉴相器，三态状态机 PFD（相位频率检测器）的最大优势是什么？'],
+        build: choice(
+          [
+            ['同时检测频率差与相位差，锁定范围更宽且不易误锁'],
+            ['完全不需要低通滤波器 LPF'],
+            ['可以不用电源电压工作'],
+          ],
+          0,
+          '正确！三态 PFD 输出 Up/Down 脉冲兼顾鉴频与鉴相，是现代 CMOS 锁相环标配。',
+          [
+            null,
+            'PFD 后面仍须接电荷泵与低通滤波器 LPF 来平滑高频噪声。',
+            '有源电路仍需正常供电。',
+          ]
+        ),
+      },
+    ], done, '随堂测验 2'),
+  }],
+
+  ['wrap', '本章小结', (m) => {
+    const p = panel(0);
+    chHeader(p, 'Unit 6 收官回顾', '时钟分布网络、异步电路与锁相环 PLL 四要点');
+    const items = [
+      ['H-tree 对称等长、RC 瓦片树靠缓冲恢复陡沿、末级 Grid 灵活但功耗高。', 'w1', VLSI_COL.nmos],
+      ['Alpha 21164 时钟耗电占 40%；门控局部时钟显著降低负载与 Skew。', 'w2', VLSI_COL.pmos],
+      ['异步电路用同步器或自定时握手摆脱全局时钟，SyNAPSE 仅 63 mW。', 'w3', VLSI_COL.good],
+      ['PLL 负反馈实现倍频与片间同步，三态 PFD 兼顾鉴频与鉴相。', 'w4', VLSI_COL.vtc],
+    ];
+    items.forEach(([str, mkName, col], i) => {
+      const y = 210 + i * 124;
+      const g = G(p, { x: -20, y, o: 0 });
+      mk('rect', { x: 110, y: -42, width: 1380, height: 92, rx: 14, fill: '#243530', stroke: col, 'stroke-width': 2, 'stroke-opacity': 0.55 }, g);
+      mk('circle', { cx: 165, cy: 4, r: 24, fill: col }, g);
+      T(g, String(i + 1), { x: 165, y: 14, size: 26, fill: COL.board, weight: 700, anchor: 'middle' });
+      T(g, str, { x: 218, y: 13, size: 25, fill: VLSI_COL.chalk, weight: 600 });
+      tw(g, { o: 1, x: 0 }, m(mkName), 0.55, out);
+    });
+  }],
+
+  ['final1', '章节综合练习', () => {
+    panel(0);
+  }, {
+    ask: done => quiz(SCREEN, [
+      {
+        id: 'p-htree-why',
+        prompt: ['H-tree（H 树）时钟分布网络能够最小化理想时钟偏差（Skew）的核心原因是什么？'],
+        build: choice(
+          [
+            ['从中央时钟源到所有子功能块的互连路径等长对称、延时相同'],
+            ['完全取消了所有金属互连线'],
+            ['只给芯片角落的 1 个触发器供电'],
+          ],
+          0,
+          '正确！H 树追求各分支等距等载，使得所有终点的相对相位差趋近于零。',
+          [
+            null,
+            'H 树仍由金属互连与缓冲器实现，只是几何完全对称。',
+            'H 树用于向整颗芯片的规整阵列分布全局时钟。',
+          ]
+        ),
+      },
+      {
+        id: 'p-buf-role',
+        prompt: ['在 RC 匹配层次化时钟树中插入多级缓冲器（Buffer），主要作用不包括哪一项？'],
+        build: choice(
+          [
+            ['让时钟信号完全不需要任何功耗'],
+            ['隔离负载减轻时钟源驱动压力'],
+            ['恢复因 RC 网络退化的陡直时钟沿'],
+          ],
+          0,
+          '正确！缓冲器自身会消耗动态充放电功耗，但它能隔载并恢复陡峭时钟沿。',
+          [
+            null,
+            '隔离大负载正是缓冲器的核心作用之一。',
+            '缓冲器可以整形变钝的边沿，缩短 RC 延时。',
+          ]
+        ),
+      },
+      {
+        id: 'p-async-handshake',
+        prompt: ['自定时异步电路在没有全局时钟的情况下，是靠什么机制保证各模块有序协作的？'],
+        build: choice(
+          [
+            ['模块间的握手协议（Req / Ack 信号）'],
+            ['固定不变的外部晶振'],
+            ['随机延时猜测'],
+          ],
+          0,
+          '正确！自定时异步电路以事件完成触发握手，完全不依赖全局同步时钟。',
+          [
+            null,
+            '全局晶振驱动的是同步电路，不是自定时异步电路。',
+            '异步握手是严格确定的因果协议，不是随机猜测。',
+          ]
+        ),
+      },
+    ], done, '章节综合练习'),
+  }],
+
+  ['finish', '完成成绩单', () => { panel(0); }, { ask: finishCard }],
+].map(([id, title, run, extra]) => ({ id, title, run, ...extra }));
+
+boot();
+</script>
+</body>
+</html>

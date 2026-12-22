@@ -1,0 +1,329 @@
+<!doctype html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>第 14 章：扩散物理机理、自对准工艺与 Fick 定律</title>
+<link rel="icon" href="../../assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../lib/engine.css">
+<link rel="expect" href="#bar" blocking="render">
+</head>
+<body>
+<script src="../lib/engine.js"></script>
+<script src="../lib/mathjax.js"></script>
+<script src="../lib/icfab.js"></script>
+<script src="audio/zh/timings.js"></script>
+<script>
+'use strict';
+const CHAPTER = { number: 14, title: '扩散物理机理、自对准工艺与 Fick 定律', minutes: 5, language: 'zh', next: '../ch15/' };
+
+const chHeader = (p, kicker, titleStr, t0 = 0.08) => {
+  const g = G(p, { o: 0, y: -8 });
+  T(g, kicker, { x: 84, y: 66, size: 19, fill: ICF_COL.dim, weight: 600, anchor: 'start' });
+  T(g, titleStr, { x: 84, y: 108, size: 35, fill: ICF_COL.chalk, weight: 700, anchor: 'start' });
+  tw(g, { o: 1, y: 0 }, t0, 0.42, out);
+  return g;
+};
+const chCard = (p, x, y, w, h, stroke = ICF_COL.dim, t0 = 0.18) => {
+  const g = G(p, { o: 0, y: 10 });
+  mk('rect', { x, y, width: w, height: h, rx: 14, fill: ICF_COL.card, stroke, 'stroke-width': 2.2, 'stroke-opacity': 0.68 }, g);
+  tw(g, { o: 1, y: 0 }, t0, 0.42, out);
+  return g;
+};
+
+const Q1_CARD = { x: 48, y: 155, w: 635, cls: 'side' };
+const Q2_CARD = { x: 48, y: 165, w: 680, cls: 'side' };
+
+const Q1_GRID_ROWS = [
+  { parts: ['Au、Cu、Fe、Li（扩散极快，常见金属污染）'], ans: ['inter'], why: '这些原子尺寸小、位于晶格间隙，无需空位协助，走间隙式扩散。' },
+  { parts: ['As、Sb（较大掺杂原子，靠空位跳动）'], ans: ['vac'], why: 'As、Sb 难以挤进间隙，主要依赖空位辅助的置换式扩散。' },
+  { parts: ['B、P（轻掺杂原子，含踢出机制）'], ans: ['kick'], why: 'B、P 主要通过间隙辅助的置换式机制（Kick-out / 间隙对）迁移。' },
+];
+const Q1_GRID_COLS = [
+  ['inter', '间隙式', ICF_COL.bad, '1'],
+  ['vac', '空位置换', ICF_COL.beam, '2'],
+  ['kick', '间隙辅助置换', ICF_COL.good, '3'],
+];
+
+const Q2_Q_ROWS = [
+  {
+    parts: [TX(String.raw`Q \propto t^{m},\quad m = `), { box: '0.5' }],
+    why: '恒定源扩散总剂量 Q = 2 N₀ √(Dt/π)，与时间的 0.5 次方（√t）成正比。',
+    hint: '平方根对应的幂指数是多少？（填写小数 0.5）',
+  },
+];
+
+const BEATS = [
+  ['intro', '扩散物理机理与 Fick 定律', (m, D) => {
+    const g = G(scene, { o: 0, y: 18 });
+    T(g, 'UNIT 7 · 第 14 章', { x: 800, y: 255, size: 26, fill: ICF_COL.light, weight: 700, anchor: 'middle' });
+    T(g, '扩散机理、自对准与 Fick 定律', { x: 800, y: 360, size: 62, fill: ICF_COL.chalk, weight: 700, anchor: 'middle' });
+    T(g, '间隙 vs 置换 · 多晶硅自对准 · Fick 第一/二定律 · erfc', { x: 800, y: 440, size: 27, fill: ICF_COL.dim, weight: 500, anchor: 'middle' });
+    tw(g, { o: 1, y: 0 }, 0.12, 0.85, out);
+
+    const art = G(scene, { x: 800, y: 585, o: 0 });
+    show(art, m('sub'), 0.45);
+    const erfcLine = path(art, 'M-180 -42 C-80 -42, -30 0, 20 22 C70 38, 120 42, 180 42', { stroke: ICF_COL.light, 'stroke-width': 3.5, fill: 'none' }, { d: 0 });
+    draw(erfcLine, m('sub') + 0.1, 0.9);
+    tw(g, { o: 0, y: -16 }, D - 0.75, 0.6);
+    hide(art, D - 0.75, 0.6);
+  }],
+
+  ['mechanisms', '间隙式与置换式扩散', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '01 · 微观迁移机制', '间隙式（快污染）vs 置换式（可控掺杂）');
+
+    const c1 = chCard(p, 84, 175, 690, 470, ICF_COL.bad, m('inter'));
+    T(c1, '间隙式扩散（Interstitial）', { x: 120, y: 228, size: 25, fill: ICF_COL.bad, weight: 700 });
+    T(c1, '• 原子位于晶格空隙，无需缺陷协助即可跃迁', { x: 120, y: 300, size: 20, fill: ICF_COL.chalk });
+    T(c1, '• 任何温度下扩散速率均远大于置换式！', { x: 120, y: 360, size: 20, fill: ICF_COL.bad, weight: 700 });
+    T(c1, '• 典型代表：Au、Cu、Fe、Li 等金属杂质', { x: 120, y: 420, size: 20, fill: ICF_COL.light });
+    mk('rect', { x: 118, y: 478, width: 622, height: 100, rx: 12, fill: '#1b2824', stroke: ICF_COL.bad, 'stroke-opacity': 0.5 }, c1);
+    T(c1, '工程意义：极易污染载流子寿命，严防进入硅体', { x: 429, y: 536, size: 19, fill: ICF_COL.chalk, anchor: 'middle' });
+
+    const c2 = chCard(p, 822, 175, 690, 470, ICF_COL.good, m('sub_d'));
+    T(c2, '置换式扩散（Substitutional）', { x: 858, y: 228, size: 25, fill: ICF_COL.good, weight: 700 });
+    T(c2, '• 必须依赖空位或间隙点缺陷协助，慢而可控', { x: 858, y: 300, size: 20, fill: ICF_COL.chalk });
+    T(c2, '• 空位辅助式：As、Sb（大原子，跳入相邻空位）', { x: 858, y: 362, size: 20, fill: ICF_COL.beam, weight: 700 });
+    T(c2, '• 间隙辅助式：B、P（轻原子，踢出 / 杂质对机制）', { x: 858, y: 424, size: 20, fill: ICF_COL.good, weight: 700 });
+    mk('rect', { x: 856, y: 478, width: 622, height: 100, rx: 12, fill: '#1b2824', stroke: ICF_COL.good, 'stroke-opacity': 0.5 }, c2);
+    T(c2, '工程意义：可精准控制结深与掺杂分布剖面', { x: 1167, y: 536, size: 19, fill: ICF_COL.chalk, anchor: 'middle' });
+  }],
+
+  ['self_align', '多晶硅栅自对准工艺', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '02 · 器件制造里程碑', '为什么多晶硅栅取代铝栅，成就 MOSFET 自对准？');
+
+    const c1 = chCard(p, 84, 180, 690, 455, ICF_COL.bad, m('why'));
+    T(c1, '传统铝（Al）栅痛点', { x: 120, y: 234, size: 25, fill: ICF_COL.bad, weight: 700 });
+    T(c1, '• 铝熔点过低（~660 ℃）', { x: 120, y: 318, size: 22, fill: ICF_COL.chalk });
+    T(c1, '• 无法承受 900–1100 ℃ 的源漏退火激活', { x: 120, y: 382, size: 21, fill: ICF_COL.chalk });
+    T(c1, '• 被迫先做源漏再对准金属栅 → 寄生重叠电容大！', { x: 120, y: 446, size: 20, fill: ICF_COL.bad, weight: 700 });
+
+    const c2 = chCard(p, 822, 180, 690, 455, ICF_COL.good, m('poly'));
+    T(c2, '多晶硅（Poly-Si）自对准栅', { x: 858, y: 234, size: 25, fill: ICF_COL.good, weight: 700 });
+    // Mini self-aligned MOSFET schematic
+    mk('rect', { x: 930, y: 392, width: 470, height: 86, rx: 4, fill: ICF_COL.si, stroke: ICF_COL.dim, 'stroke-width': 2 }, c2);
+    mk('rect', { x: 942, y: 392, width: 150, height: 34, rx: 4, fill: ICF_COL.beam, 'fill-opacity': 0.55 }, c2);
+    mk('rect', { x: 1238, y: 392, width: 150, height: 34, rx: 4, fill: ICF_COL.beam, 'fill-opacity': 0.55 }, c2);
+    mk('rect', { x: 1094, y: 320, width: 142, height: 64, rx: 6, fill: ICF_COL.light, 'fill-opacity': 0.6, stroke: ICF_COL.light, 'stroke-width': 2 }, c2);
+    T(c2, 'Poly-Si 栅作掩模', { x: 1165, y: 358, size: 16, fill: COL.board, anchor: 'middle', weight: 700 });
+    T(c2, '源极 N⁺', { x: 1017, y: 416, size: 16, fill: ICF_COL.chalk, anchor: 'middle', weight: 700 });
+    T(c2, '漏极 N⁺', { x: 1313, y: 416, size: 16, fill: ICF_COL.chalk, anchor: 'middle', weight: 700 });
+    T(c2, '• 耐高温，先刻栅极再掺杂退火 → 消除套刻误差！', { x: 858, y: 540, size: 20, fill: ICF_COL.good, weight: 700 });
+    T(c2, '• 在 B₂H₆ / PH₃ 或离子注入中同步掺杂提高导电率', { x: 858, y: 588, size: 19, fill: ICF_COL.chalk });
+  }],
+
+  ['fick', 'Fick 第一与第二扩散定律', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '03 · 扩散数学基础', '浓度 N、通量 J、扩散系数 D 与两大 Fick 定律');
+
+    const c1 = chCard(p, 84, 175, 690, 470, ICF_COL.beam, m('f1'));
+    T(c1, 'Fick 第一定律（稳态扩散）', { x: 120, y: 228, size: 25, fill: ICF_COL.beam, weight: 700 });
+    mk('rect', { x: 120, y: 286, width: 618, height: 116, rx: 12, fill: '#1b2824', stroke: ICF_COL.beam, 'stroke-opacity': 0.5 }, c1);
+    M(c1, [TX(String.raw`J = -D\,\frac{\partial N}{\partial x}`)], { x: 429, y: 354, size: 36, fill: ICF_COL.beam, anchor: 'middle' });
+    T(c1, '• N：浓度 (atoms/cm³)   |   J：通量 (atoms/cm²·s)', { x: 120, y: 462, size: 20, fill: ICF_COL.chalk });
+    T(c1, '• D：扩散系数 (cm²/s)，随温度呈指数剧增', { x: 120, y: 514, size: 20, fill: ICF_COL.chalk });
+    T(c1, '• 负号：通量始终从高浓度流向低浓度！', { x: 120, y: 566, size: 20, fill: ICF_COL.light, weight: 700 });
+
+    const c2 = chCard(p, 822, 175, 690, 470, ICF_COL.good, m('f2'));
+    T(c2, 'Fick 第二定律（非稳态扩散）', { x: 858, y: 228, size: 25, fill: ICF_COL.good, weight: 700 });
+    M(c2, [TX(String.raw`\frac{\partial N}{\partial t} = -\frac{\partial J}{\partial x}`)], { x: 1167, y: 310, size: 28, fill: ICF_COL.dim, anchor: 'middle' });
+    mk('rect', { x: 858, y: 372, width: 618, height: 116, rx: 12, fill: '#1b2824', stroke: ICF_COL.good, 'stroke-opacity': 0.5 }, c2);
+    M(c2, [TX(String.raw`\frac{\partial N}{\partial t} = D\,\frac{\partial^2 N}{\partial x^2}`)], { x: 1167, y: 440, size: 36, fill: ICF_COL.good, anchor: 'middle' });
+    T(c2, '物理含义：浓度变化率 = 扩散系数 × 浓度曲率', { x: 1167, y: 558, size: 20, fill: ICF_COL.chalk, anchor: 'middle', weight: 600 });
+  }],
+
+  ['erfc', '恒定源扩散（erfc）互动实验', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '04 · 恒定源扩散', '边界 N(0,t) = N₀ 恒定时的互补误差函数分布');
+
+    const c1 = chCard(p, 84, 170, 620, 492, ICF_COL.light, m('sol'));
+    T(c1, '互补误差函数解析解', { x: 116, y: 220, size: 24, fill: ICF_COL.light, weight: 700 });
+    M(c1, [TX(String.raw`N(x,t) = N_0\,\mathrm{erfc}\!\left(\frac{x}{2\sqrt{Dt}}\right)`)], { x: 394, y: 292, size: 27, fill: ICF_COL.chalk, anchor: 'middle' });
+    mk('line', { x1: 116, y1: 356, x2: 672, y2: 356, stroke: ICF_COL.dim, 'stroke-opacity': 0.3 }, c1);
+    const qG = G(c1); put(qG, { o: 0 });
+    T(qG, '总掺杂剂量 Q（持续流入）', { x: 116, y: 412, size: 22, fill: ICF_COL.good, weight: 700 });
+    M(qG, [TX(String.raw`Q = \int_0^\infty N(x,t)\,dx = 2N_0\sqrt{\frac{Dt}{\pi}}`)], { x: 394, y: 492, size: 23, fill: ICF_COL.good, anchor: 'middle' });
+    T(qG, '• Q ∝ √t：随时间增加，但增速逐渐变慢', { x: 116, y: 576, size: 19, fill: ICF_COL.chalk });
+    T(qG, '• 整条曲线保持相似形状向右推进', { x: 116, y: 618, size: 19, fill: ICF_COL.dim });
+    show(qG, m('dose'), 0.45);
+
+    const fig = icfDiffusionProfileExplorer(p, { x: 745, y: 165, w: 760, h: 500, initL: 0.20 });
+    put(fig.g, { o: 0 });
+    show(fig.g, 0.16, 0.45);
+    prog(q => {
+      fig.to(0.20 + Math.round(q * 8) * 0.05);
+    }, m('dose'), icfDur(m('dose'), 3.0, D));
+  }],
+
+  ['q1', '随堂测验 1', () => {
+    const p = panel(0);
+    chHeader(p, '随堂测验 1 · 扩散分布', '调节扩散特征长度至 xj ≥ 1.0 μm & 分类扩散机制');
+    S.q1Fig = icfDiffusionProfileExplorer(p, { x: 745, y: 165, w: 760, h: 500, initL: 0.20 });
+  }, {
+    ask: done => quiz(Q1_CARD, [
+      {
+        id: 'c-erfc-l',
+        prompt: ['向右拖动滑块（或按 →）增大扩散特征长度 ', $tex('2\\sqrt{Dt}'), '，使结深达到 ', $tex('x_j \\ge 1.0\\,\\mu\\text{m}'), '。'],
+        build: icfSliderTask(S.q1Fig, {
+          getVal: () => S.q1Fig.getL(),
+          step: 0.05, min: 0.10, max: 0.80,
+          format: () => `当前：2√Dt = ${S.q1Fig.getL().toFixed(2)} μm，xj ≈ ${S.q1Fig.getXj().toFixed(2)} μm`,
+          predicate: () => S.q1Fig.getXj() >= 1.0,
+          why: '正确！当 2√Dt ≥ 0.40 μm 时，结深突破 1.0 μm（xj ≈ 2.751 × 2√Dt）。',
+          hintMsg: '还不对：当前结深不足 1.0 μm，请继续向右增大 2√Dt。',
+          answerVal: 0.40,
+          hint: '拖动滑块或按 → 调至 2√Dt ≥ 0.40 μm，按 Enter 检查',
+        }),
+      },
+      {
+        id: 'c-diff-grid',
+        prompt: ['判断下列杂质原子在单晶硅中的主要扩散机制：'],
+        build: grid(Q1_GRID_ROWS, Q1_GRID_COLS, { multi: false, text: true }),
+      },
+    ], done, '随堂测验 1'),
+  }],
+
+  ['solubility', '固溶度极限与单步矛盾', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '05 · 工艺局限性', '固溶度极限：为什么单步恒定源难以兼顾“高剂量 + 浅结”？');
+
+    const c = chCard(p, 84, 185, 1432, 445, ICF_COL.metal, m('limit'));
+    mk('rect', { x: 140, y: 262, width: 610, height: 265, rx: 14, fill: '#1b2824', stroke: ICF_COL.beam, 'stroke-width': 2 }, c);
+    T(c, '固溶度极限 Nsolubility(T)', { x: 445, y: 318, size: 25, fill: ICF_COL.beam, anchor: 'middle', weight: 700 });
+    T(c, '• 表面浓度 N₀ 由温度唯一决定', { x: 178, y: 382, size: 21, fill: ICF_COL.chalk });
+    T(c, '• 超出极限 → 化学浓度 > 电学活性浓度', { x: 178, y: 436, size: 21, fill: ICF_COL.light });
+    T(c, '• 多余原子形成团簇/沉淀，无法提供载流子', { x: 178, y: 490, size: 20, fill: ICF_COL.dim });
+
+    const rG = G(c); put(rG, { o: 0 });
+    mk('rect', { x: 850, y: 262, width: 610, height: 265, rx: 14, fill: '#1b2824', stroke: ICF_COL.bad, 'stroke-width': 2 }, rG);
+    T(rG, '两难耦合矛盾', { x: 1155, y: 318, size: 25, fill: ICF_COL.bad, anchor: 'middle', weight: 700 });
+    T(rG, '• 想提高表面浓度/剂量 → 必须升温 T ↑', { x: 888, y: 382, size: 21, fill: ICF_COL.chalk });
+    T(rG, '• 升温 T ↑ → 扩散系数 D 指数暴涨', { x: 888, y: 436, size: 21, fill: ICF_COL.bad, weight: 700 });
+    T(rG, '• 结果：结深 xj 同时变深 → 浅而浓不可兼得！', { x: 888, y: 490, size: 20, fill: ICF_COL.light, weight: 700 });
+    show(rG, m('trade'), 0.45);
+    T(c, '解决方案预告：两步扩散（第 15 章）与离子注入（第 16–17 章）', { x: 800, y: 586, size: 21, fill: ICF_COL.good, anchor: 'middle', weight: 700 });
+  }],
+
+  ['q2', '随堂测验 2', () => {
+    const p = panel(0);
+    chHeader(p, '随堂测验 2 · Fick 定律', '恒定源总剂量指数 & 负号物理含义');
+    const ref = chCard(p, 785, 165, 725, 495, ICF_COL.dim, 0.05);
+    T(ref, '核心公式速查', { x: 820, y: 214, size: 24, fill: ICF_COL.light, weight: 700 });
+    M(ref, [TX(String.raw`J = -D\frac{\partial N}{\partial x}`)], { x: 820, y: 292, size: 28, fill: ICF_COL.beam, anchor: 'start' });
+    M(ref, [TX(String.raw`Q = 2N_0\sqrt{\frac{Dt}{\pi}}`)], { x: 820, y: 384, size: 26, fill: ICF_COL.good, anchor: 'start' });
+  }, {
+    ask: done => quiz(Q2_CARD, [
+      {
+        id: 'c-q-exp',
+        prompt: ['恒定源扩散中，单位面积总掺杂剂量 Q 随扩散时间 t 的幂次关系为（填写小数指数）：'],
+        build: blanks(Q2_Q_ROWS),
+      },
+      {
+        id: 'c-fick-sign',
+        prompt: ['Fick 第一定律 J = −D ∂N/∂x 中负号的物理含义是：'],
+        build: choice(
+          [
+            ['杂质通量方向与浓度梯度相反，总从高浓度流向低浓度'],
+            ['扩散系数 D 一定是负数'],
+            ['硅中的杂质总是自发向表面外逃'],
+          ],
+          0,
+          '正确！负号表示粒子顺着浓度下降的方向迁移。',
+          [
+            null,
+            '扩散系数 D 恒为正数。',
+            '流动方向只取决于浓度梯度符号。',
+          ]
+        ),
+      },
+    ], done, '随堂测验 2'),
+  }],
+
+  ['wrap', '本章小结', (m) => {
+    const p = panel(0);
+    chHeader(p, '本章核心回顾', '扩散物理机理、自对准与 Fick 定律四要点');
+    const items = [
+      ['Au/Cu/Fe/Li 走间隙式扩散极快；B/P/As/Sb 走置换式扩散慢而可控。', 'w1', ICF_COL.bad],
+      ['多晶硅栅耐高温，支持源漏掺杂退火自对准，消除寄生重叠电容。', 'w2', ICF_COL.beam],
+      ['Fick 第一定律 J = −D ∂N/∂x，第二定律 ∂N/∂t = D ∂²N/∂x²。', 'w3', ICF_COL.light],
+      ['恒定源呈 erfc 分布，总剂量 Q ∝ √t，单步难以兼得高剂量与浅结。', 'w4', ICF_COL.good],
+    ];
+    items.forEach(([str, mkName, col], i) => {
+      const y = 210 + i * 124;
+      const g = G(p, { x: -18, y, o: 0 });
+      mk('rect', { x: 110, y: -42, width: 1380, height: 92, rx: 14, fill: ICF_COL.card, stroke: col, 'stroke-width': 2, 'stroke-opacity': 0.55 }, g);
+      mk('circle', { cx: 165, cy: 4, r: 24, fill: col }, g);
+      T(g, String(i + 1), { x: 165, y: 14, size: 26, fill: COL.board, weight: 700, anchor: 'middle' });
+      T(g, str, { x: 218, y: 13, size: 24, fill: ICF_COL.chalk, weight: 600 });
+      tw(g, { o: 1, x: 0 }, m(mkName), 0.55, out);
+    });
+  }],
+
+  ['final1', '章节综合练习', () => { panel(0); }, {
+    ask: done => quiz(SCREEN, [
+      {
+        id: 'p-inter-fast',
+        prompt: ['在同一高温下，下列哪种扩散机制的扩散系数远大于常规 B/P/As 掺杂剂？'],
+        build: choice(
+          [
+            ['间隙式扩散（如 Au、Cu、Fe 等金属污染物）'],
+            ['空位辅助置换式扩散'],
+            ['多晶硅表面氧化'],
+          ],
+          0,
+          '正确！间隙原子无需等待空位协助即可快速跃迁，扩散速度高出多个数量级。',
+          [
+            null,
+            '空位辅助扩散正是慢速可控掺杂剂的机理。',
+            '表面氧化属于化学反应过程而非金属扩散。',
+          ]
+        ),
+      },
+      {
+        id: 'p-poly-gate',
+        prompt: ['早期 MOSFET 用多晶硅栅取代铝（Al）栅以实现“自对准工艺”的主要原因是：'],
+        build: choice(
+          [
+            ['多晶硅可承受 900–1100 ℃ 高温掺杂激活退火不熔化'],
+            ['多晶硅比金属铝电阻率更低'],
+            ['多晶硅不需要任何光刻步骤'],
+          ],
+          0,
+          '正确！多晶硅耐高温的特性使其可以先成型再作源漏注入退火掩模。',
+          [
+            null,
+            '铝的导电性远优于多晶硅。',
+            '多晶硅栅极仍需光刻与刻蚀成型。',
+          ]
+        ),
+      },
+      {
+        id: 'p-erfc-sol',
+        prompt: ['表面浓度始终保持恒定 N₀ 的扩散工艺（恒定源扩散），其杂质浓度随深度服从：'],
+        build: choice(
+          [
+            ['互补误差函数 erfc(x / 2√Dt)'],
+            ['线性下降函数'],
+            ['均匀常数分布'],
+          ],
+          0,
+          '正确！恒定表面浓度边界条件下 Fick 第二定律的解析解为 erfc 函数。',
+          [
+            null,
+            '只有稳态 Fick 第一定律下才是线性浓度分布。',
+            '扩散必然伴随随深度下降的梯度分布。',
+          ]
+        ),
+      },
+    ], done, '章节综合练习'),
+  }],
+
+  ['finish', '完成成绩单', () => { panel(0); }, { ask: finishCard }],
+].map(([id, title, run, extra]) => ({ id, title, run, ...extra }));
+
+boot();
+</script>
+</body>
+</html>

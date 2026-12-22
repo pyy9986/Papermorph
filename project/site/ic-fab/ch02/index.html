@@ -1,0 +1,455 @@
+<!doctype html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>第 2 章：化学气相沉积（CVD）机理、工艺分类与应用</title>
+<link rel="icon" href="../../assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../lib/engine.css">
+<link rel="expect" href="#bar" blocking="render">
+</head>
+<body>
+<script src="../lib/engine.js"></script>
+<script src="../lib/mathjax.js"></script>
+<script src="../lib/icfab.js"></script>
+<script src="audio/zh/timings.js"></script>
+<script>
+'use strict';
+const CHAPTER = { number: 2, title: '化学气相沉积（CVD）机理、工艺分类与应用', minutes: 7, language: 'zh', next: '../ch03/' };
+
+const chHeader = (p, kicker, titleStr, t0 = 0.08) => {
+  const g = G(p, { o: 0, y: -8 });
+  T(g, kicker, { x: 84, y: 66, size: 19, fill: ICF_COL.dim, weight: 600, anchor: 'start' });
+  T(g, titleStr, { x: 84, y: 108, size: 36, fill: ICF_COL.chalk, weight: 700, anchor: 'start' });
+  tw(g, { o: 1, y: 0 }, t0, 0.42, out);
+  return g;
+};
+const chCard = (p, x, y, w, h, stroke = ICF_COL.dim, t0 = 0.18) => {
+  const g = G(p, { o: 0, y: 10 });
+  mk('rect', { x, y, width: w, height: h, rx: 14, fill: ICF_COL.card, stroke, 'stroke-width': 2.2, 'stroke-opacity': 0.68 }, g);
+  tw(g, { o: 1, y: 0 }, t0, 0.42, out);
+  return g;
+};
+
+const Q1_CARD = { x: 48, y: 155, w: 635, cls: 'side' };
+const Q2_CARD = { x: 48, y: 165, w: 680, cls: 'side' };
+
+const Q1_GRID_ROWS = [
+  { parts: ['无需真空系统，但颗粒多、保形性差'], ans: ['ap'], why: 'APCVD 常压工作在质量输运控速区，结构简单但均匀性与台阶覆盖较差。' },
+  { parts: ['表面反应控速，台阶覆盖与均匀性优异'], ans: ['lp'], why: 'LPCVD 降低气压拉长平均自由程，进入表面反应控速区，保形性极佳。' },
+  { parts: ['可立式炉多片大批量生产、高纯度'], ans: ['lp'], why: '低压环境下边界层扩散快，立式炉批产均匀性优异。' },
+];
+const Q1_GRID_COLS = [
+  ['ap', 'APCVD（常压）', ICF_COL.metal, '1'],
+  ['lp', 'LPCVD（低压）', ICF_COL.good, '2'],
+];
+
+const Q2_WF6_ROWS = [
+  {
+    parts: [TX(String.raw`\mathrm{WF_6}`), ' 常压沸点约 = ' , { box: '17' }, ' ℃'],
+    why: '六氟化钨沸点仅 17 ℃，常温附近即呈气态，极易气态输送并精确控制流量。',
+    hint: '回想钨 CVD 案例中 WF6 的沸点，略低于常见室温 20 ℃。',
+  },
+];
+
+const BEATS = [
+  ['intro', '化学气相沉积（CVD）', (m, D) => {
+    const g = G(scene, { o: 0, y: 18 });
+    T(g, 'UNIT 1 · 第 2 章', { x: 800, y: 255, size: 26, fill: ICF_COL.beam, weight: 700, anchor: 'middle' });
+    T(g, '化学气相沉积（CVD）', { x: 800, y: 360, size: 70, fill: ICF_COL.chalk, weight: 700, anchor: 'middle' });
+    T(g, '六步反应机理 · 控速区 · APCVD / LPCVD / PECVD · 经典案例', { x: 800, y: 440, size: 28, fill: ICF_COL.dim, weight: 500, anchor: 'middle' });
+    tw(g, { o: 1, y: 0 }, 0.12, 0.85, out);
+
+    const art = G(scene, { x: 800, y: 585, o: 0 });
+    show(art, m('sub'), 0.45);
+    const wafer = path(art, 'M-220 35 H220', { stroke: ICF_COL.si, 'stroke-width': 8, fill: 'none', 'stroke-linecap': 'round' }, { d: 0 });
+    const film = path(art, 'M-220 20 H220', { stroke: ICF_COL.light, 'stroke-width': 5, fill: 'none', 'stroke-linecap': 'round' }, { d: 0 });
+    draw(wafer, m('sub') + 0.1, 0.6);
+    draw(film, m('sub') + 0.5, 0.8);
+    for (let i = -3; i <= 3; i++) {
+      const c = mk('circle', { cx: i * 58, cy: -38 + Math.abs(i) * 8, r: 6, fill: ICF_COL.beam }, art);
+      put(c, { o: 0 });
+      show(c, m('sub') + 0.2 + Math.abs(i) * 0.1, 0.4);
+    }
+    tw(g, { o: 0, y: -16 }, D - 0.75, 0.6);
+    hide(art, D - 0.75, 0.6);
+  }],
+
+  ['cvd_steps', 'CVD 六步基本过程', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '01 · 物理化学机理', '气态前驱体到致密薄膜：CVD 六步串联过程');
+
+    // Top visual chamber diagram
+    const ch = chCard(p, 84, 155, 1432, 305, ICF_COL.beam, 0.15);
+    T(ch, '主气流区（Bulk Gas Flow）', { x: 120, y: 196, size: 20, fill: ICF_COL.beam, weight: 700 });
+    icfArrow(ch, 120, 224, 1440, 224, { color: ICF_COL.beam, width: 3.5 });
+    // Boundary layer
+    mk('path', { d: 'M120 296 Q800 264 1480 296', stroke: ICF_COL.purp, 'stroke-width': 2.2, 'stroke-dasharray': '7 5', fill: 'none' }, ch);
+    T(ch, '边界层（Boundary Layer）', { x: 120, y: 282, size: 17, fill: ICF_COL.purp, weight: 600 });
+    // Film & Si wafer
+    mk('rect', { x: 240, y: 374, width: 1120, height: 18, fill: ICF_COL.light, 'fill-opacity': 0.7 }, ch);
+    mk('rect', { x: 240, y: 392, width: 1120, height: 42, fill: ICF_COL.si, 'fill-opacity': 0.65, stroke: ICF_COL.chalk, 'stroke-width': 1.8 }, ch);
+    T(ch, '加热衬底（Si Wafer）', { x: 800, y: 420, size: 20, fill: ICF_COL.chalk, weight: 600, anchor: 'middle' });
+
+    // Down/Up process arrows matching marks
+    const g1 = G(ch); put(g1, { o: 0 });
+    icfArrow(g1, 410, 232, 410, 366, { color: ICF_COL.good, width: 3 });
+    T(g1, '② 扩散', { x: 424, y: 330, size: 18, fill: ICF_COL.good, weight: 700 });
+    show(g1, m('s1'), 0.45);
+
+    const g2 = G(ch); put(g2, { o: 0 });
+    mk('circle', { cx: 740, cy: 368, r: 9, fill: ICF_COL.light }, g2);
+    mk('circle', { cx: 800, cy: 368, r: 9, fill: ICF_COL.light }, g2);
+    mk('circle', { cx: 860, cy: 368, r: 9, fill: ICF_COL.metal }, g2);
+    T(g2, '③ 吸附 + ④ 表面反应成核', { x: 800, y: 344, size: 19, fill: ICF_COL.light, weight: 700, anchor: 'middle' });
+    show(g2, m('s2'), 0.45);
+
+    const g3 = G(ch); put(g3, { o: 0 });
+    icfArrow(g3, 1180, 366, 1180, 232, { color: ICF_COL.metal, width: 3 });
+    T(g3, '⑤ 脱附 · ⑥ 排出', { x: 1196, y: 330, size: 18, fill: ICF_COL.metal, weight: 700 });
+    show(g3, m('s3'), 0.45);
+
+    // Bottom 6 step pills
+    const pills = [
+      ['① 主气流传输', '以合理流速输送', ICF_COL.beam, m('s1')],
+      ['② 边界层扩散', '穿越气相滞留层', ICF_COL.good, m('s1') + 0.8],
+      ['③ 表面吸附', '反应物附着晶面', ICF_COL.light, m('s2')],
+      ['④ 反应与成核', '迁移并长出薄膜', ICF_COL.light, m('s2') + 0.8],
+      ['⑤ 副产物脱附', '挥发分子离表面', ICF_COL.metal, m('s3')],
+      ['⑥ 扩散并排出', '返回主气流抽走', ICF_COL.purp, m('s3') + 0.8],
+    ];
+    pills.forEach(([t, s, col, t0], i) => {
+      const px = 84 + i * 242;
+      const c = chCard(p, px, 498, 224, 152, col, t0);
+      T(c, t, { x: px + 112, y: 556, size: 21, fill: col, weight: 700, anchor: 'middle' });
+      T(c, s, { x: px + 112, y: 604, size: 18, fill: ICF_COL.chalk, anchor: 'middle' });
+    });
+    T(p, '串联木桶效应：最慢的一步（控速步骤）决定整台设备速率与覆盖质量', { x: 800, y: 690, size: 21, fill: ICF_COL.light, weight: 600, anchor: 'middle' });
+  }],
+
+  ['substrate_cond', '衬底要求与关键控制参量', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '02 · 生长热力学与控制', '高质量 CVD 薄膜：衬底三条件与工艺控制参量');
+
+    const c1 = chCard(p, 84, 168, 690, 480, ICF_COL.good, m('cond'));
+    T(c1, '衬底材料应满足三个条件', { x: 120, y: 218, size: 26, fill: ICF_COL.good, weight: 700 });
+    const reqs = [
+      ['① 强亲和力', '衬底与沉积膜之间化学键合良好，保障高粘附性。'],
+      ['② 结晶结构相似', '降低成核能垒，提升晶粒取向与膜层致密性。'],
+      ['③ 热膨胀系数接近', '减小高温冷却后的外应力，防止开裂或翘曲。'],
+    ];
+    reqs.forEach(([k, v], i) => {
+      const ry = 286 + i * 116;
+      mk('rect', { x: 118, y: ry - 32, width: 622, height: 88, rx: 10, fill: '#1b2824', stroke: ICF_COL.good, 'stroke-opacity': 0.45 }, c1);
+      T(c1, k, { x: 146, y: ry + 4, size: 23, fill: ICF_COL.light, weight: 700 });
+      T(c1, v, { x: 146, y: ry + 38, size: 19, fill: ICF_COL.chalk });
+    });
+
+    const c2 = chCard(p, 822, 168, 690, 480, ICF_COL.beam, m('ctrl'));
+    T(c2, '必须严格控制的四大工艺参量', { x: 858, y: 218, size: 26, fill: ICF_COL.beam, weight: 700 });
+    const params = [
+      ['温度 (T)', '控制表面反应速率与结晶质量；衬底高于气相防止气相成核粉尘。'],
+      ['气压 (P)', '决定气体分子平均自由程与边界层扩散速度。'],
+      ['流量与组分比', '直接影响化学计量配比、膜厚均匀性与反应过饱和度。'],
+      ['气固界面反应', '只让反应发生在固相表面，避免均相气相成核产生颗粒。'],
+    ];
+    params.forEach(([k, v], i) => {
+      const ry = 286 + i * 88;
+      mk('circle', { cx: 874, cy: ry - 4, r: 8, fill: ICF_COL.beam }, c2);
+      T(c2, k, { x: 898, y: ry + 3, size: 22, fill: ICF_COL.chalk, weight: 700 });
+      T(c2, v, { x: 898, y: ry + 35, size: 18, fill: ICF_COL.dim });
+    });
+  }],
+
+  ['arrhenius', '阿伦尼乌斯速率控速区', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '03 · 核心动力学', '表面反应控速 vs 质量输运控速');
+
+    const c1 = chCard(p, 84, 165, 620, 225, ICF_COL.good, m('surf'));
+    T(c1, '低温区：表面反应控速', { x: 116, y: 212, size: 25, fill: ICF_COL.good, weight: 700 });
+    M(c1, [TX(String.raw`R \propto \exp\!\left(-\frac{E_a}{k_B T}\right)`)], { x: 394, y: 274, size: 28, fill: ICF_COL.chalk, anchor: 'middle' });
+    T(c1, '• 扩散快、反应慢 → 速率随温度指数升高', { x: 116, y: 328, size: 20, fill: ICF_COL.chalk });
+    T(c1, '• 反应物均匀抵达槽底 → 极佳台阶覆盖率', { x: 116, y: 364, size: 20, fill: ICF_COL.good });
+
+    const c2 = chCard(p, 84, 422, 620, 240, ICF_COL.metal, m('mass'));
+    T(c2, '高温区：质量输运控速', { x: 116, y: 469, size: 25, fill: ICF_COL.metal, weight: 700 });
+    M(c2, [TX(String.raw`R \approx h_g\,(C_g - C_s)`)], { x: 394, y: 530, size: 27, fill: ICF_COL.chalk, anchor: 'middle' });
+    T(c2, '• 表面反应极快，瓶颈是气体扩散过边界层', { x: 116, y: 584, size: 20, fill: ICF_COL.chalk });
+    T(c2, '• 速率对温度不敏感，但对流场与几何极敏感', { x: 116, y: 620, size: 20, fill: ICF_COL.metal });
+
+    const fig = icfCvdRateExplorer(p, { x: 745, y: 165, w: 760, h: 498, initT: 480 });
+    put(fig.g, { o: 0 });
+    show(fig.g, 0.16, 0.45);
+    prog(q => {
+      fig.to(460 + Math.round(q * 12) * 10);
+    }, m('surf'), icfDur(m('surf'), 2.2, D));
+    prog(q => {
+      fig.to(580 + Math.round(out(q) * 32) * 10);
+    }, m('mass'), icfDur(m('mass'), 2.6, D));
+  }],
+
+  ['apcvd_lpcvd', 'APCVD vs LPCVD 对比', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '04 · 按气压分类', '常压 APCVD 与低压 LPCVD 的核心取舍');
+
+    const ap = chCard(p, 84, 168, 690, 486, ICF_COL.metal, m('ap'));
+    T(ap, '常压 CVD（APCVD）', { x: 120, y: 218, size: 29, fill: ICF_COL.metal, weight: 700 });
+    T(ap, '气压 ≈ 1 atm  |  质量输运控速', { x: 120, y: 260, size: 20, fill: ICF_COL.light, weight: 600 });
+    const apItems = [
+      '✓ 结构简单，无需昂贵真空系统，沉积速率高',
+      '✗ 气体平均自由程短，边界层厚且扩散慢',
+      '✗ 均匀性与台阶覆盖性较差，易产生颗粒污染',
+      '✗ 对反应室结构与气流分布极其敏感',
+      '适用：早期厚氧化层、保护层等低深宽比场合',
+    ];
+    apItems.forEach((s, i) => T(ap, s, { x: 120, y: 330 + i * 56, size: 21, fill: i === 0 ? ICF_COL.good : (i < 4 ? ICF_COL.chalk : ICF_COL.dim) }));
+
+    const lp = chCard(p, 822, 168, 690, 486, ICF_COL.good, m('lp'));
+    T(lp, '低压 CVD（LPCVD）', { x: 858, y: 218, size: 29, fill: ICF_COL.good, weight: 700 });
+    T(lp, '气压 ~0.1–1 Torr  |  表面反应控速', { x: 858, y: 260, size: 20, fill: ICF_COL.light, weight: 600 });
+    const lpItems = [
+      '✓ 低压拉长分子自由程，气相扩散极快',
+      '✓ 台阶覆盖率与厚度均匀性极佳（接近共形）',
+      '✓ 精确控制薄膜成分与结构，污染颗粒少',
+      '✓ 支持立式炉多片紧排、大批量高产率生产',
+      '局限：需真空系统，温度较高（常 500–900℃）',
+    ];
+    lpItems.forEach((s, i) => T(lp, s, { x: 858, y: 330 + i * 56, size: 21, fill: i < 4 ? ICF_COL.chalk : ICF_COL.metal }));
+  }],
+
+  ['q1', '随堂测验 1', () => {
+    const p = panel(0);
+    chHeader(p, '随堂测验 1 · 控速区与气压分类', '调节温度进入表面反应控速区 & 对比 APCVD/LPCVD');
+    S.q1Fig = icfCvdRateExplorer(p, { x: 745, y: 165, w: 760, h: 500, initT: 840 });
+  }, {
+    ask: done => quiz(Q1_CARD, [
+      {
+        id: 'c-cvd-temp',
+        prompt: ['拖动右侧温度滑块（或按 ← / →），将反应腔调入低温', '表面反应控速区（', $tex('T \\le 600^\\circ\\text{C}'), '）。'],
+        build: icfSliderTask(S.q1Fig, {
+          getVal: () => S.q1Fig.getT(),
+          step: 20, min: 300, max: 1000,
+          format: v => `当前反应温度：T = ${v}℃`,
+          predicate: v => v <= 600,
+          why: '正确！低温区扩散充分、表面反应速率控速，可获得极佳共形台阶覆盖。',
+          hintMsg: '还不对：当前温度高于 600℃，仍处于过渡或质量输运控速区。向左调低温度。',
+          answerVal: 500,
+          hint: '拖动滑块或按 ← / → 调整温度 T ≤ 600℃，按 Enter 检查',
+        }),
+      },
+      {
+        id: 'c-ap-lp',
+        prompt: ['判断下列特征分别属于 APCVD 还是 LPCVD：'],
+        build: grid(Q1_GRID_ROWS, Q1_GRID_COLS, { multi: false, text: true }),
+      },
+    ], done, '随堂测验 1'),
+  }],
+
+  ['pecvd', '等离子体增强 CVD（PECVD）', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '05 · 按激活方式分类', 'PECVD：用等离子体取代高温的低温主流工艺');
+
+    const left = chCard(p, 84, 165, 650, 495, ICF_COL.beam, m('plasma'));
+    T(left, '什么是等离子体？', { x: 118, y: 214, size: 25, fill: ICF_COL.beam, weight: 700 });
+    T(left, '• 正负带电粒子密度几乎相等，整体呈电中性', { x: 118, y: 262, size: 20, fill: ICF_COL.chalk });
+    T(left, '• 非自持放电：撤去电离源后放电立即停止', { x: 118, y: 300, size: 20, fill: ICF_COL.dim });
+    T(left, '• 自持放电：撤去外部源仍可维持（异常辉光放电）', { x: 118, y: 338, size: 20, fill: ICF_COL.light });
+    // Mini RF parallel plate chamber
+    mk('rect', { x: 190, y: 390, width: 420, height: 18, rx: 4, fill: ICF_COL.metal }, left);
+    mk('rect', { x: 190, y: 414, width: 420, height: 118, rx: 8, fill: ICF_COL.beam, opacity: 0.2 }, left);
+    T(left, 'RF 等离子体辉光区（电子 + 自由基）', { x: 400, y: 478, size: 19, fill: ICF_COL.beam, weight: 700, anchor: 'middle' });
+    mk('rect', { x: 190, y: 538, width: 420, height: 22, rx: 4, fill: ICF_COL.si, stroke: ICF_COL.chalk }, left);
+    T(left, '200–400℃ 低温衬底', { x: 400, y: 598, size: 20, fill: ICF_COL.good, weight: 700, anchor: 'middle' });
+
+    const right = chCard(p, 780, 165, 730, 495, ICF_COL.good, m('lowt'));
+    T(right, 'PECVD 三步生长过程与优势', { x: 816, y: 214, size: 25, fill: ICF_COL.good, weight: 700 });
+    const s = [
+      ['1. 初级反应', '非平衡等离子体中高能电子撞击分解反应气体，产生离子与活性基团。'],
+      ['2. 次级反应', '活性基团向衬底迁移，同时彼此发生气相次级反应。'],
+      ['3. 表面成膜', '产物吸附并在低温表面反应长膜，挥发分子脱附排出。'],
+    ];
+    s.forEach(([k, v], i) => {
+      mk('rect', { x: 814, y: 252 + i * 96, width: 662, height: 78, rx: 10, fill: '#1b2824', stroke: ICF_COL.good, 'stroke-opacity': 0.4 }, right);
+      T(right, k, { x: 838, y: 286 + i * 96, size: 21, fill: ICF_COL.light, weight: 700 });
+      T(right, v, { x: 838, y: 316 + i * 96, size: 18, fill: ICF_COL.chalk });
+    });
+    T(right, '核心优势：低温兼容金属互连、附着好、应力低、表面反应控速。', { x: 816, y: 594, size: 21, fill: ICF_COL.good, weight: 600 });
+  }],
+
+  ['hdpcvd_lcvd', '高密度等离子体与激光 CVD', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '06 · 特种激活技术', '高密度等离子体 CVD（HDP-CVD）与激光辅助 CVD');
+
+    const hdp = chCard(p, 84, 175, 690, 470, ICF_COL.beam, m('hdp'));
+    T(hdp, '高密度等离子体 CVD（HDP-CVD）', { x: 120, y: 226, size: 27, fill: ICF_COL.beam, weight: 700 });
+    T(hdp, '• 电子回旋共振（ECR-CVD）', { x: 120, y: 292, size: 23, fill: ICF_COL.light, weight: 600 });
+    T(hdp, '• 电感耦合等离子体（ICP-CVD）', { x: 120, y: 340, size: 23, fill: ICF_COL.light, weight: 600 });
+    mk('rect', { x: 120, y: 390, width: 618, height: 112, rx: 12, fill: '#1b2824', stroke: ICF_COL.beam, 'stroke-opacity': 0.45 }, hdp);
+    T(hdp, '电离度比普通 PECVD 高 3 个数量级（1000×）', { x: 429, y: 440, size: 22, fill: ICF_COL.good, weight: 700, anchor: 'middle' });
+    T(hdp, '兼顾低温、高速沉积与高深宽比无空洞填充', { x: 429, y: 480, size: 20, fill: ICF_COL.chalk, anchor: 'middle' });
+    T(hdp, '典型应用：浅沟槽隔离（STI）与层间介质填充。', { x: 120, y: 575, size: 20, fill: ICF_COL.dim });
+
+    const las = chCard(p, 822, 175, 690, 470, ICF_COL.purp, m('laser'));
+    T(las, '激光辅助 CVD（LCVD）', { x: 858, y: 226, size: 27, fill: ICF_COL.purp, weight: 700 });
+    T(las, '① 热作用机制', { x: 858, y: 294, size: 23, fill: ICF_COL.metal, weight: 700 });
+    T(las, '激光局域加热衬底微区，仅在受热处激活化学反应。', { x: 858, y: 334, size: 20, fill: ICF_COL.chalk });
+    T(las, '② 光作用机制（光解）', { x: 858, y: 404, size: 23, fill: ICF_COL.light, weight: 700 });
+    T(las, '高能光子直接打断反应分子化学键，需 λ < 220 nm', { x: 858, y: 444, size: 20, fill: ICF_COL.chalk });
+    T(las, '（通常仅紫外波段准分子激光有效）。', { x: 858, y: 478, size: 20, fill: ICF_COL.dim });
+    T(las, '③ 选择性图形化淀积：光束照到哪里，膜长在哪里。', { x: 858, y: 560, size: 21, fill: ICF_COL.good, weight: 700 });
+  }],
+
+  ['cases', 'CVD 三大经典工艺案例', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '07 · 工程案例', 'W-CVD、SiC-CVD 与 MoS2 二维半导体沉积');
+
+    const wC = chCard(p, 84, 170, 450, 480, ICF_COL.light, m('w'));
+    T(wC, '案例 1：W-CVD', { x: 114, y: 220, size: 26, fill: ICF_COL.light, weight: 700 });
+    T(wC, '前驱体：WF6（沸点 17℃）', { x: 114, y: 268, size: 20, fill: ICF_COL.good, weight: 600 });
+    M(wC, [TX(String.raw`2\mathrm{WF_6}+3\mathrm{Si}\!\to\!2\mathrm{W}+3\mathrm{SiF_4}`)], { x: 309, y: 342, size: 21, fill: ICF_COL.chalk, anchor: 'middle' });
+    M(wC, [TX(String.raw`\mathrm{WF_6}+3\mathrm{H_2}\!\to\!\mathrm{W}+6\mathrm{HF}`)], { x: 309, y: 404, size: 21, fill: ICF_COL.chalk, anchor: 'middle' });
+    T(wC, '核心特性：Si 还原具自停止效应', { x: 114, y: 484, size: 20, fill: ICF_COL.metal, weight: 700 });
+    T(wC, '（WF6 难扩散穿过厚钨膜）', { x: 114, y: 520, size: 19, fill: ICF_COL.dim });
+    T(wC, '应用：高深宽比通孔钨塞（W Plug）', { x: 114, y: 582, size: 19, fill: ICF_COL.chalk });
+
+    const sC = chCard(p, 575, 170, 450, 480, ICF_COL.beam, m('sic'));
+    T(sC, '案例 2：SiC-CVD', { x: 605, y: 220, size: 26, fill: ICF_COL.beam, weight: 700 });
+    T(sC, '第三代宽禁带半导体', { x: 605, y: 268, size: 20, fill: ICF_COL.good, weight: 600 });
+    M(sC, [TX(String.raw`\mathrm{SiH_4}+\mathrm{CH_4}\!\to\!\mathrm{SiC}+4\mathrm{H_2}`)], { x: 800, y: 342, size: 21, fill: ICF_COL.chalk, anchor: 'middle' });
+    M(sC, [TX(String.raw`\mathrm{Si(CH_3)_4}\!\to\!\mathrm{SiC}+3\mathrm{CH_4}`)], { x: 800, y: 404, size: 21, fill: ICF_COL.chalk, anchor: 'middle' });
+    T(sC, '特性：高硬度、强化学惰性', { x: 605, y: 484, size: 20, fill: ICF_COL.light, weight: 700 });
+    T(sC, '耐高压、耐高温功率器件基底', { x: 605, y: 520, size: 19, fill: ICF_COL.dim });
+    T(sC, '应用：新能源逆变器与射频器件', { x: 605, y: 582, size: 19, fill: ICF_COL.chalk });
+
+    const mC = chCard(p, 1066, 170, 450, 480, ICF_COL.purp, m('mos2'));
+    T(mC, '案例 3：MoS2-CVD', { x: 1096, y: 220, size: 26, fill: ICF_COL.purp, weight: 700 });
+    T(mC, '前沿二维层状半导体', { x: 1096, y: 268, size: 20, fill: ICF_COL.good, weight: 600 });
+    M(mC, [TX(String.raw`2\mathrm{MoO_3}+4\mathrm{S}\!\to\!2\mathrm{MoS_2}+3\mathrm{O_2}`)], { x: 1291, y: 368, size: 21, fill: ICF_COL.chalk, anchor: 'middle' });
+    T(mC, '特性：原子级厚度、无悬挂键', { x: 1096, y: 484, size: 20, fill: ICF_COL.light, weight: 700 });
+    T(mC, '适合后摩尔超薄沟道晶体管', { x: 1096, y: 520, size: 19, fill: ICF_COL.dim });
+    T(mC, '应用：下一代微缩电子与光电子', { x: 1096, y: 582, size: 19, fill: ICF_COL.chalk });
+  }],
+
+  ['q2', '随堂测验 2', () => {
+    const p = panel(0);
+    chHeader(p, '随堂测验 2 · 案例与机理', 'W-CVD 自停止特性 & PECVD 低温优势');
+    const ref = chCard(p, 785, 165, 725, 495, ICF_COL.dim, 0.05);
+    T(ref, '关键速记', { x: 820, y: 214, size: 24, fill: ICF_COL.light, weight: 700 });
+    T(ref, '• WF6 沸点仅 17℃，易气化输送', { x: 820, y: 274, size: 22, fill: ICF_COL.chalk });
+    T(ref, '• Si 还原反应自停止：WF6 无法穿过厚钨膜', { x: 820, y: 326, size: 22, fill: ICF_COL.good });
+    T(ref, '• PECVD：电子碰撞解离气体 → 200–400℃ 低温沉积', { x: 820, y: 378, size: 22, fill: ICF_COL.beam });
+    T(ref, '• 激光光解 CVD 需要 λ < 220 nm 紫外准分子激光', { x: 820, y: 430, size: 22, fill: ICF_COL.purp });
+  }, {
+    ask: done => quiz(Q2_CARD, [
+      {
+        id: 'c-wf6-bp',
+        prompt: ['钨 CVD 选用 ', $tex('\\mathrm{WF_6}'), ' 作为前驱体的重要原因之一是它极易气态输送，其常压沸点约为：'],
+        build: blanks(Q2_WF6_ROWS),
+      },
+      {
+        id: 'c-pecvd-why',
+        prompt: ['PECVD 相比传统高温 LPCVD 能够兼容后道金属互连层的关键机理是：'],
+        build: choice(
+          [
+            ['用等离子体高能电子碰撞解离气体，大幅降低所需衬底温度'],
+            ['依靠紫外激光局部加热熔化铝互连'],
+            ['将反应气压提升到常压以上以消除扩散边界层'],
+          ],
+          0,
+          '正确！PECVD 利用异常辉光放电产生的电子与自由基替代热能，把工艺温度降到 200–400 ℃。',
+          [
+            null,
+            '紫外激光是 LCVD 的机制，且不能熔化金属互连。',
+            '升高气压反而缩短平均自由程、使边界层更难扩散（APCVD）。',
+          ]
+        ),
+      },
+    ], done, '随堂测验 2'),
+  }],
+
+  ['wrap', '本章小结', (m) => {
+    const p = panel(0);
+    chHeader(p, '本章核心回顾', '化学气相沉积（CVD）四要点');
+    const items = [
+      ['CVD 经传输、扩散、吸附、表面反应、脱附、排出六步串联，最慢步控速。', 'w1', ICF_COL.beam],
+      ['低温表面反应控速利于共形覆盖；高温质量输运控速对流场极其敏感。', 'w2', ICF_COL.good],
+      ['LPCVD 降压拉长自由程获高保形，PECVD 借等离子体实现 200–400℃ 低温沉积。', 'w3', ICF_COL.light],
+      ['HDP-CVD、LCVD 及 W / SiC / MoS2 案例覆盖隔离填沟与前沿材料生长。', 'w4', ICF_COL.metal],
+    ];
+    items.forEach(([str, mkName, col], i) => {
+      const y = 210 + i * 124;
+      const g = G(p, { x: -18, y, o: 0 });
+      mk('rect', { x: 110, y: -42, width: 1380, height: 92, rx: 14, fill: ICF_COL.card, stroke: col, 'stroke-width': 2, 'stroke-opacity': 0.55 }, g);
+      mk('circle', { cx: 165, cy: 4, r: 24, fill: col }, g);
+      T(g, String(i + 1), { x: 165, y: 14, size: 26, fill: COL.board, weight: 700, anchor: 'middle' });
+      T(g, str, { x: 218, y: 13, size: 25, fill: ICF_COL.chalk, weight: 600 });
+      tw(g, { o: 1, x: 0 }, m(mkName), 0.55, out);
+    });
+  }],
+
+  ['final1', '章节综合练习', () => { panel(0); }, {
+    ask: done => quiz(SCREEN, [
+      {
+        id: 'p-cvd-rate',
+        prompt: ['当 CVD 工作在高温质量输运控速区时，决定薄膜沉积速率与均匀性的主导因素是：'],
+        build: choice(
+          [
+            ['边界层气体扩散效率与反应腔流场分布'],
+            ['硅片表面的化学反应活化能'],
+            ['衬底与薄膜之间的晶格常数匹配'],
+          ],
+          0,
+          '正确！高温区表面反应极快，限制因素转变为反应物扩散通过边界层的速率，因此高度依赖流场设计。',
+          [
+            null,
+            '活化能与温度指数关系主导的是低温表面反应控速区。',
+            '晶格匹配主要影响成核与外延晶体质量，不主导质量输运控速速率。',
+          ]
+        ),
+      },
+      {
+        id: 'p-w-stop',
+        prompt: ['在 WF6 与 Si 的化学气相沉积反应中，形成一定厚度钨膜后反应会自动停止，原因是：'],
+        build: choice(
+          [
+            ['WF6 无法继续扩散穿过已生成的致密厚钨膜与硅接触'],
+            ['硅片被完全气化消耗殆尽'],
+            ['反应副产物 HF 把反应腔彻底真空密封'],
+          ],
+          0,
+          '正确！Si 还原反应依赖 WF6 与 Si 接触，致密钨层形成阻挡后反应自停止，这是经典的界面限制机制。',
+          [
+            null,
+            '反应只消耗表层极薄硅原子，不会气化整片硅片。',
+            '副产物会被持续抽走，不会密封反应腔。',
+          ]
+        ),
+      },
+      {
+        id: 'p-lcvd',
+        prompt: ['若想通过激光光作用（非热效应）直接打断气态分子化学键进行 LCVD，通常需要选用什么波长的光源？'],
+        build: choice(
+          [
+            ['波长小于 220 nm 的紫外准分子激光'],
+            ['10.6 μm 远红外二氧化碳激光'],
+            ['650 nm 红光半导体激光'],
+          ],
+          0,
+          '正确！只有光子能量足够高的深紫外准分子激光（λ < 220 nm）才能直接光解反应气体分子。',
+          [
+            null,
+            '红外激光光子能量低，主要通过热效应局部加热。',
+            '可见红光光子能量不足以直接打断多数化学键。',
+          ]
+        ),
+      },
+    ], done, '章节综合练习'),
+  }],
+
+  ['finish', '完成成绩单', () => { panel(0); }, { ask: finishCard }],
+].map(([id, title, run, extra]) => ({ id, title, run, ...extra }));
+
+boot();
+</script>
+</body>
+</html>

@@ -1,0 +1,487 @@
+<!doctype html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>第 3 章：原子层沉积（ALD）与单晶外延技术</title>
+<link rel="icon" href="../../assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../lib/engine.css">
+<link rel="expect" href="#bar" blocking="render">
+</head>
+<body>
+<script src="../lib/engine.js"></script>
+<script src="../lib/mathjax.js"></script>
+<script src="../lib/icfab.js"></script>
+<script src="audio/zh/timings.js"></script>
+<script>
+'use strict';
+const CHAPTER = { number: 3, title: '原子层沉积（ALD）与单晶外延技术（VPE / MBE）', minutes: 7, language: 'zh', next: '../ch04/' };
+
+const chHeader = (p, kicker, titleStr, t0 = 0.08) => {
+  const g = G(p, { o: 0, y: -8 });
+  T(g, kicker, { x: 84, y: 66, size: 19, fill: ICF_COL.dim, weight: 600, anchor: 'start' });
+  T(g, titleStr, { x: 84, y: 108, size: 36, fill: ICF_COL.chalk, weight: 700, anchor: 'start' });
+  tw(g, { o: 1, y: 0 }, t0, 0.42, out);
+  return g;
+};
+const chCard = (p, x, y, w, h, stroke = ICF_COL.dim, t0 = 0.18) => {
+  const g = G(p, { o: 0, y: 10 });
+  mk('rect', { x, y, width: w, height: h, rx: 14, fill: ICF_COL.card, stroke, 'stroke-width': 2.2, 'stroke-opacity': 0.68 }, g);
+  tw(g, { o: 1, y: 0 }, t0, 0.42, out);
+  return g;
+};
+
+const Q1_CARD = { x: 48, y: 155, w: 635, cls: 'side' };
+const Q2_CARD = { x: 48, y: 165, w: 680, cls: 'side' };
+
+const Q1_GRID_ROWS = [
+  { parts: ['前驱体脉冲交替通入，靠自饱和限制厚度'], ans: ['ald'], why: 'ALD 通过交替脉冲与惰性吹扫实现单原子层自限制反应。' },
+  { parts: ['多种气体同时连续反应，速率通常更高'], ans: ['cvd'], why: '常规 CVD 连续通气，生长速率较快但缺乏单原子级自停止。' },
+  { parts: ['超高深宽比结构保形性接近 100%'], ans: ['ald'], why: '只要脉冲时间足够让所有表面位点饱和，ALD 在复杂三维结构上都能完美共形。' },
+];
+const Q1_GRID_COLS = [
+  ['ald', 'ALD', ICF_COL.good, '1'],
+  ['cvd', '常规 CVD', ICF_COL.beam, '2'],
+];
+
+const Q2_ALD_ROWS = [
+  {
+    parts: [TX(String.raw`T = N \times \mathrm{GPC} = `), { box: '5' }, ' nm'],
+    why: '50 cycles × 0.1 nm/cycle = 5.0 nm。',
+    hint: '将循环数 50 乘以每循环生长厚度 0.1 nm。',
+  },
+];
+
+const BEATS = [
+  ['intro', 'ALD 与单晶外延技术', (m, D) => {
+    const g = G(scene, { o: 0, y: 18 });
+    T(g, 'UNIT 1 · 第 3 章', { x: 800, y: 255, size: 26, fill: ICF_COL.good, weight: 700, anchor: 'middle' });
+    T(g, 'ALD 与单晶外延技术', { x: 800, y: 360, size: 70, fill: ICF_COL.chalk, weight: 700, anchor: 'middle' });
+    T(g, '自限制脉冲循环 · 温度窗口 · VPE / MOCVD / MBE', { x: 800, y: 440, size: 29, fill: ICF_COL.dim, weight: 500, anchor: 'middle' });
+    tw(g, { o: 1, y: 0 }, 0.12, 0.85, out);
+
+    const art = G(scene, { x: 800, y: 585, o: 0 });
+    show(art, m('sub'), 0.45);
+    for (let i = 0; i < 4; i++) {
+      const col = i % 2 === 0 ? ICF_COL.good : ICF_COL.light;
+      const bar = mk('rect', { x: -200, y: 28 - i * 20, width: 400, height: 14, rx: 4, fill: col, 'fill-opacity': 0.72 }, art);
+      put(bar, { o: 0 });
+      show(bar, m('sub') + 0.2 + i * 0.35, 0.45);
+    }
+    tw(g, { o: 0, y: -16 }, D - 0.75, 0.6);
+    hide(art, D - 0.75, 0.6);
+  }],
+
+  ['ald_cycle', 'ALD 四步自限制脉冲循环', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '01 · 原子层沉积原理', 'A 脉冲 → 吹扫 → B 脉冲 → 吹扫：一次长出 ~0.1 nm');
+
+    const steps = [
+      ['1. 前驱体 A 脉冲', '化学吸附并占满\n所有表面活性位点', ICF_COL.beam, m('p1')],
+      ['2. 惰性气体吹扫', 'Ar / N₂ 排尽多余 A\n与挥发性副产物', ICF_COL.dim, m('p2')],
+      ['3. 前驱体 B 脉冲', '与吸附单层反应\n生成单层固态薄膜', ICF_COL.light, m('p3')],
+      ['4. 惰性气体吹扫', '清净反应腔并恢复\n新一轮活性表面', ICF_COL.good, m('p4')],
+    ];
+    steps.forEach(([title, desc, col, t0], i) => {
+      const sx = 84 + i * 368;
+      const c = chCard(p, sx, 170, 336, 360, col, t0);
+      T(c, title, { x: sx + 168, y: 220, size: 24, fill: col, weight: 700, anchor: 'middle' });
+      // Mini substrate + atoms
+      mk('rect', { x: sx + 48, y: 392, width: 240, height: 32, rx: 4, fill: ICF_COL.si, stroke: ICF_COL.chalk }, c);
+      for (let k = 0; k < 5; k++) {
+        const ax = sx + 78 + k * 45;
+        if (i === 0) {
+          mk('circle', { cx: ax, cy: 378, r: 9, fill: ICF_COL.beam }, c);
+          mk('circle', { cx: ax, cy: 318, r: 6, fill: ICF_COL.beam, opacity: 0.45 }, c);
+        } else if (i === 1) {
+          mk('circle', { cx: ax, cy: 378, r: 9, fill: ICF_COL.beam }, c);
+          if (k === 2) icfArrow(c, sx + 110, 308, sx + 226, 308, { color: ICF_COL.dim, width: 2.5 });
+        } else if (i === 2) {
+          mk('circle', { cx: ax, cy: 378, r: 9, fill: ICF_COL.beam }, c);
+          mk('circle', { cx: ax, cy: 360, r: 8, fill: ICF_COL.light }, c);
+        } else {
+          mk('rect', { x: sx + 48, y: 364, width: 240, height: 24, rx: 4, fill: ICF_COL.good, 'fill-opacity': 0.55, stroke: ICF_COL.good }, c);
+        }
+      }
+      const lines = desc.split('\n');
+      lines.forEach((ln, li) => T(c, ln, { x: sx + 168, y: 468 + li * 30, size: 19, fill: ICF_COL.chalk, anchor: 'middle' }));
+      if (i < 3) icfArrow(p, sx + 340, 350, sx + 364, 350, { color: ICF_COL.chalk, width: 2.5 });
+    });
+
+    const bar = chCard(p, 84, 568, 1432, 108, ICF_COL.good, m('step'));
+    T(bar, '自限制特性（Self-Limiting）：表面位点一旦占满即自动停止反应 → 厚度严格正比于循环次数 N，与前驱体通量波动无关！', {
+      x: 800, y: 630, size: 22, fill: ICF_COL.good, weight: 700, anchor: 'middle',
+    });
+  }],
+
+  ['ald_mech', '活性位点、空间位阻与 ALD 窗口', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '02 · 自饱和机制', '为什么不会一直长厚？三大核心要素与 ALD 温度窗口');
+
+    const left = chCard(p, 84, 165, 675, 495, ICF_COL.beam, m('site'));
+    T(left, '自限制反应的两大物理原因', { x: 118, y: 214, size: 25, fill: ICF_COL.beam, weight: 700 });
+    mk('rect', { x: 118, y: 250, width: 608, height: 150, rx: 12, fill: '#1b2824', stroke: ICF_COL.beam, 'stroke-opacity': 0.4 }, left);
+    T(left, '1. 表面活性位点有限', { x: 146, y: 294, size: 23, fill: ICF_COL.light, weight: 700 });
+    T(left, '化学吸附需越过活化能并与特定位点键合，位点数量', { x: 146, y: 334, size: 19, fill: ICF_COL.chalk });
+    T(left, '决定了单个脉冲最多只能吸附一层分子。', { x: 146, y: 368, size: 19, fill: ICF_COL.dim });
+
+    mk('rect', { x: 118, y: 422, width: 608, height: 150, rx: 12, fill: '#1b2824', stroke: ICF_COL.purp, 'stroke-opacity': 0.4 }, left);
+    T(left, '2. 空间位阻效应（Steric Hindrance）', { x: 146, y: 466, size: 23, fill: ICF_COL.purp, weight: 700 });
+    T(left, '先吸附的前驱体分子占据物理体积，阻挡后续分子', { x: 146, y: 506, size: 19, fill: ICF_COL.chalk });
+    T(left, '接近相邻位点 → 实际每循环常小于一个完整晶格层。', { x: 146, y: 540, size: 19, fill: ICF_COL.dim });
+
+    // Right: ALD temperature window curve
+    const r = chCard(p, 795, 165, 715, 495, ICF_COL.good, m('win'));
+    T(r, 'ALD 温度窗口（GPC vs 温度）', { x: 830, y: 214, size: 25, fill: ICF_COL.good, weight: 700 });
+    const px0 = 865, py0 = 268, pw = 575, ph = 240;
+    mk('rect', { x: px0 + 170, y: py0, width: 235, height: ph, fill: ICF_COL.good, opacity: 0.14 }, r);
+    mk('path', { d: `M${px0} ${py0} V${py0 + ph} H${px0 + pw}`, stroke: ICF_COL.chalk, 'stroke-width': 2.2, fill: 'none' }, r);
+    // Classic bathtub-inverse ALD window curve
+    mk('path', { d: `M${px0 + 20} ${py0 + 42} C${px0 + 90} ${py0 + 130}, ${px0 + 135} ${py0 + 138}, ${px0 + 175} ${py0 + 138} H${px0 + 400} C${px0 + 440} ${py0 + 138}, ${px0 + 485} ${py0 + 62}, ${px0 + 545} ${py0 + 24}`, stroke: ICF_COL.light, 'stroke-width': 4, fill: 'none' }, r);
+    T(r, '低温冷凝/失活', { x: px0 + 85, y: py0 + 200, size: 17, fill: ICF_COL.beam, anchor: 'middle', weight: 600 });
+    T(r, 'ALD 窗口 (恒定 GPC)', { x: px0 + 288, y: py0 + 114, size: 18, fill: ICF_COL.good, anchor: 'middle', weight: 700 });
+    T(r, '高温分解→CVD', { x: px0 + 485, y: py0 + 200, size: 17, fill: ICF_COL.bad, anchor: 'middle', weight: 600 });
+    T(r, '三要素：① 稳定前驱体  ② 饱和脉冲时间  ③ 温度处于窗口内', { x: 1152, y: 582, size: 20, fill: ICF_COL.chalk, anchor: 'middle', weight: 600 });
+  }],
+
+  ['ald_props', 'ALD 优势与 Al2O3 案例', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '03 · 工程表现与案例', 'ALD 优缺点与经典 Al2O3-ALD 工艺');
+
+    const c1 = chCard(p, 84, 168, 690, 480, ICF_COL.good, 0.15);
+    T(c1, 'ALD 核心优势', { x: 120, y: 218, size: 26, fill: ICF_COL.good, weight: 700 });
+    [
+      '✓ 膜厚由循环数 N 数字化精确控制（Å 级）',
+      '✓ 无需精确控制反应物瞬时通量',
+      '✓ 超高均匀性与几乎 100% 三维保形覆盖',
+      '✓ 薄膜致密连续、无针孔缺陷、可大面积批产',
+    ].forEach((s, i) => T(c1, s, { x: 120, y: 286 + i * 54, size: 21, fill: ICF_COL.chalk }));
+    const limG = G(c1); put(limG, { o: 0 });
+    mk('rect', { x: 118, y: 516, width: 620, height: 96, rx: 10, fill: ICF_COL.bad, opacity: 0.14, stroke: ICF_COL.bad, 'stroke-opacity': 0.55 }, limG);
+    T(limG, '主要局限：沉积速率慢（厚膜不经济），前驱体成本高且受热预算约束。', { x: 428, y: 572, size: 18, fill: ICF_COL.bad, weight: 600, anchor: 'middle' });
+    show(limG, m('lim'), 0.45);
+
+    const c2 = chCard(p, 822, 168, 690, 480, ICF_COL.light, m('al2o3'));
+    T(c2, '工艺案例：Al₂O₃-ALD（TMA + H₂O）', { x: 858, y: 218, size: 26, fill: ICF_COL.light, weight: 700 });
+    T(c2, '半反应 A（TMA 脉冲）：', { x: 858, y: 282, size: 20, fill: ICF_COL.beam, weight: 700 });
+    M(c2, [TX(String.raw`\mathrm{Si{-}OH}+\mathrm{Al(CH_3)_3}\!\to\!\mathrm{Si{-}O{-}Al(CH_3)_2}+\mathrm{CH_4}`)], { x: 1167, y: 332, size: 20, fill: ICF_COL.chalk, anchor: 'middle' });
+    T(c2, '半反应 B（H₂O 脉冲）：', { x: 858, y: 394, size: 20, fill: ICF_COL.good, weight: 700 });
+    M(c2, [TX(String.raw`\mathrm{Si{-}O{-}Al(CH_3)_2}+2\mathrm{H_2O}\!\to\!\mathrm{Si{-}O{-}Al(OH)_2}+2\mathrm{CH_4}`)], { x: 1167, y: 444, size: 19, fill: ICF_COL.chalk, anchor: 'middle' });
+    mk('line', { x1: 858, y1: 488, x2: 1476, y2: 488, stroke: ICF_COL.dim, 'stroke-opacity': 0.3 }, c2);
+    T(c2, '总反应：', { x: 858, y: 528, size: 20, fill: ICF_COL.light, weight: 700 });
+    M(c2, [TX(String.raw`2\mathrm{Al(CH_3)_3}+3\mathrm{H_2O}\!\to\!\mathrm{Al_2O_3}+6\mathrm{CH_4}`)], { x: 1167, y: 576, size: 22, fill: ICF_COL.light, anchor: 'middle' });
+    T(c2, 'GPC ≈ 0.1 nm / cycle  ·  高 k 栅介质与钝化标准工艺', { x: 1167, y: 622, size: 18, fill: ICF_COL.dim, anchor: 'middle' });
+  }],
+
+  ['q1', '随堂测验 1', () => {
+    const p = panel(0);
+    chHeader(p, '随堂测验 1 · 交互与对比', '调节 ALD 循环数 & 区分 ALD 与 CVD');
+    const fig = icfAldCycleExplorer(p, { x: 745, y: 165, w: 755, h: 500, initCycles: 15, gpc: 0.1 });
+    S.q1Fig = fig;
+  }, {
+    ask: done => quiz(Q1_CARD, [
+      {
+        id: 'c-ald-cycles',
+        prompt: ['拖动右侧滑块（或按 ← / →），将 ', $tex('\\mathrm{Al_2O_3}'), ' ALD 循环数调至使膜厚达到 ', $tex('\\ge 4.0\\text{ nm}'), '（GPC = 0.1 nm/cycle）。'],
+        build: icfSliderTask(S.q1Fig, {
+          getVal: () => S.q1Fig.getCycles(),
+          step: 5, min: 0, max: 60,
+          format: v => `当前：N = ${v} cycles，膜厚 = ${(v * 0.1).toFixed(1)} nm`,
+          predicate: v => v >= 40,
+          why: '正确！N ≥ 40 cycles 时膜厚达到 4.0 nm 以上，体现了数字式膜厚控制。',
+          hintMsg: '还不对：当前膜厚不足 4.0 nm（N < 40 cycles），请向右增加循环数。',
+          answerVal: 40,
+          hint: '拖动滑块或按 ← / → 增加循环数 N ≥ 40，按 Enter 检查',
+        }),
+      },
+      {
+        id: 'c-ald-vs-cvd',
+        prompt: ['判断下列工艺特征主要属于 ALD 还是常规 CVD：'],
+        build: grid(Q1_GRID_ROWS, Q1_GRID_COLS, { multi: false, text: true }),
+      },
+    ], done, '随堂测验 1'),
+  }],
+
+  ['epi_intro', '外延定义、分类与相容性', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '04 · 单晶外延技术（Epitaxy）', '延续单晶衬底晶向生长：分类与异质外延三原则');
+
+    const def = chCard(p, 84, 165, 680, 485, ICF_COL.beam, m('def'));
+    T(def, '什么是外延（Epitaxy）？', { x: 118, y: 214, size: 25, fill: ICF_COL.beam, weight: 700 });
+    T(def, '在单晶衬底表面沿原有晶向继续生长单晶薄膜，形成外延片。', { x: 118, y: 258, size: 20, fill: ICF_COL.chalk });
+    const rows = [
+      ['按电阻率', '正外延（低阻衬底长高阻层）/ 反外延（反之）'],
+      ['按材料', '同质外延（Si/Si）/ 异质外延（SiGe/Si、GaN）'],
+      ['按结构', '普通全片外延 / 选择外延 / 多层超晶格外延'],
+      ['按温度', '高温 (>1000℃) / 低温 / 变温外延'],
+    ];
+    rows.forEach(([k, v], i) => {
+      const ry = 316 + i * 76;
+      mk('rect', { x: 116, y: ry - 26, width: 616, height: 60, rx: 8, fill: '#1b2824', stroke: ICF_COL.beam, 'stroke-opacity': 0.35 }, def);
+      T(def, k, { x: 138, y: ry + 11, size: 20, fill: ICF_COL.light, weight: 700 });
+      T(def, v, { x: 258, y: ry + 11, size: 19, fill: ICF_COL.chalk });
+    });
+
+    const compat = chCard(p, 800, 165, 710, 485, ICF_COL.good, m('compat'));
+    T(compat, '异质外延三大相容性原则', { x: 836, y: 214, size: 25, fill: ICF_COL.good, weight: 700 });
+    const pr = [
+      ['① 化学相容性', '衬底与外延层不发生剧烈化学反应或大量互溶。'],
+      ['② 热力学相容性', '热膨胀系数接近，避免冷却产生残余热应力与裂纹。'],
+      ['③ 晶格相容性', '晶体结构与晶格常数匹配，抑制界面位错缺陷。'],
+    ];
+    pr.forEach(([k, v], i) => {
+      const ry = 286 + i * 118;
+      mk('rect', { x: 834, y: ry - 30, width: 642, height: 92, rx: 12, fill: '#1b2824', stroke: ICF_COL.good, 'stroke-opacity': 0.45 }, compat);
+      T(compat, k, { x: 862, y: ry + 8, size: 23, fill: ICF_COL.good, weight: 700 });
+      T(compat, v, { x: 862, y: ry + 44, size: 19, fill: ICF_COL.chalk });
+    });
+  }],
+
+  ['epi_lattice', '共度、赝晶与不共度生长', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '05 · 晶格失配演进', '异质外延三种界面原子排列状态');
+
+    const states = [
+      ['共度生长', '晶格完全匹配', '原子整齐对齐\n无界面位错', ICF_COL.good, m('comm'), 0],
+      ['赝晶生长', '小失配 + 超薄层', '弹性应变强行对齐\n应变硅沟道基础', ICF_COL.light, m('pseudo'), 1],
+      ['不共度生长', '大失配 / 超临界厚', '产生失配位错释放应力\n恶化漏电与寿命', ICF_COL.bad, m('incomm'), 2],
+    ];
+    states.forEach(([title, sub, desc, col, t0, mode], i) => {
+      const sx = 84 + i * 488;
+      const c = chCard(p, sx, 175, 456, 480, col, t0);
+      T(c, title, { x: sx + 228, y: 226, size: 28, fill: col, weight: 700, anchor: 'middle' });
+      T(c, sub, { x: sx + 228, y: 262, size: 19, fill: ICF_COL.dim, anchor: 'middle' });
+
+      // Draw atom grid: 6 bottom substrate atoms + 3 top rows
+      const bx0 = sx + 88, by0 = 472, pitch = 56;
+      for (let r = 0; r < 2; r++) {
+        for (let k = 0; k < 6; k++) {
+          mk('circle', { cx: bx0 + k * pitch, cy: by0 + r * 38, r: 11, fill: ICF_COL.si, stroke: ICF_COL.chalk, 'stroke-width': 1.6 }, c);
+        }
+      }
+      // Top epitaxial atoms
+      const topPitch = mode === 2 ? 46 : pitch;
+      const topCount = mode === 2 ? 7 : 6;
+      for (let r = 0; r < 2; r++) {
+        for (let k = 0; k < topCount; k++) {
+          const cx = bx0 + k * topPitch + (mode === 1 ? (k - 2.5) * 1.4 : 0);
+          mk(mode === 1 ? 'ellipse' : 'circle', mode === 1
+            ? { cx, cy: by0 - 44 - r * 38, rx: 13, ry: 9.5, fill: col, 'fill-opacity': 0.8 }
+            : { cx, cy: by0 - 44 - r * 38, r: 10.5, fill: col, 'fill-opacity': 0.8 }, c);
+        }
+      }
+      // Interface dislocation marker for incommensurate
+      if (mode === 2) {
+        T(c, '⊥ 位错', { x: sx + 228, y: by0 - 16, size: 19, fill: ICF_COL.bad, weight: 700, anchor: 'middle' });
+      }
+      const lines = desc.split('\n');
+      lines.forEach((ln, li) => T(c, ln, { x: sx + 228, y: 582 + li * 34, size: 20, fill: ICF_COL.chalk, anchor: 'middle' }));
+    });
+  }],
+
+  ['vpe_mocvd', 'VPE 与 MOCVD 工艺路线', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '06 · 外延工艺分类', '气相外延（VPE）与金属有机化学气相沉积（MOCVD）');
+
+    const vpe = chCard(p, 84, 175, 690, 470, ICF_COL.beam, m('vpe'));
+    T(vpe, '气相外延（VPE）', { x: 120, y: 226, size: 28, fill: ICF_COL.beam, weight: 700 });
+    T(vpe, '硅外延标准工业工艺流程：', { x: 120, y: 286, size: 21, fill: ICF_COL.light, weight: 600 });
+    ['① 预清洗（H₂ 高温去除自然氧化层）', '② 外延生长（SiCl₄ / SiH₂Cl₂ + H₂ 还原）', '③ 可控冷却与原位掺杂'].forEach((s, i) => {
+      mk('rect', { x: 120, y: 318 + i * 68, width: 618, height: 52, rx: 10, fill: '#1b2824', stroke: ICF_COL.beam, 'stroke-opacity': 0.4 }, vpe);
+      T(vpe, s, { x: 146, y: 352 + i * 68, size: 20, fill: ICF_COL.chalk });
+    });
+    T(vpe, '特点：易于精确控制掺杂浓度，获高质量硅单晶层。', { x: 120, y: 576, size: 20, fill: ICF_COL.dim });
+
+    const moc = chCard(p, 822, 175, 690, 470, ICF_COL.good, m('mocvd'));
+    T(moc, '金属有机化学气相沉积（MOCVD）', { x: 858, y: 226, size: 27, fill: ICF_COL.good, weight: 700 });
+    T(moc, 'III-V / II-VI 族宽禁带化合物主力装备', { x: 858, y: 286, size: 21, fill: ICF_COL.light, weight: 600 });
+    T(moc, '• 使用金属有机源（如 TMGa）与 NH₃ 等气体', { x: 858, y: 344, size: 20, fill: ICF_COL.chalk });
+    T(moc, '• 典型材料：氮化镓（GaN）、砷化镓（GaAs）', { x: 858, y: 392, size: 20, fill: ICF_COL.chalk });
+    T(moc, '• GaN 优势：宽禁带、高击穿电压、高热导率、', { x: 858, y: 448, size: 20, fill: ICF_COL.good });
+    T(moc, '  高饱和电子漂移速度、抗辐射能力强', { x: 858, y: 484, size: 20, fill: ICF_COL.good });
+    T(moc, '应用：LED 照明、快充功率器件与射频 PA。', { x: 858, y: 576, size: 20, fill: ICF_COL.dim });
+  }],
+
+  ['mbe', '分子束外延（MBE）', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '07 · 原子级极限外延', '超高真空分子束外延（MBE）与 RHEED 原位监控');
+
+    const chamber = chCard(p, 84, 170, 680, 480, ICF_COL.purp, m('uhv'));
+    T(chamber, 'MBE 超高真空腔示意图', { x: 118, y: 218, size: 24, fill: ICF_COL.purp, weight: 700 });
+    // Effusion cells
+    for (let i = 0; i < 3; i++) {
+      const ex = 190 + i * 110;
+      mk('rect', { x: ex, y: 500, width: 42, height: 68, rx: 6, fill: ICF_COL.metal, 'fill-opacity': 0.5, stroke: ICF_COL.metal, 'stroke-width': 2 }, chamber);
+      icfArrow(chamber, ex + 21, 492, 390 + (i - 1) * 45, 344, { color: ICF_COL.light, width: 2.2, dash: '5 4' });
+    }
+    T(chamber, '多源蒸发炉（K-Cell）', { x: 320, y: 604, size: 18, fill: ICF_COL.metal, anchor: 'middle' });
+    // Wafer at top
+    mk('rect', { x: 260, y: 312, width: 260, height: 22, rx: 4, fill: ICF_COL.si, stroke: ICF_COL.chalk, 'stroke-width': 2 }, chamber);
+    T(chamber, '旋转加热单晶衬底', { x: 390, y: 294, size: 18, fill: ICF_COL.chalk, anchor: 'middle', weight: 600 });
+    // RHEED beam
+    const rhG = G(chamber); put(rhG, { o: 0 });
+    icfArrow(rhG, 130, 390, 375, 336, { color: ICF_COL.beam, width: 2.6 });
+    icfArrow(rhG, 405, 336, 650, 390, { color: ICF_COL.beam, width: 2.6 });
+    T(rhG, 'RHEED 电子枪', { x: 165, y: 420, size: 16, fill: ICF_COL.beam, anchor: 'middle', weight: 700 });
+    T(rhG, '衍射荧光屏', { x: 645, y: 420, size: 16, fill: ICF_COL.beam, anchor: 'middle', weight: 700 });
+    show(rhG, m('rheed'), 0.45);
+
+    const feat = chCard(p, 800, 170, 710, 480, ICF_COL.light, 0.2);
+    T(feat, 'MBE 核心物理特征与定位', { x: 836, y: 218, size: 25, fill: ICF_COL.light, weight: 700 });
+    [
+      ['超高真空（UHV）', '自由程远大于源基距 → 分子束无碰撞直线抵达衬底。'],
+      ['低温低速率', '精确至单原子层控制厚度、组分与掺杂陡峭度。'],
+      ['RHEED 原位监控', '实时观察表面重构与层状生长振荡，研究机理利器。'],
+      ['独立多源快门', '灵活交替开关，轻松制备合金与量子阱超晶格。'],
+    ].forEach(([k, v], i) => {
+      const ry = 290 + i * 86;
+      mk('circle', { cx: 850, cy: ry - 4, r: 7, fill: ICF_COL.purp }, feat);
+      T(feat, k, { x: 874, y: ry + 2, size: 22, fill: ICF_COL.chalk, weight: 700 });
+      T(feat, v, { x: 874, y: ry + 34, size: 18, fill: ICF_COL.dim });
+    });
+  }],
+
+  ['epi_apps', '外延三大工程应用', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '08 · 器件级应用', '正外延功率器件、应变硅沟道与量子点激光器');
+
+    const apps = [
+      ['1. 功率双极晶体管', '正外延化解矛盾', '低阻衬底 → 降低串联电阻\n高阻外延层 → 提升击穿电压', ICF_COL.metal, m('app1')],
+      ['2. 应变硅高迁移率沟道', '晶格应变工程', '借助 SiGe 缓变层改变晶格常数\n→ 调制布里渊区与有效质量\n→ 显著提升载流子迁移率', ICF_COL.good, m('app2')],
+      ['3. 量子阱 / 量子点激光器', '异质超晶格结构', 'GaAs 基 InAs 量子点交替外延\n→ 原子级平整异质界面\n→ 实现高效率光电转换', ICF_COL.beam, m('app3')],
+    ];
+    apps.forEach(([t, sub, desc, col, t0], i) => {
+      const ax = 84 + i * 488;
+      const c = chCard(p, ax, 185, 456, 445, col, t0);
+      T(c, t, { x: ax + 228, y: 244, size: 25, fill: col, weight: 700, anchor: 'middle' });
+      mk('rect', { x: ax + 98, y: 274, width: 260, height: 38, rx: 19, fill: col, opacity: 0.16 }, c);
+      T(c, sub, { x: ax + 228, y: 300, size: 18, fill: col, weight: 700, anchor: 'middle' });
+      desc.split('\n').forEach((ln, li) => {
+        T(c, ln, { x: ax + 228, y: 384 + li * 48, size: 20, fill: ICF_COL.chalk, anchor: 'middle' });
+      });
+    });
+  }],
+
+  ['q2', '随堂测验 2', () => {
+    const p = panel(0);
+    chHeader(p, '随堂测验 2 · 计算与概念', 'ALD 膜厚计算 & 正外延工程意义');
+    const ref = chCard(p, 785, 165, 725, 495, ICF_COL.dim, 0.05);
+    T(ref, '核心公式与概念', { x: 820, y: 214, size: 24, fill: ICF_COL.light, weight: 700 });
+    M(ref, [TX(String.raw`T = N \times \mathrm{GPC}`)], { x: 820, y: 280, size: 30, fill: ICF_COL.good, anchor: 'start' });
+    T(ref, '• 正外延：低阻衬底 + 高阻外延层（高击穿 + 低电阻）', { x: 820, y: 360, size: 21, fill: ICF_COL.chalk });
+    T(ref, '• 赝晶生长：薄层弹性应变对齐（应变硅物理基础）', { x: 820, y: 412, size: 21, fill: ICF_COL.beam });
+    T(ref, '• MBE：超高真空直线分子束 + RHEED 原位监控', { x: 820, y: 464, size: 21, fill: ICF_COL.purp });
+  }, {
+    ask: done => quiz(Q2_CARD, [
+      {
+        id: 'c-ald-calc',
+        prompt: ['某 ', $tex('\\mathrm{Al_2O_3}'), ' ALD 工艺每循环生长 ', $tex('0.1\\text{ nm}'), '，连续执行 ', $tex('50'), ' 个循环后的薄膜总厚度为：'],
+        build: blanks(Q2_ALD_ROWS),
+      },
+      {
+        id: 'c-pos-epi',
+        prompt: ['功率双极晶体管常采用“正外延”结构，它是指：'],
+        build: choice(
+          [
+            ['在低阻衬底上生长高阻外延层，兼顾高击穿电压与低串联电阻'],
+            ['在高阻衬底上生长低阻外延层以降低栅漏电流'],
+            ['在非晶二氧化硅上直接生长多晶硅'],
+          ],
+          0,
+          '正确！高阻外延层提供高击穿耐压，低阻衬底显著降低集电极串联电阻。',
+          [
+            null,
+            '高阻衬底长低阻层是“反外延”。',
+            '非晶基底上不能形成单晶外延，属于普通多晶沉积。',
+          ]
+        ),
+      },
+    ], done, '随堂测验 2'),
+  }],
+
+  ['wrap', '本章小结', (m) => {
+    const p = panel(0);
+    chHeader(p, '本章核心回顾', 'ALD 与单晶外延技术四要点');
+    const items = [
+      ['ALD 通过 A 脉冲-吹扫-B 脉冲-吹扫四步自限制循环实现单原子层保形生长。', 'w1', ICF_COL.good],
+      ['活性位点、空间位阻与 ALD 温度窗口确保自饱和，避免退化为 CVD。', 'w2', ICF_COL.light],
+      ['外延延续单晶晶向；异质外延需满足化学、热膨胀与晶格三大相容性。', 'w3', ICF_COL.beam],
+      ['VPE、MOCVD（GaN）与 MBE（UHV+RHEED）分别服务硅基、宽禁带与量子结构。', 'w4', ICF_COL.purp],
+    ];
+    items.forEach(([str, mkName, col], i) => {
+      const y = 210 + i * 124;
+      const g = G(p, { x: -18, y, o: 0 });
+      mk('rect', { x: 110, y: -42, width: 1380, height: 92, rx: 14, fill: ICF_COL.card, stroke: col, 'stroke-width': 2, 'stroke-opacity': 0.55 }, g);
+      mk('circle', { cx: 165, cy: 4, r: 24, fill: col }, g);
+      T(g, String(i + 1), { x: 165, y: 14, size: 26, fill: COL.board, weight: 700, anchor: 'middle' });
+      T(g, str, { x: 218, y: 13, size: 25, fill: ICF_COL.chalk, weight: 600 });
+      tw(g, { o: 1, x: 0 }, m(mkName), 0.55, out);
+    });
+  }],
+
+  ['final1', '章节综合练习', () => { panel(0); }, {
+    ask: done => quiz(SCREEN, [
+      {
+        id: 'p-ald-win',
+        prompt: ['如果 ALD 工艺的衬底温度过高、超出 ALD 温度窗口上限，最可能发生什么现象？'],
+        build: choice(
+          [
+            ['前驱体发生热分解，自限制性失效并退化为不均匀的 CVD 生长'],
+            ['薄膜立刻变成完美单晶外延片'],
+            ['惰性气体会永久键合在硅衬底表面'],
+          ],
+          0,
+          '正确！温度过高会导致前驱体自行热解沉积，破坏自饱和特性并引入厚度不均。',
+          [
+            null,
+            '热分解产物通常无序且均匀性变差，不会变成完美单晶。',
+            '惰性气体不参与化学键合。',
+          ]
+        ),
+      },
+      {
+        id: 'p-pseudo',
+        prompt: ['异质外延中，当外延层与衬底存在较小晶格失配且厚度低于临界厚度时，薄膜会以哪种状态生长？'],
+        build: choice(
+          [
+            ['赝晶生长（弹性应变对齐衬底晶格，无失配位错）'],
+            ['不共度生长（大量界面位错）'],
+            ['非晶态完全无序堆积'],
+          ],
+          0,
+          '正确！赝晶生长通过弹性形变跟上衬底晶格，是应变硅高迁移率沟道的物理基础。',
+          [
+            null,
+            '失配过大或超过临界厚度后才会转入不共度生长。',
+            '小失配超薄层仍保持单晶有序结构。',
+          ]
+        ),
+      },
+      {
+        id: 'p-mbe-rheed',
+        prompt: ['分子束外延（MBE）中，用于原位实时监测单晶表面原子平整度与生长模式的经典手段是：'],
+        build: choice(
+          [
+            ['RHEED（反射高能电子衍射）'],
+            ['常规四探针方阻测量'],
+            ['湿法腐蚀速率称重法'],
+          ],
+          0,
+          '正确！RHEED 电子束掠入射到衬底表面，可直接原位观察衍射条纹与单层生长振荡。',
+          [
+            null,
+            '四探针通常在出腔后离线测薄层电阻。',
+            '湿法腐蚀会破坏外延薄膜，无法原位监测。',
+          ]
+        ),
+      },
+    ], done, '章节综合练习'),
+  }],
+
+  ['finish', '完成成绩单', () => { panel(0); }, { ask: finishCard }],
+].map(([id, title, run, extra]) => ({ id, title, run, ...extra }));
+
+boot();
+</script>
+</body>
+</html>

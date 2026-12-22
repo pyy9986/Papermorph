@@ -1,0 +1,367 @@
+<!doctype html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>第 21 章：存储器外围电路：译码、预充、灵敏放大器与可靠性</title>
+<link rel="icon" href="../../assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../lib/engine.css">
+<link rel="expect" href="#bar" blocking="render">
+</head>
+<body>
+<script src="../lib/engine.js"></script>
+<script src="../lib/mathjax.js"></script>
+<script src="../lib/vlsi.js"></script>
+<script src="audio/zh/timings.js"></script>
+<script>
+'use strict';
+const CHAPTER = { number: 21, title: '存储器外围电路：译码、预充、灵敏放大器与可靠性', minutes: 5, language: 'zh' };
+
+/* ---------- chapter helpers (all prefixed ch_ to avoid engine clashes) ---------- */
+const chHeader = (p, kicker, titleStr, t0 = 0.08) => {
+  const g = G(p, { o: 0, y: -8 });
+  T(g, kicker, { x: 84, y: 66, size: 19, fill: VLSI_COL.dim, weight: 600, anchor: 'start' });
+  T(g, titleStr, { x: 84, y: 108, size: 36, fill: VLSI_COL.chalk, weight: 700, anchor: 'start' });
+  tw(g, { o: 1, y: 0 }, t0, 0.45, out);
+  return g;
+};
+const chCard = (p, x, y, w, h, stroke = VLSI_COL.dim, t0 = 0.2) => {
+  const g = G(p, { o: 0, y: 12 });
+  mk('rect', { x, y, width: w, height: h, rx: 14, fill: '#243530', stroke, 'stroke-width': 2.2, 'stroke-opacity': 0.7 }, g);
+  tw(g, { o: 1, y: 0 }, t0, 0.45, out);
+  return g;
+};
+
+/* ---------- quiz card positions & data ---------- */
+const Q1_CARD = { x: 48, y: 155, w: 920, cls: 'side' };
+const Q2_CARD = { x: 48, y: 165, w: 690, cls: 'side' };
+
+const Q1_PER_ROWS = [
+  { parts: ['行/列译码器'], ans: ['dec'], why: '多级逻辑努力行译码 + 树形传输管列译码高速选址。' },
+  { parts: ['位线均衡管 EQ'], ans: ['eq'], why: '读前令差分位线 BL 与 BL̄ 快速拉到同一电压。' },
+  { parts: ['锁存型灵敏放大器 SA'], ans: ['sa'], why: '正反馈极速放大微小压差，判决后切断电流零静态功耗。' },
+  { parts: ['折叠位线架构'], ans: ['fold'], why: 'BL/BL̄ 紧邻并行布线，将耦合噪声转化为共模信号抑制。' },
+];
+const Q1_PER_COLS = [
+  ['dec', '高速选址', VLSI_COL.nmos, '1'],
+  ['eq', '等电位起跑', VLSI_COL.vtc, '2'],
+  ['sa', '放大零静态', VLSI_COL.good, '3'],
+  ['fold', '噪声转共模', VLSI_COL.purp, '4'],
+];
+
+const Q2_FIN_ROWS = [
+  {
+    parts: [TX(String.raw`\text{SRAM 典型读写速度} = `), { box: '1' }, ' ns'],
+    why: 'PPT p457 终极对比表：SRAM 读写速度约 1 ns / 1 ns。',
+    hint: '参考终极对比表：SRAM 极快，约几纳秒？',
+  },
+  {
+    parts: [TX(String.raw`\text{DRAM 典型读写速度} = `), { box: '10' }, ' ns'],
+    why: 'PPT p457 终极对比表：DRAM 读写速度约 10 ns / 10 ns。',
+    hint: '参考终极对比表：DRAM 较慢，约几纳秒？',
+  },
+  {
+    parts: [TX(String.raw`\text{SRAM/DRAM 耐久次数 } 10^{n},\; n = `), { box: '15' }, ''],
+    why: 'SRAM 与 DRAM 均可反复读写约 10^15 次，远高于 Flash。',
+    hint: '10 的多少次方（PPT p457 表中写为 10E15）？',
+  },
+];
+
+/* ---------- BEATS (10 beats, matching narration.zh.json) ---------- */
+const BEATS = [
+  ['intro', '存储器外围电路：译码、预充、SA 与可靠性', (m, D) => {
+    const g = G(scene, { o: 0, y: 20 });
+    T(g, 'UNIT 8 · 第 21 章（全书终章）', { x: 800, y: 255, size: 26, fill: VLSI_COL.good, weight: 700, anchor: 'middle' });
+    T(g, '存储器外围电路与可靠性', { x: 800, y: 360, size: 62, fill: VLSI_COL.chalk, weight: 700, anchor: 'middle' });
+    T(g, '译码 · 预充均衡 · 锁存 SA · 折叠位线 · ECC & SRAM/DRAM 总结', { x: 800, y: 440, size: 26, fill: VLSI_COL.dim, weight: 500, anchor: 'middle' });
+    tw(g, { o: 1, y: 0 }, 0.15, 0.85, out);
+
+    const art = G(scene, { x: 800, y: 585, o: 0 });
+    show(art, m('sub'), 0.4);
+    const bl1 = path(art, 'M-200 -4 H-40 Q20 -8 90 -44 H200', { stroke: VLSI_COL.good, 'stroke-width': 3.6, fill: 'none' }, { d: 0 });
+    const bl2 = path(art, 'M-200 4 H-40 Q20 8 90 44 H200', { stroke: VLSI_COL.nmos, 'stroke-width': 3.6, fill: 'none' }, { d: 0 });
+    draw(bl1, m('sub') + 0.15, 0.85);
+    draw(bl2, m('sub') + 0.15, 0.85);
+
+    tw(g, { o: 0, y: -18 }, D - 0.8, 0.6);
+    hide(art, D - 0.8, 0.6);
+  }],
+
+  ['periph_dec_pre', '外围全景、BL 主导与预充均衡', (m) => {
+    const p = panel(0);
+    chHeader(p, '01 · 大容量存储器外围全景（PPT p447–450）', '8 Gb DDR4 含 85.9 亿电容：位线 BL 电容主导全阵列功耗与延时');
+
+    const c1 = chCard(p, 80, 175, 695, 225, VLSI_COL.bad, m('bl'));
+    T(c1, '★ 为什么位线 BL 电容成为主导？', { x: 118, y: 224, size: 24, fill: VLSI_COL.bad, weight: 700 });
+    T(c1, '• 8 Gb DDR4 SDRAM ≈ 85.9 亿颗存储电容！', { x: 118, y: 278, size: 20, fill: VLSI_COL.vtc, weight: 700 });
+    T(c1, '• 每次访问仅开启 1 条字线（WL），', { x: 118, y: 320, size: 20, fill: VLSI_COL.chalk });
+    T(c1, '  但所有列的位线（BL）全部切换！', { x: 118, y: 360, size: 20, fill: VLSI_COL.pmos, weight: 600 });
+
+    const c2 = chCard(p, 80, 428, 695, 225, VLSI_COL.nmos, m('eq'));
+    T(c2, '高速行/列译码器（关键延时起点）', { x: 118, y: 477, size: 23, fill: VLSI_COL.nmos, weight: 700 });
+    T(c2, '• 行译码：用逻辑努力（第 9 章）设计多级预译码；', { x: 118, y: 530, size: 20, fill: VLSI_COL.chalk });
+    T(c2, '• 列译码：传输管/树形结构比 NAND/NOR 更快更省管；', { x: 118, y: 572, size: 20, fill: VLSI_COL.chalk });
+    T(c2, '• 路径：Address → Decoder → WL → BL → SA。', { x: 118, y: 614, size: 19, fill: VLSI_COL.good });
+
+    const c3 = chCard(p, 825, 175, 695, 478, VLSI_COL.good, m('eq') + 0.25);
+    T(c3, '位线预充电与均衡管（EQ）', { x: 1172, y: 228, size: 25, fill: VLSI_COL.good, weight: 700, anchor: 'middle' });
+    // Mini precharge schematic block
+    mk('line', { x1: 995, y1: 278, x2: 1350, y2: 278, stroke: VLSI_COL.pmos, 'stroke-width': 3.5 }, c3);
+    T(c3, 'VDD（或 DRAM VDD/2）', { x: 1172, y: 268, size: 16, fill: VLSI_COL.pmos, weight: 700, anchor: 'middle' });
+    mk('line', { x1: 1035, y1: 278, x2: 1035, y2: 430, stroke: VLSI_COL.nmos, 'stroke-width': 3.5 }, c3);
+    mk('line', { x1: 1310, y1: 278, x2: 1310, y2: 430, stroke: VLSI_COL.good, 'stroke-width': 3.5 }, c3);
+    mk('rect', { x: 1110, y: 332, width: 125, height: 48, rx: 10, fill: '#3d331d', stroke: VLSI_COL.vtc, 'stroke-width': 2.5 }, c3);
+    T(c3, '均衡管 EQ', { x: 1172, y: 363, size: 18, fill: VLSI_COL.vtc, weight: 700, anchor: 'middle' });
+    mk('path', { d: 'M1035 356 H1110 M1235 356 H1310', stroke: VLSI_COL.vtc, 'stroke-width': 2.6 }, c3);
+    T(c3, 'BL', { x: 1015, y: 422, size: 18, fill: VLSI_COL.nmos, anchor: 'end' });
+    T(c3, 'BL̄', { x: 1330, y: 422, size: 18, fill: VLSI_COL.good, anchor: 'start' });
+    T(c3, '1. 读取前 BL / BL̄ 必须预充到完全相等电平；', { x: 865, y: 498, size: 20, fill: VLSI_COL.chalk });
+    T(c3, '2. 均衡管 EQ 短接双线，加速电荷均分对齐；', { x: 865, y: 542, size: 20, fill: VLSI_COL.good, weight: 600 });
+    T(c3, '3. 限制位线摆幅可显著加快下一轮预充周期！', { x: 865, y: 586, size: 20, fill: VLSI_COL.chalk });
+  }],
+
+  ['sense_amp', '灵敏放大器 SA 与锁存型三阶段', (m) => {
+    const p = panel(0);
+    chHeader(p, '02 · 存储器核心放大器（PPT p451–454）', '灵敏放大器 SA：几十毫伏微小压差极速拉成全摆幅！');
+
+    const l1 = chCard(p, 80, 175, 695, 470, VLSI_COL.vtc, m('val'));
+    T(l1, '灵敏放大器（Sense Amp）四大价值', { x: 118, y: 226, size: 24, fill: VLSI_COL.vtc, weight: 700 });
+    const vals = [
+      ['① 正确读出', 'DRAM 信号微弱，必须靠 SA 才能判决', VLSI_COL.vtc],
+      ['② 大幅提速', '无需等存储单元慢吞吞拉满位线', VLSI_COL.good],
+      ['③ 显著降耗', '消除大电容位线全摆幅充放电功耗', VLSI_COL.nmos],
+      ['④ 信号恢复', 'DRAM 读后驱动全摆幅以回写刷新', VLSI_COL.pmos],
+    ];
+    vals.forEach(([h, d, col], i) => {
+      const yy = 294 + i * 86;
+      T(l1, h, { x: 118, y: yy, size: 22, fill: col, weight: 700 });
+      T(l1, d, { x: 118, y: yy + 32, size: 19, fill: VLSI_COL.chalk });
+    });
+
+    const r1 = chCard(p, 825, 175, 695, 470, VLSI_COL.good, m('latch'));
+    T(r1, '锁存型 SA 三阶段正反馈（工业界首选）', { x: 863, y: 226, size: 23, fill: VLSI_COL.good, weight: 700 });
+    const stgs = [
+      ['阶段 1 · 发展压差', 'EN 打开，两支路电流开始放电发展微小压差', VLSI_COL.nmos],
+      ['阶段 2 · 正反馈锁存', '交叉耦合反相器极速放大，拉向满摆幅 0 / 1', VLSI_COL.vtc],
+      ['阶段 3 · 关断零耗', '决策完成立刻切断电流通路 → 零静态功耗！', VLSI_COL.good],
+    ];
+    stgs.forEach(([h, d, col], i) => {
+      mk('rect', { x: 863, y: 266 + i * 96, width: 618, height: 76, rx: 10, fill: '#1c2b26', stroke: col, 'stroke-width': 2.2 }, r1);
+      T(r1, h, { x: 892, y: 298 + i * 96, size: 20, fill: col, weight: 700 });
+      T(r1, d, { x: 892, y: 328 + i * 96, size: 18, fill: VLSI_COL.chalk });
+    });
+    T(r1, '警惕失效：WL 过窄致压差不足、NMOS 阈值失配易读错！', { x: 863, y: 598, size: 19, fill: VLSI_COL.bad, weight: 600 });
+  }],
+
+  ['q1', '随堂测验 1', () => {
+    const p = panel(0);
+    chHeader(p, '随堂测验 1 · 外围电路职能', '匹配译码器、均衡管、锁存型 SA 与折叠位线架构的作用');
+
+    const ref = chCard(p, 1005, 155, 520, 485, VLSI_COL.dim, 0.05);
+    T(ref, '外围模块速查', { x: 1038, y: 208, size: 24, fill: VLSI_COL.vtc, weight: 700 });
+    T(ref, '• 译码器：高速选通 WL / BL', { x: 1038, y: 274, size: 20, fill: VLSI_COL.nmos });
+    T(ref, '• 均衡管 EQ：读前双线等电位', { x: 1038, y: 326, size: 20, fill: VLSI_COL.vtc });
+    T(ref, '• 锁存型 SA：判决完零静态功耗', { x: 1038, y: 378, size: 20, fill: VLSI_COL.good });
+    T(ref, '• 折叠位线：耦合噪声转为共模', { x: 1038, y: 430, size: 20, fill: VLSI_COL.purp });
+  }, {
+    ask: done => quiz(Q1_CARD, [
+      {
+        id: 'c-periph-grid',
+        prompt: ['将下列四项存储器外围电路/结构匹配到对应的核心职能：'],
+        build: grid(Q1_PER_ROWS, Q1_PER_COLS, { multi: false, text: true }),
+      },
+      {
+        id: 'c-latch-sa-pwr',
+        prompt: ['锁存型灵敏放大器（Latch-based SA）在完成正反馈判决并锁定输出后，其静态功耗表现为？'],
+        build: choice(
+          [
+            ['电流自动切断，无静态功耗'],
+            ['持续存在最大短路电流'],
+            ['功耗随读取数据永久翻倍'],
+          ],
+          0,
+          '正确！交叉耦合反相器进入稳态后没有直流通路，稳态功耗接近于零。',
+          [
+            null,
+            '一旦锁定完成，正反馈双稳态会关断直流通路。',
+            '稳态零静态功耗，不会永久翻倍。',
+          ]
+        ),
+      },
+    ], done, '随堂测验 1'),
+  }],
+
+  ['timing_rel', '自定时、折叠位线与 ECC 可靠性', (m) => {
+    const p = panel(0);
+    chHeader(p, '03 · 定时、抗噪与良率保障（PPT p455–456）', '在低信噪比条件下靠复制位线、折叠位线与 ECC 捍卫数据正确性');
+
+    const cards = [
+      [80, '1. 精准定时控制', ['SRAM：采用局部复制位线', '（Replica BL）实现自定时，', '精准卡住 SA 开启时刻；', '', 'DRAM：采用行列复用地址', '（Multiplexed Addressing）。'], VLSI_COL.nmos, m('tm')],
+      [572, '2. 折叠位线架构', ['将 BL 与 BL̄ 彼此紧邻并行', '布线，确保寄生电容高度匹配。', '', '字线/邻线耦合噪声会同等地', '注入两条位线 → 变为共模信号', '交由差分 SA 彻底抵消！'], VLSI_COL.purp, m('fold')],
+      [1064, '3. 软/硬错误与良率', ['软错误：α 粒子、宇宙射线击中', '导致电荷翻转（可恢复）。', '硬错误：老化、介质击穿 defect。', '', '对策：ECC 纠错码（如奇偶校验）', '+ 备用冗余行/列修复提良率！'], VLSI_COL.good, m('ecc')],
+    ];
+    cards.forEach(([bx, title, lines, col, t0]) => {
+      const c = chCard(p, bx, 175, 456, 470, col, t0);
+      T(c, title, { x: bx + 32, y: 232, size: 24, fill: col, weight: 700 });
+      mk('line', { x1: bx + 32, y1: 262, x2: bx + 424, y2: 262, stroke: col, 'stroke-opacity': 0.35, 'stroke-width': 2 }, c);
+      lines.forEach((ln, li) => {
+        if (ln) T(c, ln, { x: bx + 32, y: 316 + li * 48, size: 19, fill: VLSI_COL.chalk });
+      });
+    });
+  }],
+
+  ['sram_dram_finale', 'SRAM vs DRAM 终极总对比表', (m) => {
+    const p = panel(0);
+    chHeader(p, '04 · 终极总对比表（PPT p457）', '一张表收官 SRAM 与 DRAM 全部核心指标与工艺差异');
+
+    const tbl = chCard(p, 80, 165, 1440, 485, VLSI_COL.vtc, m('tbl'));
+    const cols = [
+      { x: 110, w: 320, hdr: '对比维度' },
+      { x: 450, w: 510, hdr: 'SRAM（静态随机存取）' },
+      { x: 980, w: 510, hdr: 'DRAM（动态随机存取）' },
+    ];
+    mk('rect', { x: 96, y: 180, width: 1408, height: 54, rx: 8, fill: '#1b2925' }, tbl);
+    cols.forEach((c, i) => T(tbl, c.hdr, { x: c.x + c.w / 2, y: 215, size: 21, fill: [VLSI_COL.dim, VLSI_COL.nmos, VLSI_COL.vtc][i], weight: 700, anchor: 'middle' }));
+    const rows = [
+      ['存储方式 / 最小单元', '静态双稳态 / 6T (60 F²)', '动态电容 / 1T1C (4 F²)'],
+      ['反复读写耐久次数', '10¹⁵ 次', '10¹⁵ 次'],
+      ['数据保存 / 刷新要求', '断电即失 / 通电免刷新', '须定期刷新（64 ms / 4 ms）'],
+      ['典型读写速度', '快（1 ns / 1 ns）', '较慢（10 ns / 10 ns）'],
+      ['输出方式 / 灵敏放大器', '差分 / SA 用于提升性能', '单端 / SA 为正确读出所必需'],
+      ['待机功耗 / 写入功耗', '高（漏电） / 低', '高（刷新） / 低'],
+      ['预期节点极限', '~5 nm', '~20 nm'],
+      ['与标准 CMOS 工艺兼容', '兼容（Foundry 可直接生产）', '不兼容（专用 IDM 厂制造）'],
+    ];
+    rows.forEach((r, ri) => {
+      const yy = 266 + ri * 48;
+      if (ri % 2 === 1) mk('rect', { x: 96, y: yy - 24, width: 1408, height: 42, fill: '#1f2f2a', opacity: 0.55 }, tbl);
+      r.forEach((cell, ci) => T(tbl, cell, { x: cols[ci].x + cols[ci].w / 2, y: yy + 3, size: 18, fill: ci === 0 ? VLSI_COL.vtc : VLSI_COL.chalk, weight: ci === 0 ? 700 : 500, anchor: 'middle' }));
+    });
+  }],
+
+  ['q2', '随堂测验 2', () => {
+    const p = panel(0);
+    chHeader(p, '随堂测验 2 · 终极参数与抗噪原理', '填写 SRAM/DRAM 读写速度与耐久指数，理解折叠位线');
+
+    const ref = chCard(p, 785, 165, 735, 480, VLSI_COL.dim, 0.05);
+    T(ref, '终极对比速查（PPT p457）', { x: 820, y: 218, size: 24, fill: VLSI_COL.vtc, weight: 700 });
+    T(ref, '• SRAM：6T (60 F²)，差分，Foundry 兼容', { x: 820, y: 286, size: 21, fill: VLSI_COL.nmos });
+    T(ref, '• DRAM：1T1C (4 F²)，单端，IDM 定制工艺', { x: 820, y: 342, size: 21, fill: VLSI_COL.vtc });
+    T(ref, '• 两者读写寿命均高达 10¹⁵ 次！', { x: 820, y: 398, size: 21, fill: VLSI_COL.good, weight: 600 });
+    T(ref, '• SRAM 速度约快 DRAM 一个数量级。', { x: 820, y: 454, size: 21, fill: VLSI_COL.chalk });
+  }, {
+    ask: done => quiz(Q2_CARD, [
+      {
+        id: 'c-finale-params',
+        prompt: ['根据 PPT p457 终极对比表，填写典型读写速度与耐久次数指数：'],
+        build: blanks(Q2_FIN_ROWS),
+      },
+      {
+        id: 'c-folded-bl',
+        prompt: ['存储器阵列采用「折叠位线架构（Folded Bitline）」让 BL 与 BL̄ 紧邻排布，主要是为了？'],
+        build: choice(
+          [
+            ['让耦合噪声同等作用于两线转为共模信号，交由差分 SA 抑制'],
+            ['让两条位线永久短路在一起'],
+            ['彻底去掉行译码器'],
+          ],
+          0,
+          '正确！高度匹配的相邻走线把字线/邻线串扰变成共模噪声，充分发挥差分放大器的共模抑制优势。',
+          [
+            null,
+            '两条位线必须保持电气绝缘才能传输差分信号。',
+            '折叠位线解决的是抗噪匹配问题，与行译码器无关。',
+          ]
+        ),
+      },
+    ], done, '随堂测验 2'),
+  }],
+
+  ['wrap', '全书收官小结', (m) => {
+    const p = panel(0);
+    chHeader(p, 'Unit 8 & 全书 21 章圆满收官！', '从单个 MOS 管到存储阵列——数字集成电路核心收官四要点');
+    const items = [
+      ['阵列每次全列位线切换，BL 电容主导功耗；EQ 均衡管保证差分读出等电位。', 'w1', VLSI_COL.nmos],
+      ['锁存型 SA 靠正反馈极速放大微小压差，判决完成切断电流零静态功耗。', 'w2', VLSI_COL.good],
+      ['折叠位线将耦合噪声转为共模信号，ECC 纠错码与冗余行列守护超高良率。', 'w3', VLSI_COL.purp],
+      ['全书 8 大单元、21 章完整贯通：器件 → 反相器 → 组合 → 时序 → 算术 → 存储！', 'w4', VLSI_COL.vtc],
+    ];
+    items.forEach(([str, mkName, col], i) => {
+      const y = 210 + i * 124;
+      const g = G(p, { x: -20, y, o: 0 });
+      mk('rect', { x: 110, y: -42, width: 1380, height: 92, rx: 14, fill: '#243530', stroke: col, 'stroke-width': 2, 'stroke-opacity': 0.55 }, g);
+      mk('circle', { cx: 165, cy: 4, r: 24, fill: col }, g);
+      T(g, String(i + 1), { x: 165, y: 14, size: 26, fill: COL.board, weight: 700, anchor: 'middle' });
+      T(g, str, { x: 218, y: 13, size: 25, fill: VLSI_COL.chalk, weight: 600 });
+      tw(g, { o: 1, x: 0 }, m(mkName), 0.55, out);
+    });
+  }],
+
+  ['final1', '全书终章综合练习', () => {
+    panel(0);
+  }, {
+    ask: done => quiz(SCREEN, [
+      {
+        id: 'p-bl-power',
+        prompt: ['在大容量存储阵列每次读取访问中，哪一部分电容主导了整体动态功耗与延时？'],
+        build: choice(
+          [
+            ['位线（BL）电容（因为每次虽只开 1 条字线，但所有列的 BL 都在切换）'],
+            ['未激活块的闲置电源线'],
+            ['芯片背面的封装散热片'],
+          ],
+          0,
+          '正确！全列位线并行切换令 BL 充放电电容成为全阵列功耗绝对主角。',
+          [
+            null,
+            '闲置块已被块地址关闭，几乎不消耗动态功耗。',
+            '散热片是热学结构，不是电路动态电容。',
+          ]
+        ),
+      },
+      {
+        id: 'p-ecc-yield',
+        prompt: ['面对 α 粒子/宇宙射线引起的软错误及高密度制造缺陷，存储器最常采用哪对组合提升可靠性与良率？'],
+        build: choice(
+          [
+            ['ECC 纠错码 + 备用冗余行/列修复'],
+            ['拆除所有灵敏放大器'],
+            ['取消所有字线译码器'],
+          ],
+          0,
+          '正确！ECC 在线检测修复软错误，冗余行/列在测试阶段替代硬缺陷单元。',
+          [
+            null,
+            '拆除 SA 会导致 DRAM 根本无法读出数据。',
+            '没有译码器就无法寻址访问存储单元。',
+          ]
+        ),
+      },
+      {
+        id: 'p-cmos-compat',
+        prompt: ['SRAM 与 DRAM 相比，哪一种存储器能够直接兼容标准逻辑 CMOS 工艺并在 Foundry 晶圆代工厂生产？'],
+        build: choice(
+          [
+            ['SRAM（6T 全逻辑管，适合做片上 Cache）'],
+            ['1T1C DRAM（需要深槽大电容特种工艺）'],
+            ['两者都完全不能在硅片上制造'],
+          ],
+          0,
+          '正确！SRAM 仅由标准 MOS 管构成，天然适合集成在 CPU/SoC 片内作为高速缓存！',
+          [
+            null,
+            '1T1C DRAM 为追求 20 fF 深槽/堆叠电容，需专用存储工艺由 IDM 厂商制造。',
+            '两者都是现代半导体硅片产业最核心的标准产品。',
+          ]
+        ),
+      },
+    ], done, '全书终章综合练习'),
+  }],
+
+  ['finish', '完成成绩单', () => { panel(0); }, { ask: finishCard }],
+].map(([id, title, run, extra]) => ({ id, title, run, ...extra }));
+
+boot();
+</script>
+</body>
+</html>

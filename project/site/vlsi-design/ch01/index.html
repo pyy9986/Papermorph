@@ -1,0 +1,637 @@
+<!doctype html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>第 1 章：数字集成电路演进与 VLSI 设计流程</title>
+<link rel="icon" href="../../assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../lib/engine.css">
+<link rel="expect" href="#bar" blocking="render">
+</head>
+<body>
+<script src="../lib/engine.js"></script>
+<script src="../lib/mathjax.js"></script>
+<script src="../lib/vlsi.js"></script>
+<script src="audio/zh/timings.js"></script>
+<script>
+'use strict';
+const CHAPTER = { number: 1, title: '数字集成电路演进与 VLSI 设计流程', minutes: 8, language: 'zh', next: '../ch02/' };
+
+/* ---------- chapter helpers (all prefixed ch_ to avoid engine clashes) ---------- */
+const chDur = (t0, want, D) => Math.max(0.35, Math.min(want, (D || 10) - t0 - 0.15));
+const chText = (p, str, x, y, t0, { size = 24, fill = VLSI_COL.chalk, anchor = 'start', weight = 500 } = {}) => {
+  const e = T(p, str, { x, y, size, fill, anchor, weight, o: 0 });
+  show(e, t0, 0.45);
+  return e;
+};
+const chHeader = (p, kicker, titleStr, t0 = 0.08) => {
+  const g = G(p, { o: 0, y: -8 });
+  T(g, kicker, { x: 84, y: 66, size: 19, fill: VLSI_COL.dim, weight: 600, anchor: 'start' });
+  T(g, titleStr, { x: 84, y: 108, size: 36, fill: VLSI_COL.chalk, weight: 700, anchor: 'start' });
+  tw(g, { o: 1, y: 0 }, t0, 0.45, out);
+  return g;
+};
+const chCard = (p, x, y, w, h, stroke = VLSI_COL.dim, t0 = 0.2) => {
+  const g = G(p, { o: 0, y: 12 });
+  mk('rect', { x, y, width: w, height: h, rx: 14, fill: '#243530', stroke, 'stroke-width': 2.2, 'stroke-opacity': 0.7 }, g);
+  tw(g, { o: 1, y: 0 }, t0, 0.45, out);
+  return g;
+};
+
+/* ---------- quiz card positions & question data ---------- */
+const Q1_CARD = { x: 48, y: 155, w: 620, cls: 'side' };
+const Q2_CARD = { x: 48, y: 150, w: 660, cls: 'side' };
+
+const Q1_SCALE_ROWS = [
+  {
+    parts: [TX(String.raw`\text{晶体管密度倍数} = \kappa^2 = `), { box: '4' }, ' 倍'],
+    why: '长与宽各缩小为 1/2，单个晶体管面积变为 1/4，因此同样面积内可容纳 2² = 4 倍晶体管。',
+    hint: '面积与尺寸的平方成正比，代入 κ = 2 计算 κ²。',
+  },
+  {
+    parts: [TX(String.raw`\text{单管动态功耗} = \frac{1}{\kappa^2} = `), { box: '0.25' }, ' 倍'],
+    why: '理想登纳德缩放下 C·VDD²·f 变为 (1/2)·(1/2)²·2 = 1/4 = 0.25 倍，所以单位面积功耗密度保持恒定。',
+    hint: 'C 降为 1/κ，VDD 降为 1/κ，频率升为 κ，乘起来是 1/κ²。',
+  },
+];
+
+const Q1_ROUTE_ROWS = [
+  { parts: ['FinFET 与 GAA 纳米片晶体管'], ans: ['mm'], why: '通过演进晶体管三维结构延续特征尺寸微缩，属于「深度摩尔（More Moore）」。' },
+  { parts: ['2.5D / 3D Chiplet 异构封装'], ans: ['mt'], why: '把不同工艺的功能芯粒（逻辑、射频、存储）封装整合，属于「超越摩尔（More than Moore）」。' },
+  { parts: ['平面尺寸与电压同缩 1/κ（2003 前）'], ans: ['ds'], why: '这是经典的恒定电场登纳德缩放（Dennard Scaling）。' },
+];
+const Q1_ROUTE_COLS = [
+  ['ds', '登纳德缩放', VLSI_COL.nmos, '1'],
+  ['mm', '深度摩尔', VLSI_COL.vtc, '2'],
+  ['mt', '超越摩尔', VLSI_COL.good, '3'],
+];
+
+const Q2_FLOW_ROWS = [
+  { parts: ['编写 Verilog RTL 与功能验证'], ans: ['fe'], why: 'RTL 建模、IP 复用与仿真验证属于前端设计（Front-end）。' },
+  { parts: ['逻辑综合映射生成门级网表'], ans: ['sy'], why: '把 RTL 结合 SDC 约束映射为标准单元网表属于逻辑综合（Synthesis）。' },
+  { parts: ['CTS 时钟树综合与布线'], ans: ['be'], why: '布局、电源规划、CTS 与金属布线属于物理后端（Back-end）。' },
+  { parts: ['DRC / LVS 物理规则签核'], ans: ['be'], why: '版图设计规则与原理图一致性检查是后端签核（Signoff）核心步骤。' },
+];
+const Q2_FLOW_COLS = [
+  ['fe', '前端', VLSI_COL.nmos, '1'],
+  ['sy', '综合', VLSI_COL.vtc, '2'],
+  ['be', '后端', VLSI_COL.pmos, '3'],
+];
+
+const FINAL_COST_ROWS = [
+  {
+    parts: [TX(String.raw`\text{10 万片时单片成本} = 10 + \frac{100\text{万}}{10\text{万}} = `), { box: '20' }, ' 美元'],
+    why: '每片摊薄 NRE 费用 100万 / 10万 = 10 美元，加上可变成本 10 美元，总计 20 美元。',
+    hint: '单片成本 = 单片可变成本 + (NRE 总费用 ÷ 总产量)。',
+  },
+  {
+    parts: [TX(String.raw`\text{100 万片时单片成本} = 10 + \frac{100\text{万}}{100\text{万}} = `), { box: '11' }, ' 美元'],
+    why: '产量提升到 100 万片后，NRE 摊薄至仅 1 美元/片，总成本降为 11 美元。',
+    hint: '把 100 万美元除以 100 万片，再加上 10 美元可变成本。',
+  },
+];
+
+/* ---------- BEATS (12 beats, matching narration.zh.json) ---------- */
+const BEATS = [
+  ['intro', '数字集成电路演进与 VLSI 流程', (m, D) => {
+    const g = G(scene, { o: 0, y: 20 });
+    T(g, 'UNIT 1 · 第 1 章', { x: 800, y: 255, size: 26, fill: VLSI_COL.vtc, weight: 700, anchor: 'middle' });
+    T(g, '数字集成电路演进与 VLSI 设计流程', { x: 800, y: 358, size: 64, fill: VLSI_COL.chalk, weight: 700, anchor: 'middle' });
+    T(g, '摩尔定律 · 登纳德缩放 · 前后端设计流程 · PPA 与良率', { x: 800, y: 438, size: 29, fill: VLSI_COL.dim, weight: 500, anchor: 'middle' });
+    tw(g, { o: 1, y: 0 }, 0.15, 0.85, out);
+
+    // Decorative chip die + exponential curve accent
+    const art = G(scene, { x: 800, y: 585, o: 0 });
+    show(art, m('sub'), 0.45);
+    const chipBox = path(art, 'M-210 -46 H-118 V46 H-210 Z M-194 -30 H-134 V30 H-194 Z', {
+      stroke: VLSI_COL.nmos, 'stroke-width': 3.5, fill: 'none', 'stroke-linejoin': 'round',
+    }, { d: 0 });
+    const pinsD = [
+      'M-232 -28 H-210 M-232 0 H-210 M-232 28 H-210',
+      'M-118 -28 H-96 M-118 0 H-96 M-118 28 H-96',
+      'M-192 -66 V-46 M-164 -66 V-46 M-136 -66 V-46',
+      'M-192 46 V66 M-164 46 V66 M-136 46 V66',
+    ].join(' ');
+    const pins = path(art, pinsD, { stroke: VLSI_COL.pmos, 'stroke-width': 3.2, fill: 'none', 'stroke-linecap': 'round' }, { d: 0 });
+    const axP = path(art, 'M20 -46 V46 H225', { stroke: VLSI_COL.dim, 'stroke-width': 2.8, fill: 'none' }, { d: 0 });
+    const expP = path(art, 'M28 40 C95 38, 138 22, 175 -8 C194 -24, 208 -38, 220 -44', {
+      stroke: VLSI_COL.vtc, 'stroke-width': 4.5, fill: 'none', 'stroke-linecap': 'round',
+    }, { d: 0 });
+    draw(chipBox, m('sub') + 0.1, 0.8);
+    draw(pins, m('sub') + 0.45, 0.65);
+    draw(axP, m('sub') + 0.5, 0.55);
+    draw(expP, m('sub') + 0.9, 1.0);
+
+    tw(g, { o: 0, y: -18 }, D - 0.8, 0.6);
+    hide(art, D - 0.8, 0.6);
+  }],
+
+  ['history', '微处理器七十年演进', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '01 · 演进历史', '从 17 468 只电子管到 69 亿只晶体管（对数尺度）');
+
+    // Log plot axes: x in [120, 1480], y in [180, 610]
+    const x0 = 140, y0 = 175, w = 1320, h = 425;
+    const gAx = G(p, { o: 0 });
+    show(gAx, 0.1, 0.4);
+    for (let dec = 3; dec <= 10; dec++) {
+      const yy = y0 + h - ((dec - 3) / 7) * h;
+      mk('line', { x1: x0, y1: yy, x2: x0 + w, y2: yy, stroke: VLSI_COL.dim, 'stroke-opacity': dec % 2 === 1 ? 0.22 : 0.11, 'stroke-width': 1.4 }, gAx);
+      const lbl = dec <= 5 ? `10^${dec}` : (dec === 6 ? '100 万' : (dec === 7 ? '1000 万' : (dec === 8 ? '1 亿' : (dec === 9 ? '10 亿' : '100 亿'))));
+      T(gAx, lbl, { x: x0 - 16, y: yy + 7, size: 17, fill: VLSI_COL.dim, anchor: 'end' });
+    }
+    mk('path', { d: `M${x0} ${y0} V${y0 + h} H${x0 + w}`, stroke: VLSI_COL.chalk, 'stroke-width': 2.6, fill: 'none' }, gAx);
+    T(gAx, '晶体管 / 器件数量（对数）', { x: x0 - 12, y: y0 - 16, size: 19, fill: VLSI_COL.chalk, weight: 600 });
+
+    const px = yr => x0 + ((yr - 1940) / 84) * w;
+    const py = cnt => y0 + h - ((Math.log10(cnt) - 3) / 7) * h;
+    [1945, 1960, 1975, 1990, 2005, 2020].forEach(yr => {
+      mk('line', { x1: px(yr), y1: y0 + h, x2: px(yr), y2: y0 + h + 7, stroke: VLSI_COL.chalk, 'stroke-width': 2 }, gAx);
+      T(gAx, String(yr), { x: px(yr), y: y0 + h + 30, size: 18, fill: VLSI_COL.dim, anchor: 'middle' });
+    });
+
+    const pts = [
+      { yr: 1946, cnt: 17468, name: 'ENIAC', sub: '1.7 万电子管 · 27t · 174kW', col: VLSI_COL.bad, dy: -22, t: m('eniac') },
+      { yr: 1958, cnt: 2, name: 'IC 诞生', sub: 'Kilby & Noyce', col: VLSI_COL.pmos, dy: -22, fakeY: y0 + h - 46, t: m('ic') },
+      { yr: 1971, cnt: 2300, name: 'Intel 4004', sub: '10 µm · 2.2k+', col: VLSI_COL.nmos, dy: -20, t: m('i4004') },
+      { yr: 2000, cnt: 4.2e7, name: 'Pentium 4', sub: '55M · 3.2GHz · 82W', col: VLSI_COL.vtc, dy: -26, t: m('modern') },
+      { yr: 2008, cnt: 7.31e8, name: 'Core i7', sub: '65 nm · 7.31 亿', col: VLSI_COL.vtc, dy: 38, t: m('modern') + 0.5 },
+      { yr: 2015, cnt: 3.0e9, name: 'Apple A9', sub: '14/16 nm · 30 亿', col: VLSI_COL.good, dy: -26, t: m('modern') + 1.0 },
+      { yr: 2018, cnt: 6.9e9, name: 'Apple A12', sub: '7 nm · 69 亿', col: VLSI_COL.good, dy: 46, t: m('modern') + 1.4 },
+    ];
+
+    // Trend curve from Intel 4004 -> A12
+    const icPts = pts.slice(2);
+    const lineD = icPts.map((pt, i) => `${i ? 'L' : 'M'}${px(pt.yr).toFixed(1)} ${py(pt.cnt).toFixed(1)}`).join(' ');
+    const trend = path(p, lineD, { stroke: VLSI_COL.vtc, 'stroke-width': 4, fill: 'none', 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }, { d: 0 });
+    draw(trend, m('i4004') + 0.4, chDur(m('i4004') + 0.4, 3.8, D));
+
+    pts.forEach(pt => {
+      const yy = pt.fakeY !== undefined ? pt.fakeY : py(pt.cnt);
+      const xx = px(pt.yr);
+      const dg = G(p, { o: 0 });
+      mk('circle', { cx: xx, cy: yy, r: 9, fill: pt.col, stroke: COL.board, 'stroke-width': 2.5 }, dg);
+      const anchor = pt.yr > 2014 ? 'end' : (pt.yr < 1952 ? 'start' : 'middle');
+      const ox = anchor === 'end' ? -10 : (anchor === 'start' ? 12 : 0);
+      T(dg, pt.name, { x: xx + ox, y: yy + pt.dy, size: 20, fill: pt.col, weight: 700, anchor });
+      T(dg, pt.sub, { x: xx + ox, y: yy + pt.dy + (pt.dy < 0 ? -22 : 22), size: 16, fill: VLSI_COL.dim, anchor });
+      show(dg, pt.t, 0.4);
+    });
+
+    // Bottom milestone callout strip (well above caption band)
+    const banner = chCard(p, 140, 652, 1320, 64, VLSI_COL.vtc, m('modern') + 1.0);
+    T(banner, '1947 Bell Labs 发明晶体管  →  1958 集成电路  →  核心趋势：更快 · 更密 · 更便宜', {
+      x: 800, y: 692, size: 23, fill: VLSI_COL.vtc, weight: 700, anchor: 'middle',
+    });
+  }],
+
+  ['moore_dennard', '摩尔定律与登纳德缩放', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '02 · 核心演进规律', '摩尔定律（经济学）与登纳德缩放（物理微缩）');
+
+    // Left top: Moore's Law card
+    const cMoore = chCard(p, 80, 155, 670, 175, VLSI_COL.vtc, m('moore'));
+    T(cMoore, '摩尔定律（Gordon Moore, 1965）', { x: 112, y: 198, size: 24, fill: VLSI_COL.vtc, weight: 700 });
+    T(cMoore, '芯片可容纳的晶体管数目约每 18–24 个月翻一倍，', { x: 112, y: 242, size: 21, fill: VLSI_COL.chalk });
+    T(cMoore, '单个晶体管制造成本持续下降。', { x: 112, y: 274, size: 21, fill: VLSI_COL.chalk });
+    T(cMoore, '本质：半导体产业协同推进的经济学规律', { x: 112, y: 310, size: 19, fill: VLSI_COL.dim });
+
+    // Left bottom: Visual Dennard 1 -> 1/2 transistor grid scaling
+    const cDen = chCard(p, 80, 355, 670, 335, VLSI_COL.nmos, m('dennard'));
+    T(cDen, '登纳德缩放直观图示（比例系数 κ = 2）', { x: 112, y: 398, size: 23, fill: VLSI_COL.nmos, weight: 700 });
+    // Before: 1 big transistor
+    const bBox = G(cDen, { x: 165, y: 445 });
+    mk('rect', { x: 0, y: 0, width: 170, height: 170, rx: 12, fill: '#1f3b46', stroke: VLSI_COL.nmos, 'stroke-width': 3 }, bBox);
+    mk('rect', { x: 70, y: 0, width: 30, height: 170, fill: VLSI_COL.pmos, opacity: 0.7 }, bBox);
+    T(bBox, 'L, W, VDD', { x: 85, y: 202, size: 19, fill: VLSI_COL.chalk, anchor: 'middle' });
+    T(bBox, '1 个器件', { x: 85, y: 92, size: 20, fill: VLSI_COL.chalk, weight: 700, anchor: 'middle' });
+
+    // Arrow
+    mk('path', { d: 'M368 530 H448 M434 518 L450 530 L434 542', stroke: VLSI_COL.vtc, 'stroke-width': 3.5, fill: 'none', 'stroke-linecap': 'round' }, cDen);
+    T(cDen, '÷ κ', { x: 408, y: 505, size: 20, fill: VLSI_COL.vtc, weight: 700, anchor: 'middle' });
+
+    // After: 4 smaller transistors in same area
+    const aBox = G(cDen, { x: 482, y: 445, o: 0 });
+    for (let r = 0; r < 2; r++) {
+      for (let c = 0; c < 2; c++) {
+        const tx = c * 89, ty = r * 89;
+        mk('rect', { x: tx, y: ty, width: 81, height: 81, rx: 8, fill: '#1f3b46', stroke: VLSI_COL.good, 'stroke-width': 2.5 }, aBox);
+        mk('rect', { x: tx + 33, y: ty, width: 15, height: 81, fill: VLSI_COL.pmos, opacity: 0.75 }, aBox);
+      }
+    }
+    T(aBox, 'L/κ, W/κ, VDD/κ', { x: 85, y: 202, size: 18, fill: VLSI_COL.good, anchor: 'middle' });
+    show(aBox, m('dennard') + 0.5, 0.55);
+    T(cDen, '同面积集成 κ² = 4 个器件，功耗密度不变', { x: 415, y: 672, size: 19, fill: VLSI_COL.good, weight: 600, anchor: 'middle' });
+
+    // Right: Dennard scaling table + power wall alert
+    const tbl = chCard(p, 795, 155, 725, 380, VLSI_COL.nmos, m('table'));
+    T(tbl, '经典登纳德缩放指标表（尺寸与电压同缩 1/κ）', { x: 825, y: 198, size: 22, fill: VLSI_COL.chalk, weight: 700 });
+    const rows = [
+      ['器件尺寸 W, L, tox', '1 / κ', VLSI_COL.nmos],
+      ['工作电压 VDD', '1 / κ', VLSI_COL.nmos],
+      ['单元面积 A = W·L', '1 / κ²', VLSI_COL.good],
+      ['电容 C, 延时 τ', '1 / κ', VLSI_COL.good],
+      ['最高工作频率 f', 'κ', VLSI_COL.vtc],
+      ['单管动态功耗 P = C·VDD²·f', '1 / κ²', VLSI_COL.good],
+      ['单位面积功耗密度 P / A', '1（恒定）', VLSI_COL.vtc],
+    ];
+    rows.forEach(([k, val, col], i) => {
+      const ry = 236 + i * 42;
+      if (i % 2 === 0) mk('rect', { x: 820, y: ry - 20, width: 675, height: 38, rx: 6, fill: '#1e2e29', opacity: 0.7 }, tbl);
+      T(tbl, k, { x: 840, y: ry + 6, size: 20, fill: VLSI_COL.chalk });
+      T(tbl, val, { x: 1470, y: ry + 6, size: 21, fill: col, weight: 700, anchor: 'end' });
+    });
+
+    const wall = chCard(p, 795, 560, 725, 130, VLSI_COL.bad, m('wall'));
+    T(wall, '2003 功耗墙（Power Wall）：登纳德缩放终结', { x: 825, y: 602, size: 23, fill: VLSI_COL.bad, weight: 700 });
+    T(wall, '阈值电压 VT 无法继续同比降低 → 漏电流激增、电压停滞，', { x: 825, y: 640, size: 20, fill: VLSI_COL.chalk });
+    T(wall, 'Pentium 4（82 W）后主频遇天花板，转向多核与专用加速。', { x: 825, y: 672, size: 20, fill: VLSI_COL.dim });
+  }],
+
+  ['beyond_moore', '深度摩尔与超越摩尔', (m) => {
+    const p = panel(0);
+    chHeader(p, '03 · 5 nm 之后的延续之道', '深度摩尔（More Moore）与超越摩尔（More than Moore）');
+
+    // Left column: More Moore
+    const mm = chCard(p, 80, 165, 690, 505, VLSI_COL.vtc, m('more_moore'));
+    T(mm, '深度摩尔（More Moore）', { x: 118, y: 215, size: 28, fill: VLSI_COL.vtc, weight: 700 });
+    T(mm, '既有 CMOS 维度持续挖掘晶体管微缩潜力', { x: 118, y: 254, size: 20, fill: VLSI_COL.dim });
+
+    // Mini transistor evolution icons: Planar -> FinFET -> GAA
+    const icons = [
+      ['Planar 平面', 145, 'M10 68 H90 M36 68 V46 H64 V68 M22 40 H78', VLSI_COL.dim],
+      ['FinFET 鳍式', 360, 'M10 68 H90 M42 68 V24 H58 V68 M30 22 V50 H70 V22 Z', VLSI_COL.pmos],
+      ['GAA 纳米片', 575, 'M10 68 H90 M22 20 H78 V62 H22 Z M30 34 H70 M30 48 H70', VLSI_COL.vtc],
+    ];
+    icons.forEach(([lbl, ix, dPath, col]) => {
+      const ig = G(mm, { x: ix, y: 295 });
+      mk('rect', { x: -12, y: -12, width: 124, height: 108, rx: 12, fill: '#1c2b26', stroke: col, 'stroke-width': 2 }, ig);
+      mk('path', { d: dPath, stroke: col, 'stroke-width': 3.2, fill: 'none', 'stroke-linejoin': 'round' }, ig);
+      T(ig, lbl, { x: 50, y: 124, size: 19, fill: col, weight: 700, anchor: 'middle' });
+    });
+    mk('path', { d: 'M270 338 H332 M320 328 L334 338 L320 348', stroke: VLSI_COL.dim, 'stroke-width': 2.5, fill: 'none' }, mm);
+    mk('path', { d: 'M486 338 H548 M536 328 L550 338 L536 348', stroke: VLSI_COL.dim, 'stroke-width': 2.5, fill: 'none' }, mm);
+
+    T(mm, '• 3D FinFET（16/14 nm → 5 nm）：三面栅控抑制漏电', { x: 118, y: 492, size: 21, fill: VLSI_COL.chalk });
+    T(mm, '• GAA 纳米片 / 纳米线（3 nm 及以下）：四面环绕栅控', { x: 118, y: 536, size: 21, fill: VLSI_COL.chalk });
+    T(mm, '• DTCO（设计-工艺协同优化）：标准单元与工艺联合迭代', { x: 118, y: 580, size: 21, fill: VLSI_COL.vtc, weight: 600 });
+    T(mm, '目标：同等功耗下更高速、同等性能下更小面积。', { x: 118, y: 632, size: 19, fill: VLSI_COL.dim });
+
+    // Right column: More than Moore
+    const mt = chCard(p, 820, 165, 695, 505, VLSI_COL.good, m('more_than'));
+    T(mt, '超越摩尔（More than Moore）', { x: 858, y: 215, size: 28, fill: VLSI_COL.good, weight: 700 });
+    T(mt, '跳出单一数字微缩，转向系统整合与新器件', { x: 858, y: 254, size: 20, fill: VLSI_COL.dim });
+
+    // 2.5D Chiplet diagram
+    const chipG = G(mt, { x: 910, y: 292 });
+    mk('rect', { x: 0, y: 74, width: 520, height: 34, rx: 6, fill: '#2a3d37', stroke: VLSI_COL.dim, 'stroke-width': 2 }, chipG);
+    T(chipG, '硅中介层 Interposer / 2.5D–3D 先进封装', { x: 260, y: 97, size: 18, fill: VLSI_COL.dim, anchor: 'middle' });
+    const dies = [
+      [18, 12, 150, 56, '逻辑 Die (3nm)', VLSI_COL.vtc],
+      [184, 12, 150, 56, 'HBM 存储堆叠', VLSI_COL.nmos],
+      [350, 12, 150, 56, 'RF / IO (28nm)', VLSI_COL.pmos],
+    ];
+    dies.forEach(([dx, dy, dw, dh, lbl, col]) => {
+      mk('rect', { x: dx, y: dy, width: dw, height: dh, rx: 8, fill: '#1c2b26', stroke: col, 'stroke-width': 2.5 }, chipG);
+      T(chipG, lbl, { x: dx + dw / 2, y: dy + 35, size: 17, fill: col, weight: 700, anchor: 'middle' });
+    });
+
+    T(mt, '• 2.5D / 3D 异构封装：RF、IO 无需昂贵最先进制程', { x: 858, y: 454, size: 21, fill: VLSI_COL.chalk });
+    T(mt, '• 物联网 IoT 与 MEMS：集成温度、气压、生物传感单元', { x: 858, y: 498, size: 21, fill: VLSI_COL.chalk });
+    T(mt, '• 超低功耗系统：目标比手机低 10×（一周一充）', { x: 858, y: 542, size: 21, fill: VLSI_COL.chalk });
+    T(mt, '• 新器件与新架构：存算一体、TFET、RRAM / MRAM', { x: 858, y: 586, size: 21, fill: VLSI_COL.good, weight: 600 });
+    T(mt, '核心思想：用系统级创新补足单一制程微缩的收益衰减。', { x: 858, y: 632, size: 19, fill: VLSI_COL.dim });
+  }],
+
+  ['q1', '随堂测验 1', () => {
+    const p = panel(0);
+    chHeader(p, '随堂测验 1 · 缩放规律与演进路线', '计算理想登纳德缩放倍数，并辨别技术路线');
+
+    const ref = chCard(p, 730, 155, 795, 495, VLSI_COL.dim, 0.05);
+    T(ref, '登纳德缩放速查（κ = 2）', { x: 765, y: 205, size: 24, fill: VLSI_COL.vtc, weight: 700 });
+    const list = [
+      ['长度 L、宽度 W、氧化层 tox', '→ 变为 1 / κ'],
+      ['电源电压 VDD', '→ 变为 1 / κ'],
+      ['单管面积 A = W × L', '→ 变为 1 / κ²'],
+      ['栅电容 C = Cox · W · L', '→ 变为 1 / κ'],
+      ['翻转频率 f ∝ 1 / τ', '→ 变为 κ 倍'],
+      ['动态功耗 P = C · VDD² · f', '→ 变为 1 / κ²'],
+    ];
+    list.forEach(([a, b], i) => {
+      const yy = 264 + i * 52;
+      T(ref, a, { x: 768, y: yy, size: 21, fill: VLSI_COL.chalk });
+      T(ref, b, { x: 1490, y: yy, size: 21, fill: VLSI_COL.good, weight: 700, anchor: 'end' });
+    });
+    mk('line', { x1: 765, y1: 560, x2: 1490, y2: 560, stroke: VLSI_COL.dim, 'stroke-opacity': 0.28, 'stroke-width': 1.5 }, ref);
+    T(ref, '提示：κ = 2 表示尺寸缩小为原来的一半。', { x: 768, y: 604, size: 20, fill: VLSI_COL.dim });
+  }, {
+    ask: done => quiz(Q1_CARD, [
+      {
+        id: 'c-dennard-calc',
+        prompt: ['假设满足理想登纳德缩放且比例因子 ', $tex('\\kappa = 2'), '（尺寸与电压均减半），求晶体管密度与单管动态功耗倍数：'],
+        build: blanks(Q1_SCALE_ROWS),
+      },
+      {
+        id: 'c-moore-route',
+        prompt: ['请将下列三项技术分别归类到对应的演进阶段或路线：'],
+        build: grid(Q1_ROUTE_ROWS, Q1_ROUTE_COLS, { multi: false, text: true }),
+      },
+    ], done, '随堂测验 1'),
+  }],
+
+  ['hierarchy_styles', '设计实现光谱', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '04 · 层次化与实现方式', '设计决策绑定越早越高效，绑定越晚越灵活');
+
+    // Top hierarchy strip
+    const hier = chCard(p, 80, 150, 1440, 108, VLSI_COL.dim, 0.15);
+    const levels = ['硬件系统', '功能模块', '逻辑门 / 单元', '晶体管', '版图与互连 (Metal/Via)'];
+    levels.forEach((lbl, i) => {
+      const bx = 115 + i * 282;
+      mk('rect', { x: bx, y: 176, width: 230, height: 56, rx: 10, fill: '#1c2b26', stroke: i < 2 ? VLSI_COL.nmos : (i === 2 ? VLSI_COL.vtc : VLSI_COL.pmos), 'stroke-width': 2.2 }, hier);
+      T(hier, lbl, { x: bx + 115, y: 212, size: 20, fill: VLSI_COL.chalk, weight: 600, anchor: 'middle' });
+      if (i < levels.length - 1) {
+        mk('path', { d: `M${bx + 238} 204 H${bx + 272} M${bx + 263} 196 L${bx + 274} 204 L${bx + 263} 212`, stroke: VLSI_COL.dim, 'stroke-width': 2.4, fill: 'none' }, hier);
+      }
+    });
+
+    // Spectrum bar + 5 design style cards
+    const specG = G(p, { o: 0 });
+    show(specG, m('spectrum'), 0.45);
+    mk('path', { d: 'M120 315 H1480', stroke: VLSI_COL.vtc, 'stroke-width': 5, 'stroke-linecap': 'round' }, specG);
+    mk('path', { d: 'M138 303 L116 315 L138 327 M1462 303 L1484 315 L1462 327', stroke: VLSI_COL.vtc, 'stroke-width': 4, fill: 'none' }, specG);
+    T(specG, '← 绑定更早：面积更小 · 速度更快 · 功耗更低', { x: 120, y: 295, size: 20, fill: VLSI_COL.pmos, weight: 700 });
+    T(specG, '绑定更晚：研发更快 · 灵活性更高 →', { x: 1480, y: 295, size: 20, fill: VLSI_COL.nmos, weight: 700, anchor: 'end' });
+
+    const styles = [
+      ['全定制', 'Full-custom', '晶体管级手工优化\n极高性能 / 最低功耗\n周期极长、成本高', VLSI_COL.pmos, m('custom')],
+      ['标准单元', 'Standard-cell ASIC', '复用 NAND/NOR/FF\n自动布局布线\n商业芯片主流方案', VLSI_COL.vtc, m('asic')],
+      ['门阵列', 'Structured ASIC', '预制晶体管底板\n仅定制金属层与通孔\n折中掩模成本与速度', VLSI_COL.good, m('asic') + 0.5],
+      ['FPGA', '可编程逻辑阵列', '查找表 / 开关矩阵\n现场可重构、零流片费\n面积与功耗开销较大', VLSI_COL.nmos, m('fpga')],
+      ['通用处理器', 'CPU / MCU / DSP', '软件指令集定制功能\n迭代最快、灵活性最强\n能效比低于专用硬件', VLSI_COL.purp, m('fpga') + 0.5],
+    ];
+    styles.forEach(([zh, en, desc, col, t0], i) => {
+      const cx = 80 + i * 292;
+      const card = chCard(p, cx, 355, 272, 265, col, t0);
+      T(card, zh, { x: cx + 136, y: 405, size: 26, fill: col, weight: 700, anchor: 'middle' });
+      T(card, en, { x: cx + 136, y: 438, size: 17, fill: VLSI_COL.dim, anchor: 'middle' });
+      mk('line', { x1: cx + 26, y1: 458, x2: cx + 246, y2: 458, stroke: col, 'stroke-opacity': 0.35, 'stroke-width': 1.5 }, card);
+      desc.split('\n').forEach((ln, li) => {
+        T(card, ln, { x: cx + 136, y: 498 + li * 38, size: 19, fill: VLSI_COL.chalk, anchor: 'middle' });
+      });
+    });
+
+    // Animated trade-off marker sliding along spectrum
+    const slideDot = mk('circle', { cx: 216, cy: 315, r: 10, fill: VLSI_COL.vtc, stroke: COL.board, 'stroke-width': 3 }, specG);
+    prog(q => {
+      const x = 216 + q * (1384 - 216);
+      slideDot.setAttribute('cx', x.toFixed(1));
+    }, m('custom'), chDur(m('custom'), 4.8, D), io);
+
+    const rule = chCard(p, 140, 648, 1320, 58, VLSI_COL.vtc, m('fpga') + 0.7);
+    T(rule, '核心原则：没有“最好”的实现方式，只有最匹配产量、性能与上市时间的方案。', {
+      x: 800, y: 686, size: 22, fill: VLSI_COL.vtc, weight: 700, anchor: 'middle',
+    });
+  }],
+
+  ['design_flow', 'VLSI 前后端完整流程', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '05 · 芯片开发工程链路', '从需求规格 Spec 到签核流片 Tape-out');
+
+    const stages = [
+      { id: 'spec', x: 80, y: 178, w: 265, h: 205, title: '1. 规格与架构', sub: 'Spec / MRD', col: VLSI_COL.nmos, lines: ['市场需求 MRD', '架构与总线分区', '功耗/面积/频率指标'], t: m('spec') },
+      { id: 'rtl', x: 382, y: 178, w: 265, h: 205, title: '2. 前端 RTL', sub: 'Front-end', col: VLSI_COL.nmos, lines: ['Verilog 编写 RTL', 'Soft / Hard IP 复用', '仿真 / FPGA 原型'], t: m('rtl') },
+      { id: 'synth', x: 684, y: 178, w: 265, h: 205, title: '3. 逻辑综合', sub: 'Synthesis', col: VLSI_COL.vtc, lines: ['输入: RTL+SDC+库', '映射标准单元网表', '形式验证 + 初步 STA'], t: m('synth') },
+      { id: 'pnr', x: 986, y: 178, w: 265, h: 205, title: '4. 物理后端', sub: 'APR / P&R', col: VLSI_COL.pmos, lines: ['Floorplan / 电源规划', 'Placement 单元摆放', 'CTS 时钟树 + 布线'], t: m('pnr') },
+      { id: 'signoff', x: 1288, y: 178, w: 245, h: 205, title: '5. 签核流片', sub: 'Signoff & Tape-out', col: VLSI_COL.good, lines: ['PEX 寄生参数提取', 'DRC / LVS / 后仿 STA', 'GDSII 送厂流片封装'], t: m('signoff') },
+    ];
+
+    stages.forEach((st, i) => {
+      const card = chCard(p, st.x, st.y, st.w, st.h, st.col, st.t);
+      mk('rect', { x: st.x + 1, y: st.y + 1, width: st.w - 2, height: 48, rx: 12, fill: st.col, opacity: 0.16 }, card);
+      T(card, st.title, { x: st.x + st.w / 2, y: st.y + 33, size: 22, fill: st.col, weight: 700, anchor: 'middle' });
+      T(card, st.sub, { x: st.x + st.w / 2, y: st.y + 72, size: 17, fill: VLSI_COL.dim, anchor: 'middle' });
+      st.lines.forEach((ln, li) => {
+        T(card, '• ' + ln, { x: st.x + 18, y: st.y + 108 + li * 34, size: 18, fill: VLSI_COL.chalk });
+      });
+      if (i < stages.length - 1) {
+        const ax = st.x + st.w + 4;
+        const arr = path(p, `M${ax} 280 H${ax + 29} M${ax + 20} 271 L${ax + 30} 280 L${ax + 20} 289`, {
+          stroke: VLSI_COL.vtc, 'stroke-width': 3, fill: 'none', 'stroke-linecap': 'round',
+        }, { d: 0 });
+        draw(arr, st.t + 0.3, 0.35);
+      }
+    });
+
+    // Bottom detail panels: Soft IP vs Hard IP & Feedback iteration arrow
+    const loopArr = path(p, 'M1410 398 V434 H515 V398 M505 410 L515 396 L525 410', {
+      stroke: VLSI_COL.bad, 'stroke-width': 2.6, 'stroke-dasharray': '7 6', fill: 'none', 'stroke-linejoin': 'round',
+    }, { d: 0 });
+    draw(loopArr, m('signoff') + 0.25, 0.9);
+    chText(p, '时序不收敛 / DRC 报错 → 回到前端或后端迭代修复（ECO）', 960, 470, m('signoff') + 0.4, {
+      size: 19, fill: VLSI_COL.bad, weight: 600, anchor: 'middle',
+    });
+
+    const ipCard = chCard(p, 80, 495, 705, 190, VLSI_COL.nmos, m('rtl') + 0.3);
+    T(ipCard, '设计复用：Soft IP vs Hard IP', { x: 112, y: 538, size: 23, fill: VLSI_COL.nmos, weight: 700 });
+    T(ipCard, '• Soft IP（软核）：RTL 代码形式交付，可综合、灵活易改', { x: 112, y: 582, size: 20, fill: VLSI_COL.chalk });
+    T(ipCard, '• Hard IP（硬核）：已完成版图与时序模型（RAM/ROM/PLL）', { x: 112, y: 622, size: 20, fill: VLSI_COL.chalk });
+    T(ipCard, '  性能与面积确定，但绑定特定晶圆厂工艺节点。', { x: 112, y: 658, size: 19, fill: VLSI_COL.dim });
+
+    const verCard = chCard(p, 825, 495, 708, 190, VLSI_COL.good, m('signoff') + 0.1);
+    T(verCard, '签核核心检查清单（Signoff Checklist）', { x: 858, y: 538, size: 23, fill: VLSI_COL.good, weight: 700 });
+    T(verCard, '• 时序：带寄生提取与串扰（SI）的静态时序分析 STA', { x: 858, y: 582, size: 20, fill: VLSI_COL.chalk });
+    T(verCard, '• 物理：DRC（几何间距规则）/ LVS（版图与网表一致）', { x: 858, y: 622, size: 20, fill: VLSI_COL.chalk });
+    T(verCard, '• 可靠性：功耗压降 IR Drop、天线效应、电迁移 EM 与 DFT', { x: 858, y: 658, size: 19, fill: VLSI_COL.dim });
+  }],
+
+  ['q2', '随堂测验 2', () => {
+    const p = panel(0);
+    chHeader(p, '随堂测验 2 · 设计流程与 IP 复用', '判断各工序所属阶段，并区分 Soft IP 与 Hard IP');
+
+    const ref = chCard(p, 760, 150, 760, 490, VLSI_COL.dim, 0.05);
+    T(ref, '前后端三段速查', { x: 795, y: 200, size: 24, fill: VLSI_COL.vtc, weight: 700 });
+    const segs = [
+      ['前端 (Front-end)', 'Spec、架构、Verilog RTL、功能验证、IP 集成', VLSI_COL.nmos],
+      ['综合 (Synthesis)', 'RTL + SDC 约束 + 单元库 → 门级网表、初步 STA', VLSI_COL.vtc],
+      ['后端 (Back-end)', 'Floorplan、电源、摆放、CTS、布线、DRC/LVS', VLSI_COL.pmos],
+    ];
+    segs.forEach(([hd, body, col], i) => {
+      const yy = 250 + i * 112;
+      mk('rect', { x: 795, y: yy, width: 690, height: 86, rx: 10, fill: '#1c2b26', stroke: col, 'stroke-width': 2 }, ref);
+      T(ref, hd, { x: 820, y: yy + 32, size: 21, fill: col, weight: 700 });
+      T(ref, body, { x: 820, y: yy + 66, size: 19, fill: VLSI_COL.chalk });
+    });
+    T(ref, '注：RAM、PLL 等模拟/高密模块通常以 Hard IP 交付。', { x: 795, y: 606, size: 19, fill: VLSI_COL.dim });
+  }, {
+    ask: done => quiz(Q2_CARD, [
+      {
+        id: 'c-flow-grid',
+        prompt: ['将下列四项 VLSI 设计步骤归入正确的设计阶段：'],
+        build: grid(Q2_FLOW_ROWS, Q2_FLOW_COLS, { multi: false, text: true }),
+      },
+      {
+        id: 'c-ip-choice',
+        prompt: ['关于芯片设计中的 Soft IP（软核）与 Hard IP（硬核），下列说法正确的是：'],
+        build: choice(
+          [
+            ['Hard IP 已完成版图与时序模型，适合 RAM/PLL 等模块，但绑定特定工艺'],
+            ['Soft IP 是已经流片封装好的实体芯片，不能再进行逻辑综合'],
+            ['Hard IP 以纯 Verilog 代码交付，可任意跨工艺节点零成本迁移'],
+          ],
+          0,
+          '正确！Hard IP 交付完整版图（GDSII）与时序/行为模型，性能确定但绑定工艺；Soft IP 交付 RTL 代码。',
+          [
+            null,
+            '说反了：Soft IP 交付的是 RTL 代码，需要参与后续综合与布局布线。',
+            '描述反了：纯 Verilog 代码交付的是 Soft IP，而非 Hard IP。',
+          ]
+        ),
+      },
+    ], done, '随堂测验 2'),
+  }],
+
+  ['cost_yield_ppa', '成本、良率与 PPA 三角', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '06 · 数字设计质量评价', '成本结构（NRE）、晶圆良率与 PPA 权衡三角');
+
+    // Left: Cost structure card
+    const cCost = chCard(p, 80, 165, 515, 255, VLSI_COL.pmos, m('nre'));
+    T(cCost, '芯片总成本构成', { x: 112, y: 210, size: 24, fill: VLSI_COL.pmos, weight: 700 });
+    M(cCost, [TX(String.raw`\text{Cost}_{\text{chip}} = \text{可变成本} + \frac{\text{NRE}}{\text{总产量}}`)], {
+      x: 338, y: 274, size: 28, fill: VLSI_COL.vtc, anchor: 'middle',
+    });
+    T(cCost, '• NRE 固定成本：人力、EDA、光刻掩模费', { x: 112, y: 325, size: 19, fill: VLSI_COL.chalk });
+    T(cCost, '• 可变成本：硅片面积、封装、测试费', { x: 112, y: 360, size: 19, fill: VLSI_COL.chalk });
+    T(cCost, '产量越大，NRE 被摊薄得越低！', { x: 112, y: 398, size: 20, fill: VLSI_COL.good, weight: 700 });
+
+    // Left bottom: PPA Triangle
+    const cPpa = chCard(p, 80, 445, 515, 240, VLSI_COL.vtc, m('ppa'));
+    T(cPpa, 'PPA 权衡三角', { x: 112, y: 488, size: 23, fill: VLSI_COL.vtc, weight: 700 });
+    const tri = G(cPpa, { x: 338, y: 598 });
+    mk('polygon', { points: '0,-62 -102,52 102,52', fill: VLSI_COL.vtc, 'fill-opacity': 0.14, stroke: VLSI_COL.vtc, 'stroke-width': 3, 'stroke-linejoin': 'round' }, tri);
+    T(tri, 'Performance 性能 (速度)', { x: 0, y: -78, size: 18, fill: VLSI_COL.nmos, weight: 700, anchor: 'middle' });
+    T(tri, 'Power 功耗', { x: -112, y: 74, size: 18, fill: VLSI_COL.pmos, weight: 700, anchor: 'middle' });
+    T(tri, 'Area 面积 (成本)', { x: 112, y: 74, size: 18, fill: VLSI_COL.good, weight: 700, anchor: 'middle' });
+
+    // Right: Two wafers comparing Large Die vs Small Die yield with identical defect dots
+    const cWaf = chCard(p, 635, 165, 895, 520, VLSI_COL.good, m('yield'));
+    T(cWaf, '晶圆良率可视化（相同随机缺陷数量）', { x: 1082, y: 212, size: 25, fill: VLSI_COL.good, weight: 700, anchor: 'middle' });
+
+    const drawWafer = (cx, cy, R, step, titleStr, defects, colGood) => {
+      const wg = G(cWaf);
+      mk('circle', { cx, cy, r: R, fill: '#1c2b26', stroke: VLSI_COL.dim, 'stroke-width': 3 }, wg);
+      let good = 0, bad = 0;
+      const half = Math.floor(R / step);
+      for (let ry = -half; ry <= half; ry++) {
+        for (let rx = -half; rx <= half; rx++) {
+          const x = cx + rx * step - step / 2;
+          const y = cy + ry * step - step / 2;
+          // Keep dies wholly inside wafer circle
+          const corners = [[x, y], [x + step, y], [x, y + step], [x + step, y + step]];
+          if (corners.every(([u, v]) => Math.hypot(u - cx, v - cy) <= R - 3)) {
+            const hit = defects.some(([dx, dy]) => dx >= x && dx <= x + step && dy >= y && dy <= y + step);
+            if (hit) bad++; else good++;
+            mk('rect', {
+              x: x + 2, y: y + 2, width: step - 4, height: step - 4, rx: 3,
+              fill: hit ? VLSI_COL.bad : colGood, opacity: hit ? 0.8 : 0.42,
+              stroke: hit ? VLSI_COL.bad : colGood, 'stroke-width': 1.2,
+            }, wg);
+          }
+        }
+      }
+      defects.forEach(([dx, dy]) => {
+        mk('circle', { cx: dx, cy: dy, r: 5.5, fill: '#fff', stroke: VLSI_COL.bad, 'stroke-width': 2 }, wg);
+      });
+      const pct = Math.round((good / Math.max(1, good + bad)) * 100);
+      T(wg, titleStr, { x: cx, y: cy - R - 18, size: 21, fill: VLSI_COL.chalk, weight: 700, anchor: 'middle' });
+      T(wg, `合格 ${good} / ${good + bad} 颗  →  良率 ${pct}%`, { x: cx, y: cy + R + 34, size: 20, fill: pct >= 70 ? VLSI_COL.good : VLSI_COL.bad, weight: 700, anchor: 'middle' });
+    };
+
+    const relDefects = [[-0.52, -0.22], [0.22, -0.45], [-0.15, 0.36], [0.46, 0.28], [0.05, -0.05]];
+    const wR = 148;
+    const d1 = relDefects.map(([u, v]) => [855 + u * wR, 435 + v * wR]);
+    const d2 = relDefects.map(([u, v]) => [1305 + u * wR, 435 + v * wR]);
+    drawWafer(855, 435, wR, 64, '大裸片（Large Die）', d1, VLSI_COL.nmos);
+    drawWafer(1305, 435, wR, 32, '小裸片（Small Die）', d2, VLSI_COL.good);
+
+    T(cWaf, '结论：Die 越小良率越高；Wafer 尺寸越大，边缘损失比例越低。', {
+      x: 1082, y: 658, size: 20, fill: VLSI_COL.vtc, weight: 600, anchor: 'middle',
+    });
+  }],
+
+  ['wrap', '本章小结', (m) => {
+    const p = panel(0);
+    chHeader(p, '本章核心回顾', '数字集成电路演进与 VLSI 流程四要点');
+    const items = [
+      ['七十年演进由摩尔定律（经济学）与登纳德缩放（尺寸/电压同缩）共同推动。', 'w1', VLSI_COL.nmos],
+      ['2003 功耗墙后，行业靠深度摩尔（FinFET/GAA）与超越摩尔（Chiplet/新器件）延续进步。', 'w2', VLSI_COL.vtc],
+      ['设计绑定越早效率越高；复杂芯片依赖 Spec → RTL → 综合 → 后端 APR → 签核流程。', 'w3', VLSI_COL.pmos],
+      ['质量评价围绕 NRE 摊销成本、晶圆裸片良率与 PPA 三角权衡展开。', 'w4', VLSI_COL.good],
+    ];
+    items.forEach(([str, mkName, col], i) => {
+      const y = 210 + i * 124;
+      const g = G(p, { x: -20, y, o: 0 });
+      mk('rect', { x: 110, y: -42, width: 1380, height: 92, rx: 14, fill: '#243530', stroke: col, 'stroke-width': 2, 'stroke-opacity': 0.55 }, g);
+      mk('circle', { cx: 165, cy: 4, r: 24, fill: col }, g);
+      T(g, String(i + 1), { x: 165, y: 14, size: 26, fill: COL.board, weight: 700, anchor: 'middle' });
+      T(g, str, { x: 218, y: 13, size: 25, fill: VLSI_COL.chalk, weight: 600 });
+      tw(g, { o: 1, x: 0 }, m(mkName), 0.55, out);
+    });
+  }],
+
+  ['final1', '章节综合练习', () => {
+    panel(0);
+  }, {
+    ask: done => quiz(SCREEN, [
+      {
+        id: 'p-nre-cost',
+        prompt: ['某芯片的一次性 NRE 费用为 100 万美元，每片可变成本（硅片/封装/测试）为 10 美元。请计算两种产量下的单片平均成本：'],
+        build: blanks(FINAL_COST_ROWS),
+      },
+      {
+        id: 'p-dennard-end',
+        prompt: ['2003 年后经典的登纳德缩放（Dennard Scaling）逐渐失效并遭遇「功耗墙」，最核心的物理原因是：'],
+        build: choice(
+          [
+            ['阈值电压 VT 难以继续降低导致漏电流暴涨，电源电压无法再同比缩小'],
+            ['芯片面积变得越大，导致晶圆边缘良率急剧下降'],
+            ['硅晶体管的电子迁移率随着年份自然归零'],
+          ],
+          0,
+          '正确！VT 降太低会使静态漏电流呈指数增长，因此 VDD 被迫停滞，功耗密度不再恒定。',
+          [
+            null,
+            '晶圆良率影响成本，不是登纳德缩放遭遇功耗墙的物理根源。',
+            '电子迁移率并不会随年份自然归零，关键瓶颈是阈值电压与漏电流。',
+          ]
+        ),
+      },
+      {
+        id: 'p-style-pick',
+        prompt: ['一个团队既需要为百万级量产产品设计高性能低功耗芯片，又要在早期快速验证功能原型，应分别优先选择：'],
+        build: choice(
+          [
+            ['量产选标准单元 ASIC（或全定制）；快速原型选 FPGA'],
+            ['量产选 FPGA；快速原型选全定制 Full-custom'],
+            ['两者都必须选择全定制手工版图，才能节省研发时间'],
+          ],
+          0,
+          '正确！量产用 ASIC 摊薄 NRE 并获得优异 PPA，早期原型用可重构 FPGA 节省流片周期与成本。',
+          [
+            null,
+            '正好相反：全定制研发周期极长，不适合快速原型；FPGA 单位成本与功耗偏高。',
+            '全定制手工版图研发周期最长、NRE 最高，不适合快速原型验证。',
+          ]
+        ),
+      },
+    ], done, '章节综合练习'),
+  }],
+
+  ['finish', '完成成绩单', () => { panel(0); }, { ask: finishCard }],
+].map(([id, title, run, extra]) => ({ id, title, run, ...extra }));
+
+boot();
+</script>
+</body>
+</html>

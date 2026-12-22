@@ -1,0 +1,315 @@
+<!doctype html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>第 17 章：分子注入、晶格损伤退火、沟道效应与浅结技术</title>
+<link rel="icon" href="../../assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../lib/engine.css">
+<link rel="expect" href="#bar" blocking="render">
+</head>
+<body>
+<script src="../lib/engine.js"></script>
+<script src="../lib/mathjax.js"></script>
+<script src="../lib/icfab.js"></script>
+<script src="audio/zh/timings.js"></script>
+<script>
+'use strict';
+const CHAPTER = { number: 17, title: '分子注入、晶格损伤退火、沟道效应与浅结技术', minutes: 4, language: 'zh' };
+
+const chHeader = (p, kicker, titleStr, t0 = 0.08) => {
+  const g = G(p, { o: 0, y: -8 });
+  T(g, kicker, { x: 84, y: 66, size: 19, fill: ICF_COL.dim, weight: 600, anchor: 'start' });
+  T(g, titleStr, { x: 84, y: 108, size: 35, fill: ICF_COL.chalk, weight: 700, anchor: 'start' });
+  tw(g, { o: 1, y: 0 }, t0, 0.42, out);
+  return g;
+};
+const chCard = (p, x, y, w, h, stroke = ICF_COL.dim, t0 = 0.18) => {
+  const g = G(p, { o: 0, y: 10 });
+  mk('rect', { x, y, width: w, height: h, rx: 14, fill: ICF_COL.card, stroke, 'stroke-width': 2.2, 'stroke-opacity': 0.68 }, g);
+  tw(g, { o: 1, y: 0 }, t0, 0.42, out);
+  return g;
+};
+
+const Q1_CARD = { x: 48, y: 155, w: 635, cls: 'side' };
+const Q2_CARD = { x: 48, y: 165, w: 680, cls: 'side' };
+
+const Q1_GRID_ROWS = [
+  { parts: ['高加速电压维持大束流，同时降低等效 B 动能'], ans: ['mol'], why: '分子注入（如 BF₂⁺）在 25 kV 下入硅解离，硼仅占 11/49 动能。' },
+  { parts: ['先注高剂量 Si⁺/Ge⁺ 打乱表层晶格消除通道'], ans: ['pai'], why: '预非晶化注入（PAI）通过形成非晶层彻底切断沟道路径。' },
+  { parts: ['~900 ℃ 恢复单晶晶格并电学激活替位杂质'], ans: ['ann'], why: '后退火同时承担晶格修复与掺杂激活两大核心任务。' },
+];
+const Q1_GRID_COLS = [
+  ['mol', '分子注入 BF₂⁺', ICF_COL.purp, '1'],
+  ['pai', '预非晶化 PAI', ICF_COL.beam, '2'],
+  ['ann', '后退火 Anneal', ICF_COL.good, '3'],
+];
+
+const Q2_TILT_ROWS = [
+  {
+    parts: [TX(String.raw`\theta_{\text{std}} = `), { box: '7' }, TX(String.raw`^\circ`)],
+    why: '工业标准离子注入通常将晶圆法向偏离离子束 7°（外加 30° 扭转角）以抑制沟道效应。',
+    hint: '标准偏轴注入倾角为多少度？（填写整数 7）',
+  },
+];
+
+const BEATS = [
+  ['intro', '分子注入、退火与浅结技术', (m, D) => {
+    const g = G(scene, { o: 0, y: 18 });
+    T(g, 'UNIT 8 · 第 17 章（全书收官）', { x: 800, y: 255, size: 26, fill: ICF_COL.beam, weight: 700, anchor: 'middle' });
+    T(g, '退火、沟道效应与超浅结', { x: 800, y: 360, size: 64, fill: ICF_COL.chalk, weight: 700, anchor: 'middle' });
+    T(g, 'BF₂⁺ 分子注入 · 晶格修复 · 7° 偏轴 · PAI · RTA', { x: 800, y: 440, size: 27, fill: ICF_COL.dim, weight: 500, anchor: 'middle' });
+    tw(g, { o: 1, y: 0 }, 0.12, 0.85, out);
+
+    const art = G(scene, { x: 800, y: 585, o: 0 });
+    show(art, m('sub'), 0.45);
+    const tilt = path(art, 'M-150 40 H150 M-20 -58 L20 38', { stroke: ICF_COL.good, 'stroke-width': 3.5, fill: 'none' }, { d: 0 });
+    draw(tilt, m('sub') + 0.1, 0.9);
+    tw(g, { o: 0, y: -16 }, D - 0.75, 0.6);
+    hide(art, D - 0.75, 0.6);
+  }],
+
+  ['molecular', '分子注入突破低能束流瓶颈', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '01 · 浅结注入妙招', '分子注入（BF₂⁺ / B₁₀H₁₄⁺）：高电压大束流 → 低等效动能');
+
+    const c1 = chCard(p, 84, 175, 690, 470, ICF_COL.purp, m('bf2'));
+    T(c1, 'BF₂⁺ 分子离子能量分配（入硅等速解离）', { x: 120, y: 228, size: 23, fill: ICF_COL.purp, weight: 700 });
+    mk('rect', { x: 120, y: 278, width: 618, height: 112, rx: 12, fill: '#1b2824', stroke: ICF_COL.light, 'stroke-opacity': 0.5 }, c1);
+    M(c1, [TX(String.raw`E_B = \frac{M_B}{M_B + 2M_F}\,E_{BF_2^+} = \frac{11}{49}\times 25 \approx 5.6\,\text{keV}`)], { x: 429, y: 344, size: 22, fill: ICF_COL.light, anchor: 'middle' });
+    T(c1, '• B⁺ 直接 5 kV：加速电压太低 → 束流 I(B⁺) 暴跌！', { x: 120, y: 454, size: 20, fill: ICF_COL.bad });
+    T(c1, '• BF₂⁺ 用 25 kV：维持高束流与高产能，等效 B 仅 ~5 keV', { x: 120, y: 512, size: 20, fill: ICF_COL.good, weight: 700 });
+    T(c1, '（注入深度只取决于离子动能/动量，与电荷态无关）', { x: 120, y: 568, size: 18, fill: ICF_COL.dim });
+
+    const c2 = chCard(p, 822, 175, 690, 470, ICF_COL.beam, m('b10'));
+    T(c2, '超浅结大分子方案与电荷规律', { x: 858, y: 228, size: 24, fill: ICF_COL.beam, weight: 700 });
+    mk('rect', { x: 858, y: 288, width: 618, height: 128, rx: 12, fill: '#1b2824', stroke: ICF_COL.beam, 'stroke-opacity': 0.5 }, c2);
+    T(c2, 'B₁₀H₁₄⁺（十硼烷）超浅结注入', { x: 888, y: 338, size: 22, fill: ICF_COL.beam, weight: 700 });
+    T(c2, '约 10 kV 加速即可获得 ~1 keV 等效 B⁺ 动能！', { x: 888, y: 386, size: 19, fill: ICF_COL.chalk });
+    T(c2, '相同加速电压 V 下：高价态离子动能 E = qV 更高', { x: 858, y: 484, size: 20, fill: ICF_COL.light, weight: 700 });
+    T(c2, '但入射硅后电荷会被衬底迅速中和，不影响最终掺杂类型。', { x: 858, y: 540, size: 18, fill: ICF_COL.dim });
+  }],
+
+  ['damage', '晶格损伤与后退火三阶段', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '02 · 注入损伤与修复', '非晶化阈值 ϕth 与退火修复活性化三阶段');
+
+    const c1 = chCard(p, 84, 175, 690, 470, ICF_COL.bad, m('dose'));
+    T(c1, '晶格损伤与退火两大目的', { x: 120, y: 228, size: 25, fill: ICF_COL.bad, weight: 700 });
+    T(c1, '• 剂量 D > 非晶化阈值 ϕth → 表层单晶变非晶区', { x: 120, y: 304, size: 20, fill: ICF_COL.chalk });
+    mk('rect', { x: 120, y: 364, width: 618, height: 196, rx: 12, fill: '#1b2824', stroke: ICF_COL.good, 'stroke-opacity': 0.55 }, c1);
+    T(c1, '高温退火（~900 ℃ 30 min / RTA）两大目标：', { x: 148, y: 416, size: 21, fill: ICF_COL.good, weight: 700 });
+    T(c1, '① 恢复衬底 Si 的完整单晶结构（再结晶）', { x: 148, y: 468, size: 20, fill: ICF_COL.chalk });
+    T(c1, '② 激活杂质原子进入替位格点，提供自由载流子', { x: 148, y: 520, size: 20, fill: ICF_COL.chalk });
+
+    const c2 = chCard(p, 822, 175, 690, 470, ICF_COL.good, m('anneal'));
+    T(c2, '硼激活比例随退火温度的三阶段', { x: 858, y: 228, size: 24, fill: ICF_COL.good, weight: 700 });
+    const stages = [
+      ['Ⅰ 低温阶段', '间隙-空位点缺陷复合，载流子随 T ↑', ICF_COL.beam],
+      ['Ⅱ 500–600 ℃', '缺陷扩散团聚形成二次扩展缺陷（反常谷）', ICF_COL.metal],
+      ['Ⅲ 高温阶段 (>900 ℃)', '二次缺陷消除，激活逼近固溶度极限！', ICF_COL.good],
+    ];
+    stages.forEach(([k, v, col], i) => {
+      const sy = 296 + i * 108;
+      mk('rect', { x: 858, y: sy - 22, width: 618, height: 82, rx: 12, fill: '#1b2824', stroke: col, 'stroke-opacity': 0.55 }, c2);
+      T(c2, k, { x: 886, y: sy + 12, size: 21, fill: col, weight: 700 });
+      T(c2, v, { x: 886, y: sy + 46, size: 18, fill: ICF_COL.chalk });
+    });
+  }],
+
+  ['channeling', '沟道效应与偏轴注入实验', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '03 · 沟道效应抑制', '晶轴走廊导致异常深拖尾 → 7° 倾角 + 30° 扭转角化解');
+
+    const c1 = chCard(p, 84, 170, 620, 492, ICF_COL.bad, m('axis'));
+    T(c1, '什么是沟道效应（Channeling）？', { x: 116, y: 220, size: 23, fill: ICF_COL.bad, weight: 700 });
+    T(c1, '• 单晶硅沿 <110> 等主晶轴排列出空旷走廊', { x: 116, y: 294, size: 19, fill: ICF_COL.chalk });
+    T(c1, '• 0° 入射离子长驱直入 → 尾部拖长、结深失控！', { x: 116, y: 348, size: 19, fill: ICF_COL.bad, weight: 700 });
+    mk('line', { x1: 116, y1: 404, x2: 672, y2: 404, stroke: ICF_COL.dim, 'stroke-opacity': 0.3 }, c1);
+    T(c1, '工业标准解决方案：', { x: 116, y: 460, size: 22, fill: ICF_COL.good, weight: 700 });
+    T(c1, '• 晶圆法向偏离离子束倾角：θ = 7°', { x: 116, y: 516, size: 21, fill: ICF_COL.light, weight: 700 });
+    T(c1, '• 叠加扭转角（Twist）：30°，堵死次级晶轴', { x: 116, y: 568, size: 20, fill: ICF_COL.chalk });
+
+    const fig = icfChannelingExplorer(p, { x: 745, y: 165, w: 760, h: 500, initTilt: 0 });
+    put(fig.g, { o: 0 });
+    show(fig.g, 0.16, 0.45);
+    prog(q => {
+      fig.to(Math.round(q * 7));
+    }, m('tilt'), icfDur(m('tilt'), 3.0, D));
+  }],
+
+  ['q1', '随堂测验 1', () => {
+    const p = panel(0);
+    chHeader(p, '随堂测验 1 · 抑制沟道效应', '偏转晶圆倾角至 ≥ 7° & 匹配核心工艺手段');
+    S.q1Fig = icfChannelingExplorer(p, { x: 745, y: 165, w: 760, h: 500, initTilt: 0 });
+  }, {
+    ask: done => quiz(Q1_CARD, [
+      {
+        id: 'c-tilt-7',
+        prompt: ['向右拖动倾角滑块（或按 →）将晶圆偏转至工业标准 ', $tex('\\theta \\ge 7^\\circ'), '，以抑制沟道拖尾。'],
+        build: icfSliderTask(S.q1Fig, {
+          getVal: () => S.q1Fig.getTilt(),
+          step: 1, min: 0, max: 9,
+          format: () => `当前：倾角 θ = ${S.q1Fig.getTilt()}°`,
+          predicate: () => S.q1Fig.getTilt() >= 7,
+          why: '正确！倾角 ≥ 7°（配合 30° 扭转角）使入射离子偏离主晶轴，有效恢复陡峭浅结。',
+          hintMsg: '还不对：当前倾角不足 7°，沟道拖尾依然明显，请继续向右倾斜。',
+          answerVal: 7,
+          hint: '拖动滑块或按 → 调至 θ ≥ 7°，按 Enter 检查',
+        }),
+      },
+      {
+        id: 'c-imp-tech-grid',
+        prompt: ['将下列工艺目的与对应的离子注入关键技术匹配：'],
+        build: grid(Q1_GRID_ROWS, Q1_GRID_COLS, { multi: false, text: true }),
+      },
+    ], done, '随堂测验 1'),
+  }],
+
+  ['shallow', '预非晶化与超浅结三大难题', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '04 · 超浅结技术总览', '预非晶化（PAI）与亚微米 P⁺N 超浅结三大克星');
+
+    const c1 = chCard(p, 84, 175, 690, 470, ICF_COL.beam, m('pai'));
+    T(c1, '预非晶化注入（PAI）', { x: 120, y: 228, size: 25, fill: ICF_COL.beam, weight: 700 });
+    T(c1, '1. 先注入高剂量重离子（Si⁺ 或 Ge⁺）', { x: 120, y: 312, size: 21, fill: ICF_COL.chalk });
+    T(c1, '2. 将表层单晶硅转化为无序非晶硅', { x: 120, y: 374, size: 21, fill: ICF_COL.light, weight: 700 });
+    T(c1, '3. 再注入目标轻离子 B⁺ → 彻底消灭沟道！', { x: 120, y: 436, size: 21, fill: ICF_COL.good, weight: 700 });
+    T(c1, '代价：多增加一道高剂量注入工序。', { x: 120, y: 520, size: 19, fill: ICF_COL.dim });
+
+    const c2 = chCard(p, 822, 175, 690, 470, ICF_COL.good, m('summary'));
+    T(c2, '超浅结三大难题与工业解法', { x: 858, y: 228, size: 24, fill: ICF_COL.good, weight: 700 });
+    const rows = [
+      ['① 硼太轻、Rp 太大', '采用分子注入（BF₂⁺ / B₁₀H₁₄⁺）', ICF_COL.purp],
+      ['② 沟道效应深拖尾', '7° 倾角 + 30° 扭转 + 预非晶化', ICF_COL.beam],
+      ['③ 瞬态增强扩散 (TED)', '采用 RTA 尖峰退火 / SADS 硅化物扩散源', ICF_COL.light],
+    ];
+    rows.forEach(([k, v, col], i) => {
+      const ry = 298 + i * 108;
+      mk('rect', { x: 858, y: ry - 22, width: 618, height: 82, rx: 12, fill: '#1b2824', stroke: col, 'stroke-opacity': 0.55 }, c2);
+      T(c2, k, { x: 886, y: ry + 12, size: 21, fill: col, weight: 700 });
+      T(c2, '→ ' + v, { x: 886, y: ry + 46, size: 18, fill: ICF_COL.chalk });
+    });
+  }],
+
+  ['q2', '随堂测验 2', () => {
+    const p = panel(0);
+    chHeader(p, '随堂测验 2 · 偏轴与分子注入', '标准偏轴倾角 & BF₂⁺ 注入优势');
+    const ref = chCard(p, 785, 165, 725, 495, ICF_COL.dim, 0.05);
+    T(ref, '全章要点速记', { x: 820, y: 214, size: 24, fill: ICF_COL.light, weight: 700 });
+    T(ref, '• 偏轴注入：典型倾角 7° + 扭转角 30°', { x: 820, y: 292, size: 21, fill: ICF_COL.good });
+    T(ref, '• 分子注入：BF₂⁺ (25 kV) → 等效 B (≈5.6 keV)', { x: 820, y: 356, size: 21, fill: ICF_COL.purp });
+  }, {
+    ask: done => quiz(Q2_CARD, [
+      {
+        id: 'c-std-tilt',
+        prompt: ['为了最小化离子沟道效应，工业离子注入机通常将晶圆法向偏离离子束方向多少度？'],
+        build: blanks(Q2_TILT_ROWS),
+      },
+      {
+        id: 'c-bf2-why',
+        prompt: ['制备浅 P⁺N 结时改用 BF₂⁺ 分子注入替代低能 B⁺ 注入的核心优点是：'],
+        build: choice(
+          [
+            ['维持高加速电压以保障大束流与高产能，同时降低 B 的等效动能'],
+            ['完全免除后续高温退火激活步骤'],
+            ['让 B 原子的投影射程 Rp 增大 5 倍'],
+          ],
+          0,
+          '正确！BF₂⁺ 入硅解离后 B 仅分配 11/49 的动能，兼顾高产能与超浅结。',
+          [
+            null,
+            '分子注入仍会损伤晶格，必须进行后退火激活。',
+            '恰恰相反，BF₂⁺ 是为了大幅减小 B 的射程。',
+          ]
+        ),
+      },
+    ], done, '随堂测验 2'),
+  }],
+
+  ['wrap', '本章小结', (m) => {
+    const p = panel(0);
+    chHeader(p, '本章核心回顾', '全书收官：分子注入、退火修复与沟道抑制四要点');
+    const items = [
+      ['分子注入（BF₂⁺）在高加速电压下维持大束流，并降低 B 等效注入动能。', 'w1', ICF_COL.purp],
+      ['注入后退火修复晶格损伤并激活替位杂质，激活极限受固溶度制约。', 'w2', ICF_COL.good],
+      ['沟道效应产生深拖尾，靠 7° 倾角 + 30° 扭转角及预非晶化 PAI 抑制。', 'w3', ICF_COL.beam],
+      ['超浅结需协同分子注入、防沟道与低热预算快速退火（RTA）。', 'w4', ICF_COL.light],
+    ];
+    items.forEach(([str, mkName, col], i) => {
+      const y = 210 + i * 124;
+      const g = G(p, { x: -18, y, o: 0 });
+      mk('rect', { x: 110, y: -42, width: 1380, height: 92, rx: 14, fill: ICF_COL.card, stroke: col, 'stroke-width': 2, 'stroke-opacity': 0.55 }, g);
+      mk('circle', { cx: 165, cy: 4, r: 24, fill: col }, g);
+      T(g, String(i + 1), { x: 165, y: 14, size: 26, fill: COL.board, weight: 700, anchor: 'middle' });
+      T(g, str, { x: 218, y: 13, size: 23, fill: ICF_COL.chalk, weight: 600 });
+      tw(g, { o: 1, x: 0 }, m(mkName), 0.55, out);
+    });
+  }],
+
+  ['final1', '章节综合练习', () => { panel(0); }, {
+    ask: done => quiz(SCREEN, [
+      {
+        id: 'p-anneal-dual',
+        prompt: ['离子注入工艺完成后必须紧跟高温退火（~900 ℃ 或 RTA），其两大核心目的是：'],
+        build: choice(
+          [
+            ['恢复单晶硅晶格结构，并使杂质原子进入替位格点实现电学激活'],
+            ['让光刻胶完全融化覆盖晶圆'],
+            ['人为增加晶格缺陷与电阻率'],
+          ],
+          0,
+          '正确！只有修复损伤并让杂质占据替位晶格位置，掺杂区才具备良好导电性。',
+          [
+            null,
+            '光刻胶在注入后高温退火前必须先彻底去除。',
+            '退火是为了消除缺陷而非增加缺陷。',
+          ]
+        ),
+      },
+      {
+        id: 'p-pai-mech',
+        prompt: ['“预非晶化注入（PAI）”能够彻底消除硼离子注入沟道效应的原理是：'],
+        build: choice(
+          [
+            ['先注入 Si⁺/Ge⁺ 将表层单晶硅打乱为无序非晶层，破坏原子通道走廊'],
+            ['把硅片加热到 1500 ℃ 熔化'],
+            ['将离子束角度精确调回 0° 垂直晶轴'],
+          ],
+          0,
+          '正确！非晶层没有长程规则晶轴通道，离子无法沿通道长驱直入。',
+          [
+            null,
+            'PAI 是室温离子轰击过程。',
+            '0° 垂直晶轴反而会让沟道效应最严重。',
+          ]
+        ),
+      },
+      {
+        id: 'p-charge-ind',
+        prompt: ['离子注入进入硅衬底后，相同动量/动能的 B⁺ 与 B²⁺ 离子形成的最终掺杂深度分布与器件类型会：'],
+        build: choice(
+          [
+            ['基本完全相同（入射后电荷会被衬底中和）'],
+            ['一个变为 N 型，另一个变为 P 型'],
+            ['完全无法进入硅片'],
+          ],
+          0,
+          '正确！深度分布取决于动量/动能而非电荷态，非本征载流子类型由杂质化学属性决定。',
+          [
+            null,
+            '硼在硅中永远是受主杂质（P 型）。',
+            '只要具备足够动能均会注入硅衬底。',
+          ]
+        ),
+      },
+    ], done, '章节综合练习'),
+  }],
+
+  ['finish', '完成成绩单', () => { panel(0); }, { ask: finishCard }],
+].map(([id, title, run, extra]) => ({ id, title, run, ...extra }));
+
+boot();
+</script>
+</body>
+</html>

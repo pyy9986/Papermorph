@@ -1,0 +1,511 @@
+<!doctype html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>第 4 章：亚阈值漏电、MOS 电容、SPICE 与二阶效应</title>
+<link rel="icon" href="../../assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../lib/engine.css">
+<link rel="expect" href="#bar" blocking="render">
+</head>
+<body>
+<script src="../lib/engine.js"></script>
+<script src="../lib/mathjax.js"></script>
+<script src="../lib/vlsi.js"></script>
+<script src="audio/zh/timings.js"></script>
+<script>
+'use strict';
+const CHAPTER = { number: 4, title: '亚阈值漏电、MOS 电容、SPICE 与二阶效应', minutes: 7, language: 'zh', next: '../ch05/' };
+
+/* ---------- chapter helpers (all prefixed ch_ to avoid engine clashes) ---------- */
+const chDur = (t0, want, D) => Math.max(0.35, Math.min(want, (D || 10) - t0 - 0.15));
+const chText = (p, str, x, y, t0, { size = 24, fill = VLSI_COL.chalk, anchor = 'start', weight = 500 } = {}) => {
+  const e = T(p, str, { x, y, size, fill, anchor, weight, o: 0 });
+  show(e, t0, 0.45);
+  return e;
+};
+const chHeader = (p, kicker, titleStr, t0 = 0.08) => {
+  const g = G(p, { o: 0, y: -8 });
+  T(g, kicker, { x: 84, y: 66, size: 19, fill: VLSI_COL.dim, weight: 600, anchor: 'start' });
+  T(g, titleStr, { x: 84, y: 108, size: 36, fill: VLSI_COL.chalk, weight: 700, anchor: 'start' });
+  tw(g, { o: 1, y: 0 }, t0, 0.45, out);
+  return g;
+};
+const chCard = (p, x, y, w, h, stroke = VLSI_COL.dim, t0 = 0.2) => {
+  const g = G(p, { o: 0, y: 12 });
+  mk('rect', { x, y, width: w, height: h, rx: 14, fill: '#243530', stroke, 'stroke-width': 2.2, 'stroke-opacity': 0.7 }, g);
+  tw(g, { o: 1, y: 0 }, t0, 0.45, out);
+  return g;
+};
+
+/* ---------- quiz card positions & data ---------- */
+const Q1_CARD = { x: 48, y: 165, w: 690, cls: 'side' };
+const Q2_CARD = { x: 48, y: 155, w: 545, cls: 'side' };
+
+const Q1_SUB_ROWS = [
+  {
+    parts: [TX(String.raw`I_{\text{off}}\text{ 缩小倍数} = 10^{\Delta V_T / S} = `), { box: '100' }, ' 倍'],
+    why: 'ΔVT / S = 160 / 80 = 2 个数量级，因此关断漏电缩小为原来的 10² = 100 分之一。',
+    hint: '先算 160 ÷ 80 = 2（两个十倍频），再计算 10 的 2 次方。',
+  },
+  {
+    parts: [TX(String.raw`\text{室温理想 } S\text{ 理论下限} \approx `), { box: '60' }, ' mV/dec'],
+    why: '300 K 时 (kT/q) ln(10) ≈ 25.85 × 2.303 ≈ 59.5 mV/dec，工程上记为 60 mV/dec。',
+    hint: '这是玻尔兹曼热运动限制下的经典“60 mV/dec”极限。',
+  },
+];
+
+const Q2_CAP_ROWS = [
+  { parts: ['截止区（无沟道）'], ans: ['off'], why: '源漏与衬底断开，栅电容全部落在栅-衬底之间：CGCB = CoxWL。' },
+  { parts: ['线性区（沟道贯通）'], ans: ['lin'], why: '完整沟道屏蔽衬底，源漏各分一半：CGCS = CGCD = 1/2 CoxWL。' },
+  { parts: ['饱和区（漏端夹断）'], ans: ['sat'], why: '漏端夹断不再响应漏压，仅剩源端贡献：CGCS = 2/3 CoxWL, CGCD = 0。' },
+];
+const Q2_CAP_COLS = [
+  ['off', 'CGCB = 1', VLSI_COL.purp, '1'],
+  ['lin', 'S/D 各 1/2', VLSI_COL.nmos, '2'],
+  ['sat', 'S=2/3, D=0', VLSI_COL.vtc, '3'],
+];
+
+const FINAL_FT_ROWS = [
+  {
+    parts: [TX(String.raw`L\text{ 减半时 } f_T\text{ 变为原来的 }`), { box: '4' }, ' 倍'],
+    why: '最高截止频率 fT ∝ 1 / L²，沟长减半使 fT 提高到 2² = 4 倍。',
+    hint: '回忆公式 fT ∝ µ(VGS − VT) / (2πL²)，对 L 是平方反比。',
+  },
+  {
+    parts: [TX(String.raw`\text{线性区 } C_{GCS} / (C_{ox}WL) = `), { box: '0.5' }, ''],
+    why: '线性区沟道贯通且对称，栅-沟道电容由源端和漏端各平分一半（1/2 = 0.5）。',
+    hint: '线性区 CGCS = CGCD = ½ CoxWL，请填小数 0.5。',
+  },
+];
+
+/* ---------- BEATS (11 beats, matching narration.zh.json) ---------- */
+const BEATS = [
+  ['intro', '亚阈值漏电、MOS 电容与二阶效应', (m, D) => {
+    const g = G(scene, { o: 0, y: 20 });
+    T(g, 'UNIT 2 · 第 4 章', { x: 800, y: 255, size: 26, fill: VLSI_COL.nmos, weight: 700, anchor: 'middle' });
+    T(g, '亚阈值漏电、电容与二阶效应', { x: 800, y: 360, size: 66, fill: VLSI_COL.chalk, weight: 700, anchor: 'middle' });
+    T(g, '60 mV/dec 极限 · 本征寄生电容 · SPICE/BSIM4 · DIBL', { x: 800, y: 440, size: 29, fill: VLSI_COL.dim, weight: 500, anchor: 'middle' });
+    tw(g, { o: 1, y: 0 }, 0.15, 0.85, out);
+
+    // Decorative log subthreshold slope + capacitor symbol
+    const art = G(scene, { x: 800, y: 585, o: 0 });
+    show(art, m('sub'), 0.4);
+    const ax = path(art, 'M-195 -46 V46 H-15', { stroke: VLSI_COL.dim, 'stroke-width': 3, fill: 'none' }, { d: 0 });
+    const subP = path(art, 'M-185 40 L-100 -8 Q-65 -36, -20 -40', { stroke: VLSI_COL.bad, 'stroke-width': 4, fill: 'none', 'stroke-linecap': 'round' }, { d: 0 });
+    const capP = path(art, 'M60 0 H112 M112 -32 V32 M128 -32 V32 M128 0 H185', { stroke: VLSI_COL.nmos, 'stroke-width': 4, fill: 'none', 'stroke-linecap': 'round' }, { d: 0 });
+    draw(ax, m('sub') + 0.1, 0.6);
+    draw(subP, m('sub') + 0.35, 0.9);
+    draw(capP, m('sub') + 0.75, 0.85);
+
+    tw(g, { o: 0, y: -18 }, D - 0.8, 0.6);
+    hide(art, D - 0.8, 0.6);
+  }],
+
+  ['subthreshold', '亚阈值指数漏电与 S 极限', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '01 · 亚阈值特性与静态漏电', '半对数坐标下的指数尾流与 60 mV/dec 热力学下限');
+
+    // Left: Semi-log log10(ID) vs VGS plot
+    const pG = G(p, { o: 0 });
+    show(pG, 0.12, 0.45);
+    const x0 = 145, y0 = 190, w = 590, h = 405;
+    const px = vg => x0 + (vg / 1.2) * w;
+    const py = logI => y0 + h - ((logI - (-10)) / 7) * h; // log10(ID) in [-10, -3]
+
+    for (let dec = -10; dec <= -3; dec++) {
+      mk('line', { x1: x0, y1: py(dec), x2: x0 + w, y2: py(dec), stroke: VLSI_COL.dim, 'stroke-opacity': 0.15, 'stroke-width': 1.4 }, pG);
+      T(pG, `10^${dec}`, { x: x0 - 12, y: py(dec) + 6, size: 16, fill: VLSI_COL.dim, anchor: 'end' });
+    }
+    mk('path', { d: `M${x0} ${y0} V${y0 + h} H${x0 + w}`, stroke: VLSI_COL.chalk, 'stroke-width': 2.6, fill: 'none' }, pG);
+    [0, 0.2, 0.4, 0.6, 0.8, 1.0, 1.2].forEach(vg => {
+      mk('line', { x1: px(vg), y1: y0 + h, x2: px(vg), y2: y0 + h + 6, stroke: VLSI_COL.chalk, 'stroke-width': 2 }, pG);
+      T(pG, vg.toFixed(1), { x: px(vg), y: y0 + h + 28, size: 16, fill: VLSI_COL.dim, anchor: 'middle' });
+    });
+    T(pG, 'VGS (V)', { x: x0 + w / 2, y: y0 + h + 56, size: 19, fill: VLSI_COL.chalk, weight: 600, anchor: 'middle' });
+    T(pG, 'log10 ID (A)', { x: x0 - 10, y: y0 - 14, size: 19, fill: VLSI_COL.bad, weight: 700 });
+
+    // Ideal cutoff vertical line at VT = 0.4
+    mk('line', { x1: px(0.4), y1: py(-10), x2: px(0.4), y2: py(-4), stroke: VLSI_COL.dim, 'stroke-width': 2.2, 'stroke-dasharray': '7 6' }, pG);
+    T(pG, '理想关断 (VT=0.4V)', { x: px(0.41), y: py(-9.6), size: 16, fill: VLSI_COL.dim, anchor: 'start' });
+
+    // Real subthreshold curve (S = 90 mV/dec -> slope = 1/0.09 dec/V)
+    const logIdAt = (vg, vt = 0.4, S = 0.09) => {
+      if (vg <= vt) return Math.max(-10, -4.2 - (vt - vg) / S);
+      return Math.min(-3.0, -4.2 + 1.15 * Math.log10(1 + (vg - vt) * 16));
+    };
+    const buildD = (vt) => Array.from({ length: 65 }, (_, i) => {
+      const vg = 1.2 * i / 64;
+      return `${i ? 'L' : 'M'}${px(vg).toFixed(1)} ${py(logIdAt(vg, vt, 0.09)).toFixed(1)}`;
+    }).join(' ');
+
+    const nomCurve = path(pG, buildD(0.4), { stroke: VLSI_COL.vtc, 'stroke-width': 4.4, fill: 'none' }, { d: 0 });
+    draw(nomCurve, m('exp'), 1.2);
+    chText(pG, '真实曲线（S ≈ 90 mV/dec）', px(0.05), py(-8.2), m('swing'), { size: 17, fill: VLSI_COL.vtc, weight: 700 });
+
+    // Lower VT ghost curve showing huge Ioff jump
+    const lowVtG = G(pG, { o: 0 });
+    mk('path', { d: buildD(0.22), stroke: VLSI_COL.bad, 'stroke-width': 3.8, 'stroke-dasharray': '8 5', fill: 'none' }, lowVtG);
+    mk('circle', { cx: px(0), cy: py(logIdAt(0, 0.4, 0.09)), r: 7, fill: VLSI_COL.vtc, stroke: COL.board, 'stroke-width': 2 }, lowVtG);
+    mk('circle', { cx: px(0), cy: py(logIdAt(0, 0.22, 0.09)), r: 7, fill: VLSI_COL.bad, stroke: COL.board, 'stroke-width': 2 }, lowVtG);
+    mk('path', { d: `M${px(0.03)} ${py(-8.6)} V${py(-6.7)} M${px(0.03) - 6} ${py(-6.7) + 9} L${px(0.03)} ${py(-6.7)} L${px(0.03) + 6} ${py(-6.7) + 9}`, stroke: VLSI_COL.bad, 'stroke-width': 2.8, fill: 'none' }, lowVtG);
+    T(lowVtG, 'VT 降 0.18 V → Ioff 暴涨 100×！', { x: px(0.05), y: py(-4.85), size: 17, fill: VLSI_COL.bad, weight: 700 });
+    show(lowVtG, m('vt'), 0.6);
+
+    // Right cards
+    const c1 = chCard(p, 815, 175, 705, 175, VLSI_COL.vtc, m('exp'));
+    T(c1, '亚阈值导通电流方程（VGS < VT）', { x: 848, y: 218, size: 22, fill: VLSI_COL.vtc, weight: 700 });
+    M(c1, [TX(String.raw`I_D = I_S \, e^{\frac{V_{GS}}{n kT/q}}\left(1 - e^{-\frac{V_{DS}}{kT/q}}\right)(1 + \lambda V_{DS})`)], {
+      x: 1168, y: 288, size: 24, fill: VLSI_COL.chalk, anchor: 'middle',
+    });
+
+    const c2 = chCard(p, 815, 375, 705, 155, VLSI_COL.nmos, m('swing'));
+    T(c2, '亚阈值摆幅 S（越陡越好）', { x: 848, y: 418, size: 23, fill: VLSI_COL.nmos, weight: 700 });
+    M(c2, [TX(String.raw`S = n \frac{kT}{q}\ln 10 \ge 60\text{ mV/dec}\;\;(300\text{ K})`)], {
+      x: 1168, y: 478, size: 24, fill: VLSI_COL.chalk, anchor: 'middle',
+    });
+    T(c2, '典型体硅 n ≈ 1.5 → S ≈ 90 mV/dec', { x: 1168, y: 514, size: 18, fill: VLSI_COL.dim, anchor: 'middle' });
+
+    const c3 = chCard(p, 815, 555, 705, 125, VLSI_COL.bad, m('vt'));
+    T(c3, '关键工程制约：VT 不能无限降低！', { x: 848, y: 598, size: 22, fill: VLSI_COL.bad, weight: 700 });
+    T(c3, '降低 VT 虽能加速，但每降 60–90 mV 静态漏电就翻 10 倍，', { x: 848, y: 636, size: 20, fill: VLSI_COL.chalk });
+    T(c3, '因此现代纳米芯片静态漏电功耗不容忽视。', { x: 848, y: 666, size: 19, fill: VLSI_COL.dim });
+  }],
+
+  ['gate_leak_iot', '栅氧隧穿、TFET 与 IoT 权衡', (m) => {
+    const p = panel(0);
+    chHeader(p, '02 · 漏电新机制与低功耗应用', '栅氧量子隧穿 / TFET 思路与物联网 MCU 实测权衡');
+
+    // Left: Gate leakage + TFET
+    const cGate = chCard(p, 80, 168, 665, 240, VLSI_COL.purp, m('gate'));
+    T(cGate, '栅氧漏电流（Gate Leakage）', { x: 114, y: 214, size: 24, fill: VLSI_COL.purp, weight: 700 });
+    T(cGate, '• 当氧化层厚度缩至 1–2 nm 时，量子隧穿生效；', { x: 114, y: 262, size: 21, fill: VLSI_COL.chalk });
+    T(cGate, '• 自由电子可概率性穿过绝缘层进入栅极形成漏电；', { x: 114, y: 304, size: 21, fill: VLSI_COL.chalk });
+    T(cGate, '• 工程对策：采用 High-k 高介电常数栅介质加厚物理厚度。', { x: 114, y: 348, size: 20, fill: VLSI_COL.good, weight: 600 });
+
+    const cTfet = chCard(p, 80, 434, 665, 240, VLSI_COL.good, m('tfet'));
+    T(cTfet, '前沿器件：隧穿晶体管 TFET', { x: 114, y: 480, size: 24, fill: VLSI_COL.good, weight: 700 });
+    T(cTfet, '• 传统 MOSFET：把势垒“墙”压矮让电子翻越（受热限制）；', { x: 114, y: 528, size: 20, fill: VLSI_COL.chalk });
+    T(cTfet, '• TFET：把势垒“墙”变薄，电子带间隧穿直接“遁”过；', { x: 114, y: 570, size: 20, fill: VLSI_COL.chalk });
+    T(cTfet, '• 潜力：突破室温 60 mV/dec 极限，大幅压低亚阈值功耗。', { x: 114, y: 614, size: 20, fill: VLSI_COL.vtc, weight: 600 });
+
+    // Right: IoT MCU Low-VDD real data chart (from PPT p67: VDDL 0.6V -> 0.5V -> 0.4V)
+    const cIot = chCard(p, 785, 168, 735, 506, VLSI_COL.nmos, m('iot'));
+    T(cIot, 'IoT MCU 实测：低电压下的功耗与延时权衡', { x: 1152, y: 214, size: 23, fill: VLSI_COL.nmos, weight: 700, anchor: 'middle' });
+    T(cIot, '可穿戴设备大多处于休眠态：Sleep 功耗常 > Active 功耗', { x: 1152, y: 248, size: 18, fill: VLSI_COL.dim, anchor: 'middle' });
+
+    const rows = [
+      { v: '0.6 V (基准)', pwr: 0.5554, pLbl: '0.555 nW', dly: 0.0925, dLbl: '0.093 ns (1.0×)', pW: 360, dW: 44 },
+      { v: '0.5 V (−33%)', pwr: 0.3672, pLbl: '0.367 nW (−33%)', dly: 0.1956, dLbl: '0.196 ns (2.1×)', pW: 238, dW: 94 },
+      { v: '0.4 V (−59%)', pwr: 0.2242, pLbl: '0.224 nW (−59%)', dly: 0.7927, dLbl: '0.793 ns (8.6×!)', pW: 145, dW: 380 },
+    ];
+    const barG = G(cIot, { o: 0 });
+    show(barG, m('data'), 0.55);
+    rows.forEach((r, i) => {
+      const yy = 294 + i * 116;
+      T(barG, r.v, { x: 820, y: yy + 18, size: 20, fill: VLSI_COL.chalk, weight: 700 });
+      // Power bar
+      T(barG, '功耗', { x: 820, y: yy + 48, size: 16, fill: VLSI_COL.good });
+      mk('rect', { x: 870, y: yy + 33, width: r.pW, height: 22, rx: 5, fill: VLSI_COL.good, opacity: 0.85 }, barG);
+      T(barG, r.pLbl, { x: 880 + r.pW, y: yy + 50, size: 16, fill: VLSI_COL.good, weight: 600 });
+      // Delay bar
+      T(barG, '延时', { x: 820, y: yy + 80, size: 16, fill: VLSI_COL.bad });
+      mk('rect', { x: 870, y: yy + 65, width: r.dW, height: 22, rx: 5, fill: VLSI_COL.bad, opacity: 0.85 }, barG);
+      T(barG, r.dLbl, { x: 880 + r.dW, y: yy + 82, size: 16, fill: VLSI_COL.bad, weight: 600 });
+    });
+
+    T(cIot, '数据来源：课程 PPT p67（VDDL 双轨标准单元库）', { x: 1152, y: 650, size: 16, fill: VLSI_COL.dim, anchor: 'middle' });
+  }],
+
+  ['q1', '随堂测验 1', () => {
+    const p = panel(0);
+    chHeader(p, '随堂测验 1 · 亚阈值漏电计算', '计算阈值升高后的漏电衰减倍数，并辨析物理下限');
+
+    const ref = chCard(p, 790, 165, 730, 480, VLSI_COL.dim, 0.05);
+    T(ref, '亚阈值摆幅速查', { x: 825, y: 215, size: 24, fill: VLSI_COL.vtc, weight: 700 });
+    T(ref, '• 定义：S 表示电流下降 10 倍需降低的 VGS（mV/dec）', { x: 825, y: 274, size: 20, fill: VLSI_COL.chalk });
+    T(ref, '• 当 ΔVT = k · S 时，关断漏电缩小为原来的 10^k 分之一', { x: 825, y: 322, size: 20, fill: VLSI_COL.good, weight: 600 });
+    M(ref, [TX(String.raw`S = n \frac{kT}{q} \ln 10`)], { x: 1155, y: 405, size: 30, fill: VLSI_COL.vtc, anchor: 'middle' });
+    mk('line', { x1: 825, y1: 465, x2: 1485, y2: 465, stroke: VLSI_COL.dim, 'stroke-opacity': 0.25, 'stroke-width': 1.5 }, ref);
+    T(ref, '常温 kT/q ≈ 26 mV，ln(10) ≈ 2.303，理想下限 n = 1。', { x: 825, y: 525, size: 20, fill: VLSI_COL.dim });
+  }, {
+    ask: done => quiz(Q1_CARD, [
+      {
+        id: 'c-subvt-calc',
+        prompt: ['某器件亚阈值摆幅 ', $tex('S = 80\\text{ mV/dec}'), '，若将 ', $tex('V_T'), ' 提高 ', $tex('160\\text{ mV}'), '，关断漏电缩小为原来的多少分之一？并写出室温理论下限：'],
+        build: blanks(Q1_SUB_ROWS),
+      },
+      {
+        id: 'c-vt-limit',
+        prompt: ['在先进纳米工艺中，为什么工程师不能无限降低阈值电压 ', $tex('V_T'), ' 来补偿降低 ', $tex('V_{DD}'), ' 带来的延时增加？'],
+        build: choice(
+          [
+            ['VT 过低会导致亚阈值静态关断漏电呈指数级暴涨，芯片待机功耗失控'],
+            ['VT 过低会使 SiO2 氧化层电容 Cox 变为负数'],
+            ['VT 越低，晶体管最高工作频率 fT 越接近于零'],
+          ],
+          0,
+          '正确！受 60 mV/dec 极限约束，VT 下降会引发静态漏电按数量级飙升，这是功耗墙的核心根源。',
+          [
+            null,
+            'Cox = εox/tox 是正的几何常数，不会因为 VT 降低变成负数。',
+            '恰恰相反，降低 VT 会增大过驱动电压从而提升 fT，真正制约它的是静态漏电。',
+          ]
+        ),
+      },
+    ], done, '随堂测验 1'),
+  }],
+
+  ['mos_cap_overview', 'MOS 三大本征电容来源', (m) => {
+    const p = panel(0);
+    chHeader(p, '03 · 动态特性基础', '影响开关速度的三大 MOS 本征寄生电容');
+
+    // Left: Annotated cross-section with 3 capacitor types
+    const sch = chCard(p, 80, 175, 680, 495, VLSI_COL.dim, 0.12);
+    T(sch, 'NMOS 寄生电容空间分布示意', { x: 420, y: 222, size: 23, fill: VLSI_COL.vtc, weight: 700, anchor: 'middle' });
+    mk('rect', { x: 145, y: 385, width: 550, height: 185, rx: 10, fill: '#23332f', stroke: VLSI_COL.dim, 'stroke-width': 2.2 }, sch);
+    mk('rect', { x: 165, y: 385, width: 130, height: 68, rx: 8, fill: '#1f4f66', stroke: VLSI_COL.nmos, 'stroke-width': 2.4 }, sch);
+    mk('rect', { x: 545, y: 385, width: 130, height: 68, rx: 8, fill: '#1f4f66', stroke: VLSI_COL.nmos, 'stroke-width': 2.4 }, sch);
+    T(sch, 'S (N+)', { x: 230, y: 427, size: 19, fill: VLSI_COL.chalk, weight: 700, anchor: 'middle' });
+    T(sch, 'D (N+)', { x: 610, y: 427, size: 19, fill: VLSI_COL.chalk, weight: 700, anchor: 'middle' });
+    mk('rect', { x: 280, y: 363, width: 280, height: 22, fill: '#f2efe6', 'fill-opacity': 0.25, stroke: VLSI_COL.chalk, 'stroke-width': 1.6 }, sch);
+    mk('rect', { x: 282, y: 325, width: 276, height: 38, rx: 5, fill: '#4b3b34', stroke: VLSI_COL.pmos, 'stroke-width': 2.4 }, sch);
+    T(sch, '栅极 Gate', { x: 420, y: 351, size: 18, fill: VLSI_COL.pmos, weight: 700, anchor: 'middle' });
+
+    // Highlight 1: CGC
+    const g1 = G(sch, { o: 0 });
+    mk('rect', { x: 300, y: 365, width: 240, height: 24, fill: VLSI_COL.vtc, opacity: 0.35 }, g1);
+    T(g1, '① CGC (栅-沟道)', { x: 420, y: 298, size: 19, fill: VLSI_COL.vtc, weight: 700, anchor: 'middle' });
+    show(g1, m('cgc'), 0.45);
+
+    // Highlight 2: Overlap CGSO / CGDO
+    const g2 = G(sch, { o: 0 });
+    mk('rect', { x: 278, y: 363, width: 22, height: 26, fill: VLSI_COL.pmos, opacity: 0.6 }, g2);
+    mk('rect', { x: 540, y: 363, width: 22, height: 26, fill: VLSI_COL.pmos, opacity: 0.6 }, g2);
+    T(g2, 'CGSO', { x: 256, y: 348, size: 17, fill: VLSI_COL.pmos, weight: 700, anchor: 'end' });
+    T(g2, 'CGDO', { x: 584, y: 348, size: 17, fill: VLSI_COL.pmos, weight: 700, anchor: 'start' });
+    show(g2, m('ov'), 0.45);
+
+    // Highlight 3: Junction CSB / CDB
+    const g3 = G(sch, { o: 0 });
+    mk('path', { d: 'M165 456 H298 V390', stroke: VLSI_COL.good, 'stroke-width': 4, 'stroke-dasharray': '6 4', fill: 'none' }, g3);
+    mk('path', { d: 'M675 456 H542 V390', stroke: VLSI_COL.good, 'stroke-width': 4, 'stroke-dasharray': '6 4', fill: 'none' }, g3);
+    T(g3, 'CSB（结电容）', { x: 232, y: 492, size: 18, fill: VLSI_COL.good, weight: 700, anchor: 'middle' });
+    T(g3, 'CDB（结电容）', { x: 608, y: 492, size: 18, fill: VLSI_COL.good, weight: 700, anchor: 'middle' });
+    T(g3, '衬底 Body (GND)', { x: 420, y: 610, size: 19, fill: VLSI_COL.dim, anchor: 'middle' });
+    show(g3, m('junc'), 0.45);
+
+    // Right: 3 structured detail cards
+    const c1 = chCard(p, 800, 175, 720, 148, VLSI_COL.vtc, m('cgc'));
+    T(c1, '1. 栅-沟道电容 CGC（非线性）', { x: 834, y: 218, size: 23, fill: VLSI_COL.vtc, weight: 700 });
+    T(c1, '与栅面积 W × L 成正比；大小与分配随工作区（截止/线性/饱和）变化。', { x: 834, y: 264, size: 20, fill: VLSI_COL.chalk });
+    T(c1, 'CGC = CGCB + CGCS + CGCD（量级 ≈ CoxWL）', { x: 834, y: 298, size: 19, fill: VLSI_COL.dim });
+
+    const c2 = chCard(p, 800, 348, 720, 148, VLSI_COL.pmos, m('ov'));
+    T(c2, '2. 交叠覆盖电容 CGSO / CGDO（线性）', { x: 834, y: 391, size: 23, fill: VLSI_COL.pmos, weight: 700 });
+    T(c2, '栅极与源漏横向扩散区重叠所致，与偏置电压无关。', { x: 834, y: 437, size: 20, fill: VLSI_COL.chalk });
+    T(c2, '与宽度 W 成正比：CGSO = CGDO = Co · W', { x: 834, y: 471, size: 19, fill: VLSI_COL.dim });
+
+    const c3 = chCard(p, 800, 521, 720, 149, VLSI_COL.good, m('junc'));
+    T(c3, '3. 扩散结电容 Cdiff（反偏 PN 结）', { x: 834, y: 564, size: 23, fill: VLSI_COL.good, weight: 700 });
+    M(c3, [TX(String.raw`C_{\text{diff}} = C_j \cdot \text{Area} + C_{jsw} \cdot \text{Perimeter}`)], { x: 1160, y: 616, size: 23, fill: VLSI_COL.chalk, anchor: 'middle' });
+    T(c3, '版图优化黄金原则：尽量压缩漏区扩散面积与周长！', { x: 1160, y: 652, size: 19, fill: VLSI_COL.good, weight: 600, anchor: 'middle' });
+  }],
+
+  ['cap_regions', '栅-沟道电容分布与截止频率 fT', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '04 · 电容随工作区重分配', '截止 → 饱和 → 线性：CGC 分配规律与 fT ∝ 1/L²');
+
+    const fig = vlsiMosCapExplorer(p, {
+      plotX: 135, plotY: 185, plotW: 545, plotH: 365,
+      barX: 745, barY: 185, barW: 415, barH: 365,
+      vt: 0.4, vds: 0.8, vgs: 0.15,
+      readoutX: 645, readoutY: 676,
+    });
+    put(fig.root, { o: 0 });
+    show(fig.root, 0.12, 0.45);
+
+    // Right fT card
+    const ftCard = chCard(p, 1195, 185, 330, 365, VLSI_COL.good, m('ft'));
+    T(ftCard, '最高工作频率 fT', { x: 1360, y: 232, size: 23, fill: VLSI_COL.good, weight: 700, anchor: 'middle' });
+    M(ftCard, [TX(String.raw`f_T = \frac{g_m}{2\pi C_{GC}}`)], { x: 1360, y: 310, size: 26, fill: VLSI_COL.chalk, anchor: 'middle' });
+    M(ftCard, [TX(String.raw`\propto \frac{\mu(V_{GS}-V_T)}{2\pi L^2}`)], { x: 1360, y: 400, size: 24, fill: VLSI_COL.vtc, anchor: 'middle' });
+    T(ftCard, '缩短沟道长度 L', { x: 1360, y: 472, size: 19, fill: VLSI_COL.good, weight: 700, anchor: 'middle' });
+    T(ftCard, '以平方级大幅提升 fT！', { x: 1360, y: 504, size: 19, fill: VLSI_COL.chalk, anchor: 'middle' });
+
+    const tOff = m('off'), tSat = m('sat'), tLin = m('lin');
+    const endT = Math.max(0.5, D - 0.15);
+    const segs = [
+      [0, 0.15],
+      [tOff, 0.20],
+      [tSat, 0.80],
+      [tLin, 1.65],
+      [endT, 1.72],
+    ];
+    prog(q => {
+      const t = Math.min(endT, Math.max(0, q * endT));
+      let vg = 1.72;
+      for (let i = 0; i < segs.length - 1; i++) {
+        const [t0, v0] = segs[i], [t1, v1] = segs[i + 1];
+        if (t >= t0 && t <= t1) {
+          const span = Math.max(0.01, t1 - t0);
+          const u = Math.min(1, Math.max(0, (t - t0) / Math.min(span, 1.6)));
+          vg = v0 + (v1 - v0) * io(u);
+          break;
+        }
+      }
+      fig.set({ vgs: vg });
+    }, 0, endT, lin);
+  }],
+
+  ['q2', '随堂测验 2', () => {
+    const p = panel(0);
+    chHeader(p, '随堂测验 2 · 电容分布交互与分类', '拖动 VGS 进入饱和区，并辨认三区电容归属');
+    S.q2Fig = vlsiMosCapExplorer(p, {
+      plotX: 675, plotY: 185, plotW: 425, plotH: 360,
+      barX: 1145, barY: 185, barW: 375, barH: 360,
+      vt: 0.4, vds: 0.8, vgs: 0.15,
+      readoutX: 1095, readoutY: 676,
+    });
+  }, {
+    ask: done => quiz(Q2_CARD, [
+      {
+        id: 'c-cap-sat-drag',
+        prompt: ['拖动右侧图底部的黄色标点（或按方向键），使器件进入 ', $tex('\\text{饱和区}'), '（', $tex('0.4 \\le V_{GS} < 1.2\\text{ V}'), '），观察 ', $tex('C_{GCS} = 2/3, C_{GCD} = 0'), '。'],
+        build: vlsiCapTask(
+          S.q2Fig,
+          (v, s) => s.reg === 'sat',
+          '正确！饱和区漏端夹断，栅-漏电容 CGCD 归零，栅-源电容约占 2/3 CoxWL。',
+          '还没进入饱和区：把 VGS 调整到 0.40 V ~ 1.15 V 之间的黄色高亮区。',
+          0.80
+        ),
+      },
+      {
+        id: 'c-cap-grid',
+        prompt: ['请将 MOS 管的三个工作区与其栅-沟道电容分布（相对 ', $tex('C_{ox}WL'), '）正确匹配：'],
+        build: grid(Q2_CAP_ROWS, Q2_CAP_COLS, { multi: false, text: true }),
+      },
+    ], done, '随堂测验 2'),
+  }],
+
+  ['spice_second_order', 'SPICE/BSIM4 与短沟道二阶效应', (m) => {
+    const p = panel(0);
+    chHeader(p, '05 · 工业仿真与二阶效应', 'BSIM4 紧凑模型、Netlist 四模块与 DIBL 等物理效应');
+
+    // Left: SPICE / BSIM4 Netlist card
+    const sp = chCard(p, 80, 168, 700, 505, VLSI_COL.nmos, m('bsim'));
+    T(sp, 'SPICE 仿真与 BSIM4 / PSP 模型', { x: 115, y: 215, size: 24, fill: VLSI_COL.nmos, weight: 700 });
+    T(sp, '• 模型参数必须来自目标晶圆厂工艺线，否则仿真无意义；', { x: 115, y: 260, size: 20, fill: VLSI_COL.chalk });
+    T(sp, '• 含「器件模型参数」与「寄生电学参数」两大类。', { x: 115, y: 294, size: 20, fill: VLSI_COL.dim });
+
+    // Clean monospace-style netlist box
+    mk('rect', { x: 115, y: 325, width: 630, height: 315, rx: 10, fill: '#17221f', stroke: VLSI_COL.dim, 'stroke-opacity': 0.5 }, sp);
+    const lines = [
+      ['* 1. 控制与分析指令 (Controls / Analysis)', VLSI_COL.dim],
+      ['.option post nomod temp=25   .tran 10ps 5ns', VLSI_COL.nmos],
+      ['* 2. 激励源与参数 (Sources / Params)', VLSI_COL.dim],
+      ['vs 1 0 sin(0v 0.1v 60 0us 0 0)', VLSI_COL.vtc],
+      ['* 3. 器件与元件连接 (Components)', VLSI_COL.dim],
+      ['M1 out in 0 0 nmos_25u W=1u L=0.25u', VLSI_COL.good],
+      ['CL out 0 10f', VLSI_COL.good],
+      ['* 4. 工艺模型库引用 (Model / Subcircuit)', VLSI_COL.dim],
+      ['.lib "tsmc25.lib" tt    .end', VLSI_COL.pmos],
+    ];
+    lines.forEach(([txt, col], i) => {
+      T(sp, txt, { x: 138, y: 362 + i * 31, size: 17, fill: col, weight: col === VLSI_COL.dim ? 600 : 500 });
+    });
+
+    // Right: Second-order effects
+    const dibl = chCard(p, 820, 168, 700, 260, VLSI_COL.bad, m('dibl'));
+    T(dibl, '漏致势垒降低（DIBL）', { x: 854, y: 214, size: 24, fill: VLSI_COL.bad, weight: 700 });
+    T(dibl, '沟长 L 很短且 VDS 较大时，漏结耗尽层逼近源结，', { x: 854, y: 260, size: 20, fill: VLSI_COL.chalk });
+    T(dibl, '拉低了源端势垒高度 → 源区注入沟道电子增多、漏电剧增！', { x: 854, y: 296, size: 20, fill: VLSI_COL.chalk });
+    // Mini barrier drop diagram
+    const bx = 910, by = 324;
+    mk('path', { d: `M${bx} ${by + 58} H${bx + 70} Q${bx + 120} ${by - 10}, ${bx + 220} ${by + 20} L${bx + 420} ${by + 58}`, stroke: VLSI_COL.dim, 'stroke-width': 2.8, 'stroke-dasharray': '7 5', fill: 'none' }, dibl);
+    mk('path', { d: `M${bx} ${by + 58} H${bx + 70} Q${bx + 120} ${by + 16}, ${bx + 220} ${by + 42} L${bx + 420} ${by + 74}`, stroke: VLSI_COL.bad, 'stroke-width': 3.5, fill: 'none' }, dibl);
+    T(dibl, '小 VDS（高势垒）', { x: bx + 135, y: by + 2, size: 16, fill: VLSI_COL.dim });
+    T(dibl, '大 VDS（势垒被拉低 → VT↓）', { x: bx + 215, y: by + 88, size: 16, fill: VLSI_COL.bad, weight: 700, anchor: 'middle' });
+
+    const sec = chCard(p, 820, 454, 700, 219, VLSI_COL.vtc, m('sec'));
+    T(sec, '其他不可忽略的短沟道二阶效应', { x: 854, y: 498, size: 23, fill: VLSI_COL.vtc, weight: 700 });
+    T(sec, '• 短沟道 VT 滚降：L 越短，栅控份额下降，VT 随之降低；', { x: 854, y: 544, size: 20, fill: VLSI_COL.chalk });
+    T(sec, '• 源漏串联寄生电阻：吃掉一部分有效 VDS，压低驱动电流；', { x: 854, y: 586, size: 20, fill: VLSI_COL.chalk });
+    T(sec, '• 垂直电场迁移率退化：强栅压把载流子挤向表面增加散射。', { x: 854, y: 628, size: 20, fill: VLSI_COL.dim });
+  }],
+
+  ['wrap', '本章小结', (m) => {
+    const p = panel(0);
+    chHeader(p, '第 4 章 & Unit 2 收官回顾', '从亚阈值漏电到 BSIM4：真实 MOS 四要点');
+    const items = [
+      ['亚阈值电流呈指数衰减，室温理论下限 60 mV/dec，限制了 VT 的无限降低。', 'w1', VLSI_COL.bad],
+      ['本征电容含 CGC、交叠与扩散结电容三类，版图须尽量压缩漏区扩散面积。', 'w2', VLSI_COL.nmos],
+      ['CGC 按截止/饱和/线性重分配，截止频率 fT ∝ 1/L²，缩沟长可显著提速。', 'w3', VLSI_COL.vtc],
+      ['签核依赖工艺绑定的 BSIM4/PSP 模型刻画 DIBL 等二阶效应；下章开启反相器！', 'w4', VLSI_COL.good],
+    ];
+    items.forEach(([str, mkName, col], i) => {
+      const y = 210 + i * 124;
+      const g = G(p, { x: -20, y, o: 0 });
+      mk('rect', { x: 110, y: -42, width: 1380, height: 92, rx: 14, fill: '#243530', stroke: col, 'stroke-width': 2, 'stroke-opacity': 0.55 }, g);
+      mk('circle', { cx: 165, cy: 4, r: 24, fill: col }, g);
+      T(g, String(i + 1), { x: 165, y: 14, size: 26, fill: COL.board, weight: 700, anchor: 'middle' });
+      T(g, str, { x: 218, y: 13, size: 25, fill: VLSI_COL.chalk, weight: 600 });
+      tw(g, { o: 1, x: 0 }, m(mkName), 0.55, out);
+    });
+  }],
+
+  ['final1', '章节综合练习', () => {
+    panel(0);
+  }, {
+    ask: done => quiz(SCREEN, [
+      {
+        id: 'p-ft-cap',
+        prompt: ['根据 MOS 频率特性与电容分布，请填写以下两个数值：'],
+        build: blanks(FINAL_FT_ROWS),
+      },
+      {
+        id: 'p-dibl',
+        prompt: ['在短沟道 MOS 晶体管中，漏致势垒降低（DIBL）效应的主要物理表现是：'],
+        build: choice(
+          [
+            ['高 VDS 使漏端耗尽区逼近源端、拉低源端势垒，导致 VT 下降与漏电增加'],
+            ['高 VDS 使栅氧化层变厚，器件彻底停止导通'],
+            ['栅极电压过高导致多晶硅栅极熔断'],
+          ],
+          0,
+          '正确！DIBL 使高漏压减弱了栅极对源端势垒的控制，降低 VT 并加剧静态漏电流。',
+          [
+            null,
+            '栅氧化层厚度是工艺决定的物理常数，不会因 VDS 变厚。',
+            'DIBL 是源漏电势耦合效应，并非栅极热熔断。',
+          ]
+        ),
+      },
+      {
+        id: 'p-cdiff-layout',
+        prompt: ['为了降低 CMOS 逻辑门的输出寄生结电容 ', $tex('C_{\\text{diff}}'), '、提升开关速度，版图设计中应优先：'],
+        build: choice(
+          [
+            ['尽量缩小漏极扩散区面积与侧壁周长（如共享源漏扩散区）'],
+            ['故意把漏极扩散区画得又宽又长'],
+            ['断开所有反偏衬底接触'],
+          ],
+          0,
+          '正确！因为 Cdiff = Cj·Area + Cjsw·Perimeter，压缩漏区面积与周长能直接减少充放电电容。',
+          [
+            null,
+            '扩大扩散区面积和周长会直接增大寄生结电容，拖慢电路速度。',
+            '断开衬底接触会破坏反偏隔离并引发闩锁效应，非常危险。',
+          ]
+        ),
+      },
+    ], done, '章节综合练习'),
+  }],
+
+  ['finish', '完成成绩单', () => { panel(0); }, { ask: finishCard }],
+].map(([id, title, run, extra]) => ({ id, title, run, ...extra }));
+
+boot();
+</script>
+</body>
+</html>

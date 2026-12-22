@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>微机电系统基础 · MEMS 原理与工艺</title>
+<meta name="description" content="动态图解与可交互物理/工艺仿真驱动的 MEMS 微机电系统互动课程书。">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%231d2b27'/%3E%3Ctext x='32' y='45' text-anchor='middle' font-size='48' fill='%23f3c95c'%3Eμ%3C/text%3E%3C/svg%3E">
+<link rel="stylesheet" href="lib/units.css">
+<link rel="stylesheet" href="lib/contents.css">
+<script src="lib/units.js"></script>
+<script src="lib/contents.js"></script>
+<script src="unit-art.js"></script>
+<link rel="expect" href="#ch01" blocking="render">
+</head>
+<body>
+<section id="cover">
+  <div class="chalk" aria-hidden="true">
+    <span style="left:6%;top:13%;--d:1.6">k = 3EI / L³</span>
+    <span style="right:7%;top:16%;--d:1.9">Vpi = √(8kd₀³ / 27εA)</span>
+    <span style="left:5%;bottom:20%;--d:2.2">f₀ = (1/2π) √(k / m)</span>
+    <span style="right:6%;bottom:15%;--d:2.5">54.74° {111}</span>
+  </div>
+  <svg class="mascot draw" id="guide" width="210" height="147" aria-hidden="true"></svg>
+  <h1>微机电系统基础 · MEMS 原理与工艺</h1>
+  <p class="kicker">互动动画微课 · 全书 5 单元</p>
+  <p class="lede">从硅晶面力学、挠性梁谐振到静电/热敏感执行原理，再到体硅湿法/DRIE 刻蚀与表面牺牲层释放工艺——边听讲解、边操作微纳物理与工艺动态仿真。</p>
+  <div class="acts">
+    <a class="btn go" href="#contents" data-t="open">打开目录<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M6 2.5 11.5 8 6 13.5 4.6 12.1 8.7 8 4.6 3.9z"/></svg></a>
+    <a class="btn quiet" id="resume" hidden></a>
+  </div>
+  <p class="meta" id="meta"></p>
+</section>
+
+<main id="contents">
+  <header class="top">
+    <a class="home" href="#book" aria-label="返回封面" data-t-label="toCover"><svg class="mascot" id="guideSmall" width="52" height="36" aria-hidden="true"></svg><strong>微机电系统基础 · MEMS 原理与工艺</strong></a>
+    <span class="prog" id="prog"></span>
+  </header>
+  <div id="units"></div>
+  <p class="refs-more" id="refsMore" hidden><a href="#references"><b data-t="references">参考资料</b><span id="refsCount"></span><i data-t="viewAll">查看全部 →</i></a></p>
+</main>
+
+<main id="refpage" aria-labelledby="refsTitle">
+  <header class="top">
+    <a class="back" href="#contents" data-t="backToContents">← 返回目录</a>
+    <span class="rp-book" id="rpBook"></span>
+  </header>
+  <section class="refs" id="references">
+    <h1 id="refsTitle" tabindex="-1" data-t="references">参考资料</h1>
+    <p class="lead" data-t="refsLead">本课程引用的教材与资料。</p>
+    <ol id="refList"></ol>
+  </section>
+</main>
+
+<script>
+Contents.book({
+  start: { unit: 1, chapter: 1 },
+  units: [
+    ['电学与机械学基本概念', [
+      ['半导体电导率、晶面晶向与应力应变基础', 7],
+      ['挠性梁弯曲、弹簧常数与扭转变形', 6],
+      ['薄膜本征应力与 MEMS 动态谐振系统', 6],
+    ]],
+    ['静电敏感与执行原理', [
+      ['平行板静电驱动、吸合效应与典型器件', 6],
+      ['叉指梳状驱动（Comb Drive）与微机电应用', 6],
+    ]],
+    ['热敏感与执行原理', [
+      ['微尺度传热、热膨胀与热双层片/热执行器', 6],
+      ['热电偶、热敏电阻与热式 MEMS 传感器应用', 6],
+    ]],
+    ['MEMS 体硅微加工工艺', [
+      ['体硅各向异性湿法刻蚀、晶面规则与停止技术', 9],
+      ['干法刻蚀、RIE 与深反应离子刻蚀（DRIE Bosch）', 9],
+      ['SOI 圆片、晶圆键合与 SCREAM 复合体硅工艺', 8],
+      ['MEMS 基础微纳工艺：外延、氧化、薄膜沉积与光刻', 9],
+    ]],
+    ['表面微机械加工', [
+      ['表面微机械加工流程、牺牲层释放与抗黏附技术', 8],
+      ['表面微加工核心薄膜材料体系与多层工艺', 7],
+    ], { unit: 5, chapter: 12 }],
+  ],
+  hues: ['#86c9e8', '#f3c95c', '#f4a48c', '#8fd6b0', '#bba8ee'],
+});
+</script>
+</body>
+</html>

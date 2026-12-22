@@ -1,0 +1,360 @@
+<!doctype html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>第 6 章：微尺度传热、热膨胀与热双层片/热执行器</title>
+<link rel="icon" href="../../assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../lib/engine.css">
+<link rel="expect" href="#bar" blocking="render">
+</head>
+<body>
+<script src="../lib/engine.js"></script>
+<script src="../lib/mathjax.js"></script>
+<script src="../lib/mems.js"></script>
+<script src="audio/zh/timings.js"></script>
+<script>
+'use strict';
+const CHAPTER = { number: 6, title: '微尺度传热、热膨胀与热双层片/热执行器', minutes: 6, language: 'zh', next: '../ch07/' };
+
+const chHeader = (p, kicker, titleStr, t0 = 0.08) => {
+  const g = G(p, { o: 0, y: -8 });
+  T(g, kicker, { x: 84, y: 66, size: 19, fill: MEMS_COL.dim, weight: 600, anchor: 'start' });
+  T(g, titleStr, { x: 84, y: 108, size: 36, fill: MEMS_COL.chalk, weight: 700, anchor: 'start' });
+  tw(g, { o: 1, y: 0 }, t0, 0.45, out);
+  return g;
+};
+const chCard = (p, x, y, w, h, stroke = MEMS_COL.dim, t0 = 0.2) => {
+  const g = G(p, { o: 0, y: 12 });
+  mk('rect', { x, y, width: w, height: h, rx: 14, fill: '#243530', stroke, 'stroke-width': 2.2, 'stroke-opacity': 0.7 }, g);
+  tw(g, { o: 1, y: 0 }, t0, 0.45, out);
+  return g;
+};
+
+const Q1_CARD = { x: 48, y: 120, w: 685, cls: 'side' };
+const Q2_CARD = { x: 48, y: 165, w: 680, cls: 'side' };
+
+const Q1_GRID_ROWS = [
+  { parts: ['固体内温度梯度传热'], ans: ['1'], why: '热量通过固体媒介直接传递称为热传导。' },
+  { parts: ['流体宏观流动带走热量'], ans: ['2'], why: '靠流体流动传递热量称为热对流（自然/强迫）。' },
+  { parts: ['真空中电磁波传热'], ans: ['3'], why: '不依赖介质、靠电磁辐射传热称为热辐射。' },
+];
+const Q1_GRID_COLS = [
+  ['1', '热传导', MEMS_COL.mech, '1'],
+  ['2', '热对流', MEMS_COL.elec, '2'],
+  ['3', '热辐射', MEMS_COL.hi, '3'],
+];
+
+const Q2_TCE_ROWS = [
+  {
+    parts: [TX(String.raw`\alpha = 10\,\text{ppm/K} \Rightarrow \beta = `), { box: '30' }, ' ppm/K'],
+    why: '各向同性固体体膨胀系数 β = 3α = 3 × 10 = 30 ppm/K。',
+    hint: '记住体膨胀系数 β = 3α。',
+  },
+  {
+    parts: [TX(String.raw`\Delta L = \alpha L \Delta T = `), { box: '2' }, ' μm'],
+    why: '20×10⁻⁶ × 1000 μm × 100 K = 2 μm。',
+    hint: '20×10⁻⁶ 乘以 1000 μm 再乘以 100。',
+  },
+];
+
+const FINAL_B_ROWS = [
+  {
+    parts: [TX(String.raw`\Delta T \to 2\Delta T,\quad d_{\text{new}}/d = `), { box: '2' }, ' 倍'],
+    why: '小转角下曲率 1/r ∝ ΔT，挠度近似与 ΔT 成线性正比。',
+    hint: '曲率方程分子里 ΔT 是一次方。',
+  },
+];
+
+const BEATS = [
+  ['intro', '微尺度传热与热执行器', (m, D) => {
+    const g = G(scene, { o: 0, y: 20 });
+    T(g, 'UNIT 3 · 第 6 章', { x: 800, y: 255, size: 26, fill: MEMS_COL.mech, weight: 700, anchor: 'middle' });
+    T(g, '微尺度传热与热膨胀执行器', { x: 800, y: 360, size: 68, fill: MEMS_COL.chalk, weight: 700, anchor: 'middle' });
+    T(g, '传热三方式 · 热膨胀系数 TCE · 热双层片 · U 型冷热臂', { x: 800, y: 440, size: 28, fill: MEMS_COL.dim, weight: 500, anchor: 'middle' });
+    tw(g, { o: 1, y: 0 }, 0.15, 0.9, out);
+
+    const art = G(scene, { x: 800, y: 585, o: 0 });
+    show(art, m('sub'), 0.45);
+    const arc1 = path(art, 'M-180 -10 Q0 -14, 175 42', { stroke: MEMS_COL.mech, 'stroke-width': 10, 'stroke-linecap': 'round', fill: 'none' }, { d: 0 });
+    const arc2 = path(art, 'M-180 2 Q0 -2, 170 54', { stroke: MEMS_COL.elec, 'stroke-width': 10, 'stroke-linecap': 'round', fill: 'none' }, { d: 0 });
+    draw(arc1, m('sub') + 0.15, 0.85);
+    draw(arc2, m('sub') + 0.45, 0.85);
+    tw(g, { o: 0, y: -18 }, D - 0.8, 0.65);
+    hide(art, D - 0.8, 0.65);
+  }],
+
+  ['heat_modes', '微尺度传热的四种方式', (m) => {
+    const p = panel(0);
+    chHeader(p, '01 · 热学基础', '传导、自然对流、强迫对流与热辐射');
+
+    const modes = [
+      ['热传导 Conduction', '温度梯度驱动热量通过固体媒介直接传递', '例：热量沿硅悬臂梁传向衬底热沉', MEMS_COL.mech, 'cond'],
+      ['自然对流 Natural Conv.', '流体温差产生浮力，带动局部流体对流', '例：热丝周围空气缓慢上升散热', MEMS_COL.elec, 'conv'],
+      ['强迫对流 Forced Conv.', '外部流速推动流体带走热量，效率更高', '例：热膜流量计测管道流速', MEMS_COL.good, 'conv'],
+      ['热辐射 Radiation', '电磁波直接传递热量，真空中同样存在', '例：红外热电堆非接触测温', MEMS_COL.hi, 'rad'],
+    ];
+    modes.forEach(([t, d, ex, col, mk], i) => {
+      const colI = i % 2, rowI = Math.floor(i / 2);
+      const cx = 80 + colI * 735, cy = 175 + rowI * 238;
+      const g = chCard(p, cx, cy, 705, 206, col, m(mk));
+      T(g, t, { x: cx + 38, y: cy + 56, size: 25, fill: col, weight: 700 });
+      T(g, d, { x: cx + 38, y: cy + 108, size: 21, fill: MEMS_COL.chalk });
+      T(g, ex, { x: cx + 38, y: cy + 154, size: 19, fill: MEMS_COL.dim });
+    });
+  }],
+
+  ['tce', '热膨胀系数 TCE 与物态对比', (m) => {
+    const p = panel(0);
+    chHeader(p, '02 · 热膨胀机理', '线/体热膨胀系数 TCE 与固液气膨胀规律');
+
+    const c1 = chCard(p, 80, 175, 690, 445, MEMS_COL.mech, m('eq'));
+    T(c1, '热膨胀系数（TCE / CTE）定义', { x: 118, y: 228, size: 25, fill: MEMS_COL.mech, weight: 700 });
+    M(c1, [TX(String.raw`\alpha = \frac{\Delta L}{L\,\Delta T},\qquad \beta = \frac{\Delta V}{V\,\Delta T} = 3\alpha`)], {
+      x: 425, y: 342, size: 27, fill: MEMS_COL.chalk, anchor: 'middle',
+    });
+    T(c1, '常用单位：ppm/°C（即 10⁻⁶ / K）', { x: 425, y: 424, size: 21, fill: MEMS_COL.hi, anchor: 'middle', weight: 600 });
+    T(c1, '各向同性固体：体膨胀系数 β ≈ 3 × 线膨胀系数 α。', { x: 118, y: 506, size: 20, fill: MEMS_COL.chalk });
+    T(c1, '（例：硅 α ≈ 2.6 ppm/°C，铝 α ≈ 23 ppm/°C，相差近 9 倍！）', { x: 118, y: 552, size: 19, fill: MEMS_COL.good });
+
+    const c2 = chCard(p, 810, 175, 710, 445, MEMS_COL.elec, m('phase'));
+    T(c2, '固、液、气三种工质的热膨胀比较', { x: 848, y: 228, size: 25, fill: MEMS_COL.elec, weight: 700 });
+    T(c2, '• 固体：膨胀率小（10⁻⁶~10⁻⁵/K），但输出力巨大', { x: 848, y: 312, size: 21, fill: MEMS_COL.chalk });
+    T(c2, '• 液体：TCE 远高于固体，适合密封热膨胀微泵', { x: 848, y: 368, size: 21, fill: MEMS_COL.chalk });
+    T(c2, '• 气体：遵循理想气体状态方程', { x: 848, y: 424, size: 21, fill: MEMS_COL.hi, weight: 600 });
+    M(c2, [TX(String.raw`P V = n R T`)], { x: 1165, y: 505, size: 36, fill: MEMS_COL.hi, anchor: 'middle' });
+    T(c2, '微腔密封加热可产生大压强，推动柔性薄膜大行程偏转。', { x: 1165, y: 572, size: 19, fill: MEMS_COL.dim, anchor: 'middle' });
+  }],
+
+  ['bimorph', '热双层片弯曲仿真', (m) => {
+    const p = panel(0);
+    chHeader(p, '03 · 热双层片原理', '两种不同 TCE 薄膜叠层弯曲与曲率公式');
+
+    const fig = memsBimorphExplorer(p, { x: 75, y: 170, w: 690, h: 470, dtMax: 200 });
+    put(fig.g, { o: 0 });
+    show(fig.g, 0.12, 0.45);
+    prog(q => fig.setTemp(q * 165), m('anim'), 2.2, io);
+
+    const c1 = chCard(p, 800, 170, 720, 170, MEMS_COL.hi, m('eq'));
+    T(c1, '自由端几何挠度与曲率关系', { x: 836, y: 214, size: 24, fill: MEMS_COL.hi, weight: 700 });
+    M(c1, [TX(String.raw`d = r - r\cos\theta,\qquad \theta = \frac{L}{r}`)], { x: 1160, y: 288, size: 29, fill: MEMS_COL.chalk, anchor: 'middle' });
+
+    const c2 = chCard(p, 800, 365, 720, 130, MEMS_COL.mech, m('eq') + 0.3);
+    T(c2, '曲率 1/r 物理规律', { x: 836, y: 408, size: 23, fill: MEMS_COL.mech, weight: 700 });
+    T(c2, '1/r 正比于热膨胀系数差 (α₁ − α₂) 与温升 ΔT，反比于总厚度。', { x: 836, y: 458, size: 20, fill: MEMS_COL.chalk });
+
+    const c3 = chCard(p, 800, 520, 720, 120, MEMS_COL.elec, m('dir'));
+    T(c3, '★ 黄金弯曲口诀', { x: 836, y: 562, size: 23, fill: MEMS_COL.elec, weight: 700 });
+    T(c3, '升温时（ΔT > 0），双层梁永远弯向膨胀慢、TCE 较小的一侧！', { x: 836, y: 608, size: 20, fill: MEMS_COL.good, weight: 600 });
+  }],
+
+  ['q1', '随堂测验 1', () => {
+    const p = panel(0);
+    chHeader(p, '随堂测验 1 · 交互与分类', '调节温升控制双层片挠度 & 辨认传热方式');
+    const fig = memsBimorphExplorer(p, { x: 750, y: 170, w: 690, h: 470, dtMax: 200 });
+    put(fig.g, { o: 0 });
+    show(fig.g, 0.1, 0.4);
+    S.q1Fig = fig;
+  }, {
+    ask: done => quiz(Q1_CARD, [
+      {
+        id: 'c-bimorph-drag',
+        prompt: ['拖动右侧温升滑块（或按 ← / → 键），使双层片挠度落在 ', $tex('10.0 \\le d \\le 14.0\\,\\mu\\text{m}'), ' 之间（提示：+200°C 对应 20 μm）。'],
+        build: (body, api) => {
+          const out = h('div', { style: 'margin-top:10px;font-size:20px;color:#f3c95c;font-weight:700' }, '');
+          body.appendChild(out);
+          const sync = t => { out.textContent = `当前：ΔT = +${t}°C ⇒ 挠度 d = ${(t / 10).toFixed(1)} μm`; };
+          S.q1Fig.setTemp(40);
+          sync(40);
+          let locked = false;
+          S.q1Fig.live(t => { if (!locked) sync(t); });
+          return {
+            hint: '目标挠度 10–14 μm 对应温升 100–140°C，Enter 提交。',
+            reveal: () => { S.q1Fig.setTemp(120); sync(120); },
+            check: () => {
+              const t = S.q1Fig.getTemp();
+              const d = t / 10;
+              const ok = d >= 10.0 && d <= 14.0;
+              api.grade(ok, ok
+                ? `正确！ΔT = +${t}°C 时挠度 d = ${d.toFixed(1)} μm，梁向低 TCE 层弯曲。`
+                : `还不对：当前 d = ${d.toFixed(1)} μm，请调到 100–140°C。`, { right: ok ? 1 : 0, total: 1 });
+            },
+            lock: () => { locked = true; S.q1Fig.live(null); },
+            key: e => {
+              if (locked) return false;
+              if (e.key === 'ArrowRight') { const q = S.q1Fig.setTemp(S.q1Fig.getTemp() + 10); sync(q); return true; }
+              if (e.key === 'ArrowLeft') { const q = S.q1Fig.setTemp(S.q1Fig.getTemp() - 10); sync(q); return true; }
+              return false;
+            },
+          };
+        },
+      },
+      {
+        id: 'c-heat-grid',
+        prompt: ['将三种传热现象匹配到对应的物理机制：'],
+        build: grid(Q1_GRID_ROWS, Q1_GRID_COLS, { multi: false, text: true }),
+      },
+    ], done, '随堂测验 1'),
+  }],
+
+  ['hot_arm', '单一材料 U 型与 V 型热执行器', (m) => {
+    const p = panel(0);
+    chHeader(p, '04 · 单材料热执行器', 'U 型冷热臂执行器与 V 型人字形执行器');
+
+    const c1 = chCard(p, 80, 175, 690, 455, MEMS_COL.mech, m('uarm'));
+    T(c1, 'U 型冷热臂（Hot-Cold Arm）', { x: 118, y: 226, size: 25, fill: MEMS_COL.mech, weight: 700 });
+    // Anchor pads
+    mk('rect', { x: 135, y: 315, width: 32, height: 32, fill: MEMS_COL.dim }, c1);
+    mk('rect', { x: 135, y: 382, width: 32, height: 48, fill: MEMS_COL.dim }, c1);
+    // Hot narrow arm (top)
+    mk('rect', { x: 167, y: 325, width: 390, height: 12, fill: MEMS_COL.bad, 'fill-opacity': 0.85 }, c1);
+    // Cold wide arm (bottom)
+    mk('rect', { x: 167, y: 388, width: 390, height: 32, fill: MEMS_COL.elec, 'fill-opacity': 0.7 }, c1);
+    // Tip bridge
+    mk('rect', { x: 545, y: 325, width: 20, height: 95, fill: MEMS_COL.hi }, c1);
+    mk('path', { d: 'M555 426 V468 M547 458 L555 470 L563 458', fill: 'none', stroke: MEMS_COL.good, 'stroke-width': 3.5 }, c1);
+    T(c1, '细窄热臂（R 大、ΔT 高、伸长多）', { x: 355, y: 308, size: 17, fill: MEMS_COL.bad, anchor: 'middle', weight: 700 });
+    T(c1, '宽阔冷臂（R 小、ΔT 低）', { x: 355, y: 446, size: 17, fill: MEMS_COL.elec, anchor: 'middle', weight: 700 });
+    T(c1, '↓ 推向冷臂', { x: 605, y: 462, size: 17, fill: MEMS_COL.good, weight: 700 });
+    T(c1, '• 单晶硅/多晶硅即可制造，典型 12 V 驱动、位移达 10 μm', { x: 118, y: 530, size: 20, fill: MEMS_COL.chalk });
+    T(c1, '• 峰值输出力可达微牛级（小尺寸款 1–10 nN），低压大行程！', { x: 118, y: 572, size: 19, fill: MEMS_COL.dim });
+
+    const c2 = chCard(p, 810, 175, 710, 455, MEMS_COL.hi, m('varm'));
+    T(c2, 'V 型人字形（Chevron）执行器', { x: 848, y: 226, size: 25, fill: MEMS_COL.hi, weight: 700 });
+    mk('rect', { x: 880, y: 375, width: 32, height: 55, fill: MEMS_COL.dim }, c2);
+    mk('rect', { x: 1418, y: 375, width: 32, height: 55, fill: MEMS_COL.dim }, c2);
+    mk('path', { d: 'M912 396 L1165 342 L1418 396', fill: 'none', stroke: MEMS_COL.mech, 'stroke-width': 16, 'stroke-linejoin': 'round' }, c2);
+    mk('path', { d: 'M1165 330 V278 M1156 290 L1165 276 L1174 290', fill: 'none', stroke: MEMS_COL.good, 'stroke-width': 3.5 }, c2);
+    T(c2, '直线推进 ↑', { x: 1218, y: 294, size: 19, fill: MEMS_COL.good, weight: 700 });
+    T(c2, '电流 I →', { x: 1030, y: 356, size: 18, fill: MEMS_COL.hi, weight: 700 });
+    T(c2, '• 对称倾斜梁通电受热伸长，将微小热膨胀转化为纯直线大推力。', { x: 848, y: 500, size: 20, fill: MEMS_COL.chalk });
+    T(c2, '• 并联多根 V 型梁可进一步成倍提升输出力。', { x: 848, y: 548, size: 20, fill: MEMS_COL.dim });
+  }],
+
+  ['cases', '热执行器微搬运与微阀应用', (m) => {
+    const p = panel(0);
+    chHeader(p, '05 · 典型工程应用', '二维热微搬运执行器与热驱动微机械阀');
+
+    const c1 = chCard(p, 80, 180, 690, 430, MEMS_COL.good, m('lift'));
+    T(c1, '二维热微搬运执行器', { x: 118, y: 236, size: 26, fill: MEMS_COL.good, weight: 700 });
+    T(c1, '• 加热电阻：1 kΩ', { x: 118, y: 318, size: 23, fill: MEMS_COL.chalk });
+    T(c1, '• 驱动功耗：仅 38 mW', { x: 118, y: 374, size: 23, fill: MEMS_COL.hi, weight: 700 });
+    T(c1, '• 垂直抬升位移：95 μm', { x: 118, y: 430, size: 23, fill: MEMS_COL.mech, weight: 700 });
+    T(c1, '• 横向推进位移：17 μm', { x: 118, y: 486, size: 23, fill: MEMS_COL.elec, weight: 700 });
+    T(c1, '实现微米级物体的提升与精确运载。', { x: 118, y: 556, size: 20, fill: MEMS_COL.dim });
+
+    const c2 = chCard(p, 810, 180, 710, 430, MEMS_COL.mech, m('valve'));
+    T(c2, '热驱动微机械阀', { x: 848, y: 236, size: 26, fill: MEMS_COL.mech, weight: 700 });
+    T(c2, '方式 A：双层片悬臂直接弯起封堵或打开微流道口。', { x: 848, y: 325, size: 21, fill: MEMS_COL.chalk });
+    T(c2, '方式 B：密封微腔内液/气体受热膨胀，顶起柔性膜片。', { x: 848, y: 392, size: 21, fill: MEMS_COL.chalk });
+    T(c2, '对比静电阀：驱动电压低、输出力大，但功耗较高且开关速度受散热限制。', { x: 848, y: 486, size: 19, fill: MEMS_COL.hi });
+  }],
+
+  ['q2', '随堂测验 2', () => {
+    const p = panel(0);
+    chHeader(p, '随堂测验 2 · 热膨胀计算', '线/体膨胀换算与热双层片弯曲方向');
+    const ref = chCard(p, 785, 165, 730, 420, MEMS_COL.dim, 0.08);
+    T(ref, '热膨胀公式备忘', { x: 822, y: 222, size: 24, fill: MEMS_COL.mech, weight: 700 });
+    M(ref, [TX(String.raw`\beta = 3\alpha,\qquad \Delta L = \alpha L \Delta T`)], { x: 1150, y: 325, size: 30, fill: MEMS_COL.hi, anchor: 'middle' });
+    T(ref, '提示：1 ppm = 10⁻⁶；升温弯向低 TCE 一侧。', { x: 822, y: 445, size: 21, fill: MEMS_COL.chalk });
+  }, {
+    ask: done => quiz(Q2_CARD, [
+      {
+        id: 'c-tce-calc',
+        prompt: ['某各向同性材料线膨胀系数 α = 10 ppm/K；另有一根长 L = 1000 μm、α = 20 ppm/K 的微梁升温 ΔT = 100 K。求：'],
+        build: blanks(Q2_TCE_ROWS),
+      },
+      {
+        id: 'c-bimorph-dir',
+        prompt: ['铝（α ≈ 23 ppm/K）淀积在硅（α ≈ 2.6 ppm/K）上方组成热双层片。当温度升高时，自由端会：'],
+        build: choice(
+          [
+            ['向硅（下方、TCE 较小）一侧弯曲'],
+            ['向铝（上方、TCE 较大）一侧弯曲'],
+            ['保持完全平直'],
+          ],
+          0,
+          '正确！铝伸长得比硅多，因此把整根梁推向膨胀更慢的硅一侧弯曲。',
+          [
+            null,
+            '恰恰相反：膨胀大的一侧位于外弧，会推向膨胀小的一侧。',
+            '两层膨胀量不同，必然产生弯矩而弯曲。',
+          ]
+        ),
+      },
+    ], done, '随堂测验 2'),
+  }],
+
+  ['wrap', '本章小结', (m) => {
+    const p = panel(0);
+    chHeader(p, '本章核心回顾', '微尺度传热与热膨胀执行器四要点');
+    const items = [
+      ['传热包括传导、自然/强迫对流与辐射；微尺度热容极小，升降温可达毫秒级。', 'w1', MEMS_COL.mech],
+      ['线膨胀 α = ΔL/(LΔT)，各向同性体膨胀 β = 3α，气体遵循 PV = nRT。', 'w2', MEMS_COL.hi],
+      ['热双层片升温时永远向热膨胀系数（TCE）较小的材料层弯曲。', 'w3', MEMS_COL.elec],
+      ['单材料 U 型冷热臂靠宽窄电阻温差推动横向大行程，低压驱动输出力强。', 'w4', MEMS_COL.good],
+    ];
+    items.forEach(([str, mkName, col], i) => {
+      const y = 210 + i * 124;
+      const g = G(p, { x: -20, y, o: 0 });
+      mk('rect', { x: 110, y: -42, width: 1380, height: 92, rx: 14, fill: '#243530', stroke: col, 'stroke-width': 2, 'stroke-opacity': 0.55 }, g);
+      mk('circle', { cx: 165, cy: 4, r: 24, fill: col }, g);
+      T(g, String(i + 1), { x: 165, y: 14, size: 26, fill: COL.board, weight: 700, anchor: 'middle' });
+      T(g, str, { x: 218, y: 13, size: 25, fill: MEMS_COL.chalk, weight: 600 });
+      tw(g, { o: 1, x: 0 }, m(mkName), 0.55, out);
+    });
+  }],
+
+  ['final1', '章节综合练习', () => { panel(0); }, {
+    ask: done => quiz(SCREEN, [
+      {
+        id: 'p-bimorph-dt',
+        prompt: ['热双层片在小变形范围内，若温升 ΔT 增大为原来的 2 倍，自由端挠度大约变为原来的几倍？'],
+        build: blanks(FINAL_B_ROWS),
+      },
+      {
+        id: 'p-uarm-why',
+        prompt: ['单一材料 U 型冷热臂热执行器通电后，为什么能向一侧产生横向弯曲？'],
+        build: choice(
+          [
+            ['窄热臂电阻大、温度高、热伸长更长，推着宽冷臂弯曲'],
+            ['两臂材料完全不同'],
+            ['因为静电斥力推开两臂'],
+          ],
+          0,
+          '正确！U 型执行器正是利用截面宽窄不对称造成焦耳热温差，无需异质材料。',
+          [
+            null,
+            '单材料执行器两臂材料完全相同。',
+            '驱动机理是热膨胀而非静电力。',
+          ]
+        ),
+      },
+      {
+        id: 'p-therm-trade',
+        prompt: ['与静电执行器相比，热执行器最典型的性能特征是：'],
+        build: choice(
+          [
+            ['低压、大位移与大输出力，但功耗较高且响应受散热限制'],
+            ['零功耗、必须上千伏电压'],
+            ['只能在绝对零度工作'],
+          ],
+          0,
+          '正确！焦耳热持续消耗功率，因此换来低压大位移输出力。',
+          [
+            null,
+            '这是把热和静电的优缺点完全说反了。',
+            '热执行器通常在室温至数百摄氏度工作。',
+          ]
+        ),
+      },
+    ], done, '章节综合练习'),
+  }],
+
+  ['finish', '完成成绩单', () => { panel(0); }, { ask: finishCard }],
+].map(([id, title, run, extra]) => ({ id, title, run, ...extra }));
+
+boot();
+</script>
+</body>
+</html>

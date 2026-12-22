@@ -1,0 +1,436 @@
+<!doctype html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>第 11 章：双稳态原理与静态锁存器、主从寄存器</title>
+<link rel="icon" href="../../assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../lib/engine.css">
+<link rel="expect" href="#bar" blocking="render">
+</head>
+<body>
+<script src="../lib/engine.js"></script>
+<script src="../lib/mathjax.js"></script>
+<script src="../lib/vlsi.js"></script>
+<script src="audio/zh/timings.js"></script>
+<script>
+'use strict';
+const CHAPTER = { number: 11, title: '双稳态原理与静态锁存器、主从寄存器', minutes: 6, language: 'zh', next: '../ch12/' };
+
+/* ---------- chapter helpers (all prefixed ch_ to avoid engine clashes) ---------- */
+const chText = (p, str, x, y, t0, { size = 24, fill = VLSI_COL.chalk, anchor = 'start', weight = 500 } = {}) => {
+  const e = T(p, str, { x, y, size, fill, anchor, weight, o: 0 });
+  show(e, t0, 0.45);
+  return e;
+};
+const chHeader = (p, kicker, titleStr, t0 = 0.08) => {
+  const g = G(p, { o: 0, y: -8 });
+  T(g, kicker, { x: 84, y: 66, size: 19, fill: VLSI_COL.dim, weight: 600, anchor: 'start' });
+  T(g, titleStr, { x: 84, y: 108, size: 36, fill: VLSI_COL.chalk, weight: 700, anchor: 'start' });
+  tw(g, { o: 1, y: 0 }, t0, 0.45, out);
+  return g;
+};
+const chCard = (p, x, y, w, h, stroke = VLSI_COL.dim, t0 = 0.2) => {
+  const g = G(p, { o: 0, y: 12 });
+  mk('rect', { x, y, width: w, height: h, rx: 14, fill: '#243530', stroke, 'stroke-width': 2.2, 'stroke-opacity': 0.7 }, g);
+  tw(g, { o: 1, y: 0 }, t0, 0.45, out);
+  return g;
+};
+const chPtsToD = (pts, px, py) => pts.map(([a, b], i) => `${i ? 'L' : 'M'}${px(a).toFixed(1)} ${py(b).toFixed(1)}`).join(' ');
+
+/* ---------- quiz card positions & data ---------- */
+const Q1_CARD = { x: 48, y: 165, w: 620, cls: 'side' };
+const Q2_CARD = { x: 48, y: 165, w: 690, cls: 'side' };
+
+const Q1_SEQ_ROWS = [
+  { parts: ['CLK=1 期间输出随 D 变化'], ans: ['latch'], why: '高电平期间透明跟随输入是正电平锁存器的标志。' },
+  { parts: ['仅在 CLK 上升沿采样 D'], ans: ['ff'], why: '边沿触发寄存器只在时钟跳变瞬间锁存一次输入。' },
+  { parts: ['透明窗内毛刺会透传到 Q'], ans: ['latch'], why: '锁存器透明期间不屏蔽输入毛刺，易引发竞争。' },
+  { parts: ['周期其余时间隔离输入变化'], ans: ['ff'], why: '边沿触发寄存器采样后立刻关门，稳健抗毛刺。' },
+];
+const Q1_SEQ_COLS = [
+  ['latch', '锁存器', VLSI_COL.good, '1'],
+  ['ff', '寄存器', VLSI_COL.nmos, '2'],
+];
+
+const Q2_MS_ROWS = [
+  {
+    parts: [TX(String.raw`t_{su}\text{ 通路 } (I_1+T_1+I_3+I_2) = `), { box: '90' }, ' ps'],
+    why: '20 + 25 + 20 + 25 = 90 ps，数据须在 T2 打开前走完主级输入通路。',
+    hint: '把 I1=20、T1=25、I3=20、I2=25 四个延时相加。',
+  },
+  {
+    parts: [TX(String.raw`t_{c\text{-}q}\text{ 通路 } (T_2+I_4) = `), { box: '45' }, ' ps'],
+    why: '25 + 20 = 45 ps，CLK 跳变打开 T2 后数据经 T2 和输出反相器 I4 到达 Q。',
+    hint: '把 T2=25 与 I4=20 相加。',
+  },
+];
+
+/* ---------- BEATS (11 beats, matching narration.zh.json) ---------- */
+const BEATS = [
+  ['intro', '双稳态与静态锁存器、主从寄存器', (m, D) => {
+    const g = G(scene, { o: 0, y: 20 });
+    T(g, 'UNIT 5 · 第 11 章', { x: 800, y: 255, size: 26, fill: VLSI_COL.purp, weight: 700, anchor: 'middle' });
+    T(g, '双稳态、锁存器与主从寄存器', { x: 800, y: 360, size: 62, fill: VLSI_COL.chalk, weight: 700, anchor: 'middle' });
+    T(g, '亚稳态 · 电平透明 vs 边沿采样 · tsu / thold / tc-q', { x: 800, y: 440, size: 28, fill: VLSI_COL.dim, weight: 500, anchor: 'middle' });
+    tw(g, { o: 1, y: 0 }, 0.15, 0.85, out);
+
+    const art = G(scene, { x: 800, y: 585, o: 0 });
+    show(art, m('sub'), 0.4);
+    const l1 = path(art, 'M-150 -28 L-90 0 L-150 28 Z M-90 0 H-30 V-55 H-185 V0 H-150', { stroke: VLSI_COL.good, 'stroke-width': 3.2, fill: 'none', 'stroke-linejoin': 'round' }, { d: 0 });
+    const l2 = path(art, 'M90 28 L30 0 L90 -28 Z M90 0 H150 V55 H-10 V0 H30', { stroke: VLSI_COL.nmos, 'stroke-width': 3.2, fill: 'none', 'stroke-linejoin': 'round' }, { d: 0 });
+    draw(l1, m('sub') + 0.15, 0.8);
+    draw(l2, m('sub') + 0.55, 0.8);
+
+    tw(g, { o: 0, y: -18 }, D - 0.8, 0.6);
+    hide(art, D - 0.8, 0.6);
+  }],
+
+  ['bistable', '双稳态原理与亚稳态 C', (m) => {
+    const p = panel(0);
+    chHeader(p, '01 · 静态时序基础', '交叉耦合双反相器：A / B 两个稳态点与 C 亚稳态点');
+
+    // Left: Two superimposed inverter VTCs showing A, B, C
+    const cg = G(p, { o: 0 });
+    show(cg, 0.12, 0.45);
+    const x0 = 150, y0 = 195, w = 445, h = 405;
+    const px = v => x0 + (v / 2.5) * w;
+    const py = v => y0 + h - (v / 2.5) * h;
+    mk('path', { d: `M${x0} ${y0} V${y0 + h} H${x0 + w}`, stroke: VLSI_COL.chalk, 'stroke-width': 2.6, fill: 'none' }, cg);
+    T(cg, 'Vi1 = Vo2 (V)', { x: x0 + w / 2, y: y0 + h + 46, size: 18, fill: VLSI_COL.chalk, anchor: 'middle' });
+    T(cg, 'Vo1 = Vi2 (V)', { x: x0 - 8, y: y0 - 14, size: 18, fill: VLSI_COL.vtc, weight: 700 });
+    const vtcPts = Array.from({ length: 50 }, (_, i) => {
+      const u = (i / 49) * 2.5;
+      return [u, 2.5 / (1 + Math.exp((u - 1.25) * 6.5))];
+    });
+    const invPts = vtcPts.map(([u, y]) => [y, u]);
+    const c1 = path(cg, chPtsToD(vtcPts, px, py), { stroke: VLSI_COL.nmos, 'stroke-width': 4, fill: 'none' }, { d: 0 });
+    const c2 = path(cg, chPtsToD(invPts, px, py), { stroke: VLSI_COL.pmos, 'stroke-width': 4, fill: 'none' }, { d: 0 });
+    draw(c1, 0.25, 0.8);
+    draw(c2, m('meta'), 0.8);
+    // Intersection markers A, B (stable), C (metastable)
+    const ptA = G(cg, { o: 0 }); show(ptA, m('meta') + 0.4, 0.4);
+    mk('circle', { cx: px(0.05), cy: py(2.45), r: 10, fill: VLSI_COL.good, stroke: COL.board, 'stroke-width': 2.5 }, ptA);
+    T(ptA, 'A 稳态 (0, 1)', { x: px(0.16), y: py(2.22), size: 18, fill: VLSI_COL.good, weight: 700 });
+    mk('circle', { cx: px(2.45), cy: py(0.05), r: 10, fill: VLSI_COL.good, stroke: COL.board, 'stroke-width': 2.5 }, ptA);
+    T(ptA, 'B 稳态 (1, 0)', { x: px(2.3), y: py(0.24), size: 18, fill: VLSI_COL.good, weight: 700, anchor: 'end' });
+    mk('circle', { cx: px(1.25), cy: py(1.25), r: 10, fill: VLSI_COL.bad, stroke: COL.board, 'stroke-width': 2.5 }, ptA);
+    T(ptA, 'C 亚稳态 (增益 > 1)', { x: px(1.36), y: py(1.42), size: 18, fill: VLSI_COL.bad, weight: 700 });
+
+    // Right: Explanation cards
+    const r1 = chCard(p, 665, 168, 855, 220, VLSI_COL.vtc, m('meta'));
+    T(r1, '为什么 C 点不稳定？（山顶小球模型）', { x: 700, y: 214, size: 24, fill: VLSI_COL.vtc, weight: 700 });
+    T(r1, '• 反相器在翻转区电压增益 |AV| > 1，交叉耦合构成强正反馈；', { x: 700, y: 266, size: 20, fill: VLSI_COL.chalk });
+    T(r1, '• 任何微小的噪声扰动都会被逐级放大，迅速推向稳态 A 或 B；', { x: 700, y: 308, size: 20, fill: VLSI_COL.chalk });
+    T(r1, '• A、B 两点则相反：扰动会被拉回原位，抗干扰极强。', { x: 700, y: 350, size: 20, fill: VLSI_COL.good, weight: 600 });
+
+    const r2 = chCard(p, 665, 418, 855, 245, VLSI_COL.purp, m('feat'));
+    T(r2, '双稳态存储单元四大特征（PPT p225）', { x: 700, y: 464, size: 24, fill: VLSI_COL.purp, weight: 700 });
+    T(r2, '1. 静态保持：只要不断电，状态可以无限期保存；', { x: 700, y: 514, size: 20, fill: VLSI_COL.chalk });
+    T(r2, '2. 高鲁棒性：A、B 稳态点对电源/输入小扰动不敏感；', { x: 700, y: 552, size: 20, fill: VLSI_COL.chalk });
+    T(r2, '3. 触发脉宽要求：必须大于环路往返延时（2 × tp）；', { x: 700, y: 590, size: 20, fill: VLSI_COL.vtc });
+    T(r2, '4. 面积开销较大：静态保持 1 bit 至少需要 4 只晶体管。', { x: 700, y: 628, size: 20, fill: VLSI_COL.chalk });
+  }],
+
+  ['latch_vs_ff', '锁存器透明窗 vs 寄存器边沿采样', (m) => {
+    const p = panel(0);
+    chHeader(p, '02 · 电平触发 vs 边沿触发', '同一输入 D 下，比较正电平锁存器与上升沿触发寄存器');
+
+    const wave = vlsiWaveChart(p, {
+      plotX: 190, plotY: 200, plotW: 790, plotH: 390, t: 0.6,
+      zones: [
+        { t0: 2, t1: 4, col: VLSI_COL.good, label: '透明窗口 CLK=1' },
+        { t0: 6, t1: 8, col: VLSI_COL.good, label: '透明窗口 CLK=1' },
+      ],
+      readoutX: 585, readoutY: 682,
+    });
+    wave.to({ t: 3.4 }, m('wave'), 2.4, io);
+    wave.to({ t: 6.2 }, m('edge'), 2.2, io);
+
+    const rc1 = chCard(p, 1025, 195, 495, 185, VLSI_COL.good, m('wave'));
+    T(rc1, '正电平锁存器（Latch）', { x: 1058, y: 242, size: 23, fill: VLSI_COL.good, weight: 700 });
+    T(rc1, '• CLK = 1：透明，Q 紧跟 D 变化；', { x: 1058, y: 292, size: 19, fill: VLSI_COL.chalk });
+    T(rc1, '• CLK = 0：关门保持上一电平。', { x: 1058, y: 332, size: 19, fill: VLSI_COL.chalk });
+
+    const rc2 = chCard(p, 1025, 405, 495, 185, VLSI_COL.nmos, m('edge'));
+    T(rc2, '上升沿寄存器（Flip-Flop）', { x: 1058, y: 452, size: 23, fill: VLSI_COL.nmos, weight: 700 });
+    T(rc2, '• 仅在 CLK 0→1 瞬间采样 D；', { x: 1058, y: 502, size: 19, fill: VLSI_COL.chalk });
+    T(rc2, '• t=2 ns 采得 1 后全程稳如磐石！', { x: 1058, y: 542, size: 19, fill: VLSI_COL.vtc, weight: 600 });
+  }],
+
+  ['timing_params', '三大时序参数：tsu / thold / tc-q', (m) => {
+    const p = panel(0);
+    chHeader(p, '03 · 寄存器基本时序参数', '围绕时钟上升沿的三大铁律：建立、保持与输出延时（PPT p226）');
+
+    // Top waveform diagram highlighting tsu, thold, tc-q
+    const wf = chCard(p, 80, 165, 1440, 275, VLSI_COL.dim, 0.12);
+    const ex = 660; // rising edge x
+    T(wf, 'CLK', { x: 120, y: 235, size: 22, fill: VLSI_COL.vtc, weight: 700 });
+    mk('path', { d: `M195 250 H${ex} V194 H1440`, stroke: VLSI_COL.vtc, 'stroke-width': 4, fill: 'none' }, wf);
+    mk('line', { x1: ex, y1: 184, x2: ex, y2: 418, stroke: VLSI_COL.vtc, 'stroke-width': 2.5, 'stroke-dasharray': '6 5' }, wf);
+    // Setup/Hold stability window shading
+    const winBox = mk('rect', { x: ex - 180, y: 288, width: 320, height: 60, rx: 8, fill: VLSI_COL.bad, 'fill-opacity': 0.2 }, wf);
+    put(winBox, { o: 0 }); show(winBox, m('tsu'), 0.45);
+    T(wf, 'D', { x: 120, y: 324, size: 22, fill: VLSI_COL.chalk, weight: 700 });
+    mk('path', { d: `M195 338 H${ex - 205} L${ex - 180} 298 H${ex + 140} L${ex + 165} 338 H1440`, stroke: VLSI_COL.chalk, 'stroke-width': 3.5, fill: 'none' }, wf);
+    // Q output
+    T(wf, 'Q', { x: 120, y: 392, size: 22, fill: VLSI_COL.nmos, weight: 700 });
+    mk('path', { d: `M195 406 H${ex + 210} L${ex + 235} 364 H1440`, stroke: VLSI_COL.nmos, 'stroke-width': 3.8, fill: 'none' }, wf);
+    // Dimension labels
+    chText(wf, '← tsu (建立) →', ex - 90, 276, m('tsu'), { size: 19, fill: VLSI_COL.bad, weight: 700, anchor: 'middle' });
+    chText(wf, '← thold →', ex + 70, 276, m('thold'), { size: 19, fill: VLSI_COL.pmos, weight: 700, anchor: 'middle' });
+    chText(wf, '←── tc-q (传播延时) ──→', ex + 112, 422, m('tcq'), { size: 19, fill: VLSI_COL.nmos, weight: 700, anchor: 'middle' });
+
+    // Bottom 3 definition cards
+    const defs = [
+      [80, '建立时间 tsu', '时钟上升沿到来之前，数据 D 必须提前稳定保持的最小时间。', VLSI_COL.bad, m('tsu')],
+      [575, '保持时间 thold', '时钟上升沿过去之后，数据 D 仍须继续维持不变的最小时间。', VLSI_COL.pmos, m('thold')],
+      [1070, '传播延时 tc-q', '触发沿之后，新采样的数据稳定出现在输出端 Q 的最大延时。', VLSI_COL.nmos, m('tcq')],
+    ];
+    defs.forEach(([bx, title, body, col, t0]) => {
+      const c = chCard(p, bx, 472, 450, 192, col, t0);
+      T(c, title, { x: bx + 32, y: 522, size: 25, fill: col, weight: 700 });
+      const idx = Math.floor(body.length / 2);
+      const cut = body.indexOf('，') > 0 ? body.indexOf('，') + 1 : idx;
+      T(c, body.slice(0, cut), { x: bx + 32, y: 576, size: 20, fill: VLSI_COL.chalk });
+      T(c, body.slice(cut), { x: bx + 32, y: 616, size: 20, fill: VLSI_COL.chalk });
+    });
+  }],
+
+  ['q1', '随堂测验 1', () => {
+    const p = panel(0);
+    chHeader(p, '随堂测验 1 · 实时波形探查', '找出透明窗内锁存器与寄存器输出不同的时刻');
+  }, {
+    ask: done => {
+      const fig = vlsiWaveChart(panel(0), {
+        plotX: 785, plotY: 205, plotW: 690, plotH: 365, t: 1.0,
+        zones: [
+          { t0: 2, t1: 4, col: VLSI_COL.good, label: '透明窗 CLK=1' },
+          { t0: 6, t1: 8, col: VLSI_COL.good, label: '透明窗 CLK=1' },
+        ],
+        readoutX: 1130, readoutY: 668,
+      });
+      quiz(Q1_CARD, [
+        {
+          id: 'c-wave-diff',
+          prompt: ['拖动右侧时间光标 ', $tex('t'), ' 到 ', $tex('\\text{CLK}=1'), ' 且 ', $tex('Q_{\\text{latch}} \\neq Q_{\\text{ff}}'), ' 的透明窗口时刻：'],
+          build: vlsiWaveTask(
+            fig,
+            (_, s) => s.clk === 1 && s.qLatch !== s.qFf,
+            '正确！在 CLK=1 透明窗后半段（如 t=3.1~4.0 ns），输入 D 已翻转，锁存器立刻跟随而寄存器仍锁住上升沿采样值！',
+            '提示：先看绿色透明窗 CLK=1，找 D 在高电平期间发生跳变之后的时刻（如 t≈3.5 或 7.5 ns）。',
+            3.5
+          ),
+        },
+        {
+          id: 'c-seq-grid',
+          prompt: ['将下列四项时序特性归入对应的存储单元类型：'],
+          build: grid(Q1_SEQ_ROWS, Q1_SEQ_COLS, { multi: false, text: true }),
+        },
+      ], done, '随堂测验 1');
+    },
+  }],
+
+  ['static_latch', '静态锁存器写入两法', (m) => {
+    const p = panel(0);
+    chHeader(p, '04 · 静态锁存器电路实现', '如何改写双稳态环路状态？切断反馈 vs 强制写入（PPT p227–230）');
+
+    const c1 = chCard(p, 80, 168, 690, 490, VLSI_COL.good, m('mux'));
+    T(c1, '方法一：切断反馈环路（MUX 型）', { x: 116, y: 218, size: 25, fill: VLSI_COL.good, weight: 700 });
+    mk('rect', { x: 120, y: 262, width: 170, height: 64, rx: 10, fill: '#1f3b46', stroke: VLSI_COL.nmos, 'stroke-width': 2.5 }, c1);
+    T(c1, 'TG1 (CLK=1 通)', { x: 205, y: 302, size: 18, fill: VLSI_COL.nmos, weight: 700, anchor: 'middle' });
+    mk('rect', { x: 365, y: 262, width: 145, height: 64, rx: 10, fill: '#3d331d', stroke: VLSI_COL.vtc, 'stroke-width': 2.5 }, c1);
+    T(c1, 'INV1', { x: 437, y: 302, size: 20, fill: VLSI_COL.vtc, weight: 700, anchor: 'middle' });
+    mk('rect', { x: 565, y: 262, width: 150, height: 64, rx: 10, fill: '#3d331d', stroke: VLSI_COL.vtc, 'stroke-width': 2.5 }, c1);
+    T(c1, 'INV2 → Q', { x: 640, y: 302, size: 19, fill: VLSI_COL.vtc, weight: 700, anchor: 'middle' });
+    mk('path', { d: 'M290 294 H365 M510 294 H565 M640 326 V406 H295', stroke: VLSI_COL.chalk, 'stroke-width': 2.6, fill: 'none' }, c1);
+    mk('rect', { x: 125, y: 376, width: 170, height: 58, rx: 10, fill: '#3f2a24', stroke: VLSI_COL.pmos, 'stroke-width': 2.5 }, c1);
+    T(c1, 'TG2 (CLK=0 通)', { x: 210, y: 412, size: 18, fill: VLSI_COL.pmos, weight: 700, anchor: 'middle' });
+    T(c1, '• 写入时断开反馈，无驱动竞争、极其稳健；', { x: 116, y: 495, size: 20, fill: VLSI_COL.chalk });
+    T(c1, '• 代价：需要互补时钟与多组传输门，钟控负载大；', { x: 116, y: 540, size: 20, fill: VLSI_COL.chalk });
+    T(c1, '• 工业界标准单元库正/负锁存器的首选结构！', { x: 116, y: 585, size: 20, fill: VLSI_COL.good, weight: 600 });
+
+    const c2 = chCard(p, 810, 168, 710, 490, VLSI_COL.pmos, m('force'));
+    T(c2, '方法二：强制写入（弱反馈反相器）', { x: 846, y: 218, size: 25, fill: VLSI_COL.pmos, weight: 700 });
+    mk('rect', { x: 855, y: 262, width: 180, height: 64, rx: 10, fill: '#1f3b46', stroke: VLSI_COL.nmos, 'stroke-width': 2.5 }, c2);
+    T(c2, '强驱动传输门', { x: 945, y: 302, size: 19, fill: VLSI_COL.nmos, weight: 700, anchor: 'middle' });
+    mk('rect', { x: 1110, y: 262, width: 150, height: 64, rx: 10, fill: '#3d331d', stroke: VLSI_COL.vtc, 'stroke-width': 2.5 }, c2);
+    T(c2, 'INV1 (强)', { x: 1185, y: 302, size: 19, fill: VLSI_COL.vtc, weight: 700, anchor: 'middle' });
+    mk('rect', { x: 1110, y: 374, width: 150, height: 60, rx: 10, fill: '#3f2a24', stroke: VLSI_COL.pmos, 'stroke-width': 2.5, 'stroke-dasharray': '6 4' }, c2);
+    T(c2, 'INV2 (弱)', { x: 1185, y: 411, size: 19, fill: VLSI_COL.pmos, weight: 700, anchor: 'middle' });
+    mk('path', { d: 'M1035 294 H1110 M1260 294 H1345 V404 H1260 M1110 404 H1072 V294', stroke: VLSI_COL.chalk, 'stroke-width': 2.6, fill: 'none' }, c2);
+    T(c2, '• 写入管驱动必须强于弱反相器（有比设计）；', { x: 846, y: 495, size: 20, fill: VLSI_COL.chalk });
+    T(c2, '• 省去了反馈开关，但翻转瞬间存在竞争功耗；', { x: 846, y: 540, size: 20, fill: VLSI_COL.chalk });
+    T(c2, '• 注意：若用单 NMOS 传输管会因 VT 损失致静态漏电。', { x: 846, y: 585, size: 20, fill: VLSI_COL.bad, weight: 600 });
+  }],
+
+  ['ms_register', '主从边沿触发寄存器', (m) => {
+    const p = panel(0);
+    chHeader(p, '05 · 静态边沿触发寄存器', '负电平主锁存器 + 正电平从锁存器串联（PPT p233–236）');
+
+    // Block diagram across top
+    const dg = chCard(p, 80, 165, 1440, 225, VLSI_COL.dim, 0.12);
+    T(dg, 'D →', { x: 120, y: 282, size: 24, fill: VLSI_COL.chalk, weight: 700 });
+    mk('rect', { x: 185, y: 232, width: 120, height: 84, rx: 10, fill: '#2a3c37', stroke: VLSI_COL.dim, 'stroke-width': 2.4 }, dg);
+    T(dg, 'I1', { x: 245, y: 282, size: 22, fill: VLSI_COL.chalk, weight: 700, anchor: 'middle' });
+    mk('rect', { x: 345, y: 232, width: 130, height: 84, rx: 10, fill: '#1f3b46', stroke: VLSI_COL.nmos, 'stroke-width': 2.8 }, dg);
+    T(dg, 'T1 (CLK=0)', { x: 410, y: 282, size: 18, fill: VLSI_COL.nmos, weight: 700, anchor: 'middle' });
+    mk('rect', { x: 515, y: 222, width: 220, height: 104, rx: 12, fill: '#223833', stroke: VLSI_COL.nmos, 'stroke-width': 2.8 }, dg);
+    T(dg, '主锁存器 Master', { x: 625, y: 266, size: 20, fill: VLSI_COL.nmos, weight: 700, anchor: 'middle' });
+    T(dg, 'I3 + I2 反馈环', { x: 625, y: 300, size: 17, fill: VLSI_COL.dim, anchor: 'middle' });
+    mk('rect', { x: 775, y: 232, width: 130, height: 84, rx: 10, fill: '#3f2a24', stroke: VLSI_COL.pmos, 'stroke-width': 2.8 }, dg);
+    T(dg, 'T2 (CLK=1)', { x: 840, y: 282, size: 18, fill: VLSI_COL.pmos, weight: 700, anchor: 'middle' });
+    mk('rect', { x: 945, y: 222, width: 220, height: 104, rx: 12, fill: '#3d331d', stroke: VLSI_COL.vtc, 'stroke-width': 2.8 }, dg);
+    T(dg, '从锁存器 Slave', { x: 1055, y: 266, size: 20, fill: VLSI_COL.vtc, weight: 700, anchor: 'middle' });
+    T(dg, 'I4 + I5/T3 反馈环', { x: 1055, y: 300, size: 17, fill: VLSI_COL.dim, anchor: 'middle' });
+    mk('path', { d: 'M305 274 H345 M475 274 H515 M735 274 H775 M905 274 H945 M1165 274 H1230', stroke: VLSI_COL.vtc, 'stroke-width': 3.2, fill: 'none' }, dg);
+    T(dg, '→ Q', { x: 1242, y: 282, size: 24, fill: VLSI_COL.good, weight: 700 });
+    T(dg, 'QM', { x: 755, y: 256, size: 16, fill: VLSI_COL.vtc, anchor: 'middle' });
+
+    // Bottom 3 phase explanation cards
+    const p1 = chCard(p, 80, 428, 455, 232, VLSI_COL.nmos, m('clk0'));
+    T(p1, 'CLK = 0（采样预备）', { x: 112, y: 478, size: 24, fill: VLSI_COL.nmos, weight: 700 });
+    T(p1, '• T1 导通，T2 截止；', { x: 112, y: 528, size: 20, fill: VLSI_COL.chalk });
+    T(p1, '• 主级透明跟随输入 D；', { x: 112, y: 568, size: 20, fill: VLSI_COL.chalk });
+    T(p1, '• 从级保持旧输出 Q 不变。', { x: 112, y: 608, size: 20, fill: VLSI_COL.dim });
+
+    const p2 = chCard(p, 572, 428, 455, 232, VLSI_COL.pmos, m('clk1'));
+    T(p2, 'CLK 0 → 1（锁定输出）', { x: 604, y: 478, size: 24, fill: VLSI_COL.pmos, weight: 700 });
+    T(p2, '• T1 关断锁定主级 QM；', { x: 604, y: 528, size: 20, fill: VLSI_COL.chalk });
+    T(p2, '• T2 导通把 QM 送到输出 Q；', { x: 604, y: 568, size: 20, fill: VLSI_COL.chalk });
+    T(p2, '• 之后 D 再怎么变都进不来！', { x: 604, y: 608, size: 20, fill: VLSI_COL.good, weight: 600 });
+
+    const p3 = chCard(p, 1064, 428, 456, 232, VLSI_COL.vtc, m('path'));
+    T(p3, '建立时间从哪来？', { x: 1096, y: 478, size: 24, fill: VLSI_COL.vtc, weight: 700 });
+    T(p3, '• D 须在 T2 打开前走完：', { x: 1096, y: 528, size: 20, fill: VLSI_COL.chalk });
+    T(p3, '  I1 → T1 → I3 → I2；', { x: 1096, y: 568, size: 21, fill: VLSI_COL.vtc, weight: 700 });
+    T(p3, '• tc-q 则取决于 T2 → I4。', { x: 1096, y: 608, size: 20, fill: VLSI_COL.nmos, weight: 600 });
+  }],
+
+  ['q2', '随堂测验 2', () => {
+    const p = panel(0);
+    chHeader(p, '随堂测验 2 · 主从寄存器延时计算', '根据单级门延时求主从寄存器的 tsu 与 tc-q');
+
+    const ref = chCard(p, 785, 165, 735, 480, VLSI_COL.dim, 0.05);
+    T(ref, '给定单元传播延时参数', { x: 820, y: 218, size: 24, fill: VLSI_COL.vtc, weight: 700 });
+    T(ref, '• 反相器：I1 = 20 ps，I3 = 20 ps，I4 = 20 ps', { x: 820, y: 282, size: 21, fill: VLSI_COL.chalk });
+    T(ref, '• 反相器 I2（主级反馈支路驱动）：25 ps', { x: 820, y: 332, size: 21, fill: VLSI_COL.chalk });
+    T(ref, '• 传输门：T1 = 25 ps，T2 = 25 ps', { x: 820, y: 382, size: 21, fill: VLSI_COL.nmos, weight: 600 });
+    M(ref, [TX(String.raw`t_{su} = t_{I1} + t_{T1} + t_{I3} + t_{I2}`)], { x: 1152, y: 468, size: 24, fill: VLSI_COL.vtc, anchor: 'middle' });
+    M(ref, [TX(String.raw`t_{c\text{-}q} = t_{T2} + t_{I4}`)], { x: 1152, y: 534, size: 24, fill: VLSI_COL.good, anchor: 'middle' });
+  }, {
+    ask: done => quiz(Q2_CARD, [
+      {
+        id: 'c-ms-timing',
+        prompt: ['忽略时钟反相延时，计算主从寄存器的建立时间与时钟到输出延时：'],
+        build: blanks(Q2_MS_ROWS),
+      },
+      {
+        id: 'c-mux-vs-force',
+        prompt: ['对比「MUX 切断反馈锁存器」与「强制写入锁存器」，下列说法正确的是？'],
+        build: choice(
+          [
+            ['MUX 切断反馈无驱动竞争更稳健，强制写入需要控制强弱管尺寸比'],
+            ['强制写入完全不需要考虑反相器尺寸'],
+            ['MUX 切断反馈在翻转时一定会产生直流短路'],
+          ],
+          0,
+          '正确！MUX 型写入时断开反馈，无比设计最可靠；强制写入则属于有比设计。',
+          [
+            null,
+            '强制写入必须让写入管驱动能力强于弱反馈反相器才能翻转状态。',
+            'MUX 切断反馈正是为了消除写入时的竞争与直流通路。',
+          ]
+        ),
+      },
+    ], done, '随堂测验 2'),
+  }],
+
+  ['wrap', '本章小结', (m) => {
+    const p = panel(0);
+    chHeader(p, '本章核心回顾', '双稳态原理与静态锁存器、主从寄存器四要点');
+    const items = [
+      ['交叉耦合双反相器形成 A/B 稳态与 C 亚稳态，静态保持至少 4 管。', 'w1', VLSI_COL.purp],
+      ['锁存器电平透明、寄存器边沿采样；核心参数 tsu / thold / tc-q。', 'w2', VLSI_COL.vtc],
+      ['静态锁存器写数据两法：MUX 切断反馈（稳健）或弱反相器强制写入。', 'w3', VLSI_COL.good],
+      ['负主正从级联构成上升沿触发主从寄存器，彻底隔离透明期输入毛刺。', 'w4', VLSI_COL.nmos],
+    ];
+    items.forEach(([str, mkName, col], i) => {
+      const y = 210 + i * 124;
+      const g = G(p, { x: -20, y, o: 0 });
+      mk('rect', { x: 110, y: -42, width: 1380, height: 92, rx: 14, fill: '#243530', stroke: col, 'stroke-width': 2, 'stroke-opacity': 0.55 }, g);
+      mk('circle', { cx: 165, cy: 4, r: 24, fill: col }, g);
+      T(g, String(i + 1), { x: 165, y: 14, size: 26, fill: COL.board, weight: 700, anchor: 'middle' });
+      T(g, str, { x: 218, y: 13, size: 25, fill: VLSI_COL.chalk, weight: 600 });
+      tw(g, { o: 1, x: 0 }, m(mkName), 0.55, out);
+    });
+  }],
+
+  ['final1', '章节综合练习', () => {
+    panel(0);
+  }, {
+    ask: done => quiz(SCREEN, [
+      {
+        id: 'p-meta-c',
+        prompt: ['在交叉耦合双反相器的双稳态曲线中，位于中间翻转区的交点 C 属于什么状态？'],
+        build: choice(
+          [
+            ['亚稳态（增益大于 1，受微小噪声扰动即倒向稳态 A 或 B）'],
+            ['最稳定的永久存储点'],
+            ['完全无法供电的关断点'],
+          ],
+          0,
+          '正确！C 点如同站在山顶的小球，物理上无法长期维持。',
+          [
+            null,
+            '稳态点是位于两端的 A 和 B，而非中间的 C。',
+            'C 点反相器均处于高增益放大区，并未关断。',
+          ]
+        ),
+      },
+      {
+        id: 'p-latch-transparent',
+        prompt: ['一个正电平敏感锁存器（CLK=1 透明）在 CLK=1 期间若输入 D 突然从 0 变为 1，输出 Q 会？'],
+        build: choice(
+          [
+            ['立即跟随变为 1（透明传输）'],
+            ['保持 0 不变直到下一个上升沿'],
+            ['固定输出高阻态'],
+          ],
+          0,
+          '正确！锁存器在有效电平期间一直透明，这也是它和边沿触发寄存器的本质区别。',
+          [
+            null,
+            '只在上升沿更新是边沿触发寄存器的行为，不是锁存器。',
+            '锁存器在有效电平期间直接驱动输出，并非高阻。',
+          ]
+        ),
+      },
+      {
+        id: 'p-ms-clk',
+        prompt: ['由负电平主锁存器和正电平从锁存器串联构成的主从寄存器，在哪个时钟时刻更新输出 Q？'],
+        build: choice(
+          [
+            ['时钟上升沿（CLK 0 → 1 瞬间）'],
+            ['时钟高电平的每一刻'],
+            ['时钟低电平的每一刻'],
+          ],
+          0,
+          '正确！CLK=0 时主级采样，CLK 升为 1 时主级锁死、从级透明，输出在上升沿瞬间更新。',
+          [
+            null,
+            '主级在 CLK=1 时已锁定，不会再跟随输入变化。',
+            'CLK=0 时从级处于保持状态，输出不随 D 变。',
+          ]
+        ),
+      },
+    ], done, '章节综合练习'),
+  }],
+
+  ['finish', '完成成绩单', () => { panel(0); }, { ask: finishCard }],
+].map(([id, title, run, extra]) => ({ id, title, run, ...extra }));
+
+boot();
+</script>
+</body>
+</html>

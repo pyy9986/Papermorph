@@ -1,0 +1,785 @@
+<!doctype html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>第 5 章：CMOS 反相器静态特性</title>
+<link rel="icon" href="../../assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../lib/engine.css">
+<link rel="expect" href="#bar" blocking="render">
+</head>
+<body>
+<script src="../lib/engine.js"></script>
+<script src="../lib/mathjax.js"></script>
+<script src="../lib/vlsi.js"></script>
+<script src="audio/zh/timings.js"></script>
+<script>
+'use strict';
+const CHAPTER = { number: 5, title: 'CMOS 反相器：静态特性、VTC 与噪声容限', minutes: 9, language: 'zh' };
+
+/* ---------- chapter helpers (all prefixed ch_ to avoid engine clashes) ---------- */
+const chDur = (t0, want, D) => Math.max(0.35, Math.min(want, (D || 10) - t0 - 0.15));
+const chText = (p, str, x, y, t0, { size = 26, fill = VLSI_COL.chalk, anchor = 'start', weight = 500 } = {}) => {
+  const e = T(p, str, { x, y, size, fill, anchor, weight, o: 0 });
+  show(e, t0, 0.45);
+  return e;
+};
+const chHeader = (p, kicker, titleStr, t0 = 0.08) => {
+  const g = G(p, { o: 0, y: -8 });
+  T(g, kicker, { x: 84, y: 66, size: 19, fill: VLSI_COL.dim, weight: 600, anchor: 'start' });
+  T(g, titleStr, { x: 84, y: 108, size: 36, fill: VLSI_COL.chalk, weight: 700, anchor: 'start' });
+  tw(g, { o: 1, y: 0 }, t0, 0.45, out);
+  return g;
+};
+const chCard = (p, x, y, w, h, stroke = VLSI_COL.dim, t0 = 0.2) => {
+  const g = G(p, { o: 0, y: 12 });
+  mk('rect', { x, y, width: w, height: h, rx: 14, fill: '#243530', stroke, 'stroke-width': 2.2, 'stroke-opacity': 0.7 }, g);
+  tw(g, { o: 1, y: 0 }, t0, 0.45, out);
+  return g;
+};
+const chTex = (p, tex, x, y, t0, { size = 30, fill = VLSI_COL.chalk, anchor = 'start' } = {}) => {
+  const e = M(p, [TX(tex)], { x, y, size, fill, anchor, o: 0 });
+  show(e, t0, 0.45);
+  return e;
+};
+const chPtsToD = (pts, px, py) => pts.map(([a, b], i) => `${i ? 'L' : 'M'}${px(a).toFixed(1)} ${py(b).toFixed(1)}`).join(' ');
+
+function chDrawAxes(parent, x, y, w, h, { maxX = 2.0, maxY = 2.0, xLab = 'Vin (V)', yLab = 'Vout (V)', ticksX = 4, ticksY = 4 } = {}) {
+  const px = u => x + (u / maxX) * w;
+  const py = u => y + h - (u / maxY) * h;
+  for (let i = 1; i <= ticksX; i++) {
+    const v = (maxX * i) / ticksX;
+    mk('line', { x1: px(v), y1: y, x2: px(v), y2: y + h, stroke: VLSI_COL.dim, 'stroke-opacity': 0.14, 'stroke-width': 1.4 }, parent);
+  }
+  for (let i = 1; i <= ticksY; i++) {
+    const v = (maxY * i) / ticksY;
+    mk('line', { x1: x, y1: py(v), x2: x + w, y2: py(v), stroke: VLSI_COL.dim, 'stroke-opacity': 0.14, 'stroke-width': 1.4 }, parent);
+  }
+  mk('path', { d: `M${x} ${y} V${y + h} H${x + w}`, stroke: VLSI_COL.chalk, 'stroke-width': 2.6, fill: 'none' }, parent);
+  for (let i = 0; i <= ticksX; i++) {
+    const v = (maxX * i) / ticksX;
+    mk('line', { x1: px(v), y1: y + h, x2: px(v), y2: y + h + 7, stroke: VLSI_COL.chalk, 'stroke-width': 2 }, parent);
+    T(parent, v.toFixed(1), { x: px(v), y: y + h + 28, size: 18, fill: VLSI_COL.dim, anchor: 'middle' });
+  }
+  for (let i = 1; i <= ticksY; i++) {
+    const v = (maxY * i) / ticksY;
+    mk('line', { x1: x - 7, y1: py(v), x2: x, y2: py(v), stroke: VLSI_COL.chalk, 'stroke-width': 2 }, parent);
+    T(parent, v.toFixed(1), { x: x - 13, y: py(v) + 6, size: 18, fill: VLSI_COL.dim, anchor: 'end' });
+  }
+  T(parent, xLab, { x: x + w * 0.5, y: y + h + 58, size: 21, fill: VLSI_COL.chalk, weight: 600, anchor: 'middle' });
+  T(parent, yLab, { x: x - 12, y: y - 16, size: 20, fill: VLSI_COL.chalk, weight: 600, anchor: 'start' });
+  return { px, py };
+}
+
+/* ---------- quiz card positions & question data ---------- */
+const Q1_CARD = { x: 48, y: 150, w: 530, cls: 'side' };
+const Q2_CARD = { x: 48, y: 165, w: 680, cls: 'side' };
+
+const Q1_GRID_ROWS = [
+  { parts: ['A 点（', $tex('V_{\\text{in}} < V_{Tn}'), '）'], ans: ['a'], why: '输入低于 NMOS 阈值，NMOS 截止；PMOS 栅源压差大且 VDS 接近 0，处于线性区。' },
+  { parts: ['C 点（', $tex('V_{\\text{in}} = V_M'), '）'], ans: ['c'], why: '翻转中点处两管均满足饱和条件，同时处于饱和区，增益最大。' },
+  { parts: ['E 点（', $tex('V_{\\text{in}} > V_{DD} - |V_{Tp}|'), '）'], ans: ['e'], why: 'PMOS 栅源压差不足而截止；NMOS 强导通且 Vout 接近 0，处于线性区。' },
+];
+const Q1_GRID_COLS = [
+  ['a', 'N截止 / P线性', VLSI_COL.pmos, '1'],
+  ['c', 'N饱和 / P饱和', VLSI_COL.vtc,  '2'],
+  ['e', 'N线性 / P截止', VLSI_COL.nmos, '3'],
+];
+
+const Q2_NM_ROWS = [
+  {
+    parts: [TX('NM_H = V_{OH} - V_{IH} = '), { box: '0.7' }, ' V'],
+    why: '1.8 − 1.1 = 0.7 V，这是高电平输出允许承受的最大负向噪声幅度。',
+    hint: '记住公式 NMH = VOH − VIH，把 1.8 V 减去 1.1 V。',
+  },
+  {
+    parts: [TX('NM_L = V_{IL} - V_{OL} = '), { box: '0.6' }, ' V'],
+    why: '0.7 − 0.1 = 0.6 V，这是低电平输出允许承受的最大正向噪声幅度。',
+    hint: '记住公式 NML = VIL − VOL，把 0.7 V 减去 0.1 V。',
+  },
+];
+
+const FINAL_PWL_ROWS = [
+  {
+    parts: [TX(String.raw`V_{IH} = V_M - \frac{V_M}{g} = `), { box: '1.2' }, ' V'],
+    why: '注意增益 g = −5 为负数：VIH = 1.0 − 1.0/(−5) = 1.0 + 0.2 = 1.2 V。',
+    hint: '别漏掉 g = −5 的负号！减去负数等于加上 1.0 / 5 = 0.2 V。',
+  },
+  {
+    parts: [TX('NM_H = V_{OH} - V_{IH} = '), { box: '0.8' }, ' V'],
+    why: 'VOH = VDD = 2.0 V，因此 NMH = 2.0 − 1.2 = 0.8 V（小于理想上限 VDD/2 = 1.0 V）。',
+    hint: '用 VOH = 2.0 V 减去刚才算出的 VIH。',
+  },
+];
+
+/* ---------- BEATS (14 beats, matching narration.zh.json) ---------- */
+const BEATS = [
+  ['intro', 'CMOS 反相器静态特性', (m, D) => {
+    const g = G(scene, { o: 0, y: 20 });
+    T(g, 'UNIT 3 · 第 5 章', { x: 800, y: 260, size: 26, fill: VLSI_COL.vtc, weight: 700, anchor: 'middle' });
+    T(g, 'CMOS 反相器：静态特性', { x: 800, y: 365, size: 74, fill: VLSI_COL.chalk, weight: 700, anchor: 'middle' });
+    T(g, 'VTC 曲线 · 五大工作区 · 开关阈值 VM · 噪声容限', { x: 800, y: 445, size: 30, fill: VLSI_COL.dim, weight: 500, anchor: 'middle' });
+    tw(g, { o: 1, y: 0 }, 0.15, 0.9, out);
+
+    // Decorative inverter + VTC accent lines below subtitle
+    const art = G(scene, { x: 800, y: 585, o: 0 });
+    show(art, m('sub'), 0.45);
+    const invP = path(art, 'M-210 0 H-160 M-160 -40 L-92 0 L-160 40 Z M-72 0 H-30', { stroke: VLSI_COL.pmos, 'stroke-width': 4, fill: 'none', 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }, { d: 0 });
+    const bub = mk('circle', { cx: -82, cy: 0, r: 9, fill: COL.board, stroke: VLSI_COL.pmos, 'stroke-width': 3.5 }, art);
+    put(bub, { o: 0 });
+    const axP = path(art, 'M45 -48 V48 H215', { stroke: VLSI_COL.dim, 'stroke-width': 2.8, fill: 'none' }, { d: 0 });
+    const vtcP = path(art, 'M50 -40 C105 -40, 114 -34, 130 0 C146 34, 155 40, 208 40', { stroke: VLSI_COL.vtc, 'stroke-width': 4.5, fill: 'none', 'stroke-linecap': 'round' }, { d: 0 });
+    draw(invP, m('sub') + 0.15, 0.8);
+    show(bub, m('sub') + 0.75, 0.25);
+    draw(axP, m('sub') + 0.5, 0.6);
+    draw(vtcP, m('sub') + 1.0, 1.0);
+
+    tw(g, { o: 0, y: -18 }, D - 0.8, 0.65);
+    hide(art, D - 0.8, 0.65);
+  }],
+
+  ['why_inv', '为什么反相器是基础', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '01 · 直观综述', '为什么 CMOS 反相器是一切数字电路的基石');
+
+    const inv = vlsiInverter(p, { x: 350, y: 425, s: 1.18, showValues: true });
+    put(inv.g, { o: 0 });
+    show(inv.g, 0.15, 0.55);
+    inv.setState('lin', 'lin', 0.0, 2.0);
+
+    // State indicator pill below inverter
+    const pill = chCard(p, 90, 650, 520, 52, VLSI_COL.vtc, 0.25);
+    const pillTxt = T(pill, '互补双管结构：PMOS + NMOS', { x: 350, y: 684, size: 21, fill: VLSI_COL.chalk, weight: 600, anchor: 'middle' });
+
+    // Drive inverter states smoothly on marks via deterministic prog
+    const tLow = m('low'), tHigh = m('high');
+    prog(q => {
+      if (q < 0.01) return;
+      inv.setState('lin', 'off', 0.0, 2.0);
+      pillTxt.textContent = 'Vin = 0 V → PMOS 通、NMOS 断 → Vout = VDD';
+    }, tLow, 0.2);
+    prog(q => {
+      if (q < 0.01) return;
+      inv.setState('off', 'lin', 2.0, 0.0);
+      pillTxt.textContent = 'Vin = VDD → NMOS 通、PMOS 断 → Vout = 0 V';
+    }, tHigh, 0.2);
+
+    // Right-hand 3 structured cards
+    const c1 = chCard(p, 740, 155, 760, 145, VLSI_COL.pmos, m('pair'));
+    T(c1, '互补开关结构', { x: 775, y: 202, size: 26, fill: VLSI_COL.pmos, weight: 700 });
+    T(c1, 'PMOS 负责将输出上拉到 VDD，NMOS 负责下拉到 GND。', { x: 775, y: 246, size: 22, fill: VLSI_COL.chalk });
+    T(c1, '任意稳态下总有一管截止，电源到地几乎无静态直流通路电流。', { x: 775, y: 280, size: 21, fill: VLSI_COL.dim });
+
+    const c2 = chCard(p, 740, 330, 760, 165, VLSI_COL.good, m('swing'));
+    T(c2, '满摆幅输出（Rail-to-Rail）', { x: 775, y: 376, size: 26, fill: VLSI_COL.good, weight: 700 });
+    M(c2, [TX(String.raw`V_{OH} = V_{DD},\quad V_{OL} = 0\,\text{V}`)], { x: 775, y: 428, size: 27, fill: VLSI_COL.chalk, anchor: 'start' });
+    T(c2, '输出摆幅等于整个电源电压，低输出阻抗、高输入阻抗。', { x: 775, y: 472, size: 21, fill: VLSI_COL.dim });
+
+    const c3 = chCard(p, 740, 525, 760, 155, VLSI_COL.nmos, m('ratio'));
+    T(c3, '无比逻辑（Ratioless Logic）与门级推广', { x: 775, y: 572, size: 26, fill: VLSI_COL.nmos, weight: 700 });
+    T(c3, '稳态高/低电平只取决于电源轨，与晶体管相对尺寸无关。', { x: 775, y: 616, size: 22, fill: VLSI_COL.chalk });
+    T(c3, 'NAND、NOR、XOR 等复杂门皆可视为等效反相器的推广。', { x: 775, y: 652, size: 22, fill: VLSI_COL.vtc, weight: 600 });
+  }],
+
+  ['vtc_ideal', '理想与实际 VTC 曲线', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '02 · 电压传输特性曲线（VTC）', '理想阶梯 vs 真实 S 型曲线与五个特征点');
+
+    const plotG = G(p, { o: 0 });
+    show(plotG, 0.12, 0.45);
+    const { px, py } = chDrawAxes(plotG, 150, 170, 520, 470, { maxX: 2.0, maxY: 2.0 });
+
+    // Diagonal Vout = Vin
+    mk('line', { x1: px(0), y1: py(0), x2: px(2.0), y2: py(2.0), stroke: VLSI_COL.dim, 'stroke-width': 2, 'stroke-dasharray': '7 7', opacity: 0.6 }, plotG);
+    T(plotG, 'Vout = Vin', { x: px(1.96), y: py(1.74), size: 18, fill: VLSI_COL.dim, anchor: 'end' });
+
+    // Ideal step VTC
+    const idealPath = path(plotG, `M${px(0)} ${py(2.0)} H${px(1.0)} V${py(0)} H${px(2.0)}`, {
+      stroke: VLSI_COL.purp, 'stroke-width': 3.5, 'stroke-dasharray': '9 7', fill: 'none',
+    }, { d: 0 });
+    draw(idealPath, m('ideal'), 0.9);
+    const idealTag = chText(plotG, '理想 VTC（|g| = ∞）', px(1.05), py(1.92), m('ideal') + 0.5, { size: 19, fill: VLSI_COL.purp, weight: 600 });
+
+    // Real smooth VTC
+    const pts = vlsiVtcPoints({ vdd: 2.0, vtn: 0.4, vtp: 0.4, lam: 0.45, r: 1.0 }, 120);
+    const realPath = path(plotG, chPtsToD(pts, px, py), {
+      stroke: VLSI_COL.vtc, 'stroke-width': 4.8, 'stroke-linecap': 'round', 'stroke-linejoin': 'round', fill: 'none',
+    }, { d: 0 });
+    draw(realPath, m('real'), 1.1);
+
+    // Key points: VOH, VOL
+    const vohG = G(plotG, { o: 0 });
+    mk('circle', { cx: px(0), cy: py(2.0), r: 8, fill: VLSI_COL.good, stroke: COL.board, 'stroke-width': 2.5 }, vohG);
+    T(vohG, 'VOH = VDD', { x: px(0.08), y: py(1.86), size: 19, fill: VLSI_COL.good, weight: 700 });
+    mk('circle', { cx: px(2.0), cy: py(0), r: 8, fill: VLSI_COL.nmos, stroke: COL.board, 'stroke-width': 2.5 }, vohG);
+    T(vohG, 'VOL = 0 V', { x: px(1.94), y: py(0.08), size: 19, fill: VLSI_COL.nmos, weight: 700, anchor: 'end' });
+    show(vohG, m('voh'), 0.45);
+
+    // VM intersection point
+    const vmG = G(plotG, { o: 0 });
+    mk('line', { x1: px(1.0), y1: py(1.0), x2: px(1.0), y2: py(0), stroke: VLSI_COL.vtc, 'stroke-width': 2, 'stroke-dasharray': '5 5' }, vmG);
+    mk('circle', { cx: px(1.0), cy: py(1.0), r: 9, fill: VLSI_COL.vtc, stroke: COL.board, 'stroke-width': 2.5 }, vmG);
+    T(vmG, 'VM (1.0 V)', { x: px(1.08), y: py(1.02), size: 21, fill: VLSI_COL.vtc, weight: 700 });
+    show(vmG, m('vm'), 0.45);
+
+    // Exact VIL & VIH slope = -1 points from the physical solver
+    const { vil, vih, vilY, vihY } = vlsiSlopePoints({ vdd: 2.0, vtn: 0.4, vtp: 0.4, lam: 0.45, r: 1.0 });
+    const vilhG = G(plotG, { o: 0 });
+    mk('line', { x1: px(vil - 0.14), y1: py(Math.min(2.0, vilY + 0.14)), x2: px(vil + 0.14), y2: py(Math.max(0, vilY - 0.14)), stroke: VLSI_COL.pmos, 'stroke-width': 2.8 }, vilhG);
+    mk('circle', { cx: px(vil), cy: py(vilY), r: 7.5, fill: VLSI_COL.pmos, stroke: COL.board, 'stroke-width': 2 }, vilhG);
+    mk('line', { x1: px(vil), y1: py(vilY), x2: px(vil), y2: py(0), stroke: VLSI_COL.pmos, 'stroke-width': 1.8, 'stroke-dasharray': '4 4' }, vilhG);
+    T(vilhG, `VIL (${vil.toFixed(2)}V)`, { x: px(vil) - 16, y: py(vilY) + 28, size: 19, fill: VLSI_COL.pmos, weight: 700, anchor: 'end' });
+
+    mk('line', { x1: px(vih - 0.14), y1: py(Math.min(2.0, vihY + 0.14)), x2: px(vih + 0.14), y2: py(Math.max(0, vihY - 0.14)), stroke: VLSI_COL.pmos, 'stroke-width': 2.8 }, vilhG);
+    mk('circle', { cx: px(vih), cy: py(vihY), r: 7.5, fill: VLSI_COL.pmos, stroke: COL.board, 'stroke-width': 2 }, vilhG);
+    mk('line', { x1: px(vih), y1: py(vihY), x2: px(vih), y2: py(0), stroke: VLSI_COL.pmos, 'stroke-width': 1.8, 'stroke-dasharray': '4 4' }, vilhG);
+    T(vilhG, `VIH (${vih.toFixed(2)}V)`, { x: px(vih) + 16, y: py(vihY) - 12, size: 19, fill: VLSI_COL.pmos, weight: 700 });
+    show(vilhG, m('vilh'), 0.5);
+
+    // Right-hand feature list
+    const r1 = chCard(p, 760, 170, 735, 112, VLSI_COL.good, m('voh'));
+    T(r1, '1. 额定输出电平 VOH / VOL', { x: 790, y: 212, size: 24, fill: VLSI_COL.good, weight: 700 });
+    T(r1, '稳态输出满摆幅：VOH = VDD（2.0 V），VOL = 0 V。', { x: 790, y: 254, size: 21, fill: VLSI_COL.chalk });
+
+    const r2 = chCard(p, 760, 306, 735, 112, VLSI_COL.vtc, m('vm'));
+    T(r2, '2. 开关阈值电压 VM', { x: 790, y: 348, size: 24, fill: VLSI_COL.vtc, weight: 700 });
+    T(r2, 'VTC 与 Vout = Vin 对角线的交点，代表逻辑 0 / 1 翻转界线。', { x: 790, y: 390, size: 21, fill: VLSI_COL.chalk });
+
+    const r3 = chCard(p, 760, 442, 735, 134, VLSI_COL.pmos, m('vilh'));
+    T(r3, '3. 输入临界电平 VIL / VIH（斜率 = −1）', { x: 790, y: 484, size: 24, fill: VLSI_COL.pmos, weight: 700 });
+    T(r3, 'VIL：保证被可靠识别为逻辑 0 的最大输入电压。', { x: 790, y: 524, size: 20, fill: VLSI_COL.chalk });
+    T(r3, 'VIH：保证被可靠识别为逻辑 1 的最小输入电压。', { x: 790, y: 556, size: 20, fill: VLSI_COL.chalk });
+
+    // Subtle dim of ideal label once real curve takes focus
+    tw(idealTag, { o: 0.65 }, m('real') + 0.3, 0.4);
+  }],
+
+  ['load_line', '负载曲线图解法', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '03 · 静态工作点来源', '负载曲线图解：用 IDn = IDp 逐点构造 VTC');
+
+    // Left: Inverter with CL and currents + steady-state condition
+    const inv = vlsiInverter(p, { x: 235, y: 365, s: 0.90, showValues: false, showCl: true, showCurrents: true });
+    put(inv.g, { o: 0 });
+    show(inv.g, 0.12, 0.45);
+    inv.setState('sat', 'sat', null, null);
+
+    const eqBox = chCard(p, 74, 588, 340, 110, VLSI_COL.vtc, m('dc'));
+    T(eqBox, '静态稳态条件', { x: 244, y: 622, size: 20, fill: VLSI_COL.dim, weight: 600, anchor: 'middle' });
+    M(eqBox, [TX(String.raw`I_C = 0 \;\Rightarrow\; I_{Dn} = I_{Dp}`)], { x: 244, y: 672, size: 26, fill: VLSI_COL.vtc, anchor: 'middle' });
+
+    // Center: Load-line I-V family (Vout on X, ID on Y)
+    const midG = G(p, { o: 0 });
+    show(midG, m('curves') - 0.15, 0.45);
+    const { px: lx, py: ly } = chDrawAxes(midG, 495, 195, 435, 420, { maxX: 2.0, maxY: 2.6, xLab: 'Vout (V)', yLab: 'ID (归一化)', ticksX: 4, ticksY: 4 });
+    T(midG, 'NMOS 曲线族', { x: 645, y: 179, size: 18, fill: VLSI_COL.nmos, weight: 700 });
+    T(midG, 'PMOS 翻折曲线族', { x: 790, y: 179, size: 18, fill: VLSI_COL.pmos, weight: 700 });
+
+    const vinSteps = [0.0, 0.5, 1.0, 1.5, 2.0];
+    const eqPts = vinSteps.map(v => {
+      const vo = vlsiVout(v);
+      return { vin: v, vout: vo, id: vlsiIdn(v, vo) };
+    });
+
+    const nCurves = [], pCurves = [];
+    vinSteps.forEach((vinVal, idx) => {
+      const nPts = [], pPts = [];
+      for (let k = 0; k <= 60; k++) {
+        const vo = (2.0 * k) / 60;
+        nPts.push([vo, Math.min(2.55, vlsiIdn(vinVal, vo))]);
+        pPts.push([vo, Math.min(2.55, vlsiIdp(vinVal, vo))]);
+      }
+      const nc = path(midG, chPtsToD(nPts, lx, ly), { stroke: VLSI_COL.nmos, 'stroke-width': 2.5, fill: 'none' }, { d: 0, o: 0.45 });
+      const pc = path(midG, chPtsToD(pPts, lx, ly), { stroke: VLSI_COL.pmos, 'stroke-width': 2.5, fill: 'none' }, { d: 0, o: 0.45 });
+      draw(nc, m('curves') + idx * 0.14, 0.55);
+      draw(pc, m('curves') + 0.35 + idx * 0.14, 0.55);
+      nCurves.push(nc); pCurves.push(pc);
+    });
+
+    // Right: Projected VTC plot
+    const rightG = G(p, { o: 0 });
+    show(rightG, m('sweep') - 0.15, 0.45);
+    const { px: rx, py: ry } = chDrawAxes(rightG, 1065, 195, 435, 420, { maxX: 2.0, maxY: 2.0, xLab: 'Vin (V)', yLab: 'Vout (V)', ticksX: 4, ticksY: 4 });
+    T(rightG, '逐点投影形成 VTC', { x: 1282, y: 185, size: 20, fill: VLSI_COL.vtc, weight: 700, anchor: 'middle' });
+
+    // Full VTC curve revealed cleanly on 'project'
+    const fullVtc = path(rightG, chPtsToD(vlsiVtcPoints({}, 120), rx, ry), {
+      stroke: VLSI_COL.vtc, 'stroke-width': 4.5, 'stroke-linecap': 'round', fill: 'none',
+    }, { d: 0 });
+    draw(fullVtc, m('project'), chDur(m('project'), 2.2, D));
+
+    // Active sweep dots on both middle load-line & right VTC
+    const sweepDotL = mk('circle', { cx: lx(2.0), cy: ly(0), r: 8.5, fill: VLSI_COL.vtc, stroke: COL.board, 'stroke-width': 2.5 }, midG);
+    const sweepLblL = T(midG, 'Vin = 0.0 V', { x: lx(1.0), y: 695, size: 22, fill: VLSI_COL.vtc, weight: 700, anchor: 'middle' });
+    put(sweepDotL, { o: 0 }); put(sweepLblL, { o: 0 });
+    show(sweepDotL, m('sweep'), 0.3); show(sweepLblL, m('sweep'), 0.3);
+
+    const projDots = eqPts.map(pt => {
+      const c = mk('circle', { cx: rx(pt.vin), cy: ry(pt.vout), r: 7.5, fill: VLSI_COL.vtc, stroke: COL.board, 'stroke-width': 2.2 }, rightG);
+      put(c, { o: 0 });
+      return c;
+    });
+
+    const tSweep = m('sweep');
+    const durSweep = chDur(tSweep, Math.max(2.8, D - tSweep - 0.4), D);
+    let lastStep = -1;
+    prog(q => {
+      const vinNow = 2.0 * q;
+      const voNow = vlsiVout(vinNow);
+      const idNow = vlsiIdn(vinNow, voNow);
+      sweepDotL.setAttribute('cx', lx(voNow).toFixed(1));
+      sweepDotL.setAttribute('cy', ly(idNow).toFixed(1));
+      const nearest = Math.min(4, Math.round(q * 4));
+      if (nearest !== lastStep) {
+        lastStep = nearest;
+        sweepLblL.textContent = `当前交点：Vin = ${vinSteps[nearest].toFixed(1)} V → Vout = ${eqPts[nearest].vout.toFixed(2)} V`;
+        nCurves.forEach((c, i) => {
+          put(c, { o: i === nearest ? 1 : 0.32 });
+          c.setAttribute('stroke-width', i === nearest ? '4.2' : '2.2');
+        });
+        pCurves.forEach((c, i) => {
+          put(c, { o: i === nearest ? 1 : 0.32 });
+          c.setAttribute('stroke-width', i === nearest ? '4.2' : '2.2');
+        });
+      }
+      projDots.forEach((d, i) => {
+        d.setAttribute('opacity', q >= i * 0.24 ? '1' : '0');
+      });
+    }, tSweep, durSweep, lin);
+  }],
+
+  ['regions', '五大工作区联动', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '04 · 晶体管状态演进', '沿 VTC 从左到右：NMOS 与 PMOS 的五个工作区');
+
+    const fig = vlsiVtcExplorer(p, {
+      invX: 270, invY: 385, invScale: 1.0,
+      plotX: 620, plotY: 165, plotW: 455, plotH: 420,
+      vin: 0.15, bannerX: 590, bannerY: 690,
+    });
+    put(fig.root, { o: 0 });
+    show(fig.root, 0.12, 0.45);
+
+    // Right-hand 5-row region table
+    const tblG = G(p, { o: 0 });
+    show(tblG, 0.2, 0.45);
+    const tx = 1145, ty = 165, twW = 385, rowH = 72;
+    mk('rect', { x: tx, y: ty, width: twW, height: 54, rx: 10, fill: '#2a3d37' }, tblG);
+    T(tblG, '区域', { x: tx + 48, y: ty + 35, size: 20, fill: VLSI_COL.dim, weight: 700, anchor: 'middle' });
+    T(tblG, 'NMOS', { x: tx + 168, y: ty + 35, size: 20, fill: VLSI_COL.nmos, weight: 700, anchor: 'middle' });
+    T(tblG, 'PMOS', { x: tx + 302, y: ty + 35, size: 20, fill: VLSI_COL.pmos, weight: 700, anchor: 'middle' });
+
+    const rows = [
+      ['A', '截止', '线性', VLSI_COL.pmos],
+      ['B', '饱和', '线性', VLSI_COL.dim],
+      ['C', '饱和', '饱和', VLSI_COL.vtc],
+      ['D', '线性', '饱和', VLSI_COL.dim],
+      ['E', '线性', '截止', VLSI_COL.nmos],
+    ];
+    const hlRect = mk('rect', { x: tx, y: ty + 60, width: twW, height: rowH - 8, rx: 10, fill: VLSI_COL.vtc, opacity: 0.18, stroke: VLSI_COL.vtc, 'stroke-width': 2.5 }, tblG);
+    rows.forEach(([code, nS, pS, col], i) => {
+      const ry = ty + 60 + i * rowH;
+      mk('rect', { x: tx, y: ry, width: twW, height: rowH - 8, rx: 10, fill: '#22322d', opacity: 0.65 }, tblG);
+      T(tblG, code, { x: tx + 48, y: ry + 41, size: 25, fill: col, weight: 700, anchor: 'middle' });
+      T(tblG, nS, { x: tx + 168, y: ry + 40, size: 22, fill: VLSI_COL.chalk, weight: 600, anchor: 'middle' });
+      T(tblG, pS, { x: tx + 302, y: ry + 40, size: 22, fill: VLSI_COL.chalk, weight: 600, anchor: 'middle' });
+    });
+    // Keep highlight border on top
+    tblG.appendChild(hlRect);
+
+    const rowIdx = { A: 0, B: 1, C: 2, D: 3, E: 4 };
+    const syncRow = () => {
+      const idx = rowIdx[fig.state().reg.code] ?? 0;
+      hlRect.setAttribute('y', String(ty + 60 + idx * rowH));
+    };
+    fig.onChange(syncRow);
+    // Also update table highlight smoothly inside each beat step via a single continuous driver
+    const tA = m('regA'), tB = m('regB'), tC = m('regC'), tD = m('regD'), tE = m('regE');
+    const endT = Math.max(0.5, D - 0.15);
+    const segs = [
+      [0, 0.15],
+      [tA, 0.22],
+      [tB, 0.72],
+      [tC, 1.00],
+      [tD, 1.28],
+      [tE, 1.82],
+      [endT, 1.86],
+    ];
+    prog(q => {
+      const t = Math.min(endT, Math.max(0, q * endT));
+      let vinNow = segs[segs.length - 1][1];
+      for (let i = 0; i < segs.length - 1; i++) {
+        const [t0, v0] = segs[i];
+        const [t1, v1] = segs[i + 1];
+        if (t >= t0 && t <= t1) {
+          const span = Math.max(0.01, t1 - t0);
+          const u = Math.min(1, Math.max(0, (t - t0) / Math.min(span, 1.35)));
+          vinNow = v0 + (v1 - v0) * io(u);
+          break;
+        }
+      }
+      fig.set({ vin: vinNow });
+      syncRow();
+    }, 0, endT, lin);
+  }],
+
+  ['q1', '随堂测验 1', () => {
+    const p = panel(0);
+    chHeader(p, '随堂测验 1 · 动手与判别', '拖动 Vin 寻找双饱和区，并辨认典型工作点');
+    S.q1Fig = vlsiVtcExplorer(p, {
+      invX: 775, invY: 370, invScale: 0.88,
+      plotX: 1055, plotY: 160, plotW: 445, plotH: 410,
+      vin: 0.25, bannerX: 1120, bannerY: 685,
+    });
+  }, {
+    ask: done => quiz(Q1_CARD, [
+      {
+        id: 'c-region-c',
+        prompt: ['请拖动右侧 VTC 图上的黄色圆点（或按方向键），让反相器进入 ', $tex('\\text{C}'), ' 区（NMOS 与 PMOS 同时饱和的翻转区）。'],
+        build: vlsiVtcTask(
+          S.q1Fig,
+          (v, s) => s.reg.code === 'C',
+          '完美！在 VM ≈ 1.0 V 附近的 C 区，两管同时处于饱和区，增益最高、曲线最陡。',
+          '还没进入 C 区：观察图上微亮的竖向翻转带，把 Vin 调到 1.00 V 附近（约 0.92–1.08 V）。',
+          1.00
+        ),
+      },
+      {
+        id: 'c-regions-grid',
+        prompt: ['判断下列三个工作点下，NMOS 与 PMOS 各自的工作状态：'],
+        build: grid(Q1_GRID_ROWS, Q1_GRID_COLS, { multi: false, text: true }),
+      },
+    ], done, '随堂测验 1'),
+  }],
+
+  ['vm_ratio', '开关阈值 VM 与尺寸比', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '05 · 开关阈值设计', '如何用 PMOS / NMOS 尺寸比控制 VM 的位置');
+
+    // Left: Formula + engineering rules
+    const fBox = chCard(p, 80, 165, 690, 190, VLSI_COL.vtc, m('eq'));
+    T(fBox, 'C 区两管同时速度饱和（IDn = IDp）推得尺寸比关系：', { x: 108, y: 208, size: 21, fill: VLSI_COL.dim, weight: 600 });
+    M(fBox, [TX(String.raw`\frac{(W/L)_p}{(W/L)_n} = \frac{k'_n V_{DSATn}\,(V_M - V_{Tn} - V_{DSATn}/2)}{k'_p V_{DSATp}\,(V_{DD} - V_M + V_{Tp} + V_{DSATp}/2)}`)], {
+      x: 425, y: 292, size: 22, fill: VLSI_COL.chalk, anchor: 'middle',
+    });
+
+    const symBox = chCard(p, 80, 385, 690, 130, VLSI_COL.good, m('sym'));
+    T(symBox, '对称反相器设计目标', { x: 108, y: 428, size: 23, fill: VLSI_COL.good, weight: 700 });
+    T(symBox, '令 VM ≈ VDD / 2，由于空穴迁移率低于电子，', { x: 108, y: 468, size: 21, fill: VLSI_COL.chalk });
+    T(symBox, '工程经验通常取 Wp ≈ 2 ~ 3 Wn（补偿 PMOS 驱动能力）。', { x: 108, y: 499, size: 21, fill: VLSI_COL.vtc, weight: 600 });
+
+    const logBox = chCard(p, 80, 540, 690, 118, VLSI_COL.nmos, m('log'));
+    T(logBox, '对尺寸比弱敏感（对数关系）', { x: 108, y: 584, size: 23, fill: VLSI_COL.nmos, weight: 700 });
+    T(logBox, 'Wp/Wn 变化数倍，VM 往往只移动约 0.2 V；微调尺寸很稳健。', { x: 108, y: 626, size: 21, fill: VLSI_COL.chalk });
+
+    // Right: Dynamic VTC curve shifting with Wp/Wn
+    const rPlot = G(p, { o: 0 });
+    show(rPlot, 0.15, 0.45);
+    const { px, py } = chDrawAxes(rPlot, 875, 175, 585, 445, { maxX: 2.0, maxY: 2.0 });
+    mk('line', { x1: px(0), y1: py(0), x2: px(2.0), y2: py(2.0), stroke: VLSI_COL.dim, 'stroke-width': 2, 'stroke-dasharray': '7 7', opacity: 0.55 }, rPlot);
+
+    // Static nominal ghost reference (r = 1)
+    mk('path', { d: chPtsToD(vlsiVtcPoints({ r: 1.0 }, 100), px, py), stroke: VLSI_COL.dim, 'stroke-width': 2.5, 'stroke-dasharray': '6 6', fill: 'none', opacity: 0.5 }, rPlot);
+    T(rPlot, '对称参考 (VM = 1.00 V)', { x: px(1.06), y: py(1.75), size: 18, fill: VLSI_COL.dim });
+
+    const liveCurve = mk('path', { d: chPtsToD(vlsiVtcPoints({ r: 1.0 }, 100), px, py), stroke: VLSI_COL.vtc, 'stroke-width': 4.8, 'stroke-linecap': 'round', fill: 'none' }, rPlot);
+    const vmDot = mk('circle', { cx: px(1.0), cy: py(1.0), r: 9, fill: VLSI_COL.vtc, stroke: COL.board, 'stroke-width': 2.5 }, rPlot);
+    const vmDrop = mk('line', { x1: px(1.0), y1: py(1.0), x2: px(1.0), y2: py(0), stroke: VLSI_COL.vtc, 'stroke-width': 2.2, 'stroke-dasharray': '5 5' }, rPlot);
+    const ratioTag = T(rPlot, '对称：kp / kn = 1.00  |  VM = 1.00 V', { x: 1168, y: 705, size: 23, fill: VLSI_COL.vtc, weight: 700, anchor: 'middle' });
+
+    const tShift = m('shift'), tLeft = m('left'), tSym = m('sym');
+    const rSegs = [
+      [0, 1.0],
+      [tShift, 1.0],
+      [tShift + 1.8, 4.0],
+      [tLeft, 4.0],
+      [tLeft + 1.8, 0.25],
+      [tSym, 0.25],
+      [tSym + 1.6, 1.0],
+      [D - 0.15, 1.0],
+    ];
+    let lastRKey = '';
+    prog(q => {
+      const t = q * (D - 0.15);
+      let rNow = 1.0;
+      for (let i = 0; i < rSegs.length - 1; i++) {
+        const [t0, v0] = rSegs[i], [t1, v1] = rSegs[i + 1];
+        if (t >= t0 && t <= t1) {
+          const u = t1 === t0 ? 1 : (t - t0) / (t1 - t0);
+          rNow = v0 + (v1 - v0) * io(u);
+          break;
+        }
+      }
+      rNow = Math.round(rNow * 100) / 100;
+      const key = rNow.toFixed(2);
+      if (key === lastRKey) return;
+      lastRKey = key;
+      const vm = vlsiVM({ r: rNow });
+      liveCurve.setAttribute('d', chPtsToD(vlsiVtcPoints({ r: rNow }, 96), px, py));
+      const col = rNow > 1.3 ? VLSI_COL.pmos : (rNow < 0.75 ? VLSI_COL.nmos : VLSI_COL.vtc);
+      liveCurve.setAttribute('stroke', col);
+      vmDot.setAttribute('cx', px(vm).toFixed(1));
+      vmDot.setAttribute('cy', py(vm).toFixed(1));
+      vmDot.setAttribute('fill', col);
+      vmDrop.setAttribute('x1', px(vm).toFixed(1));
+      vmDrop.setAttribute('y1', py(vm).toFixed(1));
+      vmDrop.setAttribute('x2', px(vm).toFixed(1));
+      vmDrop.setAttribute('stroke', col);
+      const label = rNow > 1.3 ? 'Wp 增大（强上拉）' : (rNow < 0.75 ? 'Wp 减小（强下拉）' : '对称反相器');
+      ratioTag.textContent = `${label}：r = ${rNow.toFixed(2)}  |  VM = ${vm.toFixed(2)} V`;
+      ratioTag.setAttribute('fill', col);
+    }, 0, Math.max(0.5, D - 0.15), lin);
+  }],
+
+  ['regen', '再生特性与级联恢复', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '06 · 抗噪声的物理根基', '再生特性对比：为何过渡区增益必须 |g| > 1');
+
+    // Left: Regenerative (|g| > 1)
+    const gGood = G(p, { o: 0 });
+    show(gGood, 0.15, 0.45);
+    T(gGood, '具有再生特性（|g| > 1）', { x: 405, y: 150, size: 24, fill: VLSI_COL.good, weight: 700, anchor: 'middle' });
+    const { px: gx, py: gy } = chDrawAxes(gGood, 165, 205, 480, 390, { maxX: 2.0, maxY: 2.0, xLab: '输入 / 偶数级 (V)', yLab: '输出 / 奇数级 (V)' });
+    const fGood = u => vlsiVout(u, { lam: 0.45, r: 1.0 });
+    const goodPts = vlsiVtcPoints({ lam: 0.45, r: 1.0 }, 100);
+    const invGoodPts = goodPts.map(([a, b]) => [b, a]);
+    mk('path', { d: chPtsToD(goodPts, gx, gy), stroke: VLSI_COL.good, 'stroke-width': 4, fill: 'none' }, gGood);
+    mk('path', { d: chPtsToD(invGoodPts, gx, gy), stroke: VLSI_COL.dim, 'stroke-width': 2.5, 'stroke-dasharray': '7 6', fill: 'none', opacity: 0.75 }, gGood);
+    T(gGood, 'f(v)', { x: gx(0.35), y: gy(1.90), size: 19, fill: VLSI_COL.good, weight: 700 });
+    T(gGood, 'f⁻¹(v)', { x: gx(1.70), y: gy(0.55), size: 19, fill: VLSI_COL.dim, weight: 600 });
+
+    // Cobweb trajectory for good gate starting at noisy v0 = 0.85 V
+    const v0g = 0.85;
+    const v1g = fGood(v0g);
+    const v2g = fGood(v1g);
+    const v3g = fGood(v2g);
+    const cobGood = path(gGood,
+      `M${gx(v0g).toFixed(1)} ${gy(0).toFixed(1)} ` +
+      `L${gx(v0g).toFixed(1)} ${gy(v1g).toFixed(1)} ` +
+      `L${gx(v2g).toFixed(1)} ${gy(v1g).toFixed(1)} ` +
+      `L${gx(v2g).toFixed(1)} ${gy(v3g).toFixed(1)}`,
+      { stroke: VLSI_COL.vtc, 'stroke-width': 3.6, fill: 'none', 'stroke-linejoin': 'round' }, { d: 0 }
+    );
+    draw(cobGood, m('good'), 1.8);
+    chText(gGood, `v0=${v0g.toFixed(2)}V → v1=${v1g.toFixed(2)}V → v2=${v2g.toFixed(2)}V → 恢复到 2.0V!`, 405, 678, m('good') + 1.0, {
+      size: 20, fill: VLSI_COL.good, weight: 700, anchor: 'middle',
+    });
+
+    // Right: Non-regenerative (|g| < 1)
+    const gBad = G(p, { o: 0 });
+    show(gBad, m('bad') - 0.25, 0.45);
+    T(gBad, '不具有再生特性（|g| < 1）', { x: 1180, y: 150, size: 24, fill: VLSI_COL.bad, weight: 700, anchor: 'middle' });
+    const { px: bx, py: by } = chDrawAxes(gBad, 940, 205, 480, 390, { maxX: 2.0, maxY: 2.0, xLab: '输入 / 偶数级 (V)', yLab: '输出 / 奇数级 (V)' });
+    // Shallow-slope non-regenerative transfer function (|g| ≈ 0.55 around VM = 1.0)
+    const fBad = u => 1.0 - 0.55 * (u - 1.0) - 0.12 * Math.pow(u - 1.0, 3);
+    const badPts = Array.from({ length: 81 }, (_, i) => {
+      const u = (2.0 * i) / 80;
+      return [u, Math.max(0, Math.min(2.0, fBad(u)))];
+    });
+    const invBadPts = badPts.map(([a, b]) => [b, a]);
+    mk('path', { d: chPtsToD(badPts, bx, by), stroke: VLSI_COL.bad, 'stroke-width': 4, fill: 'none' }, gBad);
+    mk('path', { d: chPtsToD(invBadPts, bx, by), stroke: VLSI_COL.dim, 'stroke-width': 2.5, 'stroke-dasharray': '7 6', fill: 'none', opacity: 0.75 }, gBad);
+
+    const v0b = 0.20, v1b = fBad(v0b), v2b = fBad(v1b), v3b = fBad(v2b), v4b = fBad(v3b);
+    const cobBad = path(gBad,
+      `M${bx(v0b).toFixed(1)} ${by(0).toFixed(1)} ` +
+      `L${bx(v0b).toFixed(1)} ${by(v1b).toFixed(1)} ` +
+      `L${bx(v2b).toFixed(1)} ${by(v1b).toFixed(1)} ` +
+      `L${bx(v2b).toFixed(1)} ${by(v3b).toFixed(1)} ` +
+      `L${bx(v4b).toFixed(1)} ${by(v3b).toFixed(1)}`,
+      { stroke: VLSI_COL.vtc, 'stroke-width': 3.6, fill: 'none', 'stroke-linejoin': 'round' }, { d: 0 }
+    );
+    draw(cobBad, m('bad') + 0.2, 1.8);
+    chText(gBad, `v0=${v0b.toFixed(2)}V → v1=${v1b.toFixed(2)}V → v2=${v2b.toFixed(2)}V → 坍缩到中间电平!`, 1180, 678, m('bad') + 1.1, {
+      size: 20, fill: VLSI_COL.bad, weight: 700, anchor: 'middle',
+    });
+
+    // Bottom takeaway pill
+    const ruleCard = chCard(p, 260, 698, 1080, 50, VLSI_COL.vtc, m('rule'));
+    T(ruleCard, '再生判据：过渡区电压增益 |g| > 1，噪声才会随级联被逐级压缩消除', { x: 800, y: 731, size: 22, fill: VLSI_COL.vtc, weight: 700, anchor: 'middle' });
+  }],
+
+  ['nm_def', '噪声容限 NMH 与 NML', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '07 · 抗干扰定量指标', '噪声容限 NMH / NML 与逐段线性近似估算');
+
+    // Right: Dual-bar Noise Margin mapping diagram
+    const nm = vlsiNoiseMargin(p, { x: 915, y: 195, w: 560, h: 460, vdd: 2.0, voh: 2.0, vol: 0.0, vih: 1.2, vil: 0.8 });
+    put(nm.g, { o: 0 });
+    show(nm.g, 0.15, 0.45);
+    show(nm.nmhG, m('nmh'), 0.45);
+    show(nm.nmlG, m('nml'), 0.45);
+    show(nm.undG, m('undef'), 0.45);
+
+    // Left: Definition equations + PWL approximation + worked example
+    const defBox = chCard(p, 80, 170, 745, 175, VLSI_COL.good, m('bars'));
+    T(defBox, '噪声容限定义（前级输出 vs 后级输入门限）', { x: 112, y: 212, size: 23, fill: VLSI_COL.good, weight: 700 });
+    M(defBox, [TX(String.raw`NM_H = V_{OH} - V_{IH}`)], { x: 112, y: 268, size: 30, fill: VLSI_COL.good, anchor: 'start' });
+    M(defBox, [TX(String.raw`NM_L = V_{IL} - V_{OL}`)], { x: 465, y: 268, size: 30, fill: VLSI_COL.nmos, anchor: 'start' });
+    T(defBox, '未定义区 [VIL, VIH] 越窄，抗干扰余量越大。', { x: 112, y: 318, size: 21, fill: VLSI_COL.dim });
+
+    const pwlBox = chCard(p, 80, 372, 745, 290, VLSI_COL.vtc, m('pwl'));
+    T(pwlBox, '逐段线性近似（以 VM 处斜率 g < 0 近似过渡区）', { x: 112, y: 416, size: 23, fill: VLSI_COL.vtc, weight: 700 });
+    M(pwlBox, [TX(String.raw`V_{IH} = V_M - \frac{V_M}{g},\qquad V_{IL} = V_M + \frac{V_{DD} - V_M}{g}\quad (g < 0)`)], {
+      x: 452, y: 492, size: 24, fill: VLSI_COL.chalk, anchor: 'middle',
+    });
+    mk('line', { x1: 112, y1: 540, x2: 792, y2: 540, stroke: VLSI_COL.dim, 'stroke-opacity': 0.25, 'stroke-width': 1.5 }, pwlBox);
+    T(pwlBox, '算例：VDD = 2.0 V, VM = 1.0 V, g = −5', { x: 112, y: 580, size: 21, fill: VLSI_COL.dim, weight: 600 });
+    T(pwlBox, '→ VIH = 1.2 V, VIL = 0.8 V  ⇒  NMH = NML = 0.8 V', { x: 112, y: 618, size: 22, fill: VLSI_COL.good, weight: 700 });
+    T(pwlBox, '当 |g| → ∞ 时趋近理想上限 VDD / 2 = 1.0 V。', { x: 112, y: 648, size: 19, fill: VLSI_COL.dim });
+  }],
+
+  ['q2', '随堂测验 2', () => {
+    const p = panel(0);
+    chHeader(p, '随堂测验 2 · 计算与概念', '噪声容限计算 & 晶体管尺寸比的影响');
+
+    const refCard = chCard(p, 790, 165, 720, 495, VLSI_COL.dim, 0.05);
+    T(refCard, '快速公式备忘', { x: 825, y: 215, size: 24, fill: VLSI_COL.vtc, weight: 700 });
+    M(refCard, [TX(String.raw`NM_H = V_{OH} - V_{IH}`)], { x: 825, y: 278, size: 28, fill: VLSI_COL.good, anchor: 'start' });
+    M(refCard, [TX(String.raw`NM_L = V_{IL} - V_{OL}`)], { x: 825, y: 336, size: 28, fill: VLSI_COL.nmos, anchor: 'start' });
+    mk('line', { x1: 825, y1: 378, x2: 1475, y2: 378, stroke: VLSI_COL.dim, 'stroke-opacity': 0.25, 'stroke-width': 1.5 }, refCard);
+    T(refCard, '尺寸比直觉：', { x: 825, y: 424, size: 23, fill: VLSI_COL.pmos, weight: 700 });
+    T(refCard, '• PMOS 越宽 → 上拉传“1”越强 → 需要更高 Vin 才能拉低输出', { x: 825, y: 468, size: 21, fill: VLSI_COL.chalk });
+    T(refCard, '• NMOS 越宽 → 下拉传“0”越强 → 较低 Vin 就开始翻转下拉', { x: 825, y: 508, size: 21, fill: VLSI_COL.chalk });
+    T(refCard, '• 输出摆幅 VOH / VOL 仍由 VDD 与 GND 决定（无比逻辑）', { x: 825, y: 548, size: 21, fill: VLSI_COL.dim });
+  }, {
+    ask: done => quiz(Q2_CARD, [
+      {
+        id: 'c-nm-calc',
+        prompt: ['某反相器实测 ', $tex('V_{OH}=1.8\\text{ V},\\; V_{OL}=0.1\\text{ V},\\; V_{IL}=0.7\\text{ V},\\; V_{IH}=1.1\\text{ V}'), '，求两项噪声容限：'],
+        build: blanks(Q2_NM_ROWS),
+      },
+      {
+        id: 'c-vm-shift',
+        prompt: ['固定 NMOS 尺寸不变，增大 PMOS 宽长比 ', $tex('(W/L)_p'), ' 后，VTC 与 ', $tex('V_M'), ' 如何变化？'],
+        build: choice(
+          [
+            ['PMOS 上拉增强，VTC 向右平移，VM 增大'],
+            ['PMOS 上拉减弱，VTC 向左平移，VM 减小'],
+            ['VOH 升高超过 VDD，VM 保持不变'],
+          ],
+          0,
+          '正确！PMOS 变宽使上拉能力更强，需要更高的输入电压才能让 NMOS 压过 PMOS，所以 VTC 右移、VM 升高。',
+          [
+            null,
+            '反了：增大 PMOS 宽度是增强上拉（传“1”）能力，不会减弱上拉。',
+            'CMOS 是无比逻辑，VOH 永远不会超过 VDD，改变尺寸比移动的是过渡区和 VM。',
+          ]
+        ),
+      },
+    ], done, '随堂测验 2'),
+  }],
+
+  ['pvt', '工艺偏差与 VDD 缩放', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '08 · 实际芯片环境（PVT）', '工艺角偏移与降低电源电压 VDD 的双刃剑');
+
+    // Left: PVT Corner VTC Overlay
+    const pPlot = G(p, { o: 0 });
+    show(pPlot, 0.12, 0.45);
+    const { px, py } = chDrawAxes(pPlot, 145, 175, 535, 450, { maxX: 2.0, maxY: 2.0 });
+    mk('line', { x1: px(0), y1: py(0), x2: px(2.0), y2: py(2.0), stroke: VLSI_COL.dim, 'stroke-width': 1.8, 'stroke-dasharray': '6 6', opacity: 0.5 }, pPlot);
+
+    const nomCurve = path(pPlot, chPtsToD(vlsiVtcPoints({ r: 1.0 }, 100), px, py), { stroke: VLSI_COL.vtc, 'stroke-width': 4.2, fill: 'none' }, { d: 0 });
+    const sfCurve  = path(pPlot, chPtsToD(vlsiVtcPoints({ r: 3.4 }, 100), px, py), { stroke: VLSI_COL.pmos, 'stroke-width': 3.6, fill: 'none' }, { d: 0 });
+    const fsCurve  = path(pPlot, chPtsToD(vlsiVtcPoints({ r: 0.28 }, 100), px, py), { stroke: VLSI_COL.nmos, 'stroke-width': 3.6, fill: 'none' }, { d: 0 });
+
+    draw(nomCurve, 0.25, 0.8);
+    draw(sfCurve, m('corners'), 0.9);
+    draw(fsCurve, m('corners') + 0.5, 0.9);
+    chText(pPlot, 'Nominal 标称', px(0.96), py(0.28), 0.7, { size: 18, fill: VLSI_COL.vtc, weight: 700, anchor: 'end' });
+    chText(pPlot, '强 PMOS / 弱 NMOS（右移）', px(1.24), py(1.62), m('corners') + 0.4, { size: 18, fill: VLSI_COL.pmos, weight: 700 });
+    chText(pPlot, '强 NMOS / 弱 PMOS（左移）', px(0.08), py(0.75), m('corners') + 0.9, { size: 18, fill: VLSI_COL.nmos, weight: 700 });
+
+    // Right: 3 Tradeoff cards
+    const t1 = chCard(p, 765, 170, 740, 140, VLSI_COL.pmos, m('corners'));
+    T(t1, '工艺偏差（Process Corners）', { x: 798, y: 214, size: 24, fill: VLSI_COL.pmos, weight: 700 });
+    T(t1, '栅氧厚度、沟道长度 L、VT 波动会使 VTC 左右漂移，', { x: 798, y: 254, size: 21, fill: VLSI_COL.chalk });
+    T(t1, '右移压缩 NMH，左移压缩 NML——签核时必须在多工艺角验证。', { x: 798, y: 288, size: 21, fill: VLSI_COL.dim });
+
+    const t2 = chCard(p, 765, 336, 740, 140, VLSI_COL.good, m('vdd'));
+    T(t2, '降低 VDD 的收益', { x: 798, y: 380, size: 24, fill: VLSI_COL.good, weight: 700 });
+    T(t2, '• 过渡区变陡，相对电压增益提高；', { x: 798, y: 420, size: 21, fill: VLSI_COL.chalk });
+    T(t2, '• 信号摆幅减小，片内电容串扰噪声与动态功耗同步降低。', { x: 798, y: 454, size: 21, fill: VLSI_COL.chalk });
+
+    const t3 = chCard(p, 765, 502, 740, 155, VLSI_COL.bad, m('tradeoff'));
+    T(t3, '降低 VDD 的代价', { x: 798, y: 546, size: 24, fill: VLSI_COL.bad, weight: 700 });
+    T(t3, '• 导通电阻急剧上升 → 门延时显著增加；', { x: 798, y: 586, size: 21, fill: VLSI_COL.chalk });
+    T(t3, '• 外部固定噪声不随 VDD 缩小，器件偏差影响被放大（低于 VT 进入亚阈值区）。', { x: 798, y: 622, size: 20, fill: VLSI_COL.dim });
+  }],
+
+  ['wrap', '本章小结', (m) => {
+    const p = panel(0);
+    chHeader(p, '本章核心回顾', 'CMOS 反相器静态特性四要点');
+    const items = [
+      ['CMOS 反相器为满摆幅、零静态直流通路电流的无比逻辑，是复杂逻辑门基础。', 'w1', VLSI_COL.pmos],
+      ['静态工作点由负载线 IDn = IDp 决定，沿 VTC 经历五个工作区，C 区两管双饱和。', 'w2', VLSI_COL.vtc],
+      ['增大 Wp/Wn 使 VTC 右移、VM 升高；对称反相器取 VM ≈ VDD/2（Wp ≈ 2~3 Wn）。', 'w3', VLSI_COL.nmos],
+      ['过渡区增益 |g| > 1 保证级联再生性，噪声容限 NMH 与 NML 决定抗干扰底线。', 'w4', VLSI_COL.good],
+    ];
+    items.forEach(([str, mkName, col], i) => {
+      const y = 210 + i * 124;
+      const g = G(p, { x: -20, y, o: 0 });
+      mk('rect', { x: 110, y: -42, width: 1380, height: 92, rx: 14, fill: '#243530', stroke: col, 'stroke-width': 2, 'stroke-opacity': 0.55 }, g);
+      mk('circle', { cx: 165, cy: 4, r: 24, fill: col }, g);
+      T(g, String(i + 1), { x: 165, y: 14, size: 26, fill: COL.board, weight: 700, anchor: 'middle' });
+      T(g, str, { x: 218, y: 13, size: 26, fill: VLSI_COL.chalk, weight: 600 });
+      tw(g, { o: 1, x: 0 }, m(mkName), 0.55, out);
+    });
+  }],
+
+  ['final1', '章节综合练习', () => {
+    panel(0);
+  }, {
+    ask: done => quiz(SCREEN, [
+      {
+        id: 'p-pwl',
+        prompt: ['某对称 CMOS 反相器 ', $tex('V_{DD}=2.0\\text{ V},\\; V_M=1.0\\text{ V}'), '，在 ', $tex('V_M'), ' 处的过渡区增益 ', $tex('g = -5'), '（满摆幅 ', $tex('V_{OH}=2.0\\text{ V},\\; V_{OL}=0\\text{ V}'), '）。用逐段线性近似求 ', $tex('V_{IH}'), ' 和 ', $tex('NM_H'), '：'],
+        build: blanks(FINAL_PWL_ROWS),
+      },
+      {
+        id: 'p-regen',
+        prompt: ['要让逻辑门级联后具有可再生性（自动消除叠加噪声、恢复额定电平），其 VTC 过渡区增益必须满足：'],
+        build: choice(
+          [
+            ['过渡区增益绝对值 |g| > 1（且高/低电平平坦区斜率小于 1）'],
+            ['整个输入电压范围内增益恒等于 −1'],
+            ['过渡区越平缓越好，增益绝对值 |g| < 1'],
+          ],
+          0,
+          '正确！只有过渡区 |g| > 1，蜘蛛网迭代才会把偏离电平逐级拉回 VOH 和 VOL。',
+          [
+            null,
+            '如果处处斜率为 −1，偏离量在级联中既不衰减也不收敛，无法再生。',
+            '过渡区 |g| < 1 会导致信号越传越窄，最终坍缩到无法分辨的中间电平。',
+          ]
+        ),
+      },
+      {
+        id: 'p-pvt',
+        prompt: ['某芯片受工艺偏差影响处于「强 NMOS / 弱 PMOS（FS）」工艺角，其反相器 VTC 与噪声容限会如何变化？'],
+        build: choice(
+          [
+            ['VTC 向左平移（VM 降低），低电平噪声容限 NML 缩小'],
+            ['VTC 向右平移（VM 升高），高电平噪声容限 NMH 缩小'],
+            ['VTC 与噪声容限完全不变，因为 CMOS 是无比逻辑'],
+          ],
+          0,
+          '正确！强 NMOS 下拉能力更强，较低的 Vin 即可触发翻转，因此 VTC 左移、VM 降低，NML 被压缩。',
+          [
+            null,
+            '强 PMOS / 弱 NMOS（SF）才会右移并压缩 NMH；这里是强 NMOS。',
+            '无比逻辑只保证 VOH/VOL 不随尺寸变化，过渡区位置 VM 仍受两管强弱比影响。',
+          ]
+        ),
+      },
+    ], done, '章节综合练习'),
+  }],
+
+  ['finish', '完成成绩单', () => { panel(0); }, { ask: finishCard }],
+].map(([id, title, run, extra]) => ({ id, title, run, ...extra }));
+
+boot();
+</script>
+</body>
+</html>

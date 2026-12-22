@@ -1,0 +1,417 @@
+<!doctype html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>第 6 章：光刻总览、洁净间、光刻胶与曝光系统演进</title>
+<link rel="icon" href="../../assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../lib/engine.css">
+<link rel="expect" href="#bar" blocking="render">
+</head>
+<body>
+<script src="../lib/engine.js"></script>
+<script src="../lib/mathjax.js"></script>
+<script src="../lib/icfab.js"></script>
+<script src="audio/zh/timings.js"></script>
+<script>
+'use strict';
+const CHAPTER = { number: 6, title: '光刻总览、洁净间、光刻胶与曝光系统演进', minutes: 7, language: 'zh', next: '../ch07/' };
+
+const chHeader = (p, kicker, titleStr, t0 = 0.08) => {
+  const g = G(p, { o: 0, y: -8 });
+  T(g, kicker, { x: 84, y: 66, size: 19, fill: ICF_COL.dim, weight: 600, anchor: 'start' });
+  T(g, titleStr, { x: 84, y: 108, size: 36, fill: ICF_COL.chalk, weight: 700, anchor: 'start' });
+  tw(g, { o: 1, y: 0 }, t0, 0.42, out);
+  return g;
+};
+const chCard = (p, x, y, w, h, stroke = ICF_COL.dim, t0 = 0.18) => {
+  const g = G(p, { o: 0, y: 10 });
+  mk('rect', { x, y, width: w, height: h, rx: 14, fill: ICF_COL.card, stroke, 'stroke-width': 2.2, 'stroke-opacity': 0.68 }, g);
+  tw(g, { o: 1, y: 0 }, t0, 0.42, out);
+  return g;
+};
+
+const Q1_CARD = { x: 48, y: 155, w: 635, cls: 'side' };
+const Q2_CARD = { x: 48, y: 165, w: 680, cls: 'side' };
+
+const Q1_GRID_ROWS = [
+  { parts: ['曝光后更易溶于碱性显影液，图形同相、分辨率高'], ans: ['pos'], why: '正型光刻胶曝光区域键断裂变易溶，留下的图形与掩模版不透光区一致，适合细线条。' },
+  { parts: ['曝光后聚合物交联难溶，粘附好、图形反相'], ans: ['neg'], why: '负型光刻胶曝光后发生交联变难溶，未曝光区被显影去除，图形黑白反转。' },
+];
+const Q1_GRID_COLS = [
+  ['pos', '正型光刻胶', ICF_COL.light, '1'],
+  ['neg', '负型光刻胶', ICF_COL.purp, '2'],
+];
+
+const Q2_K1_ROWS = [
+  {
+    parts: [TX(String.raw`k_1`), ' 的物理极限 = ', { box: '0.25' }],
+    why: '单次曝光下瑞利公式工艺因子 k₁ 的物理极限为 0.25，工业量产已逼近 0.28。',
+    hint: '回想瑞利公式中 k₁ 的理论下限（低于 0.30 的常见四分之一数值）。',
+  },
+];
+
+const BEATS = [
+  ['intro', '光刻总览与曝光系统演进', (m, D) => {
+    const g = G(scene, { o: 0, y: 18 });
+    T(g, 'UNIT 3 · 第 6 章', { x: 800, y: 255, size: 26, fill: ICF_COL.light, weight: 700, anchor: 'middle' });
+    T(g, '光刻总览与曝光系统演进', { x: 800, y: 360, size: 68, fill: ICF_COL.chalk, weight: 700, anchor: 'middle' });
+    T(g, '洁净间 · 正负光刻胶 · 投影与浸没式光刻 · 瑞利公式', { x: 800, y: 440, size: 28, fill: ICF_COL.dim, weight: 500, anchor: 'middle' });
+    tw(g, { o: 1, y: 0 }, 0.12, 0.85, out);
+
+    const art = G(scene, { x: 800, y: 585, o: 0 });
+    show(art, m('sub'), 0.45);
+    const mask = path(art, 'M-180 -38 H-45 M45 -38 H180', { stroke: ICF_COL.beam, 'stroke-width': 6, 'stroke-linecap': 'round' }, { d: 0 });
+    const ray = path(art, 'M-40 -34 L-18 46 M40 -34 L18 46 M0 -34 V46', { stroke: ICF_COL.light, 'stroke-width': 3, 'stroke-dasharray': '6 5', fill: 'none' }, { d: 0 });
+    const wfr = path(art, 'M-160 52 H160', { stroke: ICF_COL.si, 'stroke-width': 8, 'stroke-linecap': 'round' }, { d: 0 });
+    draw(mask, m('sub') + 0.1, 0.5);
+    draw(ray, m('sub') + 0.4, 0.7);
+    draw(wfr, m('sub') + 0.6, 0.6);
+    tw(g, { o: 0, y: -16 }, D - 0.75, 0.6);
+    hide(art, D - 0.75, 0.6);
+  }],
+
+  ['litho_role', '光刻的重要性与四大组成', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '01 · 芯片制造的“皇冠”', '光刻成本占约 50%：四大核心组件与返工闭环');
+
+    const top = chCard(p, 84, 165, 1432, 130, ICF_COL.light, m('cost'));
+    T(top, '现代集成电路制造成本中约 50% 来自光刻工艺  |  器件层 / 互连层 / 通孔层皆需光刻', {
+      x: 800, y: 238, size: 24, fill: ICF_COL.light, weight: 700, anchor: 'middle',
+    });
+
+    const parts = [
+      ['1. 光刻掩模版', 'Photomask', '预先制好母版图案\n可多次重复复制', ICF_COL.beam],
+      ['2. 光刻胶', 'Photoresist', '光敏高分子薄膜\n曝光后改变溶解性', ICF_COL.metal],
+      ['3. 曝光成像系统', 'Stepper / Scanner', '将掩模图形缩小\n精准投影至晶圆', ICF_COL.light],
+      ['4. 匀胶显影机', 'Track', '完成旋涂匀胶、烘烤\n与显影配套工艺', ICF_COL.good],
+    ];
+    parts.forEach(([zh, en, desc, col], i) => {
+      const sx = 84 + i * 368;
+      const c = chCard(p, sx, 332, 336, 260, col, m('sys') + i * 0.4);
+      T(c, zh, { x: sx + 168, y: 386, size: 24, fill: col, weight: 700, anchor: 'middle' });
+      T(c, en, { x: sx + 168, y: 422, size: 17, fill: ICF_COL.dim, anchor: 'middle' });
+      desc.split('\n').forEach((ln, li) => T(c, ln, { x: sx + 168, y: 486 + li * 36, size: 19, fill: ICF_COL.chalk, anchor: 'middle' }));
+    });
+    const bot = chCard(p, 84, 622, 1432, 68, ICF_COL.good, m('sys') + 1.4);
+    T(bot, '工艺闭环：匀胶 → 软烘 → 曝光 → 后烘 → 显影坚膜 → 在线检测（不合格可去胶返工 Rework！）', {
+      x: 800, y: 664, size: 21, fill: ICF_COL.good, weight: 700, anchor: 'middle',
+    });
+  }],
+
+  ['cleanroom', '光刻洁净间与缺陷影响', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '02 · 极端环境控制', '恒温、恒湿、高洁净度与微缩后的致命缺陷');
+
+    const c1 = chCard(p, 84, 175, 690, 470, ICF_COL.beam, m('env'));
+    T(c1, '光刻洁净间三大核心指标', { x: 120, y: 228, size: 26, fill: ICF_COL.beam, weight: 700 });
+    [
+      ['① 恒温控制', '抑制掩模版与硅片热胀冷缩，保障纳米级对准精度。', ICF_COL.metal],
+      ['② 恒湿控制', '维持光刻胶化学性质稳定，防止显影速率与附着力漂移。', ICF_COL.beam],
+      ['③ 高洁净度', '过滤亚微米悬浮颗粒，避免曝光时遮挡或制造针孔缺陷。', ICF_COL.good],
+    ].forEach(([k, v, col], i) => {
+      mk('rect', { x: 120, y: 282 + i * 112, width: 618, height: 86, rx: 12, fill: '#1b2824', stroke: col, 'stroke-opacity': 0.5 }, c1);
+      T(c1, k, { x: 148, y: 318 + i * 112, size: 23, fill: col, weight: 700 });
+      T(c1, v, { x: 148, y: 352 + i * 112, size: 19, fill: ICF_COL.chalk });
+    });
+
+    const c2 = chCard(p, 822, 175, 690, 470, ICF_COL.bad, m('dust'));
+    T(c2, '特征尺寸微缩 → 颗粒致命概率骤升', { x: 858, y: 228, size: 25, fill: ICF_COL.bad, weight: 700 });
+    // Large feature: dust benign
+    for (let i = 0; i < 3; i++) mk('rect', { x: 880 + i * 170, y: 300, width: 110, height: 56, rx: 6, fill: ICF_COL.si, stroke: ICF_COL.good }, c2);
+    mk('circle', { cx: 1105, cy: 328, r: 16, fill: ICF_COL.bad }, c2);
+    T(c2, '大线宽时期：同一灰尘未桥接导线 → 器件仍有效 ✓', { x: 1167, y: 392, size: 19, fill: ICF_COL.good, anchor: 'middle', weight: 600 });
+    // Small feature: same dust kills device
+    for (let i = 0; i < 7; i++) mk('rect', { x: 880 + i * 74, y: 454, width: 42, height: 56, rx: 4, fill: ICF_COL.si, stroke: ICF_COL.bad }, c2);
+    mk('circle', { cx: 1105, cy: 482, r: 22, fill: ICF_COL.bad }, c2);
+    T(c2, '微缩后：同一灰尘横跨多条导线 → 致命短路失效 ✗', { x: 1167, y: 548, size: 19, fill: ICF_COL.bad, anchor: 'middle', weight: 700 });
+    T(c2, '尺寸 ↓  ⇒  致命缺陷概率 ↑↑', { x: 1167, y: 608, size: 22, fill: ICF_COL.light, anchor: 'middle', weight: 700 });
+  }],
+
+  ['photoresist', '光刻胶组分与正/负胶对比', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '03 · 光敏核心材料', '光刻胶三组分与正型 vs 负型光刻胶显影对比');
+
+    const top = chCard(p, 84, 160, 1432, 118, ICF_COL.light, 0.15);
+    T(top, '三大核心组分：   基体树脂（机械强度）   +   感光化合物 PAC（光照变溶解度）   +   溶剂（控制旋涂粘度）', {
+      x: 800, y: 228, size: 22, fill: ICF_COL.chalk, weight: 600, anchor: 'middle',
+    });
+
+    const pos = chCard(p, 84, 310, 690, 350, ICF_COL.light, m('pos'));
+    T(pos, '正型光刻胶（Positive）', { x: 120, y: 358, size: 27, fill: ICF_COL.light, weight: 700 });
+    // Mini mask + exposed region removed
+    mk('rect', { x: 160, y: 396, width: 160, height: 18, fill: ICF_COL.beam }, pos);
+    mk('rect', { x: 460, y: 396, width: 160, height: 18, fill: ICF_COL.beam }, pos);
+    mk('rect', { x: 160, y: 454, width: 160, height: 34, fill: ICF_COL.light, 'fill-opacity': 0.72 }, pos);
+    mk('rect', { x: 460, y: 454, width: 160, height: 34, fill: ICF_COL.light, 'fill-opacity': 0.72 }, pos);
+    mk('rect', { x: 160, y: 488, width: 460, height: 22, fill: ICF_COL.si }, pos);
+    T(pos, '曝光区溶解去除（图形与掩模铬层相同）', { x: 429, y: 552, size: 20, fill: ICF_COL.good, anchor: 'middle', weight: 700 });
+    T(pos, '特点：分辨率高，适合精细线条（主流碱性显影液）', { x: 429, y: 594, size: 19, fill: ICF_COL.chalk, anchor: 'middle' });
+    M(pos, [TX(String.raw`\gamma = \frac{1}{\log_{10}(D_{100}/D_0)}`)], { x: 429, y: 636, size: 20, fill: ICF_COL.dim, anchor: 'middle' });
+
+    const neg = chCard(p, 822, 310, 690, 350, ICF_COL.purp, m('neg'));
+    T(neg, '负型光刻胶（Negative）', { x: 858, y: 358, size: 27, fill: ICF_COL.purp, weight: 700 });
+    mk('rect', { x: 898, y: 396, width: 160, height: 18, fill: ICF_COL.beam }, neg);
+    mk('rect', { x: 1198, y: 396, width: 160, height: 18, fill: ICF_COL.beam }, neg);
+    mk('rect', { x: 1058, y: 454, width: 140, height: 34, fill: ICF_COL.purp, 'fill-opacity': 0.75 }, neg);
+    mk('rect', { x: 898, y: 488, width: 460, height: 22, fill: ICF_COL.si }, neg);
+    T(neg, '曝光区交联保留（图形与掩模黑白反转）', { x: 1167, y: 552, size: 20, fill: ICF_COL.purp, anchor: 'middle', weight: 700 });
+    T(neg, '特点：粘附性好，常用丁酮等有机显影液', { x: 1167, y: 594, size: 19, fill: ICF_COL.chalk, anchor: 'middle' });
+    T(neg, '（高对比度 γ 带来更陡峭的显影侧壁）', { x: 1167, y: 634, size: 18, fill: ICF_COL.dim, anchor: 'middle' });
+  }],
+
+  ['photomask', '光刻掩模版基板材料', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '04 · 图形母版', '掩模版基板：普通钠钙玻璃 vs 超高纯熔融石英');
+
+    const g1 = chCard(p, 84, 185, 690, 445, ICF_COL.metal, m('glass'));
+    T(g1, '钠钙玻璃（Soda-Lime Glass）', { x: 120, y: 242, size: 27, fill: ICF_COL.metal, weight: 700 });
+    T(g1, '热膨胀系数：9.4 ppm / ℃', { x: 120, y: 312, size: 24, fill: ICF_COL.bad, weight: 700 });
+    T(g1, '• 成本低，仅适用于科研或低精度小批量', { x: 120, y: 378, size: 21, fill: ICF_COL.chalk });
+    T(g1, '• 深紫外波段透射率差，无法用于 KrF / ArF', { x: 120, y: 428, size: 21, fill: ICF_COL.dim });
+    mk('rect', { x: 120, y: 486, width: 618, height: 92, rx: 12, fill: ICF_COL.bad, opacity: 0.14, stroke: ICF_COL.bad, 'stroke-opacity': 0.5 }, g1);
+    T(g1, '90 mm 掩模 / 5:1 投影 / ΔT = 1℃ → 误差 ≈ 0.17 μm', { x: 429, y: 540, size: 20, fill: ICF_COL.bad, weight: 700, anchor: 'middle' });
+
+    const g2 = chCard(p, 822, 185, 690, 445, ICF_COL.good, m('silica'));
+    T(g2, '熔融石英（Fused Silica）', { x: 858, y: 242, size: 27, fill: ICF_COL.good, weight: 700 });
+    T(g2, '热膨胀系数：0.5 ppm / ℃', { x: 858, y: 312, size: 24, fill: ICF_COL.good, weight: 700 });
+    T(g2, '• 超高纯 CVD 合成石英，DUV 透光率极高', { x: 858, y: 378, size: 21, fill: ICF_COL.chalk });
+    T(g2, '• 主流 g/i 线、KrF (248 nm) 与 ArF (193 nm) 标配', { x: 858, y: 428, size: 21, fill: ICF_COL.chalk });
+    mk('rect', { x: 858, y: 486, width: 618, height: 92, rx: 12, fill: ICF_COL.good, opacity: 0.14, stroke: ICF_COL.good, 'stroke-opacity': 0.5 }, g2);
+    T(g2, '同条件 ΔT = 1℃ → 误差仅 ≈ 0.009 μm (9 nm)', { x: 1167, y: 540, size: 20, fill: ICF_COL.good, weight: 700, anchor: 'middle' });
+  }],
+
+  ['q1', '随堂测验 1', () => {
+    const p = panel(0);
+    chHeader(p, '随堂测验 1 · 交互与材料', '调节 NA 突破干法极限 & 区分正负光刻胶');
+    S.q1Fig = icfLithoModeExplorer(p, { x: 745, y: 165, w: 755, h: 500, initNa: 0.65, lam: 193, k1: 0.35 });
+  }, {
+    ask: done => quiz(Q1_CARD, [
+      {
+        id: 'c-na-drag',
+        prompt: ['拖动右侧滑块（或按 ← / →）增大数值孔径 ', $tex('NA'), '，进入浸没式区间使 193 nm 分辨率 ', $tex('R \\le 60\\text{ nm}'), '。'],
+        build: icfSliderTask(S.q1Fig, {
+          getVal: () => S.q1Fig.getNa(),
+          step: 0.05, min: 0.40, max: 1.35,
+          format: () => `当前：NA = ${S.q1Fig.getNa().toFixed(2)}，R = ${S.q1Fig.getR().toFixed(1)} nm`,
+          predicate: () => S.q1Fig.getR() <= 60,
+          why: '正确！浸没式介质（水 n=1.44）把 NA 提升至 1.15 以上，成功将分辨率压到 60 nm 以下。',
+          hintMsg: '还不对：当前 R 仍大于 60 nm，继续向右增大 NA 进入浸没式高分辨区。',
+          answerVal: 1.25,
+          hint: '拖动滑块或按 ← / → 增大 NA ≥ 1.15，按 Enter 检查',
+        }),
+      },
+      {
+        id: 'c-pos-neg',
+        prompt: ['判断下列特征分别属于正型光刻胶还是负型光刻胶：'],
+        build: grid(Q1_GRID_ROWS, Q1_GRID_COLS, { multi: false, text: true }),
+      },
+    ], done, '随堂测验 1'),
+  }],
+
+  ['contact_prox', '接触式与接近式光刻', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '05 · 早期曝光模式', '接触式（高缺陷）vs 接近式（缝隙衍射限制）');
+
+    const prx = chCard(p, 84, 175, 690, 470, ICF_COL.beam, m('prox'));
+    T(prx, '接近式光刻（Proximity）', { x: 120, y: 228, size: 27, fill: ICF_COL.beam, weight: 700 });
+    T(prx, '掩模与胶间留有 ~20 μm 缝隙', { x: 120, y: 272, size: 20, fill: ICF_COL.dim });
+    M(prx, [TX(String.raw`W_{\min} = \sqrt{k \cdot \lambda \cdot (g + t_{\mathrm{resist}})}`)], { x: 429, y: 362, size: 26, fill: ICF_COL.light, anchor: 'middle' });
+    T(prx, '✓ 非接触，极大降低掩模划伤与缺陷率', { x: 120, y: 446, size: 21, fill: ICF_COL.good });
+    T(prx, '✗ 边缘衍射使分辨率变差（g线 436nm → ~3.0 μm）', { x: 120, y: 496, size: 20, fill: ICF_COL.bad });
+    T(prx, '典型场景：特征尺寸 ≥ 3 μm 的 MEMS / 科研器件', { x: 120, y: 562, size: 19, fill: ICF_COL.chalk });
+
+    const con = chCard(p, 822, 175, 690, 470, ICF_COL.metal, m('cont'));
+    T(con, '接触式光刻（Contact）', { x: 858, y: 228, size: 27, fill: ICF_COL.metal, weight: 700 });
+    T(con, '抽真空使掩模紧贴光刻胶（g = 0）', { x: 858, y: 272, size: 20, fill: ICF_COL.dim });
+    M(con, [TX(String.raw`W_{\min} = \sqrt{436\,\text{nm}\times 700\,\text{nm}} \approx 0.6\,\mu\text{m}`)], { x: 1167, y: 362, size: 22, fill: ICF_COL.light, anchor: 'middle' });
+    T(con, '✓ 分辨率接近入射光波长，光路简单', { x: 858, y: 446, size: 21, fill: ICF_COL.good });
+    T(con, '✗ 每次贴合都损伤掩模版并累积致命缺陷', { x: 858, y: 496, size: 20, fill: ICF_COL.bad });
+    T(con, '分为软接触与硬接触；良率仅约 10%，无法现代量产', { x: 858, y: 562, size: 19, fill: ICF_COL.chalk });
+  }],
+
+  ['projection', '投影式光刻三代演进', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '06 · 无接触高良率突破', '投影式光刻：1:1 扫描反射 → 步进重复 → 步进扫描');
+
+    const gens = [
+      ['1. 1:1 反射式扫描', '1973 · Perkin-Elmer', '弧形狭缝同步扫描\n良率从 10% 跃升至 70%\n无接触不伤掩模', ICF_COL.metal, m('scan73')],
+      ['2. 步进重复投影', 'Stepper · 1978', '简洁透射光路\n5:1 / 4:1 缩小比例\n大幅降低掩模制造难度', ICF_COL.beam, m('step')],
+      ['3. 步进扫描投影', 'Scanner · 现代主力', '仅曝光窄狭缝 (33×26 mm)\n小口径实现高 NA 低像差\n掩模与晶圆反向同步扫', ICF_COL.good, m('ss')],
+    ];
+    gens.forEach(([t, yr, desc, col, t0], i) => {
+      const sx = 84 + i * 488;
+      const c = chCard(p, sx, 190, 456, 435, col, t0);
+      T(c, t, { x: sx + 228, y: 248, size: 26, fill: col, weight: 700, anchor: 'middle' });
+      mk('rect', { x: sx + 98, y: 278, width: 260, height: 38, rx: 19, fill: col, opacity: 0.16 }, c);
+      T(c, yr, { x: sx + 228, y: 304, size: 18, fill: col, weight: 700, anchor: 'middle' });
+      desc.split('\n').forEach((ln, li) => T(c, ln, { x: sx + 228, y: 394 + li * 48, size: 20, fill: ICF_COL.chalk, anchor: 'middle' }));
+      if (i < 2) icfArrow(p, sx + 460, 408, sx + 484, 408, { color: ICF_COL.chalk, width: 2.8 });
+    });
+  }],
+
+  ['immersion', '浸没式光刻突破 NA > 1', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '07 · 光学巧思', '浸没式光刻：用去离子水（n = 1.44）突破空气上限');
+
+    const c1 = chCard(p, 84, 175, 690, 470, ICF_COL.beam, m('water'));
+    T(c1, '核心公式：数值孔径 NA', { x: 120, y: 228, size: 26, fill: ICF_COL.beam, weight: 700 });
+    M(c1, [TX(String.raw`NA = n_{\mathrm{wafer}} \cdot \sin\alpha`)], { x: 429, y: 312, size: 32, fill: ICF_COL.light, anchor: 'middle' });
+    T(c1, '• 空气介质：n = 1.0  ⇒  NA 理论 ≤ 1.0（干法极限 ~0.93）', { x: 120, y: 396, size: 20, fill: ICF_COL.dim });
+    T(c1, '• 去离子水：n = 1.44 @ 193 nm  ⇒  NA 达 1.35！', { x: 120, y: 446, size: 21, fill: ICF_COL.good, weight: 700 });
+    T(c1, '• 1 mm 水层透过率 95%–97%，低粘度且超高纯无污染', { x: 120, y: 496, size: 20, fill: ICF_COL.chalk });
+    T(c1, '双重收益：① 提高分辨率   ② 增大景深 (DOF)', { x: 120, y: 562, size: 21, fill: ICF_COL.light, weight: 700 });
+
+    const c2 = chCard(p, 822, 175, 690, 470, ICF_COL.purp, m('mech'));
+    T(c2, '高速扫描下的水坑维持机制', { x: 858, y: 228, size: 26, fill: ICF_COL.purp, weight: 700 });
+    mk('ellipse', { cx: 1167, cy: 310, rx: 140, ry: 28, fill: ICF_COL.purp, 'fill-opacity': 0.5, stroke: ICF_COL.purp, 'stroke-width': 2 }, c2);
+    mk('path', { d: 'M1050 336 H1284 L1264 416 H1070 Z', fill: ICF_COL.beam, 'fill-opacity': 0.35, stroke: ICF_COL.beam, 'stroke-width': 2 }, c2);
+    T(c2, '去离子水坑 (Water Puddle)', { x: 1167, y: 382, size: 19, fill: ICF_COL.beam, weight: 700, anchor: 'middle' });
+    mk('rect', { x: 960, y: 416, width: 414, height: 28, rx: 4, fill: ICF_COL.si, stroke: ICF_COL.chalk }, c2);
+    T(c2, '（1）表面张力锁住水坑随镜头同步移动', { x: 858, y: 512, size: 20, fill: ICF_COL.chalk });
+    T(c2, '（2）四周喷嘴实时注水与真空回吸，防气泡残液', { x: 858, y: 562, size: 20, fill: ICF_COL.chalk });
+  }],
+
+  ['sources_res', '光源演进与瑞利三板斧', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '08 · 分辨率演进全景', '光源演变史与瑞利公式 R = k₁ · λ / NA 三大抓手');
+
+    const top = chCard(p, 84, 160, 1432, 130, ICF_COL.light, 0.12);
+    M(top, [TX(String.raw`R = k_1 \frac{\lambda}{NA}`)], { x: 800, y: 242, size: 42, fill: ICF_COL.light, anchor: 'middle' });
+
+    const cols = [
+      ['方法一：缩短波长 λ', '• g线 436 nm → i线 365 nm\n• KrF 248 nm → ArF 193 nm\n• EUV 13.5 nm（真空反射）\n难点：新光源/新胶/新光学', ICF_COL.beam, m('lam')],
+      ['方法二：压低因子 k₁', '• 改进光刻胶对比度\n• 相移掩模版（PSM）\n• 离轴照明（OAI）双束成像\n极限：0.25（量产 ~0.28）', ICF_COL.good, m('k1')],
+      ['方法三：增大孔径 NA', '• 干法投影：0.16 → 0.93\n• 浸没式 ArF：达 1.35\n• EUV 反射：0.33 → 0.55\n受收光角 sinα 与 n 决定', ICF_COL.metal, m('na')],
+    ];
+    cols.forEach(([t, desc, col, t0], i) => {
+      const sx = 84 + i * 488;
+      const c = chCard(p, sx, 326, 456, 330, col, t0);
+      T(c, t, { x: sx + 30, y: 382, size: 24, fill: col, weight: 700 });
+      desc.split('\n').forEach((ln, li) => T(c, ln, { x: sx + 30, y: 448 + li * 48, size: 20, fill: li === 3 ? ICF_COL.light : ICF_COL.chalk }));
+    });
+  }],
+
+  ['q2', '随堂测验 2', () => {
+    const p = panel(0);
+    chHeader(p, '随堂测验 2 · 公式与材料', '瑞利因子 k₁ 物理极限 & 熔融石英掩模优势');
+    const ref = chCard(p, 785, 165, 725, 495, ICF_COL.dim, 0.05);
+    T(ref, '关键速记', { x: 820, y: 214, size: 24, fill: ICF_COL.light, weight: 700 });
+    M(ref, [TX(String.raw`R = k_1 \frac{\lambda}{NA}`)], { x: 820, y: 282, size: 32, fill: ICF_COL.good, anchor: 'start' });
+    T(ref, '• k₁ 单次曝光物理极限：0.25（工业量产 ~0.28）', { x: 820, y: 360, size: 21, fill: ICF_COL.chalk });
+    T(ref, '• 熔融石英：CTE = 0.5 ppm/℃，深紫外透射率极佳', { x: 820, y: 416, size: 21, fill: ICF_COL.beam });
+    T(ref, '• 浸没式水：n = 1.44 @ 193 nm，NA 可达 1.35', { x: 820, y: 472, size: 21, fill: ICF_COL.light });
+  }, {
+    ask: done => quiz(Q2_CARD, [
+      {
+        id: 'c-k1-lim',
+        prompt: ['单次曝光投影光刻瑞利公式 ', $tex('R = k_1 \\lambda / NA'), ' 中，工程学因子 ', $tex('k_1'), ' 的物理理论下限是多少？'],
+        build: blanks(Q2_K1_ROWS),
+      },
+      {
+        id: 'c-silica-adv',
+        prompt: ['深紫外（KrF / ArF）光刻掩模版普遍选用超高纯熔融石英而非普通钠钙玻璃，主要因为熔融石英：'],
+        build: choice(
+          [
+            ['热膨胀系数极低（0.5 ppm/℃）且深紫外波段透光率极高'],
+            ['成本比普通玻璃更低且更容易碎裂'],
+            ['完全不透光，可直接替代金属铬层'],
+          ],
+          0,
+          '正确！熔融石英既保证深紫外光高效透过，又将热胀冷缩缩放误差压低近 20 倍。',
+          [
+            null,
+            '熔融石英成本高于普通钠钙玻璃。',
+            '掩模基板必须高透光，遮光功能由铬层实现。',
+          ]
+        ),
+      },
+    ], done, '随堂测验 2'),
+  }],
+
+  ['wrap', '本章小结', (m) => {
+    const p = panel(0);
+    chHeader(p, '本章核心回顾', '光刻总览与曝光系统演进四要点');
+    const items = [
+      ['光刻占 IC 制造成本约 50%，由掩模、光刻胶、曝光机与 Track 在洁净间协作。', 'w1', ICF_COL.light],
+      ['正胶曝光变溶/高分辨/图形同相；负胶曝光交联/粘附好/图形反相。', 'w2', ICF_COL.purp],
+      ['投影式演进为缩小步进扫描，兼顾无接触高良率（70%+）与大 NA 低像差。', 'w3', ICF_COL.beam],
+      ['瑞利公式 R = k₁λ/NA 指引缩短波长、压低 k₁（极限 0.25）与浸没提升 NA。', 'w4', ICF_COL.good],
+    ];
+    items.forEach(([str, mkName, col], i) => {
+      const y = 210 + i * 124;
+      const g = G(p, { x: -18, y, o: 0 });
+      mk('rect', { x: 110, y: -42, width: 1380, height: 92, rx: 14, fill: ICF_COL.card, stroke: col, 'stroke-width': 2, 'stroke-opacity': 0.55 }, g);
+      mk('circle', { cx: 165, cy: 4, r: 24, fill: col }, g);
+      T(g, String(i + 1), { x: 165, y: 14, size: 26, fill: COL.board, weight: 700, anchor: 'middle' });
+      T(g, str, { x: 218, y: 13, size: 25, fill: ICF_COL.chalk, weight: 600 });
+      tw(g, { o: 1, x: 0 }, m(mkName), 0.55, out);
+    });
+  }],
+
+  ['final1', '章节综合练习', () => { panel(0); }, {
+    ask: done => quiz(SCREEN, [
+      {
+        id: 'p-imm-na',
+        prompt: ['193 nm ArF 浸没式光刻之所以能把数值孔径 NA 推升到 1.35（超过 1.0），其物理核心是：'],
+        build: choice(
+          [
+            ['用折射率 n = 1.44 的去离子水取代空气（n = 1.0），使 NA = n sinα 突破 1'],
+            ['把光源波长从 193 nm 直接压缩到 13.5 nm'],
+            ['把掩模版贴死在光刻胶表面消除所有介质'],
+          ],
+          0,
+          '正确！水中折射率 1.44 直接放大了 NA = n sinα 的上限，同时提升了分辨率与景深。',
+          [
+            null,
+            '13.5 nm 是 EUV 光源，不是浸没式 ArF。',
+            '贴死光刻胶是早期的接触式光刻，会造成致命缺陷。',
+          ]
+        ),
+      },
+      {
+        id: 'p-prox-vs-cont',
+        prompt: ['相比接触式光刻，接近式光刻（保留约 20 μm 缝隙）最主要的工程权衡是：'],
+        build: choice(
+          [
+            ['大幅减少掩模划伤与缺陷，但边缘衍射导致分辨率显著下降'],
+            ['分辨率大幅高于投影式光刻，且零缺陷'],
+            ['掩模版寿命大幅缩短'],
+          ],
+          0,
+          '正确！缝隙保护了掩模版，但使最小尺寸按 Wmin = √(kλg) 恶化到约 3 μm。',
+          [
+            null,
+            '接近式受菲涅耳衍射限制，分辨率远不如接触式和投影式。',
+            '非接触恰恰是延长了掩模版寿命。',
+          ]
+        ),
+      },
+      {
+        id: 'p-mask-cte',
+        prompt: ['在光刻掩模版热膨胀误差估算中，把钠钙玻璃（9.4 ppm/℃）换为熔融石英（0.5 ppm/℃），缩放误差约降低至原来的：'],
+        build: choice(
+          [
+            ['约 1/19（从 0.17 μm 降至约 9 nm）'],
+            ['误差扩大 10 倍'],
+            ['两者完全相同'],
+          ],
+          0,
+          '正确！0.5 / 9.4 ≈ 1/18.8，热稳定性提升接近 19 倍，是深紫外光刻不可替代的基板。',
+          [
+            null,
+            '熔融石英膨胀系数远小于钠钙玻璃。',
+            '材料热膨胀系数差异巨大，误差相差近 19 倍。',
+          ]
+        ),
+      },
+    ], done, '章节综合练习'),
+  }],
+
+  ['finish', '完成成绩单', () => { panel(0); }, { ask: finishCard }],
+].map(([id, title, run, extra]) => ({ id, title, run, ...extra }));
+
+boot();
+</script>
+</body>
+</html>

@@ -1,0 +1,441 @@
+<!doctype html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>第 12 章：动态时序逻辑：C²MOS、TSPC 与前沿触发器</title>
+<link rel="icon" href="../../assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../lib/engine.css">
+<link rel="expect" href="#bar" blocking="render">
+</head>
+<body>
+<script src="../lib/engine.js"></script>
+<script src="../lib/mathjax.js"></script>
+<script src="../lib/vlsi.js"></script>
+<script src="audio/zh/timings.js"></script>
+<script>
+'use strict';
+const CHAPTER = { number: 12, title: '动态时序逻辑：C²MOS、TSPC 与前沿触发器', minutes: 6, language: 'zh', next: '../ch13/' };
+
+/* ---------- chapter helpers (all prefixed ch_ to avoid engine clashes) ---------- */
+const chText = (p, str, x, y, t0, { size = 24, fill = VLSI_COL.chalk, anchor = 'start', weight = 500 } = {}) => {
+  const e = T(p, str, { x, y, size, fill, anchor, weight, o: 0 });
+  show(e, t0, 0.45);
+  return e;
+};
+const chHeader = (p, kicker, titleStr, t0 = 0.08) => {
+  const g = G(p, { o: 0, y: -8 });
+  T(g, kicker, { x: 84, y: 66, size: 19, fill: VLSI_COL.dim, weight: 600, anchor: 'start' });
+  T(g, titleStr, { x: 84, y: 108, size: 36, fill: VLSI_COL.chalk, weight: 700, anchor: 'start' });
+  tw(g, { o: 1, y: 0 }, t0, 0.45, out);
+  return g;
+};
+const chCard = (p, x, y, w, h, stroke = VLSI_COL.dim, t0 = 0.2) => {
+  const g = G(p, { o: 0, y: 12 });
+  mk('rect', { x, y, width: w, height: h, rx: 14, fill: '#243530', stroke, 'stroke-width': 2.2, 'stroke-opacity': 0.7 }, g);
+  tw(g, { o: 1, y: 0 }, t0, 0.45, out);
+  return g;
+};
+const chPtsToD = (pts, px, py) => pts.map(([a, b], i) => `${i ? 'L' : 'M'}${px(a).toFixed(1)} ${py(b).toFixed(1)}`).join(' ');
+
+/* ---------- quiz card positions & data ---------- */
+const Q1_CARD = { x: 48, y: 155, w: 920, cls: 'side' };
+const Q2_CARD = { x: 48, y: 165, w: 620, cls: 'side' };
+
+const Q1_FF_ROWS = [
+  { parts: ['静态主从寄存器'], ans: ['ms'], why: '双锁存器串联，全静态无限期保持但管数较多。' },
+  { parts: ['动态传输门寄存器'], ans: ['dtg'], why: '电容存电荷面积小，但怕两相时钟重叠竞争。' },
+  { parts: ['C²MOS 钟控寄存器'], ans: ['c2'], why: '串行钟控反相器天然阻断 0-0 / 1-1 重叠穿透。' },
+  { parts: ['TSPC 单相寄存器'], ans: ['tspc'], why: '无需反相时钟布线，高频低负载流水线首选。' },
+];
+const Q1_FF_COLS = [
+  ['ms', '静态保持', VLSI_COL.nmos, '1'],
+  ['dtg', '怕重叠', VLSI_COL.bad, '2'],
+  ['c2', '抗重叠', VLSI_COL.good, '3'],
+  ['tspc', '真单相', VLSI_COL.vtc, '4'],
+];
+
+const FINAL_PIPE_ROWS = [
+  {
+    parts: [TX(String.raw`\text{等长 3 级流水线单级延时} = \frac{12}{3} = `), { box: '4' }, ' ns'],
+    why: '12 ns 组合逻辑均分为 3 级，忽略寄存器开销时单级最慢仅 4 ns。',
+    hint: '把总组合逻辑延时 12 ns 除以级数 3。',
+  },
+  {
+    parts: [TX(String.raw`\text{理想吞吐率提升倍数} = `), { box: '3' }, ' 倍'],
+    why: '时钟周期缩短为原来的 1/3，系统最高主频与吞吐率提升 3 倍。',
+    hint: '周期缩短为三分之一，频率提升几倍？',
+  },
+];
+
+/* ---------- BEATS (11 beats, matching narration.zh.json) ---------- */
+const BEATS = [
+  ['intro', '动态时序逻辑：C²MOS、TSPC 与前沿触发器', (m, D) => {
+    const g = G(scene, { o: 0, y: 20 });
+    T(g, 'UNIT 5 · 第 12 章', { x: 800, y: 255, size: 26, fill: VLSI_COL.purp, weight: 700, anchor: 'middle' });
+    T(g, 'C²MOS、TSPC 与前沿触发器', { x: 800, y: 360, size: 62, fill: VLSI_COL.chalk, weight: 700, anchor: 'middle' });
+    T(g, '伪静态 · 时钟重叠免疫 · Setup/Hold 悬崖 · 流水线加速', { x: 800, y: 440, size: 28, fill: VLSI_COL.dim, weight: 500, anchor: 'middle' });
+    tw(g, { o: 1, y: 0 }, 0.15, 0.85, out);
+
+    const art = G(scene, { x: 800, y: 585, o: 0 });
+    show(art, m('sub'), 0.4);
+    const wave = path(art, 'M-210 26 H-150 V-26 H-50 V26 H50 V-26 H150 V26 H210', { stroke: VLSI_COL.purp, 'stroke-width': 3.6, fill: 'none', 'stroke-linejoin': 'round' }, { d: 0 });
+    const reg = path(art, 'M-110 -44 H-70 V44 H-110 Z M70 -44 H110 V44 H70 Z', { stroke: VLSI_COL.vtc, 'stroke-width': 2.8, fill: 'none' }, { d: 0 });
+    draw(wave, m('sub') + 0.15, 0.85);
+    draw(reg, m('sub') + 0.65, 0.8);
+
+    tw(g, { o: 0, y: -18 }, D - 0.8, 0.6);
+    hide(art, D - 0.8, 0.6);
+  }],
+
+  ['dyn_latch_pseudo', '动态寄存器与伪静态加固', (m) => {
+    const p = panel(0);
+    chHeader(p, '01 · 动态存储原理', '靠寄生电容存电荷：省管高速，但须防漏电与时钟重叠');
+
+    const c1 = chCard(p, 80, 168, 455, 490, VLSI_COL.nmos, 0.12);
+    T(c1, '纯动态寄存器', { x: 307, y: 218, size: 25, fill: VLSI_COL.nmos, weight: 700, anchor: 'middle' });
+    mk('rect', { x: 150, y: 266, width: 120, height: 64, rx: 10, fill: '#1f3b46', stroke: VLSI_COL.nmos, 'stroke-width': 2.5 }, c1);
+    T(c1, 'TG', { x: 210, y: 306, size: 20, fill: VLSI_COL.nmos, weight: 700, anchor: 'middle' });
+    mk('rect', { x: 325, y: 266, width: 135, height: 64, rx: 10, fill: '#3d331d', stroke: VLSI_COL.vtc, 'stroke-width': 2.5 }, c1);
+    T(c1, 'INV', { x: 392, y: 306, size: 20, fill: VLSI_COL.vtc, weight: 700, anchor: 'middle' });
+    mk('path', { d: 'M270 298 H325 M297 298 V372 M272 372 H322 M272 384 H322 M297 384 V416', stroke: VLSI_COL.good, 'stroke-width': 3, fill: 'none' }, c1);
+    T(c1, 'Cp（寄生电容存电）', { x: 307, y: 448, size: 18, fill: VLSI_COL.good, weight: 700, anchor: 'middle' });
+    T(c1, '• 晶体管少、电容负载小；', { x: 118, y: 515, size: 20, fill: VLSI_COL.chalk });
+    T(c1, '• 速度极快、功耗较低；', { x: 118, y: 558, size: 20, fill: VLSI_COL.chalk });
+    T(c1, '• 局限：需最低时钟频率刷新。', { x: 118, y: 601, size: 20, fill: VLSI_COL.dim });
+
+    const c2 = chCard(p, 572, 168, 455, 490, VLSI_COL.good, m('leak'));
+    T(c2, '伪静态（Pseudo-Static）', { x: 799, y: 218, size: 25, fill: VLSI_COL.good, weight: 700, anchor: 'middle' });
+    mk('rect', { x: 645, y: 266, width: 120, height: 64, rx: 10, fill: '#1f3b46', stroke: VLSI_COL.nmos, 'stroke-width': 2.5 }, c2);
+    T(c2, 'TG', { x: 705, y: 306, size: 20, fill: VLSI_COL.nmos, weight: 700, anchor: 'middle' });
+    mk('rect', { x: 820, y: 266, width: 135, height: 64, rx: 10, fill: '#3d331d', stroke: VLSI_COL.vtc, 'stroke-width': 2.5 }, c2);
+    T(c2, 'INV1 (强)', { x: 887, y: 306, size: 19, fill: VLSI_COL.vtc, weight: 700, anchor: 'middle' });
+    mk('rect', { x: 790, y: 374, width: 140, height: 56, rx: 10, fill: '#223833', stroke: VLSI_COL.good, 'stroke-width': 2.4, 'stroke-dasharray': '6 4' }, c2);
+    T(c2, '弱反馈 INV2', { x: 860, y: 409, size: 18, fill: VLSI_COL.good, weight: 700, anchor: 'middle' });
+    mk('path', { d: 'M765 298 H820 M955 298 H978 V402 H930 M790 402 H772 V298', stroke: VLSI_COL.good, 'stroke-width': 2.6, fill: 'none' }, c2);
+    T(c2, '• 并联极弱反相器补漏电；', { x: 610, y: 515, size: 20, fill: VLSI_COL.chalk });
+    T(c2, '• 兼顾动态高速与静态稳健；', { x: 610, y: 558, size: 20, fill: VLSI_COL.chalk });
+    T(c2, '• 低频/停钟时也能保住状态。', { x: 610, y: 601, size: 20, fill: VLSI_COL.good, weight: 600 });
+
+    const c3 = chCard(p, 1064, 168, 456, 490, VLSI_COL.bad, m('ovl'));
+    T(c3, '致命隐患：时钟重叠', { x: 1292, y: 218, size: 25, fill: VLSI_COL.bad, weight: 700, anchor: 'middle' });
+    mk('path', { d: 'M1115 320 H1225 V272 H1390', stroke: VLSI_COL.vtc, 'stroke-width': 3.5, fill: 'none' }, c3);
+    T(c3, 'CLK', { x: 1106, y: 315, size: 16, fill: VLSI_COL.vtc, anchor: 'end' });
+    mk('path', { d: 'M1115 360 H1270 V408 H1390', stroke: VLSI_COL.pmos, 'stroke-width': 3.5, fill: 'none' }, c3);
+    T(c3, 'CLK̄', { x: 1106, y: 382, size: 16, fill: VLSI_COL.pmos, anchor: 'end' });
+    mk('rect', { x: 1225, y: 266, width: 45, height: 152, fill: VLSI_COL.bad, opacity: 0.25 }, c3);
+    T(c3, '重叠窗 (1-1)!', { x: 1248, y: 446, size: 18, fill: VLSI_COL.bad, weight: 700, anchor: 'middle' });
+    T(c3, '• CLK 与 CLK̄ 同时导通；', { x: 1102, y: 515, size: 20, fill: VLSI_COL.chalk });
+    T(c3, '• 主从两级同时透明直通；', { x: 1102, y: 558, size: 20, fill: VLSI_COL.chalk });
+    T(c3, '• 引发严重的竞争错误！', { x: 1102, y: 601, size: 20, fill: VLSI_COL.bad, weight: 700 });
+  }],
+
+  ['c2mos', 'C²MOS 抗时钟重叠寄存器', (m) => {
+    const p = panel(0);
+    chHeader(p, '02 · 时钟重叠免疫', 'C²MOS（钟控 CMOS）寄存器：两级三态反相器串联');
+
+    const dg = chCard(p, 80, 168, 720, 490, VLSI_COL.good, m('arch'));
+    T(dg, 'C²MOS 两级钟控架构', { x: 440, y: 218, size: 24, fill: VLSI_COL.good, weight: 700, anchor: 'middle' });
+    // Master clocked inverter
+    mk('rect', { x: 175, y: 268, width: 200, height: 225, rx: 14, fill: '#1f3b46', stroke: VLSI_COL.nmos, 'stroke-width': 2.8 }, dg);
+    T(dg, '主级 Master', { x: 275, y: 310, size: 20, fill: VLSI_COL.nmos, weight: 700, anchor: 'middle' });
+    T(dg, 'P 开关: CLK', { x: 275, y: 356, size: 18, fill: VLSI_COL.pmos, anchor: 'middle' });
+    T(dg, 'N 开关: CLK̄', { x: 275, y: 396, size: 18, fill: VLSI_COL.nmos, anchor: 'middle' });
+    T(dg, '（CLK=0 采样）', { x: 275, y: 452, size: 17, fill: VLSI_COL.vtc, anchor: 'middle' });
+    // Slave clocked inverter
+    mk('rect', { x: 495, y: 268, width: 200, height: 225, rx: 14, fill: '#3d331d', stroke: VLSI_COL.vtc, 'stroke-width': 2.8 }, dg);
+    T(dg, '从级 Slave', { x: 595, y: 310, size: 20, fill: VLSI_COL.vtc, weight: 700, anchor: 'middle' });
+    T(dg, 'P 开关: CLK̄', { x: 595, y: 356, size: 18, fill: VLSI_COL.pmos, anchor: 'middle' });
+    T(dg, 'N 开关: CLK', { x: 595, y: 396, size: 18, fill: VLSI_COL.nmos, anchor: 'middle' });
+    T(dg, '（CLK=1 输出）', { x: 595, y: 452, size: 17, fill: VLSI_COL.good, anchor: 'middle' });
+    mk('path', { d: 'M120 380 H175 M375 380 H495 M695 380 H750', stroke: VLSI_COL.chalk, 'stroke-width': 3.2, fill: 'none' }, dg);
+    T(dg, 'D', { x: 108, y: 387, size: 22, fill: VLSI_COL.chalk, weight: 700, anchor: 'end' });
+    T(dg, 'X', { x: 435, y: 365, size: 20, fill: VLSI_COL.vtc, weight: 700, anchor: 'middle' });
+    T(dg, 'Q', { x: 762, y: 387, size: 22, fill: VLSI_COL.good, weight: 700 });
+    T(dg, '核心巧思：两级串联的 P/N 时钟开关极性恰好互换', { x: 440, y: 568, size: 20, fill: VLSI_COL.chalk, anchor: 'middle' });
+    T(dg, '节点 X 靠寄生电容保存中间逻辑状态', { x: 440, y: 612, size: 19, fill: VLSI_COL.dim, anchor: 'middle' });
+
+    const r1 = chCard(p, 840, 168, 680, 232, VLSI_COL.pmos, m('safe'));
+    T(r1, '重叠情况一：CLK = CLK̄ = 0', { x: 874, y: 218, size: 24, fill: VLSI_COL.pmos, weight: 700 });
+    T(r1, '• 两级中所有 NMOS 开关全部关断；', { x: 874, y: 270, size: 20, fill: VLSI_COL.chalk });
+    T(r1, '• 仅 PMOS 上拉导通，输出只可能被拉高；', { x: 874, y: 312, size: 20, fill: VLSI_COL.chalk });
+    T(r1, '• 不可能出现 D→Q 完整反相直通！', { x: 874, y: 354, size: 20, fill: VLSI_COL.good, weight: 700 });
+
+    const r2 = chCard(p, 840, 426, 680, 232, VLSI_COL.nmos, m('safe') + 0.35);
+    T(r2, '重叠情况二：CLK = CLK̄ = 1', { x: 874, y: 476, size: 24, fill: VLSI_COL.nmos, weight: 700 });
+    T(r2, '• 两级中所有 PMOS 开关全部关断；', { x: 874, y: 528, size: 20, fill: VLSI_COL.chalk });
+    T(r2, '• 仅 NMOS 下拉导通，输出只可能被拉低；', { x: 874, y: 570, size: 20, fill: VLSI_COL.chalk });
+    T(r2, '• 结论：只要上升/下降沿够陡，天然免疫重叠！', { x: 874, y: 612, size: 20, fill: VLSI_COL.vtc, weight: 700 });
+  }],
+
+  ['tspc', 'TSPC 真单相时钟寄存器', (m) => {
+    const p = panel(0);
+    chHeader(p, '03 · 真单相时钟控制', 'TSPC（True Single-Phase Clock）：只要一根 CLK 线！');
+
+    const top = chCard(p, 80, 168, 1440, 250, VLSI_COL.vtc, m('single'));
+    T(top, 'TSPC 正沿触发寄存器三级结构（全部只接单相 CLK，无需 CLK̄）', { x: 118, y: 218, size: 23, fill: VLSI_COL.vtc, weight: 700 });
+    const stages = [
+      [150, '第 1 级 · 动态输入反相', 'CLK=0 采样 D；CLK=1 锁存', VLSI_COL.nmos],
+      [605, '第 2 级 · 预充隔离级', 'CLK=0 预充；CLK=1 求值', VLSI_COL.pmos],
+      [1060, '第 3 级 · 动态输出反相', 'CLK=1 透明输出 Q；0 保持', VLSI_COL.good],
+    ];
+    stages.forEach(([sx, t, s, col], i) => {
+      mk('rect', { x: sx, y: 256, width: 370, height: 118, rx: 12, fill: '#1c2b26', stroke: col, 'stroke-width': 2.6 }, top);
+      T(top, t, { x: sx + 185, y: 302, size: 21, fill: col, weight: 700, anchor: 'middle' });
+      T(top, s, { x: sx + 185, y: 344, size: 18, fill: VLSI_COL.chalk, anchor: 'middle' });
+      if (i < 2) mk('path', { d: `M${sx + 370} 315 H${sx + 455}`, stroke: VLSI_COL.vtc, 'stroke-width': 3.2, fill: 'none' }, top);
+    });
+
+    const b1 = chCard(p, 80, 448, 690, 212, VLSI_COL.good, m('fast'));
+    T(b1, 'TSPC 三大核心优势', { x: 116, y: 498, size: 24, fill: VLSI_COL.good, weight: 700 });
+    T(b1, '• 彻底消除反相时钟 CLK̄ 布线与时钟偏斜风险；', { x: 116, y: 548, size: 20, fill: VLSI_COL.chalk });
+    T(b1, '• 晶体管数少、时钟树电容负载显著降低；', { x: 116, y: 588, size: 20, fill: VLSI_COL.chalk });
+    T(b1, '• 高速流水线与高频射频分频器的明星结构！', { x: 116, y: 628, size: 20, fill: VLSI_COL.vtc, weight: 600 });
+
+    const b2 = chCard(p, 810, 448, 710, 212, VLSI_COL.dim, m('fast') + 0.25);
+    T(b2, '可结合动态逻辑（NORA）', { x: 846, y: 498, size: 24, fill: VLSI_COL.pmos, weight: 700 });
+    T(b2, '• 将 N 型 / P 型动态组合逻辑块与动态锁存器交替级联；', { x: 846, y: 548, size: 20, fill: VLSI_COL.chalk });
+    T(b2, '• 显著压缩关键路径延时与芯片版图面积；', { x: 846, y: 588, size: 20, fill: VLSI_COL.chalk });
+    T(b2, '• 缺点：需关注电荷泄露与节点噪声耦合。', { x: 846, y: 628, size: 20, fill: VLSI_COL.dim });
+  }],
+
+  ['q1', '随堂测验 1', () => {
+    const p = panel(0);
+    chHeader(p, '随堂测验 1 · 四类寄存器对比', '匹配静态主从、动态 TG、C²MOS 与 TSPC 核心特征');
+
+    const ref = chCard(p, 1005, 155, 520, 485, VLSI_COL.dim, 0.05);
+    T(ref, '四类寄存器速查', { x: 1038, y: 208, size: 24, fill: VLSI_COL.vtc, weight: 700 });
+    T(ref, '• 静态主从：全静态保持，管数较多', { x: 1038, y: 274, size: 20, fill: VLSI_COL.nmos });
+    T(ref, '• 动态 TG：怕两相时钟重叠竞争', { x: 1038, y: 326, size: 20, fill: VLSI_COL.bad });
+    T(ref, '• C²MOS：0-0 / 1-1 重叠免疫', { x: 1038, y: 378, size: 20, fill: VLSI_COL.good });
+    T(ref, '• TSPC：真单相时钟，免 CLK̄', { x: 1038, y: 430, size: 20, fill: VLSI_COL.vtc });
+  }, {
+    ask: done => quiz(Q1_CARD, [
+      {
+        id: 'c-ff-family-grid',
+        prompt: ['将四类触发器/寄存器与对应的核心特性标签匹配：'],
+        build: grid(Q1_FF_ROWS, Q1_FF_COLS, { multi: false, text: true }),
+      },
+      {
+        id: 'c-overlap-best',
+        prompt: ['在不增加额外时钟整形电路的情况下，哪类寄存器天然免疫两相时钟重叠竞争？'],
+        build: choice(
+          [
+            ['C²MOS 钟控 CMOS 寄存器'],
+            ['普通动态传输门寄存器'],
+            ['没有反馈环的单一反相器'],
+          ],
+          0,
+          '正确！C²MOS 在 0-0 或 1-1 重叠瞬间阻断输入到输出的反相直通路径。',
+          [
+            null,
+            '普通动态传输门寄存器在时钟重叠时主从会同时导通引发穿透竞争。',
+            '单一反相器不是时序存储单元。',
+          ]
+        ),
+      },
+    ], done, '随堂测验 1'),
+  }],
+
+  ['setup_hold_window', '建立/保持失效窗口解析', (m) => {
+    const p = panel(0);
+    chHeader(p, '04 · 建立与保持时间失效机理', '数据沿逼近时钟沿 → 内部节点摆幅衰减 → tc-q 陡崖暴增（PPT p259–268）');
+
+    // Left: tc-q vs data arrival time cliff plot
+    const cg = G(p, { o: 0 });
+    show(cg, 0.12, 0.45);
+    const x0 = 150, y0 = 195, w = 600, h = 395;
+    const px = u => x0 + (u / 10) * w;
+    const py = d => y0 + h - (d / 10) * h;
+    mk('rect', { x: px(6.8), y: y0, width: px(10) - px(6.8), height: h, fill: VLSI_COL.bad, opacity: 0.14 }, cg);
+    mk('path', { d: `M${x0} ${y0} V${y0 + h} H${x0 + w}`, stroke: VLSI_COL.chalk, 'stroke-width': 2.6, fill: 'none' }, cg);
+    T(cg, '数据 D 逼近时钟上升沿 →', { x: x0 + w / 2, y: y0 + h + 46, size: 19, fill: VLSI_COL.chalk, weight: 600, anchor: 'middle' });
+    T(cg, '输出延时 tc-q', { x: x0 - 8, y: y0 - 14, size: 19, fill: VLSI_COL.vtc, weight: 700 });
+    const pts = Array.from({ length: 50 }, (_, i) => {
+      const u = (i / 49) * 8.9;
+      return [u, Math.min(9.6, 2.0 + 0.18 * Math.exp((u - 5.2) * 1.05))];
+    });
+    const cp = path(cg, chPtsToD(pts, px, py), { stroke: VLSI_COL.vtc, 'stroke-width': 4.5, fill: 'none' }, { d: 0 });
+    draw(cp, m('sm'), 1.1);
+    chText(cg, '安全平坦区', px(3.2), py(2.8), 0.5, { size: 19, fill: VLSI_COL.good, weight: 700, anchor: 'middle' });
+    chText(cg, '摆幅衰减', px(6.8), py(5.2), m('sm') + 0.4, { size: 18, fill: VLSI_COL.pmos, weight: 700, anchor: 'end' });
+    chText(cg, '失效悬崖!', px(8.4), py(8.6), m('boom'), { size: 20, fill: VLSI_COL.bad, weight: 700, anchor: 'middle' });
+    mk('line', { x1: px(6.8), y1: y0, x2: px(6.8), y2: y0 + h, stroke: VLSI_COL.bad, 'stroke-width': 2.5, 'stroke-dasharray': '6 5' }, cg);
+    T(cg, 'tsu 临界点', { x: px(6.8), y: y0 + h + 24, size: 16, fill: VLSI_COL.bad, weight: 700, anchor: 'middle' });
+
+    // Right explanation cards
+    const r1 = chCard(p, 820, 178, 700, 232, VLSI_COL.pmos, m('sm'));
+    T(r1, '内部节点发生了什么？', { x: 856, y: 226, size: 24, fill: VLSI_COL.pmos, weight: 700 });
+    T(r1, '• 数据早到：内部节点 SM 充放至满摆幅，tc-q 恒定；', { x: 856, y: 278, size: 20, fill: VLSI_COL.chalk });
+    T(r1, '• 接近边沿：SM 摆幅不足，后级反相器驱动变弱，延时剧增；', { x: 856, y: 320, size: 20, fill: VLSI_COL.chalk });
+    T(r1, '• 越过临界：SM 跨不过阈值，Inv2 彻底翻转失败！', { x: 856, y: 362, size: 20, fill: VLSI_COL.bad, weight: 700 });
+
+    const r2 = chCard(p, 820, 440, 700, 220, VLSI_COL.good, m('boom'));
+    T(r2, 'Flip-Flop 时序窗口工程意义', { x: 856, y: 488, size: 24, fill: VLSI_COL.good, weight: 700 });
+    T(r2, '• 工程上把 tc-q 恶化 10% 处定义为 tsu / thold 边界；', { x: 856, y: 540, size: 20, fill: VLSI_COL.chalk });
+    T(r2, '• 同理，保持时间 thold 不足也会令 SM 提前被新数据冲掉；', { x: 856, y: 582, size: 20, fill: VLSI_COL.chalk });
+    T(r2, '• 时钟沿周围 [−tsu, +thold] 是绝对禁止跳变的禁区！', { x: 856, y: 622, size: 20, fill: VLSI_COL.vtc, weight: 600 });
+  }],
+
+  ['advanced_pipeline', '前沿触发器、流水线与 87% 面积洞察', (m) => {
+    const p = panel(0);
+    chHeader(p, '05 · 前沿设计与宏观视角', 'HLFF / SAFF 前沿触发器、流水线提速与芯片面积分布');
+
+    const c1 = chCard(p, 80, 168, 690, 240, VLSI_COL.nmos, m('ff'));
+    T(c1, 'HLFF · 混合锁存触发器', { x: 116, y: 218, size: 24, fill: VLSI_COL.nmos, weight: 700 });
+    T(c1, '• 利用窄脉冲透明窗口实现「负建立时间」；', { x: 116, y: 272, size: 20, fill: VLSI_COL.chalk });
+    T(c1, '• 显著降低时钟负载与晶体管数量；', { x: 116, y: 314, size: 20, fill: VLSI_COL.chalk });
+    T(c1, '• 广泛用于超高性能微处理器关键路径。', { x: 116, y: 356, size: 20, fill: VLSI_COL.dim });
+
+    const c2 = chCard(p, 810, 168, 710, 240, VLSI_COL.purp, m('ff') + 0.25);
+    T(c2, 'SAFF · 灵敏放大器触发器', { x: 846, y: 218, size: 24, fill: VLSI_COL.purp, weight: 700 });
+    T(c2, '• 能把微弱的小摆幅差分输入快速放大为全摆幅；', { x: 846, y: 272, size: 20, fill: VLSI_COL.chalk });
+    T(c2, '• 高可靠性、高抗噪能力与低功耗；', { x: 846, y: 314, size: 20, fill: VLSI_COL.chalk });
+    T(c2, '• 常用于低摆幅总线与存储器读出接口。', { x: 846, y: 356, size: 20, fill: VLSI_COL.dim });
+
+    const pipe = chCard(p, 80, 440, 910, 225, VLSI_COL.good, m('pipe'));
+    T(pipe, '流水线加速实例：Out = log(|a + b|)（PPT p273）', { x: 116, y: 488, size: 23, fill: VLSI_COL.good, weight: 700 });
+    const stages = [
+      [116, 170, 'a + b (加法)'],
+      [350, 170, '| · | (绝对值)'],
+      [584, 170, 'log (对数)'],
+      [818, 130, 'Out'],
+    ];
+    stages.forEach(([sx, sw, lbl], i) => {
+      mk('rect', { x: sx, y: 524, width: sw, height: 64, rx: 10, fill: i < 3 ? '#1f3b46' : '#3d331d', stroke: i < 3 ? VLSI_COL.nmos : VLSI_COL.vtc, 'stroke-width': 2.2 }, pipe);
+      T(pipe, lbl, { x: sx + sw / 2, y: 563, size: 18, fill: VLSI_COL.chalk, weight: 700, anchor: 'middle' });
+      if (i < 3) {
+        mk('rect', { x: sx + sw + 18, y: 520, width: 28, height: 72, rx: 5, fill: VLSI_COL.vtc, opacity: 0.9 }, pipe);
+        T(pipe, 'R', { x: sx + sw + 32, y: 563, size: 17, fill: COL.board, weight: 700, anchor: 'middle' });
+      }
+    });
+    T(pipe, '插入级间寄存器 R 切短关键路径，时钟周期大幅缩短、吞吐率成倍提升！', { x: 116, y: 632, size: 19, fill: VLSI_COL.vtc, weight: 600 });
+
+    const area = chCard(p, 1024, 440, 496, 225, VLSI_COL.vtc, m('area'));
+    T(area, '87%', { x: 1272, y: 524, size: 70, fill: VLSI_COL.vtc, weight: 700, anchor: 'middle' });
+    T(area, '现代 VLSI 芯片面积中', { x: 1272, y: 576, size: 21, fill: VLSI_COL.chalk, anchor: 'middle' });
+    T(area, '约 87% 是存储器与寄存器（PPT p282）', { x: 1272, y: 616, size: 19, fill: VLSI_COL.good, weight: 700, anchor: 'middle' });
+  }],
+
+  ['q2', '随堂测验 2', () => {
+    const p = panel(0);
+    chHeader(p, '随堂测验 2 · 安全采样窗与流水线', '将光标移出时钟边沿禁区并停在 D=1 稳定期');
+  }, {
+    ask: done => {
+      const fig = vlsiWaveChart(panel(0), {
+        plotX: 785, plotY: 205, plotW: 690, plotH: 365, t: 1.9,
+        zones: [
+          { t0: 1.5, t1: 2.4, col: VLSI_COL.bad, label: '禁区 (t=2)' },
+          { t0: 5.5, t1: 6.4, col: VLSI_COL.bad, label: '禁区 (t=6)' },
+        ],
+        readoutX: 1130, readoutY: 668,
+      });
+      quiz(Q2_CARD, [
+        {
+          id: 'c-safe-sample',
+          prompt: ['拖动右侧时间光标 ', $tex('t'), ' 离开红色 Setup/Hold 禁区，停在 ', $tex('D=1'), ' 的稳定保持时刻：'],
+          build: vlsiWaveTask(
+            fig,
+            (v, s) => s.d === 1 && !(v.t >= 1.5 && v.t <= 2.4) && !(v.t >= 5.5 && v.t <= 6.4),
+            '正确！远离红色禁区且 D=1 稳定，完全避开了 Setup/Hold 违例与亚稳态悬崖！',
+            '提示：当前落在红色禁区或 D=0 区间。向右拖到 t ≈ 2.75 ns（禁区外且 D=1）或 t ≈ 6.75 ns 试试。',
+            2.75
+          ),
+        },
+        {
+          id: 'c-pipe-why',
+          prompt: ['在复杂组合逻辑中插入寄存器组成多级流水线，是如何提升系统吞吐率的？'],
+          build: choice(
+            [
+              ['把长组合路径切短为多段，缩短时钟周期从而大幅提高工作主频'],
+              ['完全消除了所有晶体管的功耗'],
+              ['让单次运算的级间总延时变成零'],
+            ],
+            0,
+            '正确！吞吐率取决于最慢一级组合逻辑延时，切短关键路径即可显著拉高主频。',
+            [
+              null,
+              '插入寄存器反而会增加一部分时钟树与寄存器动态功耗。',
+              '单次运算的总延迟（Latency）因寄存器开销还会略微增加，提升的是吞吐率（Throughput）。',
+            ]
+          ),
+        },
+      ], done, '随堂测验 2');
+    },
+  }],
+
+  ['wrap', '本章小结', (m) => {
+    const p = panel(0);
+    chHeader(p, 'Unit 5 收官回顾', '动态时序逻辑：C²MOS、TSPC 与前沿触发器四要点');
+    const items = [
+      ['动态寄存器靠电容存电省管高速，加弱反馈反相器构成伪静态防漏电。', 'w1', VLSI_COL.nmos],
+      ['C²MOS 免疫两相时钟重叠竞争；TSPC 真单相时钟彻底省去 CLK̄。', 'w2', VLSI_COL.good],
+      ['数据逼近时钟沿 → 内部节点摆幅衰减 → tc-q 陡崖暴增直至失效。', 'w3', VLSI_COL.bad],
+      ['HLFF/SAFF 配合多级流水线拉高主频；存储与寄存器占芯片约 87% 面积。', 'w4', VLSI_COL.vtc],
+    ];
+    items.forEach(([str, mkName, col], i) => {
+      const y = 210 + i * 124;
+      const g = G(p, { x: -20, y, o: 0 });
+      mk('rect', { x: 110, y: -42, width: 1380, height: 92, rx: 14, fill: '#243530', stroke: col, 'stroke-width': 2, 'stroke-opacity': 0.55 }, g);
+      mk('circle', { cx: 165, cy: 4, r: 24, fill: col }, g);
+      T(g, String(i + 1), { x: 165, y: 14, size: 26, fill: COL.board, weight: 700, anchor: 'middle' });
+      T(g, str, { x: 218, y: 13, size: 25, fill: VLSI_COL.chalk, weight: 600 });
+      tw(g, { o: 1, x: 0 }, m(mkName), 0.55, out);
+    });
+  }],
+
+  ['final1', '章节综合练习', () => {
+    panel(0);
+  }, {
+    ask: done => quiz(SCREEN, [
+      {
+        id: 'p-pipe-calc',
+        prompt: ['若一条总延时为 ', $tex('12\\text{ ns}'), ' 的组合逻辑被等分为 3 级流水线（忽略寄存器自身延时开销）：'],
+        build: blanks(FINAL_PIPE_ROWS),
+      },
+      {
+        id: 'p-c2mos-safe',
+        prompt: ['为什么 C²MOS 寄存器能在 CLK 与 CLK̄ 短暂重叠（同为 0 或同为 1）时不发生穿透竞争？'],
+        build: choice(
+          [
+            ['重叠瞬间两级中的 PMOS 或 NMOS 总有一侧全部关断，阻断直通反相路径'],
+            ['C²MOS 寄存器完全不需要电源供电'],
+            ['C²MOS 把所有信号都变成直流不变信号'],
+          ],
+          0,
+          '正确！无论 0-0 还是 1-1 重叠，串行极性互换的开关结构都会截断输入到输出的直通通路。',
+          [
+            null,
+            'C²MOS 仍需正常 VDD 和 GND 供电。',
+            'C²MOS 正常随数据与时钟边沿翻转，并非恒定直流。',
+          ]
+        ),
+      },
+      {
+        id: 'p-chip-area',
+        prompt: ['根据教材宏观统计（PPT p282），现代 VLSI 芯片面积中大约有多大比例被存储器与寄存器占据？'],
+        build: choice(
+          [
+            ['约 87%'],
+            ['约 5%'],
+            ['约 15%'],
+          ],
+          0,
+          '正确！存储器与寄存器占据了芯片约 87% 的面积，是时序与功耗优化的主战场。',
+          [
+            null,
+            '远不止 5%，存储与寄存器是芯片面积绝对大头。',
+            '比 15% 高得多，约占 87%。',
+          ]
+        ),
+      },
+    ], done, '章节综合练习'),
+  }],
+
+  ['finish', '完成成绩单', () => { panel(0); }, { ask: finishCard }],
+].map(([id, title, run, extra]) => ({ id, title, run, ...extra }));
+
+boot();
+</script>
+</body>
+</html>

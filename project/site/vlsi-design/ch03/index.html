@@ -1,0 +1,537 @@
+<!doctype html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>第 3 章：MOS I-V 特性、工作区与短沟道速度饱和</title>
+<link rel="icon" href="../../assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../lib/engine.css">
+<link rel="expect" href="#bar" blocking="render">
+</head>
+<body>
+<script src="../lib/engine.js"></script>
+<script src="../lib/mathjax.js"></script>
+<script src="../lib/vlsi.js"></script>
+<script src="audio/zh/timings.js"></script>
+<script>
+'use strict';
+const CHAPTER = { number: 3, title: 'MOS I-V 特性、工作区与短沟道速度饱和', minutes: 7, language: 'zh', next: '../ch04/' };
+
+/* ---------- chapter helpers (all prefixed ch_ to avoid engine clashes) ---------- */
+const chDur = (t0, want, D) => Math.max(0.35, Math.min(want, (D || 10) - t0 - 0.15));
+const chText = (p, str, x, y, t0, { size = 24, fill = VLSI_COL.chalk, anchor = 'start', weight = 500 } = {}) => {
+  const e = T(p, str, { x, y, size, fill, anchor, weight, o: 0 });
+  show(e, t0, 0.45);
+  return e;
+};
+const chHeader = (p, kicker, titleStr, t0 = 0.08) => {
+  const g = G(p, { o: 0, y: -8 });
+  T(g, kicker, { x: 84, y: 66, size: 19, fill: VLSI_COL.dim, weight: 600, anchor: 'start' });
+  T(g, titleStr, { x: 84, y: 108, size: 36, fill: VLSI_COL.chalk, weight: 700, anchor: 'start' });
+  tw(g, { o: 1, y: 0 }, t0, 0.45, out);
+  return g;
+};
+const chCard = (p, x, y, w, h, stroke = VLSI_COL.dim, t0 = 0.2) => {
+  const g = G(p, { o: 0, y: 12 });
+  mk('rect', { x, y, width: w, height: h, rx: 14, fill: '#243530', stroke, 'stroke-width': 2.2, 'stroke-opacity': 0.7 }, g);
+  tw(g, { o: 1, y: 0 }, t0, 0.45, out);
+  return g;
+};
+const chPtsToD = (pts, px, py) => pts.map(([a, b], i) => `${i ? 'L' : 'M'}${px(a).toFixed(1)} ${py(b).toFixed(1)}`).join(' ');
+
+function chDrawAxes(parent, x, y, w, h, { maxX = 2.0, maxY = 1.0, xLab = 'VDS (V)', yLab = 'ID (mA)', ticksX = 4, ticksY = 4, fmtY = v => v.toFixed(2) } = {}) {
+  const px = u => x + (u / maxX) * w;
+  const py = u => y + h - (u / maxY) * h;
+  for (let i = 1; i <= ticksX; i++) {
+    const v = (maxX * i) / ticksX;
+    mk('line', { x1: px(v), y1: y, x2: px(v), y2: y + h, stroke: VLSI_COL.dim, 'stroke-opacity': 0.14, 'stroke-width': 1.4 }, parent);
+  }
+  for (let i = 1; i <= ticksY; i++) {
+    const v = (maxY * i) / ticksY;
+    mk('line', { x1: x, y1: py(v), x2: x + w, y2: py(v), stroke: VLSI_COL.dim, 'stroke-opacity': 0.14, 'stroke-width': 1.4 }, parent);
+  }
+  mk('path', { d: `M${x} ${y} V${y + h} H${x + w}`, stroke: VLSI_COL.chalk, 'stroke-width': 2.6, fill: 'none' }, parent);
+  for (let i = 0; i <= ticksX; i++) {
+    const v = (maxX * i) / ticksX;
+    mk('line', { x1: px(v), y1: y + h, x2: px(v), y2: y + h + 7, stroke: VLSI_COL.chalk, 'stroke-width': 2 }, parent);
+    T(parent, v.toFixed(1), { x: px(v), y: y + h + 28, size: 17, fill: VLSI_COL.dim, anchor: 'middle' });
+  }
+  for (let i = 1; i <= ticksY; i++) {
+    const v = (maxY * i) / ticksY;
+    mk('line', { x1: x - 7, y1: py(v), x2: x, y2: py(v), stroke: VLSI_COL.chalk, 'stroke-width': 2 }, parent);
+    T(parent, fmtY(v), { x: x - 12, y: py(v) + 6, size: 17, fill: VLSI_COL.dim, anchor: 'end' });
+  }
+  T(parent, xLab, { x: x + w * 0.5, y: y + h + 54, size: 19, fill: VLSI_COL.chalk, weight: 600, anchor: 'middle' });
+  T(parent, yLab, { x: x - 10, y: y - 14, size: 19, fill: VLSI_COL.nmos, weight: 700, anchor: 'start' });
+  return { px, py };
+}
+
+/* ---------- quiz card positions & data ---------- */
+const Q1_CARD = { x: 48, y: 155, w: 530, cls: 'side' };
+const Q2_CARD = { x: 48, y: 165, w: 690, cls: 'side' };
+
+const Q1_REG_ROWS = [
+  { parts: [$tex('V_{GS}=0.2\\text{ V},\\; V_{DS}=1.5\\text{ V}')], ans: ['off'], why: 'VGS 低于 VT = 0.4 V，尚未形成导电沟道，处于截止区。' },
+  { parts: [$tex('V_{GS}=1.6\\text{ V},\\; V_{DS}=0.5\\text{ V}')], ans: ['lin'], why: 'VGS > VT 且 VDS (0.5 V) < VGS − VT (1.2 V)，沟道贯通，处于线性区。' },
+  { parts: [$tex('V_{GS}=1.6\\text{ V},\\; V_{DS}=1.5\\text{ V}')], ans: ['sat'], why: 'VDS (1.5 V) ≥ VGS − VT (1.2 V)，漏端发生夹断，处于饱和区。' },
+];
+const Q1_REG_COLS = [
+  ['off', '截止区', VLSI_COL.bad, '1'],
+  ['lin', '线性区', VLSI_COL.nmos, '2'],
+  ['sat', '饱和区', VLSI_COL.vtc, '3'],
+];
+
+const Q2_ID_ROWS = [
+  {
+    parts: [TX(String.raw`V_{OV} = V_{GS} - V_T = `), { box: '1.0' }, ' V'],
+    why: '1.4 − 0.4 = 1.0 V，过驱动电压决定饱和驱动能力。',
+    hint: '直接用 VGS = 1.4 V 减去 VT = 0.4 V。',
+  },
+  {
+    parts: [TX(String.raw`I_D = \frac{1}{2} K_n V_{OV}^2 = `), { box: '100' }, ' µA'],
+    why: '由于 VDS = 1.5 V ≥ VOV = 1.0 V，处于饱和区：0.5 × 200 × 1.0² = 100 µA。',
+    hint: '代入饱和区公式 ½ · Kn · (VGS − VT)²，单位为 µA。',
+  },
+];
+
+const FINAL_UNIFIED_ROWS = [
+  {
+    parts: [TX(String.raw`V_{\min} = \min(V_{GT}, V_{DS}, V_{DSAT}) = `), { box: '0.6' }, ' V'],
+    why: 'min(1.6, 2.0, 0.6) = 0.6 V，因此器件处于「速度饱和区」。',
+    hint: '在 1.6、2.0、0.6 三个电压中选最小的那个。',
+  },
+  {
+    parts: [TX(String.raw`I_D = K_n \left(V_{GT} V_{\min} - \frac{V_{\min}^2}{2}\right) = `), { box: '0.78' }, ' mA'],
+    why: '1 × (1.6 × 0.6 − 0.6² / 2) = 0.96 − 0.18 = 0.78 mA。',
+    hint: '计算 1.6 × 0.6 = 0.96，再减去 0.36 ÷ 2 = 0.18。',
+  },
+];
+
+/* ---------- BEATS (12 beats, matching narration.zh.json) ---------- */
+const BEATS = [
+  ['intro', 'MOS I-V 特性与速度饱和', (m, D) => {
+    const g = G(scene, { o: 0, y: 20 });
+    T(g, 'UNIT 2 · 第 3 章', { x: 800, y: 255, size: 26, fill: VLSI_COL.nmos, weight: 700, anchor: 'middle' });
+    T(g, 'MOS I-V 特性与速度饱和', { x: 800, y: 360, size: 68, fill: VLSI_COL.chalk, weight: 700, anchor: 'middle' });
+    T(g, '三大工作区 · 沟道夹断与 CLM · 短沟道统一模型', { x: 800, y: 440, size: 29, fill: VLSI_COL.dim, weight: 500, anchor: 'middle' });
+    tw(g, { o: 1, y: 0 }, 0.15, 0.85, out);
+
+    // Decorative ID-VDS family sketch
+    const art = G(scene, { x: 800, y: 585, o: 0 });
+    show(art, m('sub'), 0.4);
+    const ax = path(art, 'M-180 -46 V46 H190', { stroke: VLSI_COL.dim, 'stroke-width': 3, fill: 'none' }, { d: 0 });
+    const c1 = path(art, 'M-180 46 Q-130 22, -65 20 H175', { stroke: VLSI_COL.nmos, 'stroke-width': 3.5, fill: 'none' }, { d: 0 });
+    const c2 = path(art, 'M-180 46 Q-110 -12, -35 -14 H175', { stroke: VLSI_COL.vtc, 'stroke-width': 4, fill: 'none' }, { d: 0 });
+    const c3 = path(art, 'M-180 46 Q-95 -40, 10 -44 H175', { stroke: VLSI_COL.pmos, 'stroke-width': 4, fill: 'none' }, { d: 0 });
+    draw(ax, m('sub') + 0.1, 0.6);
+    draw(c1, m('sub') + 0.35, 0.7);
+    draw(c2, m('sub') + 0.65, 0.7);
+    draw(c3, m('sub') + 0.95, 0.7);
+
+    tw(g, { o: 0, y: -18 }, D - 0.8, 0.6);
+    hide(art, D - 0.8, 0.6);
+  }],
+
+  ['three_regions', '截止、线性与饱和区联动', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '01 · 沟道形变与工作区', '随 VDS 增大：贯通沟道 → 漏端夹断 → 恒流饱和');
+
+    const fig = vlsiMosIvExplorer(p, {
+      crossX: 335, crossY: 350, crossScale: 0.90,
+      plotX: 735, plotY: 178, plotW: 445, plotH: 365,
+      vt: 0.4, kn: 0.5, lam: 0.0, vdsat: Infinity,
+      vgs: 1.6, vds: 0.15, maxVds: 2.0, maxId: 0.9,
+      familyVgs: [1.0, 1.3, 1.6, 2.0],
+      readoutX: 958, readoutY: 678,
+    });
+    put(fig.root, { o: 0 });
+    show(fig.root, 0.12, 0.45);
+
+    // Right summary equation strip
+    const sCard = chCard(p, 1230, 178, 300, 365, VLSI_COL.dim, 0.25);
+    const items = [
+      ['1. 截止区', 'VGS < VT', 'ID = 0', VLSI_COL.bad, 222],
+      ['2. 线性 / 电阻区', 'VDS < VGS − VT', '沟道连续贯通', VLSI_COL.nmos, 336],
+      ['3. 饱和区（夹断）', 'VDS ≥ VGS − VT', '漏端夹断 · 恒流源', VLSI_COL.vtc, 450],
+    ];
+    items.forEach(([hd, cond, note, col, yy]) => {
+      T(sCard, hd, { x: 1255, y: yy, size: 21, fill: col, weight: 700 });
+      T(sCard, cond, { x: 1255, y: yy + 32, size: 18, fill: VLSI_COL.chalk });
+      T(sCard, note, { x: 1255, y: yy + 60, size: 17, fill: VLSI_COL.dim });
+    });
+
+    const tCut = m('cut'), tLin = m('lin'), tPinch = m('pinch'), tSat = m('sat');
+    const endT = Math.max(0.5, D - 0.15);
+    const segs = [
+      [0, 1.6, 0.15],
+      [tCut, 0.2, 0.8],
+      [tLin, 1.6, 0.45],
+      [tPinch, 1.6, 1.2],
+      [tSat, 1.6, 1.75],
+      [endT, 1.6, 1.85],
+    ];
+    prog(q => {
+      const t = Math.min(endT, Math.max(0, q * endT));
+      let vg = 1.6, vd = 1.85;
+      for (let i = 0; i < segs.length - 1; i++) {
+        const [t0, g0, d0] = segs[i], [t1, g1, d1] = segs[i + 1];
+        if (t >= t0 && t <= t1) {
+          const span = Math.max(0.01, t1 - t0);
+          const u = Math.min(1, Math.max(0, (t - t0) / Math.min(span, 1.6)));
+          vg = g0 + (g1 - g0) * io(u);
+          vd = d0 + (d1 - d0) * io(u);
+          break;
+        }
+      }
+      fig.set({ vgs: vg, vds: vd });
+    }, 0, endT, lin);
+  }],
+
+  ['iv_family', '长沟道 ID-VDS 曲线族', (m) => {
+    const p = panel(0);
+    chHeader(p, '02 · 长沟道平方律模型', 'ID–VDS 曲线族与抛物线边界（饱和电流与过驱动平方成正比）');
+
+    const pG = G(p, { o: 0 });
+    show(pG, 0.12, 0.4);
+    const { px, py } = chDrawAxes(pG, 145, 185, 620, 420, { maxX: 2.0, maxY: 0.9, xLab: 'VDS (V)', yLab: 'ID (mA)', fmtY: v => v.toFixed(2) });
+    const kn = 0.5, vt = 0.4;
+    const vgsList = [0.9, 1.2, 1.5, 1.8, 2.1];
+    const cols = [VLSI_COL.dim, VLSI_COL.nmos, VLSI_COL.good, VLSI_COL.vtc, VLSI_COL.pmos];
+
+    vgsList.forEach((vg, i) => {
+      const pts = Array.from({ length: 71 }, (_, k) => {
+        const vd = (2.0 * k) / 70;
+        return [vd, Math.min(0.9, vlsiMosId(vg, vd, { vt, kn, lam: 0 }))];
+      });
+      const cp = path(pG, chPtsToD(pts, px, py), { stroke: cols[i], 'stroke-width': 3.8, fill: 'none' }, { d: 0 });
+      draw(cp, 0.25 + i * 0.25, 0.8);
+      const idSat = Math.min(0.88, vlsiMosId(vg, 2.0, { vt, kn, lam: 0 }));
+      chText(pG, `VGS=${vg.toFixed(1)}V`, px(2.03), py(idSat) + 6, 0.8 + i * 0.25, { size: 17, fill: cols[i], weight: 700 });
+    });
+
+    // Parabolic boundary
+    const bPts = Array.from({ length: 50 }, (_, k) => {
+      const vd = (1.85 * k) / 49;
+      return [vd, Math.min(0.9, 0.5 * kn * vd * vd)];
+    });
+    const bp = path(pG, chPtsToD(bPts, px, py), { stroke: VLSI_COL.vtc, 'stroke-width': 3, 'stroke-dasharray': '8 6', fill: 'none' }, { d: 0 });
+    draw(bp, m('para'), 1.0);
+    chText(pG, '边界：VDS = VGS − VT', px(0.86), py(0.62), m('para') + 0.4, { size: 18, fill: VLSI_COL.vtc, weight: 700, anchor: 'end' });
+
+    // Right formulas & insight cards
+    const f1 = chCard(p, 895, 180, 625, 165, VLSI_COL.nmos, 0.2);
+    T(f1, '线性 / 电阻区（VDS < VGS − VT）', { x: 928, y: 222, size: 22, fill: VLSI_COL.nmos, weight: 700 });
+    M(f1, [TX(String.raw`I_D = K_n \left[(V_{GS}-V_T)V_{DS} - \frac{V_{DS}^2}{2}\right]`)], { x: 1208, y: 288, size: 25, fill: VLSI_COL.chalk, anchor: 'middle' });
+
+    const f2 = chCard(p, 895, 370, 625, 165, VLSI_COL.vtc, m('quad'));
+    T(f2, '饱和区（VDS ≥ VGS − VT）—— 平方律！', { x: 928, y: 412, size: 22, fill: VLSI_COL.vtc, weight: 700 });
+    M(f2, [TX(String.raw`I_D = \frac{1}{2} K_n (V_{GS}-V_T)^2`)], { x: 1208, y: 478, size: 28, fill: VLSI_COL.vtc, anchor: 'middle' });
+
+    const f3 = chCard(p, 895, 560, 625, 115, VLSI_COL.good, m('cond'));
+    T(f3, '工程直觉：VGS 等步长 +0.3 V 递增时，', { x: 928, y: 604, size: 21, fill: VLSI_COL.chalk });
+    T(f3, '饱和电流曲线纵间距越拉越大（二次扩张）。', { x: 928, y: 642, size: 21, fill: VLSI_COL.good, weight: 700 });
+  }],
+
+  ['q1', '随堂测验 1', () => {
+    const p = panel(0);
+    chHeader(p, '随堂测验 1 · 漏端夹断与工作区判别', '拖动工作点进入饱和区，并辨认三组偏置状态');
+    S.q1Fig = vlsiMosIvExplorer(p, {
+      crossX: 805, crossY: 365, crossScale: 0.72,
+      plotX: 1085, plotY: 175, plotW: 405, plotH: 355,
+      vt: 0.4, kn: 0.5, lam: 0.0, vdsat: Infinity,
+      vgs: 1.6, vds: 0.30, maxVds: 2.0, maxId: 0.9,
+      familyVgs: [1.0, 1.3, 1.6, 2.0],
+      readoutX: 1090, readoutY: 675,
+    });
+  }, {
+    ask: done => quiz(Q1_CARD, [
+      {
+        id: 'c-iv-sat-drag',
+        prompt: ['固定 ', $tex('V_{GS}=1.6\\text{ V},\\; V_T=0.4\\text{ V}'), '，拖动右侧曲线上的黄色圆点（或按方向键），使器件进入 ', $tex('\\text{饱和区}'), ' 并观察漏端夹断。'],
+        build: vlsiMosIvTask(
+          S.q1Fig,
+          (v, s) => s.reg === 'sat',
+          '正确！当 VDS ≥ VGS − VT = 1.20 V 时，沟道在漏端夹断，进入饱和恒流区。',
+          '还在电阻线性区：继续向右提高 VDS，直到 ≥ 1.20 V（VGS − VT）。',
+          1.50
+        ),
+      },
+      {
+        id: 'c-iv-grid',
+        prompt: ['已知 ', $tex('V_T = 0.4\\text{ V}'), '（长沟道），判断下列三组偏置各自的工作区：'],
+        build: grid(Q1_REG_ROWS, Q1_REG_COLS, { multi: false, text: true }),
+      },
+    ], done, '随堂测验 1'),
+  }],
+
+  ['clm', '沟道长度调制效应 (CLM)', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '03 · 沟道长度调制效应（CLM）', 'VDS 继续增大 → 夹断点左移 ΔL → 饱和电流微微上翘');
+
+    // Left: Pinch-off shift schematic
+    const sch = chCard(p, 80, 170, 625, 495, VLSI_COL.purp, m('shift'));
+    T(sch, '物理图像：有效沟长 Leff = L − ΔL', { x: 392, y: 215, size: 23, fill: VLSI_COL.purp, weight: 700, anchor: 'middle' });
+    mk('rect', { x: 140, y: 340, width: 505, height: 150, rx: 8, fill: '#23332f', stroke: VLSI_COL.dim, 'stroke-width': 2.2 }, sch);
+    mk('rect', { x: 152, y: 340, width: 92, height: 52, rx: 6, fill: '#1f4f66', stroke: VLSI_COL.nmos, 'stroke-width': 2.4 }, sch);
+    mk('rect', { x: 540, y: 340, width: 92, height: 52, rx: 6, fill: '#1f4f66', stroke: VLSI_COL.nmos, 'stroke-width': 2.4 }, sch);
+    T(sch, 'N+ 源极', { x: 198, y: 373, size: 17, fill: VLSI_COL.chalk, anchor: 'middle' });
+    T(sch, 'N+ 漏极', { x: 586, y: 373, size: 17, fill: VLSI_COL.chalk, anchor: 'middle' });
+    mk('rect', { x: 244, y: 312, width: 296, height: 28, rx: 4, fill: '#4b3b34', stroke: VLSI_COL.pmos, 'stroke-width': 2.2 }, sch);
+    T(sch, 'Gate', { x: 392, y: 332, size: 16, fill: VLSI_COL.pmos, weight: 700, anchor: 'middle' });
+
+    const chanEl = mk('polygon', { points: '244,342 540,342 540,344 244,376', fill: VLSI_COL.nmos, opacity: 0.85 }, sch);
+    const dlBar = mk('rect', { x: 540, y: 342, width: 0, height: 22, fill: VLSI_COL.bad, opacity: 0.45 }, sch);
+    const leffTxt = T(sch, 'Leff = L', { x: 392, y: 455, size: 22, fill: VLSI_COL.vtc, weight: 700, anchor: 'middle' });
+    T(sch, '短沟道中 ΔL / L 占比越大，λ 效应越显著！', { x: 392, y: 545, size: 20, fill: VLSI_COL.dim, anchor: 'middle' });
+    M(sch, [TX(String.raw`I_D = \frac{1}{2} K_n (V_{GS}-V_T)^2 (1 + \lambda V_{DS})`)], { x: 392, y: 615, size: 23, fill: VLSI_COL.vtc, anchor: 'middle' });
+
+    // Right: Comparison curve lambda = 0 vs lambda = 0.25
+    const rG = G(p, { o: 0 });
+    show(rG, 0.2, 0.45);
+    const { px, py } = chDrawAxes(rG, 815, 200, 645, 395, { maxX: 2.0, maxY: 0.75, xLab: 'VDS (V)', yLab: 'ID (mA)' });
+    const pts0 = Array.from({ length: 70 }, (_, i) => { const u = 2.0 * i / 69; return [u, vlsiMosId(1.6, u, { vt: 0.4, kn: 0.5, lam: 0 })]; });
+    const ptsL = Array.from({ length: 70 }, (_, i) => { const u = 2.0 * i / 69; return [u, vlsiMosId(1.6, u, { vt: 0.4, kn: 0.5, lam: 0.30 })]; });
+    mk('path', { d: chPtsToD(pts0, px, py), stroke: VLSI_COL.dim, 'stroke-width': 3.2, 'stroke-dasharray': '8 6', fill: 'none' }, rG);
+    T(rG, '理想 λ = 0（水平恒流）', { x: px(1.96), y: py(0.32), size: 18, fill: VLSI_COL.dim, anchor: 'end' });
+    const lamP = path(rG, chPtsToD(ptsL, px, py), { stroke: VLSI_COL.vtc, 'stroke-width': 4.4, fill: 'none' }, { d: 0 });
+    draw(lamP, m('lam'), 1.2);
+    chText(rG, '实际 λ > 0（轻微上翘，输出电阻 ro 有限）', px(1.96), py(0.63), m('lam') + 0.4, { size: 18, fill: VLSI_COL.vtc, weight: 700, anchor: 'end' });
+    chText(rG, '注意：手工计算中通常仅对饱和区讨论 λ，忽略线性区调制。', 1138, 682, m('lam') + 0.6, { size: 19, fill: VLSI_COL.dim, anchor: 'middle' });
+
+    const tShift = m('shift');
+    prog(q => {
+      const dl = q * 92;
+      const xP = 540 - dl;
+      chanEl.setAttribute('points', `244,342 ${xP.toFixed(1)},342 ${xP.toFixed(1)},344 244,376`);
+      dlBar.setAttribute('x', xP.toFixed(1));
+      dlBar.setAttribute('width', dl.toFixed(1));
+      leffTxt.textContent = q < 0.05 ? 'Leff = L（刚夹断）' : `Leff = L − ΔL（缩短 ${(q * 31).toFixed(0)}%）`;
+    }, tShift, chDur(tShift, 3.2, D), io);
+  }],
+
+  ['vel_sat', '短沟道速度饱和物理', (m) => {
+    const p = panel(0);
+    chHeader(p, '04 · 短沟道核心现象', '高横向电场引发速度饱和（Velocity Saturation）');
+
+    // Left: v-E curve
+    const vG = G(p, { o: 0 });
+    show(vG, 0.15, 0.45);
+    const { px, py } = chDrawAxes(vG, 145, 200, 620, 405, { maxX: 8.0, maxY: 1.2, xLab: '横向电场 E = VDS / L (V/µm)', yLab: '载流子速度 v (归一化)' });
+
+    const linearP = path(vG, `M${px(0)} ${py(0)} L${px(3.2)} ${py(1.18)}`, { stroke: VLSI_COL.dim, 'stroke-width': 3, 'stroke-dasharray': '7 6', fill: 'none' }, { d: 0 });
+    draw(linearP, m('field'), 0.9);
+    chText(vG, '长沟道：v = µE（线性无限上升）', px(3.05), py(1.08), m('field') + 0.3, { size: 17, fill: VLSI_COL.dim, anchor: 'start' });
+
+    const ePts = Array.from({ length: 70 }, (_, i) => {
+      const e = (8.0 * i) / 69;
+      return [e, (e / 2.6) / (1 + e / 2.6) * 1.15];
+    });
+    const satP = path(vG, chPtsToD(ePts, px, py), { stroke: VLSI_COL.pmos, 'stroke-width': 4.5, fill: 'none' }, { d: 0 });
+    draw(satP, m('sat'), 1.2);
+    mk('line', { x1: px(2.6), y1: py(0), x2: px(2.6), y2: py(1.15), stroke: VLSI_COL.vtc, 'stroke-width': 2.2, 'stroke-dasharray': '5 5' }, vG);
+    chText(vG, '临界电场 Ec ≈ 1–5 V/µm', px(2.75), py(0.18), m('sat') + 0.3, { size: 18, fill: VLSI_COL.vtc, weight: 700 });
+    chText(vG, '饱和速度 vsat ≈ 常数', px(7.8), py(0.95), m('sat') + 0.5, { size: 18, fill: VLSI_COL.pmos, weight: 700, anchor: 'end' });
+
+    // Right cards
+    const c1 = chCard(p, 855, 190, 665, 145, VLSI_COL.vtc, m('field'));
+    T(c1, '为什么短沟道会偏离平方律？', { x: 888, y: 234, size: 23, fill: VLSI_COL.vtc, weight: 700 });
+    T(c1, '沟长 L 极小时，E = VDS / L 轻松突破临界电场 Ec；', { x: 888, y: 274, size: 20, fill: VLSI_COL.chalk });
+    T(c1, '载流子频繁与晶格散射，速度达到上限 vsat 不再提升。', { x: 888, y: 310, size: 20, fill: VLSI_COL.dim });
+
+    const c2 = chCard(p, 855, 360, 665, 145, VLSI_COL.pmos, m('sat'));
+    T(c2, '速度饱和的直接后果', { x: 888, y: 404, size: 23, fill: VLSI_COL.pmos, weight: 700 });
+    T(c2, '• 在未夹断前即提前饱和：VDSAT < VGS − VT；', { x: 888, y: 444, size: 20, fill: VLSI_COL.chalk });
+    T(c2, '• 饱和电流减小，且与 (VGS − VT) 近似呈线性关系。', { x: 888, y: 480, size: 20, fill: VLSI_COL.chalk });
+
+    const c3 = chCard(p, 855, 530, 665, 130, VLSI_COL.nmos, m('pmos'));
+    T(c3, 'NMOS vs PMOS 差异', { x: 888, y: 574, size: 23, fill: VLSI_COL.nmos, weight: 700 });
+    T(c3, '电子与空穴的饱和速度相近，但空穴迁移率较低、临界电场', { x: 888, y: 612, size: 20, fill: VLSI_COL.chalk });
+    T(c3, '较高 → PMOS 速度饱和影响不如 NMOS 显著。', { x: 888, y: 644, size: 19, fill: VLSI_COL.dim });
+  }],
+
+  ['short_vs_long', '长沟道 vs 短沟道双图对比', (m) => {
+    const p = panel(0);
+    chHeader(p, '05 · 模型特性对比', '长沟道平方律 vs 短沟道速度饱和（提前饱和 + 线性间距）');
+
+    // Left: ID-VDS comparison
+    const lG = G(p, { o: 0 });
+    show(lG, 0.15, 0.45);
+    T(lG, '输出特性 ID–VDS（固定 VGS = 2.0 V）', { x: 420, y: 162, size: 22, fill: VLSI_COL.chalk, weight: 700, anchor: 'middle' });
+    const { px: lx, py: ly } = chDrawAxes(lG, 135, 195, 560, 395, { maxX: 2.0, maxY: 1.4, xLab: 'VDS (V)', yLab: 'ID (归一化)' });
+    const longPts = Array.from({ length: 70 }, (_, i) => { const u = 2.0 * i / 69; return [u, vlsiMosId(2.0, u, { vt: 0.4, kn: 1.0, lam: 0.04, vdsat: Infinity })]; });
+    const shortPts = Array.from({ length: 70 }, (_, i) => { const u = 2.0 * i / 69; return [u, vlsiMosId(2.0, u, { vt: 0.4, kn: 1.0, lam: 0.06, vdsat: 0.63 })]; });
+    mk('path', { d: chPtsToD(longPts, lx, ly), stroke: VLSI_COL.dim, 'stroke-width': 3.5, 'stroke-dasharray': '8 6', fill: 'none' }, lG);
+    const sCurve = path(lG, chPtsToD(shortPts, lx, ly), { stroke: VLSI_COL.vtc, 'stroke-width': 4.5, fill: 'none' }, { d: 0 });
+    draw(sCurve, m('early'), 1.0);
+    mk('line', { x1: lx(0.63), y1: ly(0), x2: lx(0.63), y2: ly(0.85), stroke: VLSI_COL.pmos, 'stroke-width': 2.2, 'stroke-dasharray': '5 5' }, lG);
+    chText(lG, '长沟道 (夹断饱和)', lx(1.94), ly(1.24), 0.3, { size: 17, fill: VLSI_COL.dim, anchor: 'end' });
+    chText(lG, '短沟道 (VDSAT=0.63V 提前饱和)', lx(1.94), ly(0.75), m('small'), { size: 17, fill: VLSI_COL.vtc, weight: 700, anchor: 'end' });
+
+    // Right: ID-VGS saturation comparison
+    const rG = G(p, { o: 0 });
+    show(rG, m('linear') - 0.2, 0.45);
+    T(rG, '转移特性 ID–VGS（饱和区）', { x: 1185, y: 162, size: 22, fill: VLSI_COL.chalk, weight: 700, anchor: 'middle' });
+    const { px: rx, py: ry } = chDrawAxes(rG, 900, 195, 560, 395, { maxX: 2.0, maxY: 1.4, xLab: 'VGS (V)', yLab: 'IDSAT (归一化)' });
+    const longVg = Array.from({ length: 65 }, (_, i) => { const g = 2.0 * i / 64; return [g, Math.min(1.4, vlsiMosId(g, 2.0, { vt: 0.4, kn: 1.0, lam: 0, vdsat: Infinity }))]; });
+    const shortVg = Array.from({ length: 65 }, (_, i) => { const g = 2.0 * i / 64; return [g, Math.min(1.4, vlsiMosId(g, 2.0, { vt: 0.4, kn: 1.0, lam: 0, vdsat: 0.63 }))]; });
+    mk('path', { d: chPtsToD(longVg, rx, ry), stroke: VLSI_COL.dim, 'stroke-width': 3.5, 'stroke-dasharray': '8 6', fill: 'none' }, rG);
+    const svCurve = path(rG, chPtsToD(shortVg, rx, ry), { stroke: VLSI_COL.good, 'stroke-width': 4.5, fill: 'none' }, { d: 0 });
+    draw(svCurve, m('linear'), 1.0);
+    chText(rG, '长沟道：二次抛物线 ∝ (VGS−VT)²', rx(1.18), ry(1.18), m('linear'), { size: 17, fill: VLSI_COL.dim, anchor: 'end' });
+    chText(rG, '短沟道：近似直线 ∝ (VGS−VT)', rx(1.94), ry(0.14), m('linear') + 0.4, { size: 17, fill: VLSI_COL.good, weight: 700, anchor: 'end' });
+
+    const note = chCard(p, 135, 658, 1325, 50, VLSI_COL.vtc, m('linear') + 0.5);
+    T(note, '短沟道三大特征：提前饱和（VDSAT < VGS−VT）  ·  饱和电流更小  ·  IDSAT 与 VGS 呈近似线性等间距', {
+      x: 798, y: 691, size: 20, fill: VLSI_COL.vtc, weight: 700, anchor: 'middle',
+    });
+  }],
+
+  ['q2', '随堂测验 2', () => {
+    const p = panel(0);
+    chHeader(p, '随堂测验 2 · 电流计算与概念辨析', '手算长沟道饱和电流，并辨认短沟道速度饱和特征');
+
+    const ref = chCard(p, 790, 165, 730, 480, VLSI_COL.dim, 0.05);
+    T(ref, '工作区快速判定流程', { x: 825, y: 215, size: 24, fill: VLSI_COL.vtc, weight: 700 });
+    T(ref, '1. 先算过驱动电压 VOV = VGS − VT', { x: 825, y: 274, size: 22, fill: VLSI_COL.chalk });
+    T(ref, '2. 比较 VDS 与 VOV：若 VDS ≥ VOV → 饱和区', { x: 825, y: 320, size: 22, fill: VLSI_COL.good, weight: 600 });
+    T(ref, '3. 饱和区长沟道公式（λ = 0）：', { x: 825, y: 368, size: 21, fill: VLSI_COL.dim });
+    M(ref, [TX(String.raw`I_D = \frac{1}{2} K_n (V_{GS} - V_T)^2`)], { x: 1155, y: 440, size: 30, fill: VLSI_COL.vtc, anchor: 'middle' });
+    mk('line', { x1: 825, y1: 495, x2: 1485, y2: 495, stroke: VLSI_COL.dim, 'stroke-opacity': 0.25, 'stroke-width': 1.5 }, ref);
+    T(ref, '注意：Kn 单位是 µA/V² 时，直接得出 ID 单位为 µA。', { x: 825, y: 550, size: 20, fill: VLSI_COL.dim });
+  }, {
+    ask: done => quiz(Q2_CARD, [
+      {
+        id: 'c-id-calc',
+        prompt: ['长沟道 NMOS 参数：', $tex('K_n = 200\\,\\mu\\text{A/V}^2,\\; V_T = 0.4\\text{ V},\\; \\lambda = 0'), '。当 ', $tex('V_{GS} = 1.4\\text{ V},\\; V_{DS} = 1.5\\text{ V}'), ' 时，求：'],
+        build: blanks(Q2_ID_ROWS),
+      },
+      {
+        id: 'c-velsat-char',
+        prompt: ['与长沟道平方律模型相比，短沟道器件发生「速度饱和」时的典型特征是：'],
+        build: choice(
+          [
+            ['提前饱和（VDSAT < VGS − VT），饱和电流减小且与 VGS 近似呈线性关系'],
+            ['饱和电流变得更大，与 (VGS − VT) 呈三次方关系'],
+            ['饱和电压 VDSAT 大幅高于 VGS − VT'],
+          ],
+          0,
+          '正确！速度饱和使载流子漂移速度封顶，因此器件提前饱和、电流减小、对 VGS 变为线性依赖。',
+          [
+            null,
+            '恰恰相反：速度饱和限制了载流子速度，会压低饱和电流并弱化指数为线性。',
+            '速度饱和在夹断之前就已发生，因此 VDSAT < VGS − VT。',
+          ]
+        ),
+      },
+    ], done, '随堂测验 2'),
+  }],
+
+  ['unified_model', '统一手工计算模型', (m) => {
+    const p = panel(0);
+    chHeader(p, '06 · 手工分析利器', '0.25 µm 统一手工模型（一站式涵盖线性、夹断与速度饱和）');
+
+    // Top formula box
+    const topC = chCard(p, 80, 158, 1440, 210, VLSI_COL.vtc, m('vmin'));
+    T(topC, 'Unified Model（VGT = VGS − VT > 0）', { x: 118, y: 204, size: 23, fill: VLSI_COL.vtc, weight: 700 });
+    M(topC, [TX(String.raw`I_D = k'\frac{W}{L}\left(V_{GT} V_{\min} - \frac{V_{\min}^2}{2}\right)(1 + \lambda V_{DS}),\qquad V_{\min} = \min(V_{GT},\, V_{DS},\, V_{DSAT})`)], {
+      x: 800, y: 274, size: 27, fill: VLSI_COL.chalk, anchor: 'middle',
+    });
+    T(topC, '• Vmin = VDS → 线性区    • Vmin = VGT → 长沟道夹断饱和    • Vmin = VDSAT → 短沟道速度饱和', {
+      x: 800, y: 340, size: 20, fill: VLSI_COL.good, weight: 600, anchor: 'middle',
+    });
+
+    // Bottom: 5-parameter table from 0.25um PPT p60
+    const tCard = chCard(p, 80, 398, 1440, 285, VLSI_COL.nmos, m('params'));
+    T(tCard, '典型 0.25 µm 工艺 5 参数表（Rabaey 第 2 版教材标准）', { x: 118, y: 444, size: 23, fill: VLSI_COL.nmos, weight: 700 });
+    const colsX = [200, 440, 680, 920, 1170, 1400];
+    const hdrs = ['器件', 'VT0 (V)', 'γ (V^0.5)', 'VDSAT (V)', "k' (µA/V²)", 'λ (V⁻¹)'];
+    mk('rect', { x: 118, y: 468, width: 1364, height: 52, rx: 8, fill: '#2a3d37' }, tCard);
+    hdrs.forEach((h, i) => T(tCard, h, { x: colsX[i], y: 502, size: 21, fill: VLSI_COL.dim, weight: 700, anchor: 'middle' }));
+    const data = [
+      ['NMOS', '0.43', '0.4', '0.63', '115', '0.06', VLSI_COL.nmos],
+      ['PMOS', '−0.40', '−0.4', '−1.00', '−30', '−0.10', VLSI_COL.pmos],
+    ];
+    data.forEach((row, ri) => {
+      const yy = 556 + ri * 62;
+      mk('rect', { x: 118, y: yy - 26, width: 1364, height: 54, rx: 8, fill: '#1c2b26', opacity: 0.8 }, tCard);
+      for (let ci = 0; ci < 6; ci++) {
+        T(tCard, row[ci], { x: colsX[ci], y: yy + 9, size: 23, fill: ci === 0 ? row[6] : VLSI_COL.chalk, weight: ci === 0 ? 700 : 600, anchor: 'middle' });
+      }
+    });
+  }],
+
+  ['wrap', '本章小结', (m) => {
+    const p = panel(0);
+    chHeader(p, '本章核心回顾', 'MOS I-V 特性与速度饱和四要点');
+    const items = [
+      ['MOS 管按偏置分为截止、线性电阻与饱和恒流三区，VDS = VGS − VT 为漏端夹断边界。', 'w1', VLSI_COL.nmos],
+      ['夹断点随 VDS 左移引发沟道长度调制 (CLM)，饱和区电流乘 (1 + λVDS) 微微上翘。', 'w2', VLSI_COL.purp],
+      ['短沟道高横向电场引起速度饱和，提前饱和、电流减小且 IDSAT 与 VGS 近似呈线性。', 'w3', VLSI_COL.pmos],
+      ['统一手工模型以 Vmin = min(VGT, VDS, VDSAT) 和 5 参数表统一覆盖所有导通工作区。', 'w4', VLSI_COL.good],
+    ];
+    items.forEach(([str, mkName, col], i) => {
+      const y = 210 + i * 124;
+      const g = G(p, { x: -20, y, o: 0 });
+      mk('rect', { x: 110, y: -42, width: 1380, height: 92, rx: 14, fill: '#243530', stroke: col, 'stroke-width': 2, 'stroke-opacity': 0.55 }, g);
+      mk('circle', { cx: 165, cy: 4, r: 24, fill: col }, g);
+      T(g, String(i + 1), { x: 165, y: 14, size: 26, fill: COL.board, weight: 700, anchor: 'middle' });
+      T(g, str, { x: 218, y: 13, size: 25, fill: VLSI_COL.chalk, weight: 600 });
+      tw(g, { o: 1, x: 0 }, m(mkName), 0.55, out);
+    });
+  }],
+
+  ['final1', '章节综合练习', () => {
+    panel(0);
+  }, {
+    ask: done => quiz(SCREEN, [
+      {
+        id: 'p-pinch-current',
+        prompt: ['NMOS 进入饱和区发生「漏端夹断」后，为什么源漏之间依然有稳定的电流流过？'],
+        build: choice(
+          [
+            ['电子到达夹断处后，被漏端耗尽区内的强横向电场迅速扫入漏极'],
+            ['夹断发生后器件其实已经彻底关断，测到的是栅氧隧穿漏电'],
+            ['P 衬底自动变成 N 型金属导线，把源漏直接短接'],
+          ],
+          0,
+          '正确！夹断只是漏端反型电子密度趋零，漏端耗尽区电场会把到达夹断点的电子高速拉过抵达漏极。',
+          [
+            null,
+            '饱和区仍有很大的工作电流，远大于微弱的栅氧漏电流。',
+            'P 衬底不会变成金属导线，电流仍来自源极注入并穿越耗尽区到达漏极。',
+          ]
+        ),
+      },
+      {
+        id: 'p-unified-calc',
+        prompt: ['用统一手工模型估算某短沟道 NMOS：', $tex('V_{GT}=1.6\\text{ V},\\; V_{DS}=2.0\\text{ V},\\; V_{DSAT}=0.6\\text{ V},\\; K_n=1\\text{ mA/V}^2,\\; \\lambda=0'), '，求：'],
+        build: blanks(FINAL_UNIFIED_ROWS),
+      },
+      {
+        id: 'p-lambda-ro',
+        prompt: ['随着沟道长度缩短，沟道长度调制系数 ', $tex('\\lambda'), ' 增大，饱和区输出曲线斜率和小信号输出电阻 ', $tex('r_o'), ' 如何变化？'],
+        build: choice(
+          [
+            ['曲线变得更陡（斜率增大），小信号输出电阻 ro 减小'],
+            ['曲线变得更平坦，小信号输出电阻 ro 增大'],
+            ['曲线斜率与 ro 均完全不受 λ 影响'],
+          ],
+          0,
+          '正确！ID 随 VDS 增长变快，斜率 ∂ID/∂VDS 增大，其倒数输出电阻 ro ≈ 1/(λID) 减小。',
+          [
+            null,
+            '正好相反：λ 越大说明电流受 VDS 调制越强，越偏离理想恒流源。',
+            'λ 直接决定饱和区斜率，λ 越大输出电阻越低。',
+          ]
+        ),
+      },
+    ], done, '章节综合练习'),
+  }],
+
+  ['finish', '完成成绩单', () => { panel(0); }, { ask: finishCard }],
+].map(([id, title, run, extra]) => ({ id, title, run, ...extra }));
+
+boot();
+</script>
+</body>
+</html>

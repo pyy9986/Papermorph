@@ -1,0 +1,392 @@
+<!doctype html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>第 3 章：薄膜本征应力与 MEMS 动态谐振系统</title>
+<link rel="icon" href="../../assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../lib/engine.css">
+<link rel="expect" href="#bar" blocking="render">
+</head>
+<body>
+<script src="../lib/engine.js"></script>
+<script src="../lib/mathjax.js"></script>
+<script src="../lib/mems.js"></script>
+<script src="audio/zh/timings.js"></script>
+<script>
+'use strict';
+const CHAPTER = { number: 3, title: '薄膜本征应力与 MEMS 动态谐振系统', minutes: 6, language: 'zh', next: '../ch04/' };
+
+const chHeader = (p, kicker, titleStr, t0 = 0.08) => {
+  const g = G(p, { o: 0, y: -8 });
+  T(g, kicker, { x: 84, y: 66, size: 19, fill: MEMS_COL.dim, weight: 600, anchor: 'start' });
+  T(g, titleStr, { x: 84, y: 108, size: 36, fill: MEMS_COL.chalk, weight: 700, anchor: 'start' });
+  tw(g, { o: 1, y: 0 }, t0, 0.45, out);
+  return g;
+};
+const chCard = (p, x, y, w, h, stroke = MEMS_COL.dim, t0 = 0.2) => {
+  const g = G(p, { o: 0, y: 12 });
+  mk('rect', { x, y, width: w, height: h, rx: 14, fill: '#243530', stroke, 'stroke-width': 2.2, 'stroke-opacity': 0.7 }, g);
+  tw(g, { o: 1, y: 0 }, t0, 0.45, out);
+  return g;
+};
+
+const Q1_CARD = { x: 48, y: 120, w: 685, cls: 'side' };
+const Q2_CARD = { x: 48, y: 165, w: 680, cls: 'side' };
+
+const Q1_GRID_ROWS = [
+  { parts: ['欠阻尼'], ans: ['1'], why: '阻尼小于临界值（0 < ξ < 1），产生衰减振荡与明显谐振峰。' },
+  { parts: ['临界阻尼'], ans: ['2'], why: '阻尼等于临界值（ξ = 1），无超调且最快回到平衡位置。' },
+  { parts: ['过阻尼'], ans: ['3'], why: '阻尼大于临界值（ξ > 1），系统缓慢爬升回稳，无振荡。' },
+];
+const Q1_GRID_COLS = [
+  ['1', '振荡/尖峰', MEMS_COL.hi, '1'],
+  ['2', '最快无超调', MEMS_COL.good, '2'],
+  ['3', '缓慢无振荡', MEMS_COL.elec, '3'],
+];
+
+const Q2_FR_ROWS = [
+  {
+    parts: [TX(String.raw`k \to 4k,\quad f_{r,\text{new}}/f_r = `), { box: '2' }, ' 倍'],
+    why: 'fr ∝ √k，刚度变为 4 倍时 √4 = 2 倍。',
+    hint: '公式 fr = (1/2π)√(k/m)，k 在根号内。',
+  },
+  {
+    parts: [TX(String.raw`m \to 4m,\quad f_{r,\text{new}}/f_r = `), { box: '1/2' }, ' 倍'],
+    why: 'fr ∝ 1/√m，质量变为 4 倍时 1/√4 = 1/2 倍。',
+    hint: 'm 在根号的分母上，√4 = 2。',
+  },
+];
+
+const FINAL_Q_ROWS = [
+  {
+    parts: [TX(String.raw`Q = \frac{E_{\text{stored}}}{\Delta E_{\text{cycle}}} = `), { box: '20' }],
+    why: '100 μJ ÷ 5 μJ = 20（品质因数 Q 为无量纲数）。',
+    hint: '直接用储能 100 μJ 除以每周期损耗 5 μJ。',
+  },
+];
+
+const BEATS = [
+  ['intro', '本征应力与动态谐振', (m, D) => {
+    const g = G(scene, { o: 0, y: 20 });
+    T(g, 'UNIT 1 · 第 3 章', { x: 800, y: 255, size: 26, fill: MEMS_COL.hi, weight: 700, anchor: 'middle' });
+    T(g, '本征应力与动态谐振系统', { x: 800, y: 360, size: 68, fill: MEMS_COL.chalk, weight: 700, anchor: 'middle' });
+    T(g, 'Stoney 曲率法 · 二阶 m-c-k 系统 · 谐振频率 · 品质因数 Q', { x: 800, y: 440, size: 28, fill: MEMS_COL.dim, weight: 500, anchor: 'middle' });
+    tw(g, { o: 1, y: 0 }, 0.15, 0.9, out);
+
+    const art = G(scene, { x: 800, y: 585, o: 0 });
+    show(art, m('sub'), 0.45);
+    const ax = path(art, 'M-210 42 H210 M-210 42 V-55', { stroke: MEMS_COL.dim, 'stroke-width': 2.6, fill: 'none' }, { d: 0 });
+    const peak = path(art, 'M-200 36 C-80 34, -40 16, 0 -54 C40 16, 80 34, 200 36', { stroke: MEMS_COL.hi, 'stroke-width': 4.8, fill: 'none', 'stroke-linecap': 'round' }, { d: 0 });
+    draw(ax, m('sub') + 0.1, 0.5);
+    draw(peak, m('sub') + 0.55, 1.0);
+    tw(g, { o: 0, y: -18 }, D - 0.8, 0.65);
+    hide(art, D - 0.8, 0.65);
+  }],
+
+  ['intrinsic_stress', '薄膜本征应力与补偿', (m) => {
+    const p = panel(0);
+    chHeader(p, '01 · 薄膜残余应力', '张应力、压应力、应力梯度与三类补偿策略');
+
+    // Top row: 3 stress visual cards
+    const cards = [
+      { title: '张应力（Tensile +）', desc: '薄膜想收缩，将微桥绷紧拉直', col: MEMS_COL.elec, draw: (g, x, y) => {
+        mk('rect', { x, y: y - 16, width: 12, height: 32, fill: MEMS_COL.dim }, g);
+        mk('rect', { x: x + 210, y: y - 16, width: 12, height: 32, fill: MEMS_COL.dim }, g);
+        mk('rect', { x: x + 12, y: y - 6, width: 198, height: 12, fill: MEMS_COL.elec, 'fill-opacity': 0.7 }, g);
+        mk('path', { d: `M${x + 48} ${y - 24} H${x + 22} M${x + 174} ${y - 24} H${x + 200}`, stroke: MEMS_COL.elec, 'stroke-width': 2.5 }, g);
+      }},
+      { title: '压应力（Compressive −）', desc: '薄膜想膨胀，易造成微桥屈曲起皱', col: MEMS_COL.bad, draw: (g, x, y) => {
+        mk('rect', { x, y: y - 16, width: 12, height: 32, fill: MEMS_COL.dim }, g);
+        mk('rect', { x: x + 210, y: y - 16, width: 12, height: 32, fill: MEMS_COL.dim }, g);
+        mk('path', { d: `M${x + 12} ${y} Q${x + 111} ${y - 52} ${x + 210} ${y}`, fill: 'none', stroke: MEMS_COL.bad, 'stroke-width': 11, 'stroke-linecap': 'round' }, g);
+      }},
+      { title: '应力梯度（Δσ / Δz）', desc: '上下层应力不等，悬臂梁自发翘曲', col: MEMS_COL.mech, draw: (g, x, y) => {
+        mk('rect', { x, y: y - 22, width: 12, height: 44, fill: MEMS_COL.dim }, g);
+        mk('path', { d: `M${x + 12} ${y + 8} Q${x + 115} ${y + 4} ${x + 205} ${y - 36}`, fill: 'none', stroke: MEMS_COL.mech, 'stroke-width': 10, 'stroke-linecap': 'round' }, g);
+      }},
+    ];
+    cards.forEach((cd, i) => {
+      const cx = 80 + i * 490;
+      const g = chCard(p, cx, 165, 460, 260, cd.col, (i === 2 ? m('grad') : m('sign') + i * 0.25));
+      cd.draw(g, cx + 118, 265);
+      T(g, cd.title, { x: cx + 230, y: 348, size: 23, fill: cd.col, weight: 700, anchor: 'middle' });
+      T(g, cd.desc, { x: cx + 230, y: 388, size: 19, fill: MEMS_COL.chalk, anchor: 'middle' });
+    });
+
+    // Bottom: 3 compensation methods
+    const comp = chCard(p, 80, 460, 1440, 200, MEMS_COL.good, m('comp'));
+    T(comp, '工程三大应力补偿策略', { x: 118, y: 510, size: 25, fill: MEMS_COL.good, weight: 700 });
+    const items = [
+      ['1. 选低应力材料', '优选低本征应力薄膜（如富硅低应力 SiNx）', MEMS_COL.elec],
+      ['2. 工艺与退火调控', '调整 LPCVD 温度、压力，或高温退火释放应力', MEMS_COL.hi],
+      ['3. 对称多层复合', '叠层抵消弯矩（如 SiO₂/Si₃N₄ 压-张配对）', MEMS_COL.good],
+    ];
+    items.forEach(([t, d, c], i) => {
+      const ix = 118 + i * 465;
+      T(comp, t, { x: ix, y: 568, size: 22, fill: c, weight: 700 });
+      T(comp, d, { x: ix, y: 612, size: 19, fill: MEMS_COL.chalk });
+    });
+  }],
+
+  ['stoney', 'Stoney 本征应力测量公式', (m) => {
+    const p = panel(0);
+    chHeader(p, '02 · 残余应力表征', 'Stoney 晶圆曲率法与片上微指针结构');
+
+    const c1 = chCard(p, 80, 168, 760, 480, MEMS_COL.hi, 0.12);
+    T(c1, '激光测曲率 → Stoney 公式', { x: 118, y: 218, size: 25, fill: MEMS_COL.hi, weight: 700 });
+    // Bowed wafer diagram
+    mk('path', { d: 'M155 345 Q460 405 765 345 L765 382 Q460 442 155 382 Z', fill: MEMS_COL.elec, 'fill-opacity': 0.35, stroke: MEMS_COL.elec, 'stroke-width': 2.2 }, c1);
+    mk('path', { d: 'M155 337 Q460 397 765 337 L765 345 Q460 405 155 345 Z', fill: MEMS_COL.mech, 'fill-opacity': 0.75 }, c1);
+    // Laser rays
+    mk('path', { d: 'M245 250 V350 L292 262 M675 250 V350 L628 262', fill: 'none', stroke: MEMS_COL.hi, 'stroke-width': 2.2, 'stroke-dasharray': '5 4' }, c1);
+    T(c1, '薄层 h (应力 σ)', { x: 460, y: 318, size: 18, fill: MEMS_COL.mech, anchor: 'middle', weight: 700 });
+    T(c1, '硅衬底厚度 t（曲率半径 R）', { x: 460, y: 446, size: 18, fill: MEMS_COL.elec, anchor: 'middle' });
+
+    const eqG = G(c1, { o: 0 });
+    M(eqG, [TX(String.raw`\frac{1}{R} = \frac{6(1-\nu)\sigma h}{E t^2}\qquad (h \ll t)`)], { x: 460, y: 545, size: 29, fill: MEMS_COL.chalk, anchor: 'middle' });
+    T(eqG, 'σ > 0 张应力使晶圆凹曲，σ < 0 压应力使晶圆凸曲', { x: 460, y: 608, size: 19, fill: MEMS_COL.dim, anchor: 'middle' });
+    show(eqG, m('eq'), 0.5);
+
+    const c2 = chCard(p, 880, 168, 640, 480, MEMS_COL.good, m('ptr'));
+    T(c2, '片上微指针应变放大器', { x: 918, y: 218, size: 25, fill: MEMS_COL.good, weight: 700 });
+    // Fixed anchors + offset arms + pointer
+    mk('rect', { x: 960, y: 410, width: 20, height: 70, fill: MEMS_COL.dim }, c2);
+    mk('rect', { x: 1420, y: 410, width: 20, height: 70, fill: MEMS_COL.dim }, c2);
+    mk('rect', { x: 980, y: 428, width: 220, height: 14, fill: MEMS_COL.mech, 'fill-opacity': 0.7 }, c2);
+    mk('rect', { x: 1200, y: 448, width: 220, height: 14, fill: MEMS_COL.elec, 'fill-opacity': 0.7 }, c2);
+    mk('path', { d: 'M1200 458 L1178 292', stroke: MEMS_COL.hi, 'stroke-width': 8, 'stroke-linecap': 'round' }, c2);
+    mk('path', { d: 'M1198 280 Q1172 268 1146 286', fill: 'none', stroke: MEMS_COL.hi, 'stroke-width': 2.5 }, c2);
+    T(c2, 'θ 放大偏转角', { x: 1218, y: 288, size: 18, fill: MEMS_COL.hi, weight: 700 });
+    T(c2, '无需整片激光扫描，显微镜下直接读取局部薄膜的残余拉压应变方向与大小。', { x: 918, y: 552, size: 19, fill: MEMS_COL.chalk });
+    T(c2, '（两条错位短梁受力伸长/缩短，形成纯力偶转动长指针）', { x: 918, y: 594, size: 17, fill: MEMS_COL.dim });
+  }],
+
+  ['dynamics', '二阶动态系统与阻尼状态', (m) => {
+    const p = panel(0);
+    chHeader(p, '03 · 动力学建模', '二阶 m-c-k 振动方程与三种阻尼比状态');
+
+    const top = chCard(p, 80, 165, 1440, 195, MEMS_COL.elec, m('ode'));
+    T(top, '质量-弹簧-阻尼二阶系统控制方程', { x: 118, y: 212, size: 24, fill: MEMS_COL.elec, weight: 700 });
+    M(top, [TX(String.raw`m\ddot{x} + c\dot{x} + kx = f(t) \quad\Longleftrightarrow\quad \ddot{x} + 2\xi\omega_n\dot{x} + \omega_n^2 x = a(t)`)], {
+      x: 800, y: 274, size: 28, fill: MEMS_COL.chalk, anchor: 'middle',
+    });
+    M(top, [TX(String.raw`\omega_n = \sqrt{\frac{k}{m}},\qquad c_r = 2\sqrt{km},\qquad \xi = \frac{c}{c_r}`)], {
+      x: 800, y: 332, size: 24, fill: MEMS_COL.hi, anchor: 'middle',
+    });
+
+    const dStates = [
+      { title: '欠阻尼 (0 < ξ < 1)', desc: '产生衰减振荡，频域出现尖锐谐振峰', col: MEMS_COL.hi, d: 'M120 560 C165 445, 205 630, 250 510 C290 590, 330 535, 420 555' },
+      { title: '临界阻尼 (ξ = 1)', desc: '最快回到平衡位置且完全无超调', col: MEMS_COL.good, d: 'M610 560 C650 475, 700 545, 910 555' },
+      { title: '过阻尼 (ξ > 1)', desc: '阻尼耗散过大，响应迟缓缓慢回稳', col: MEMS_COL.elec, d: 'M1100 560 C1160 510, 1260 535, 1400 552' },
+    ];
+    dStates.forEach((ds, i) => {
+      const cx = 80 + i * 490;
+      const g = chCard(p, cx, 392, 460, 272, ds.col, m('damp') + i * 0.25);
+      mk('line', { x1: cx + 40, y1: 555, x2: cx + 420, y2: 555, stroke: MEMS_COL.dim, 'stroke-dasharray': '5 5', 'stroke-width': 1.5 }, g);
+      mk('path', { d: ds.d, fill: 'none', stroke: ds.col, 'stroke-width': 4, 'stroke-linecap': 'round' }, g);
+      T(g, ds.title, { x: cx + 230, y: 440, size: 23, fill: ds.col, weight: 700, anchor: 'middle' });
+      T(g, ds.desc, { x: cx + 230, y: 632, size: 19, fill: MEMS_COL.chalk, anchor: 'middle' });
+    });
+  }],
+
+  ['resonance', '谐振频率与品质因数 Q', (m) => {
+    const p = panel(0);
+    chHeader(p, '04 · 谐振与 Q 值', '幅频响应曲线与品质因数 Q 的物理意义');
+
+    const fig = memsResonanceExplorer(p, { x: 75, y: 170, w: 690, h: 470, activeQ: 5 });
+    put(fig.g, { o: 0 });
+    show(fig.g, 0.12, 0.45);
+    prog(q => fig.setFreq(0.4 + q * 0.6), m('peak'), 2.0, io);
+
+    const c1 = chCard(p, 800, 170, 720, 145, MEMS_COL.hi, m('peak'));
+    T(c1, '自然谐振频率 fr', { x: 836, y: 214, size: 24, fill: MEMS_COL.hi, weight: 700 });
+    M(c1, [TX(String.raw`f_r = \frac{1}{2\pi}\sqrt{\frac{k}{m}}`)], { x: 1160, y: 274, size: 32, fill: MEMS_COL.chalk, anchor: 'middle' });
+
+    const c2 = chCard(p, 800, 340, 720, 155, MEMS_COL.mech, m('q'));
+    T(c2, '品质因数 Q（谐振峰尖锐度）', { x: 836, y: 384, size: 24, fill: MEMS_COL.mech, weight: 700 });
+    M(c2, [TX(String.raw`Q = \frac{f_r}{\Delta f_{-3\text{dB}}} = \frac{E_{\text{stored}}}{\Delta E_{\text{cycle}}} = \frac{1}{2\xi}`)], { x: 1160, y: 452, size: 25, fill: MEMS_COL.chalk, anchor: 'middle' });
+
+    const c3 = chCard(p, 800, 520, 720, 120, MEMS_COL.elec, m('loss'));
+    T(c3, '三大阻尼损耗来源', { x: 836, y: 562, size: 22, fill: MEMS_COL.elec, weight: 700 });
+    T(c3, '空气黏性挤压膜阻尼 · 气体分子碰撞 · 材料结构内耗 → 高 Q 需真空封装', { x: 836, y: 606, size: 19, fill: MEMS_COL.chalk });
+  }],
+
+  ['q1', '随堂测验 1', () => {
+    const p = panel(0);
+    chHeader(p, '随堂测验 1 · 交互与分类', '定位谐振峰工作点 & 辨认三种阻尼状态');
+    const fig = memsResonanceExplorer(p, { x: 750, y: 170, w: 690, h: 470, activeQ: 5 });
+    put(fig.g, { o: 0 });
+    show(fig.g, 0.1, 0.4);
+    S.q1Fig = fig;
+  }, {
+    ask: done => quiz(Q1_CARD, [
+      {
+        id: 'c-res-drag',
+        prompt: ['拖动右侧滑块（或按 ← / → 键），将激励频率比调到谐振峰区 ', $tex('0.94 \\le \\omega/\\omega_n \\le 1.06'), '，观察最大放大倍数（Q=5）。'],
+        build: (body, api) => {
+          const out = h('div', { style: 'margin-top:10px;font-size:20px;color:#f3c95c;font-weight:700' }, '');
+          body.appendChild(out);
+          const sync = u => {
+            const mag = 1 / Math.sqrt((1 - u * u) ** 2 + (u / 5) ** 2);
+            out.textContent = `当前：ω/ωn = ${u.toFixed(2)}，|H| = ${mag.toFixed(2)}×`;
+          };
+          S.q1Fig.setFreq(0.50);
+          sync(0.50);
+          let locked = false;
+          S.q1Fig.live(u => { if (!locked) sync(u); });
+          return {
+            hint: '将 ω/ωn 拖至 1.00 附近使振幅最大，Enter 提交。',
+            reveal: () => { S.q1Fig.setFreq(1.00); sync(1.00); },
+            check: () => {
+              const u = S.q1Fig.getFreq();
+              const ok = u >= 0.94 && u <= 1.06;
+              api.grade(ok, ok
+                ? `正确！在 ω/ωn = ${u.toFixed(2)} 处振幅放大近 Q = 5 倍。`
+                : `还不对：当前 ω/ωn = ${u.toFixed(2)}，请调到 0.94–1.06 峰顶附近。`, { right: ok ? 1 : 0, total: 1 });
+            },
+            lock: () => { locked = true; S.q1Fig.live(null); },
+            key: e => {
+              if (locked) return false;
+              if (e.key === 'ArrowRight') { const q = S.q1Fig.setFreq(S.q1Fig.getFreq() + 0.05); sync(q); return true; }
+              if (e.key === 'ArrowLeft') { const q = S.q1Fig.setFreq(S.q1Fig.getFreq() - 0.05); sync(q); return true; }
+              return false;
+            },
+          };
+        },
+      },
+      {
+        id: 'c-damp-grid',
+        prompt: ['将三种阻尼比状态与其典型动态响应匹配：'],
+        build: grid(Q1_GRID_ROWS, Q1_GRID_COLS, { multi: false, text: true }),
+      },
+    ], done, '随堂测验 1'),
+  }],
+
+  ['freq_tune', '谐振频率主动调节与温漂', (m) => {
+    const p = panel(0);
+    chHeader(p, '05 · 频率稳定与调谐', '轴向应变主动调频与温度漂移补偿');
+
+    const c1 = chCard(p, 80, 180, 690, 440, MEMS_COL.hi, m('tune'));
+    T(c1, '轴向应变主动调频（类比拧紧琴弦）', { x: 118, y: 232, size: 24, fill: MEMS_COL.hi, weight: 700 });
+    M(c1, [TX(String.raw`\omega = \omega_0 \sqrt{1 + \frac{2 L^2}{7 h^2}\varepsilon_s}`)], { x: 425, y: 345, size: 30, fill: MEMS_COL.chalk, anchor: 'middle' });
+    T(c1, '• 拉伸应变 εs > 0 → 有效刚度升高 → 频率上移', { x: 118, y: 448, size: 21, fill: MEMS_COL.good });
+    T(c1, '• 压缩应变 εs < 0 → 有效刚度降低 → 频率下移', { x: 118, y: 495, size: 21, fill: MEMS_COL.bad });
+    T(c1, '• 细长比 L/h 越大，频率对轴向应变越敏感', { x: 118, y: 542, size: 20, fill: MEMS_COL.dim });
+
+    const c2 = chCard(p, 810, 180, 710, 440, MEMS_COL.elec, m('temp'));
+    T(c2, '谐振器的温度稳定挑战', { x: 848, y: 232, size: 24, fill: MEMS_COL.elec, weight: 700 });
+    T(c2, '1. 硅杨氏模量 E 随温度升高而微降（约 −60 ppm/°C），导致频率漂移。', { x: 848, y: 312, size: 20, fill: MEMS_COL.chalk });
+    T(c2, '2. 热膨胀会同时改变尺寸与热应力。', { x: 848, y: 368, size: 20, fill: MEMS_COL.chalk });
+    T(c2, '3. 常用补偿：复合氧化层（TCF→0）、恒温微炉或 PLL 闭环校准。', { x: 848, y: 424, size: 19, fill: MEMS_COL.good });
+    T(c2, '典型应用：MEMS 硅晶振、带通滤波器、谐振式压力计', { x: 848, y: 542, size: 20, fill: MEMS_COL.hi, weight: 600 });
+  }],
+
+  ['q2', '随堂测验 2', () => {
+    const p = panel(0);
+    chHeader(p, '随堂测验 2 · 谐振计算与封装', '刚度/质量对谐振频率影响 & 品质因数优化');
+    const ref = chCard(p, 785, 165, 730, 420, MEMS_COL.dim, 0.08);
+    T(ref, '谐振公式备忘', { x: 822, y: 222, size: 24, fill: MEMS_COL.hi, weight: 700 });
+    M(ref, [TX(String.raw`f_r = \frac{1}{2\pi}\sqrt{\frac{k}{m}},\qquad Q = \frac{E_{\text{stored}}}{\Delta E_{\text{cycle}}}`)], { x: 1150, y: 325, size: 27, fill: MEMS_COL.elec, anchor: 'middle' });
+    T(ref, '提示：增加刚度提高频率，增加质量降低频率，真空降低空气阻尼。', { x: 822, y: 445, size: 20, fill: MEMS_COL.chalk });
+  }, {
+    ask: done => quiz(Q2_CARD, [
+      {
+        id: 'c-fr-scale',
+        prompt: ['根据自然谐振频率公式，分别将刚度 k 变为 4 倍、质量 m 变为 4 倍，fr 变为原来的多少倍？（分数写 1/2）'],
+        build: blanks(Q2_FR_ROWS),
+      },
+      {
+        id: 'c-q-vac',
+        prompt: ['将一台 MEMS 谐振器从常压空气改为高真空封装，其品质因数 Q 通常会：'],
+        build: choice(
+          [
+            ['显著升高（气体阻尼损耗大幅下降）'],
+            ['保持完全不变'],
+            ['骤降到接近零'],
+          ],
+          0,
+          '正确！消除空气黏性阻尼和分子碰撞损耗后，Q 值可提升数个数量级。',
+          [
+            null,
+            '空气阻尼往往是微谐振器最主要的能量损耗渠道。',
+            '真空减小阻尼而非增大阻尼。',
+          ]
+        ),
+      },
+    ], done, '随堂测验 2'),
+  }],
+
+  ['wrap', '本章小结', (m) => {
+    const p = panel(0);
+    chHeader(p, 'Unit 1 收官回顾', '薄膜本征应力与 MEMS 动态谐振四要点');
+    const items = [
+      ['本征应力导致薄膜拉伸、屈曲或梯度翘曲，可用选材、退火与对称叠层补偿。', 'w1', MEMS_COL.mech],
+      ['Stoney 公式 1/R = 6(1−ν)σh / (Et²) 通过晶圆曲率半径定量测出残余应力。', 'w2', MEMS_COL.elec],
+      ['二阶 m-c-k 系统自然谐振频率 fr = (1/2π)√(k/m)，并可由轴向应变主动调谐。', 'w3', MEMS_COL.hi],
+      ['品质因数 Q = 储能 / 每周期损耗 = 1/(2ξ)，低阻尼真空封装显著提高 Q 值。', 'w4', MEMS_COL.good],
+    ];
+    items.forEach(([str, mkName, col], i) => {
+      const y = 210 + i * 124;
+      const g = G(p, { x: -20, y, o: 0 });
+      mk('rect', { x: 110, y: -42, width: 1380, height: 92, rx: 14, fill: '#243530', stroke: col, 'stroke-width': 2, 'stroke-opacity': 0.55 }, g);
+      mk('circle', { cx: 165, cy: 4, r: 24, fill: col }, g);
+      T(g, String(i + 1), { x: 165, y: 14, size: 26, fill: COL.board, weight: 700, anchor: 'middle' });
+      T(g, str, { x: 218, y: 13, size: 25, fill: MEMS_COL.chalk, weight: 600 });
+      tw(g, { o: 1, x: 0 }, m(mkName), 0.55, out);
+    });
+  }],
+
+  ['final1', '章节综合练习', () => { panel(0); }, {
+    ask: done => quiz(SCREEN, [
+      {
+        id: 'p-q-calc',
+        prompt: ['某微机械谐振器稳态振动时储存总能量为 ', $tex('100\\,\\mu\\text{J}'), '，每个振动周期损耗能量为 ', $tex('5\\,\\mu\\text{J}'), '，求其品质因数 Q：'],
+        build: blanks(FINAL_Q_ROWS),
+      },
+      {
+        id: 'p-stoney',
+        prompt: ['在 Stoney 薄膜应力测量公式中，若其他参数不变，将硅衬底厚度 t 加倍，晶圆曲率 1/R 会变为原来的：'],
+        build: choice(
+          [
+            ['1/4（曲率与衬底厚度平方成反比）'],
+            ['1/2（线性反比）'],
+            ['4 倍（正比于 t²）'],
+          ],
+          0,
+          '正确！公式分母是 E·t²，衬底越厚抗弯刚度越强，弯曲曲率按 1/t² 显著减小。',
+          [
+            null,
+            '分母中 t 是平方项，不是一次方。',
+            '厚衬底更难被薄膜拉弯，曲率应变小而非变大。',
+          ]
+        ),
+      },
+      {
+        id: 'p-tune',
+        prompt: ['对双端固支微梁施加轴向拉伸应力（εs > 0），其自然谐振频率会：'],
+        build: choice(
+          [
+            ['升高（类似拉紧琴弦）'],
+            ['降低'],
+            ['完全不变'],
+          ],
+          0,
+          '正确！拉应力增加横向恢复刚度，谐振频率随之升高。',
+          [
+            null,
+            '压应力才会降低刚度与频率（趋近屈曲时降至零）。',
+            '轴向应力会改变有效刚度项。',
+          ]
+        ),
+      },
+    ], done, '章节综合练习'),
+  }],
+
+  ['finish', '完成成绩单', () => { panel(0); }, { ask: finishCard }],
+].map(([id, title, run, extra]) => ({ id, title, run, ...extra }));
+
+boot();
+</script>
+</body>
+</html>

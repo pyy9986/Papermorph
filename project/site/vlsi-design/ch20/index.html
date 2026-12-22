@@ -1,0 +1,341 @@
+<!doctype html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>第 20 章：6T SRAM 与 DRAM 存储单元读写机理</title>
+<link rel="icon" href="../../assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../lib/engine.css">
+<link rel="expect" href="#bar" blocking="render">
+</head>
+<body>
+<script src="../lib/engine.js"></script>
+<script src="../lib/mathjax.js"></script>
+<script src="../lib/vlsi.js"></script>
+<script src="audio/zh/timings.js"></script>
+<script>
+'use strict';
+const CHAPTER = { number: 20, title: '6T SRAM 与 DRAM 存储单元读写机理', minutes: 5, language: 'zh', next: '../ch21/' };
+
+/* ---------- chapter helpers (all prefixed ch_ to avoid engine clashes) ---------- */
+const chHeader = (p, kicker, titleStr, t0 = 0.08) => {
+  const g = G(p, { o: 0, y: -8 });
+  T(g, kicker, { x: 84, y: 66, size: 19, fill: VLSI_COL.dim, weight: 600, anchor: 'start' });
+  T(g, titleStr, { x: 84, y: 108, size: 36, fill: VLSI_COL.chalk, weight: 700, anchor: 'start' });
+  tw(g, { o: 1, y: 0 }, t0, 0.45, out);
+  return g;
+};
+const chCard = (p, x, y, w, h, stroke = VLSI_COL.dim, t0 = 0.2) => {
+  const g = G(p, { o: 0, y: 12 });
+  mk('rect', { x, y, width: w, height: h, rx: 14, fill: '#243530', stroke, 'stroke-width': 2.2, 'stroke-opacity': 0.7 }, g);
+  tw(g, { o: 1, y: 0 }, t0, 0.45, out);
+  return g;
+};
+
+/* ---------- quiz card positions & data ---------- */
+const Q1_CARD = { x: 48, y: 175, w: 660, cls: 'side' };
+const Q2_CARD = { x: 48, y: 165, w: 690, cls: 'side' };
+
+const Q2_CELL_ROWS = [
+  {
+    parts: [TX(String.raw`\text{6T SRAM 典型单元面积} = `), { box: '60' }, ' F²'],
+    why: '6 管加互连/接触孔导致典型 6T SRAM 单元面积约 60 F²。',
+    hint: '参考 PPT p411 / p457：6T SRAM 最小面积约 60 F²。',
+  },
+  {
+    parts: [TX(String.raw`\text{1T1C DRAM 典型单元面积} = `), { box: '4' }, ' F²'],
+    why: '单管单电容高密度布局使 1T1C DRAM 面积仅约 4 F²。',
+    hint: '参考 PPT p411 / p457：1T1C DRAM 最小面积约 4 F²。',
+  },
+  {
+    parts: [TX(String.raw`\text{主流 DRAM 刷新周期} = `), { box: '64' }, ' ms'],
+    why: '主流 DRAM 规范要求每 64 ms 刷新一次以防电荷泄露丢失。',
+    hint: '参考 PPT p444 / p457：主流技术数据保存刷新周期为 64 ms。',
+  },
+];
+
+/* ---------- BEATS (10 beats, matching narration.zh.json) ---------- */
+const BEATS = [
+  ['intro', '6T SRAM 与 DRAM 存储单元', (m, D) => {
+    const g = G(scene, { o: 0, y: 20 });
+    T(g, 'UNIT 8 · 第 20 章', { x: 800, y: 255, size: 26, fill: VLSI_COL.good, weight: 700, anchor: 'middle' });
+    T(g, '6T SRAM 与 DRAM 读写机理', { x: 800, y: 360, size: 62, fill: VLSI_COL.chalk, weight: 700, anchor: 'middle' });
+    T(g, '单元比 CR 防读破坏 · 上拉比 PR · 8T 分离 · 1T1C 破坏性读取', { x: 800, y: 440, size: 27, fill: VLSI_COL.dim, weight: 500, anchor: 'middle' });
+    tw(g, { o: 1, y: 0 }, 0.15, 0.85, out);
+
+    const art = G(scene, { x: 800, y: 585, o: 0 });
+    show(art, m('sub'), 0.4);
+    const sram = path(art, 'M-185 -35 H-75 V35 H-185 Z M-215 0 H-185 M-75 0 H-45', { stroke: VLSI_COL.nmos, 'stroke-width': 3.4, fill: 'none' }, { d: 0 });
+    const dram = path(art, 'M60 0 H120 V-28 M120 0 V28 M100 28 H140 M100 40 H140 M120 40 V60', { stroke: VLSI_COL.vtc, 'stroke-width': 3.4, fill: 'none' }, { d: 0 });
+    draw(sram, m('sub') + 0.15, 0.8);
+    draw(dram, m('sub') + 0.6, 0.8);
+
+    tw(g, { o: 0, y: -18 }, D - 0.8, 0.6);
+    hide(art, D - 0.8, 0.6);
+  }],
+
+  ['sram_vs_dram_intro', 'SRAM vs DRAM 与 HBM2E', (m) => {
+    const p = panel(0);
+    chHeader(p, '01 · 易失存储双雄（PPT p435）', '速度极致的 6T SRAM vs 密度极致的 1T1C DRAM');
+
+    const c1 = chCard(p, 80, 175, 455, 470, VLSI_COL.nmos, m('cmp'));
+    T(c1, 'SRAM（静态随机存取）', { x: 307, y: 226, size: 24, fill: VLSI_COL.nmos, weight: 700, anchor: 'middle' });
+    T(c1, '6T / cell', { x: 307, y: 294, size: 42, fill: VLSI_COL.nmos, weight: 700, anchor: 'middle' });
+    T(c1, '• 不断电即可永久保持状态', { x: 118, y: 374, size: 20, fill: VLSI_COL.chalk });
+    T(c1, '• 差分双位线（BL / BL̄）抗噪强', { x: 118, y: 424, size: 20, fill: VLSI_COL.chalk });
+    T(c1, '• 速度飞快（~1 ns），免刷新', { x: 118, y: 474, size: 20, fill: VLSI_COL.good, weight: 600 });
+    T(c1, '• 面积大，主攻片上 Cache', { x: 118, y: 524, size: 20, fill: VLSI_COL.dim });
+
+    const c2 = chCard(p, 572, 175, 455, 470, VLSI_COL.vtc, m('cmp') + 0.25);
+    T(c2, 'DRAM（动态随机存取）', { x: 799, y: 226, size: 24, fill: VLSI_COL.vtc, weight: 700, anchor: 'middle' });
+    T(c2, '1T1C / cell', { x: 799, y: 294, size: 42, fill: VLSI_COL.vtc, weight: 700, anchor: 'middle' });
+    T(c2, '• 靠电容存电，面积小十几倍！', { x: 610, y: 374, size: 20, fill: VLSI_COL.good, weight: 600 });
+    T(c2, '• 单端位线，需要灵敏放大器', { x: 610, y: 424, size: 20, fill: VLSI_COL.chalk });
+    T(c2, '• 漏电导致数据衰减，须定期刷新', { x: 610, y: 474, size: 20, fill: VLSI_COL.pmos });
+    T(c2, '• 成本极低，统治系统主存', { x: 610, y: 524, size: 20, fill: VLSI_COL.dim });
+
+    const c3 = chCard(p, 1064, 175, 456, 470, VLSI_COL.purp, m('hbm'));
+    T(c3, '前沿带宽：HBM2E', { x: 1292, y: 226, size: 24, fill: VLSI_COL.purp, weight: 700, anchor: 'middle' });
+    T(c3, '>460', { x: 1292, y: 332, size: 64, fill: VLSI_COL.vtc, weight: 700, anchor: 'middle' });
+    T(c3, 'GB/s 总带宽！', { x: 1292, y: 382, size: 24, fill: VLSI_COL.good, weight: 700, anchor: 'middle' });
+    T(c3, '• 3D 堆叠多层 DRAM 裸片', { x: 1102, y: 454, size: 20, fill: VLSI_COL.chalk });
+    T(c3, '• 单引脚速率达 3.6 Gbps', { x: 1102, y: 502, size: 20, fill: VLSI_COL.chalk });
+    T(c3, '• 广泛赋能 GPU 与 AI 芯片', { x: 1102, y: 550, size: 20, fill: VLSI_COL.purp, weight: 600 });
+  }],
+
+  ['sram_6t_read', '6T SRAM 读 1 与单元比 CR', (m) => {
+    const p = panel(0);
+    chHeader(p, '02 · 6T SRAM 读操作（PPT p438–439）', 'Cell Ratio CR 越大，内部节点 Q̄ 抬升越低，越防读破坏！');
+
+    const fig = vlsiSramExplorer(p, { x: 760, y: 175, w: 760, h: 480, cr: 0.75 });
+    fig.to({ cr: 1.80 }, m('cr'), 2.4, io);
+
+    const l1 = chCard(p, 80, 175, 640, 225, VLSI_COL.nmos, m('read'));
+    T(l1, '6T SRAM 读 1（Q=1, Q̄=0）两步走', { x: 116, y: 224, size: 23, fill: VLSI_COL.nmos, weight: 700 });
+    T(l1, '1. BL 与 BL̄ 同步预充电至 VDD，开启 WL=1；', { x: 116, y: 278, size: 20, fill: VLSI_COL.chalk });
+    T(l1, '2. BL̄ 经 M5 → M1 放电产生压差，送 SA 放大！', { x: 116, y: 322, size: 20, fill: VLSI_COL.chalk });
+    T(l1, '（双位线差分输出，抗共模噪声能力极强）', { x: 116, y: 366, size: 18, fill: VLSI_COL.good });
+
+    const l2 = chCard(p, 80, 428, 640, 227, VLSI_COL.bad, m('cr'));
+    T(l2, '防读破坏黄金准则（M1 强于 M5）', { x: 116, y: 477, size: 23, fill: VLSI_COL.bad, weight: 700 });
+    T(l2, '• 分压会抬高 Q̄，超过阈值就会误翻锁存器！', { x: 116, y: 528, size: 20, fill: VLSI_COL.chalk });
+    T(l2, '• 方法 1：加长 M5（不推荐，增大字线 WL 负载）', { x: 116, y: 570, size: 19, fill: VLSI_COL.dim });
+    T(l2, '• 方法 2：保持 M5 最小、加宽 M1（工程首选！）', { x: 116, y: 612, size: 20, fill: VLSI_COL.good, weight: 700 });
+  }],
+
+  ['sram_write_8t', '6T 写 0 与 8T / 4T SRAM 变体', (m) => {
+    const p = panel(0);
+    chHeader(p, '03 · 写操作与读写矛盾化解（PPT p440–441）', '6T 写能力要求上拉比 PR < 1.8，8T 读写分离彻底解耦');
+
+    const c1 = chCard(p, 80, 175, 695, 470, VLSI_COL.pmos, m('wr'));
+    T(c1, '6T SRAM 写 0 操作（强制翻转）', { x: 118, y: 226, size: 25, fill: VLSI_COL.pmos, weight: 700 });
+    T(c1, '• 初始 Q = 1 → M1 导通，M4 截止；', { x: 118, y: 286, size: 20, fill: VLSI_COL.chalk });
+    T(c1, '• 驱动 BL = 0 并拉高 WL = 1 → 传输管须压倒', { x: 118, y: 336, size: 20, fill: VLSI_COL.chalk });
+    T(c1, '  顶部 PMOS 上拉管，将 Q 节点强行下拉！', { x: 118, y: 376, size: 20, fill: VLSI_COL.vtc, weight: 600 });
+    mk('rect', { x: 118, y: 422, width: 618, height: 110, rx: 12, fill: '#1c2b26', stroke: VLSI_COL.pmos, 'stroke-width': 2 }, c1);
+    T(c1, '上拉比 PR = (W/L)_PMOS / (W/L)_PG', { x: 427, y: 468, size: 21, fill: VLSI_COL.pmos, weight: 700, anchor: 'middle' });
+    T(c1, 'PR 越大越难写！工程建议 PR < 1.8', { x: 427, y: 508, size: 21, fill: VLSI_COL.good, weight: 700, anchor: 'middle' });
+    T(c1, '（读希望传输管弱，写希望传输管强——天生矛盾！）', { x: 427, y: 584, size: 18, fill: VLSI_COL.dim, anchor: 'middle' });
+
+    const c2 = chCard(p, 825, 175, 695, 232, VLSI_COL.good, m('8t'));
+    T(c2, '8T SRAM：读写分离（彻底防读破坏）', { x: 863, y: 226, size: 24, fill: VLSI_COL.good, weight: 700 });
+    T(c2, '• 在 6T 旁额外增加 2 只读缓冲晶体管；', { x: 863, y: 278, size: 20, fill: VLSI_COL.chalk });
+    T(c2, '• 读电流不流经锁存核心节点，零读破坏！', { x: 863, y: 320, size: 20, fill: VLSI_COL.good, weight: 600 });
+    T(c2, '• 读写可独立优化尺寸，低压稳定性极佳。', { x: 863, y: 362, size: 20, fill: VLSI_COL.chalk });
+
+    const c3 = chCard(p, 825, 434, 695, 211, VLSI_COL.dim, m('8t') + 0.25);
+    T(c3, '4T SRAM（电阻负载型）', { x: 863, y: 484, size: 23, fill: VLSI_COL.vtc, weight: 700 });
+    T(c3, '• 用高阻多晶硅电阻替代两只 PMOS 上拉管；', { x: 863, y: 536, size: 20, fill: VLSI_COL.chalk });
+    T(c3, '• 面积缩小但存在静态漏电、噪声容限较弱。', { x: 863, y: 578, size: 20, fill: VLSI_COL.dim });
+  }],
+
+  ['q1', '随堂测验 1', () => {
+    const p = panel(0);
+    chHeader(p, '随堂测验 1 · 6T 读稳定性调控', '拖动单元比 CR 消除读破坏，理解加宽 M1 的原因');
+  }, {
+    ask: done => {
+      const fig = vlsiSramExplorer(panel(0), { x: 755, y: 175, w: 760, h: 480, cr: 0.75 });
+      quiz(Q1_CARD, [
+        {
+          id: 'c-sram-cr',
+          prompt: ['拖动右侧单元比 ', $tex('CR'), ' 滑块，将内部节点 ', $tex('V_{\\bar Q}'), ' 压到 0.40 V 以下以消除读破坏风险：'],
+          build: vlsiSramTask(
+            fig,
+            (_, s) => s.safe,
+            '正确！CR ≥ 1.2 后下拉管 M1 足够强于传输管 M5，V_Q̄ 压低至警戒线以下，彻底杜绝读破坏！',
+            '提示：当前 V_Q̄ 偏高存在读破坏风险。向右拖动滑块到绿色安全区（CR ≥ 1.2）试试。',
+            1.60
+          ),
+        },
+        {
+          id: 'c-sram-m1-m5',
+          prompt: ['为提升 6T SRAM 读稳定性（M1 强于 M5），为何工程更推荐「加宽 M1」而非「加长 M5」？'],
+          build: choice(
+            [
+              ['加长 M5 会增加字线 WL 的电容负载并拖慢读/写速度'],
+              ['加宽 M1 可以让 SRAM 断电后也不丢数据'],
+              ['M5 的长度永远不能超过 1 纳米'],
+            ],
+            0,
+            '正确！保持传输管 M5 最小能保住字线速度与写能力，加宽 M1 更干净高效。',
+            [
+              null,
+              'SRAM 属于易失存储，调整尺寸不会改变断电丢失特性。',
+              '加长 M5 工艺上可行，只是会恶化 WL 负载和写裕量。',
+            ]
+          ),
+        },
+      ], done, '随堂测验 1');
+    },
+  }],
+
+  ['dram_3t_1t', '3T1C 与 1T1C DRAM 读写原理', (m) => {
+    const p = panel(0);
+    chHeader(p, '04 · 动态随机存取存储器（PPT p442–446）', '1T1C 仅 4 F² 极致密度：VDD/2 预充、电荷共享与破坏性读取');
+
+    const c1 = chCard(p, 80, 175, 595, 470, VLSI_COL.nmos, m('3t'));
+    T(c1, '3T1C DRAM（早期结构）', { x: 118, y: 226, size: 25, fill: VLSI_COL.nmos, weight: 700 });
+    T(c1, '• 独立 WWL（写）与 RWL（读），读写分离；', { x: 118, y: 286, size: 20, fill: VLSI_COL.chalk });
+    T(c1, '• 写入 1 时受阈值损失仅达 VWWL − VTn；', { x: 118, y: 336, size: 20, fill: VLSI_COL.pmos });
+    T(c1, '• 读出非破坏性，但每单元仍占 3 管面积；', { x: 118, y: 386, size: 20, fill: VLSI_COL.chalk });
+    T(c1, '• 需每 1–4 ms（主流 64 ms）刷新一次。', { x: 118, y: 436, size: 20, fill: VLSI_COL.dim });
+    T(c1, '（现多用于嵌入式逻辑工艺场景）', { x: 118, y: 540, size: 19, fill: VLSI_COL.dim });
+
+    const c2 = chCard(p, 715, 175, 805, 470, VLSI_COL.vtc, m('1t'));
+    T(c2, '1T1C DRAM（现代主存绝对主角）', { x: 753, y: 226, size: 25, fill: VLSI_COL.vtc, weight: 700 });
+    T(c2, '• 单元面积仅 4 F²，配 ~20 fF 深槽电容（Trench Cap）；', { x: 753, y: 286, size: 21, fill: VLSI_COL.good, weight: 700 });
+    T(c2, '• 读前位线 BL 预充电至 VDD / 2（中间电平！）', { x: 753, y: 338, size: 21, fill: VLSI_COL.vtc, weight: 700 });
+    T(c2, '• WL 开启后存储电容与位线电容「电荷共享」，', { x: 753, y: 390, size: 20, fill: VLSI_COL.chalk });
+    T(c2, '  产生微小正/负电压差交给单端灵敏放大器判决；', { x: 753, y: 432, size: 20, fill: VLSI_COL.chalk });
+    mk('rect', { x: 753, y: 472, width: 730, height: 86, rx: 12, fill: '#3f2a24', stroke: VLSI_COL.bad, 'stroke-width': 2.2 }, c2);
+    T(c2, '★ 破坏性读取（Destructive Read）：读完电容电荷被打乱，', { x: 1118, y: 508, size: 20, fill: VLSI_COL.bad, weight: 700, anchor: 'middle' });
+    T(c2, '必须立刻经 SA 驱动全摆幅回写恢复，并每 64 ms 周期刷新！', { x: 1118, y: 542, size: 19, fill: VLSI_COL.chalk, anchor: 'middle' });
+    T(c2, '注：教材 p445 “2/VDD” 笔误，标准预充电平为 VDD/2。', { x: 753, y: 604, size: 17, fill: VLSI_COL.dim });
+  }],
+
+  ['q2', '随堂测验 2', () => {
+    const p = panel(0);
+    chHeader(p, '随堂测验 2 · 存储单元关键参数', '巩固 SRAM/DRAM 单元面积、刷新周期与破坏性读取');
+
+    const ref = chCard(p, 785, 165, 735, 480, VLSI_COL.dim, 0.05);
+    T(ref, '单元核心指标速查（PPT p411 / p457）', { x: 820, y: 218, size: 23, fill: VLSI_COL.vtc, weight: 700 });
+    T(ref, '• 6T SRAM：静态双稳态，面积大（约 60 F²）', { x: 820, y: 286, size: 21, fill: VLSI_COL.nmos });
+    T(ref, '• 1T1C DRAM：极致高密（约 4 F²）', { x: 820, y: 342, size: 21, fill: VLSI_COL.vtc });
+    T(ref, '• 主流 DRAM 数据保持 / 刷新周期：64 ms', { x: 820, y: 398, size: 21, fill: VLSI_COL.good });
+    T(ref, '• 1T1C 位线预充电平：VDD / 2', { x: 820, y: 454, size: 21, fill: VLSI_COL.pmos });
+  }, {
+    ask: done => quiz(Q2_CARD, [
+      {
+        id: 'c-cell-params',
+        prompt: ['根据教材统计，填写 SRAM 与 DRAM 的典型单元面积及主流刷新周期：'],
+        build: blanks(Q2_CELL_ROWS),
+      },
+      {
+        id: 'c-dram-writeback',
+        prompt: ['为什么 1T1C DRAM 在每次读取操作完成后，必须立刻执行「回写（Write-back / Refresh）」？'],
+        build: choice(
+          [
+            ['读取时的电荷共享会破坏电容原有电量（破坏性读取）'],
+            ['为了把 DRAM 变成非易失 Flash'],
+            ['因为位线预充电把所有晶体管烧毁了'],
+          ],
+          0,
+          '正确！SA 判决后须立即把位线拉至全摆幅以把 0 或 1 完整存回电容。',
+          [
+            null,
+            'DRAM 断电仍会丢失数据，回写只能保住通电时的读后数据。',
+            '正常 VDD/2 预充非常安全，不会烧毁晶体管。',
+          ]
+        ),
+      },
+    ], done, '随堂测验 2'),
+  }],
+
+  ['wrap', '本章小结', (m) => {
+    const p = panel(0);
+    chHeader(p, '本章核心回顾', '6T SRAM 与 DRAM 存储单元读写机理四要点');
+    const items = [
+      ['6T SRAM 差分高速免刷新（60 F²），1T1C DRAM 极致高密（4 F²）需刷新。', 'w1', VLSI_COL.nmos],
+      ['SRAM 读要求下拉强于传输管（CR 够大防读破坏），工程首选加宽 M1。', 'w2', VLSI_COL.good],
+      ['SRAM 写要求上拉比 PR < 1.8；8T 读写分离彻底化解读写尺寸矛盾。', 'w3', VLSI_COL.pmos],
+      ['1T1C DRAM 位线预充至 VDD/2，破坏性读取后须立刻回写并 64 ms 刷新。', 'w4', VLSI_COL.vtc],
+    ];
+    items.forEach(([str, mkName, col], i) => {
+      const y = 210 + i * 124;
+      const g = G(p, { x: -20, y, o: 0 });
+      mk('rect', { x: 110, y: -42, width: 1380, height: 92, rx: 14, fill: '#243530', stroke: col, 'stroke-width': 2, 'stroke-opacity': 0.55 }, g);
+      mk('circle', { cx: 165, cy: 4, r: 24, fill: col }, g);
+      T(g, String(i + 1), { x: 165, y: 14, size: 26, fill: COL.board, weight: 700, anchor: 'middle' });
+      T(g, str, { x: 218, y: 13, size: 25, fill: VLSI_COL.chalk, weight: 600 });
+      tw(g, { o: 1, x: 0 }, m(mkName), 0.55, out);
+    });
+  }],
+
+  ['final1', '章节综合练习', () => {
+    panel(0);
+  }, {
+    ask: done => quiz(SCREEN, [
+      {
+        id: 'p-sram-pr',
+        prompt: ['在 6T SRAM 写操作中，为了保证传输管能够压倒 PMOS 上拉管成功翻转节点，上拉比 PR 通常建议？'],
+        build: choice(
+          [
+            ['PR < 1.8（PR 越小越容易写入）'],
+            ['PR > 100（PMOS 越强越好写）'],
+            ['PR 必须等于 0'],
+          ],
+          0,
+          '正确！PMOS 上拉太强会顶住节点拉不下来导致写失败，工程建议 PR < 1.8。',
+          [
+            null,
+            'PMOS 过强会让传输管无法把高电平节点拽低，导致写失败。',
+            'PR=0 意味着没有 PMOS 上拉管，不再是 6T SRAM。',
+          ]
+        ),
+      },
+      {
+        id: 'p-8t-adv',
+        prompt: ['相比经典 6T SRAM，8T SRAM 多增加 2 只晶体管的最核心优势是什么？'],
+        build: choice(
+          [
+            ['实现读写端口物理分离，彻底消除读破坏并改善低压工作稳定性'],
+            ['把单元面积缩小一半'],
+            ['断电后能永久保存数据'],
+          ],
+          0,
+          '正确！读电流不再流经双稳态存储节点，读稳定性和写能力得以解耦优化。',
+          [
+            null,
+            '多加 2 只晶体管反而使单元面积比 6T 略大。',
+            '8T SRAM 依然是易失性存储器。',
+          ]
+        ),
+      },
+      {
+        id: 'p-1t1c-pre',
+        prompt: ['现代 1T1C DRAM 在读取前，通常将位线（BL）预充电到什么电平？'],
+        build: choice(
+          [
+            ['VDD / 2（电源电压的一半）'],
+            ['2 × VDD（两倍电源电压）'],
+            ['负电源 −VDD'],
+          ],
+          0,
+          '正确！预充到 VDD/2 令读 0 与读 1 具有对称的正/负微小压差（教材 p445 “2/VDD” 系笔误）。',
+          [
+            null,
+            '预充 2×VDD 极耗电且会击穿器件，教材 p445 “2/VDD” 为倒写笔误。',
+            '位线预充使用中间参考电平 VDD/2。',
+          ]
+        ),
+      },
+    ], done, '章节综合练习'),
+  }],
+
+  ['finish', '完成成绩单', () => { panel(0); }, { ask: finishCard }],
+].map(([id, title, run, extra]) => ({ id, title, run, ...extra }));
+
+boot();
+</script>
+</body>
+</html>

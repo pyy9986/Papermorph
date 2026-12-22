@@ -1,0 +1,345 @@
+<!doctype html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>第 13 章：掺杂效应、界面电荷、LOCOS、清洗与测厚</title>
+<link rel="icon" href="../../assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../lib/engine.css">
+<link rel="expect" href="#bar" blocking="render">
+</head>
+<body>
+<script src="../lib/engine.js"></script>
+<script src="../lib/mathjax.js"></script>
+<script src="../lib/icfab.js"></script>
+<script src="audio/zh/timings.js"></script>
+<script>
+'use strict';
+const CHAPTER = { number: 13, title: '掺杂效应、界面电荷、LOCOS、清洗与测厚', minutes: 5, language: 'zh', next: '../ch14/' };
+
+const chHeader = (p, kicker, titleStr, t0 = 0.08) => {
+  const g = G(p, { o: 0, y: -8 });
+  T(g, kicker, { x: 84, y: 66, size: 19, fill: ICF_COL.dim, weight: 600, anchor: 'start' });
+  T(g, titleStr, { x: 84, y: 108, size: 35, fill: ICF_COL.chalk, weight: 700, anchor: 'start' });
+  tw(g, { o: 1, y: 0 }, t0, 0.42, out);
+  return g;
+};
+const chCard = (p, x, y, w, h, stroke = ICF_COL.dim, t0 = 0.18) => {
+  const g = G(p, { o: 0, y: 10 });
+  mk('rect', { x, y, width: w, height: h, rx: 14, fill: ICF_COL.card, stroke, 'stroke-width': 2.2, 'stroke-opacity': 0.68 }, g);
+  tw(g, { o: 1, y: 0 }, t0, 0.42, out);
+  return g;
+};
+
+const Q1_CARD = { x: 48, y: 155, w: 635, cls: 'side' };
+const Q2_CARD = { x: 48, y: 165, w: 680, cls: 'side' };
+
+const Q1_GRID_ROWS = [
+  { parts: ['Si 悬挂键引起，通常带正电且位置固定'], ans: ['qf'], why: '固定电荷 Qf 位于 Si/SiO₂ 界面附近，源自未成键的硅悬挂键，不随电场移动。' },
+  { parts: ['Na⁺、K⁺、Li⁺ 碱金属污染，高温下可漂移'], ans: ['qm'], why: '可动离子电荷 Qm 是器件高温偏压可靠性退化的主要元凶之一。' },
+  { parts: ['位于界面能带中，能捕获或释放电子'], ans: ['qit'], why: '界面态电荷 Qit 可随栅压变化与硅衬底交换载流子。' },
+];
+const Q1_GRID_COLS = [
+  ['qf', '固定 Qf', ICF_COL.light, '1'],
+  ['qm', '可动 Qm', ICF_COL.bad, '2'],
+  ['qit', '界面态 Qit', ICF_COL.purp, '3'],
+];
+
+const Q2_RCA_ROWS = [
+  {
+    parts: [TX(String.raw`\text{SC-1 比例 } \text{NH}_4\text{OH}:\text{H}_2\text{O}_2:\text{H}_2\text{O} = 1:1:`), { box: '5' }],
+    why: 'SC-1 经典配方为 NH₄OH : H₂O₂ : H₂O = 1:1:5（~75–80 ℃），用于去除有机物与颗粒。',
+    hint: '记忆口诀：SC-1 是 1:1:5，SC-2 是 1:1:6。',
+  },
+];
+
+const BEATS = [
+  ['intro', '掺杂效应、电荷与 LOCOS', (m, D) => {
+    const g = G(scene, { o: 0, y: 18 });
+    T(g, 'UNIT 6 · 第 13 章', { x: 800, y: 255, size: 26, fill: ICF_COL.metal, weight: 700, anchor: 'middle' });
+    T(g, '界面电荷、LOCOS 与清洗测厚', { x: 800, y: 360, size: 62, fill: ICF_COL.chalk, weight: 700, anchor: 'middle' });
+    T(g, '掺杂氧化 · Qf/Qm/Qit/Qot · RCA 清洗 · 鸟嘴效应 · RTP', { x: 800, y: 440, size: 27, fill: ICF_COL.dim, weight: 500, anchor: 'middle' });
+    tw(g, { o: 1, y: 0 }, 0.12, 0.85, out);
+
+    const art = G(scene, { x: 800, y: 585, o: 0 });
+    show(art, m('sub'), 0.45);
+    const beak = path(art, 'M-180 18 H-60 Q-20 18 0 -18 Q40 -42 120 -42 H180', { stroke: ICF_COL.metal, 'stroke-width': 3.5, fill: 'none' }, { d: 0 });
+    draw(beak, m('sub') + 0.1, 0.9);
+    tw(g, { o: 0, y: -16 }, D - 0.75, 0.6);
+    hide(art, D - 0.75, 0.6);
+  }],
+
+  ['dopant_ox', '掺杂对氧化与分凝的影响', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '01 · 衬底掺杂效应', '磷增强界面反应、硼增大扩散率，界面分凝截然相反');
+
+    const c1 = chCard(p, 84, 175, 690, 470, ICF_COL.light, m('p'));
+    T(c1, '重掺磷（P · n 型）', { x: 120, y: 228, size: 25, fill: ICF_COL.light, weight: 700 });
+    T(c1, '• 更多自由电子 → 促进 O₂ 捕获电子形成 O₂⁻', { x: 120, y: 298, size: 20, fill: ICF_COL.chalk });
+    T(c1, '• 增强表面反应速率常数 k（低温 ~920 ℃ 显著加速）', { x: 120, y: 356, size: 20, fill: ICF_COL.good, weight: 700 });
+    T(c1, '• 高温 (>1100 ℃) 进入扩散控制区，差异基本消失', { x: 120, y: 414, size: 20, fill: ICF_COL.dim });
+    mk('rect', { x: 118, y: 472, width: 622, height: 112, rx: 12, fill: '#1b2824', stroke: ICF_COL.light, 'stroke-opacity': 0.45 }, c1);
+    T(c1, '分凝效应：磷 / 砷偏向留在硅侧 → 表面堆积 (Pile-up)', { x: 429, y: 536, size: 20, fill: ICF_COL.light, anchor: 'middle', weight: 700 });
+
+    const c2 = chCard(p, 822, 175, 690, 470, ICF_COL.beam, m('b'));
+    T(c2, '重掺硼（B · p 型）', { x: 858, y: 228, size: 25, fill: ICF_COL.beam, weight: 700 });
+    T(c2, '• 部分 Si–O–Si 键被 Si–O–B 取代，网络畸变疏松', { x: 858, y: 298, size: 20, fill: ICF_COL.chalk });
+    T(c2, '• 氧化剂 (O₂/H₂O) 扩散更快 → 扩散系数 D ↑', { x: 858, y: 356, size: 20, fill: ICF_COL.good, weight: 700 });
+    T(c2, '• 高温扩散控制区仍明显增厚氧化层', { x: 858, y: 414, size: 20, fill: ICF_COL.dim });
+    mk('rect', { x: 856, y: 472, width: 622, height: 112, rx: 12, fill: '#1b2824', stroke: ICF_COL.beam, 'stroke-opacity': 0.45 }, c2);
+    T(c2, '分凝效应：硼易溶入 SiO₂ → 硅表面耗尽 (Depletion)', { x: 1167, y: 536, size: 20, fill: ICF_COL.beam, anchor: 'middle', weight: 700 });
+  }],
+
+  ['charges', 'Si/SiO₂ 界面四类寄生电荷', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '02 · 氧化层电学质量', '四类寄生电荷导致 C-V 曲线与阈值电压负向漂移');
+
+    const c1 = chCard(p, 84, 170, 620, 492, ICF_COL.purp, m('types'));
+    T(c1, '氧化层四类典型电荷', { x: 116, y: 220, size: 24, fill: ICF_COL.purp, weight: 700 });
+    const rows = [
+      ['固定电荷 Qf', 'Si 悬挂键（正电、位置固定）', ICF_COL.light],
+      ['可动离子 Qm', 'Na⁺/K⁺/Li⁺ 污染（高温漂移）', ICF_COL.bad],
+      ['界面态 Qit', '界面缺陷态（与衬底交换电子）', ICF_COL.purp],
+      ['陷阱电荷 Qot', '氧空位/硅簇（偏压漂移）', ICF_COL.beam],
+    ];
+    rows.forEach(([k, d, col], i) => {
+      const ry = 294 + i * 74;
+      mk('rect', { x: 112, y: ry - 26, width: 564, height: 58, rx: 10, fill: '#1b2824', stroke: col, 'stroke-opacity': 0.5 }, c1);
+      T(c1, k, { x: 132, y: ry + 9, size: 19, fill: col, weight: 700 });
+      T(c1, d, { x: 286, y: ry + 9, size: 18, fill: ICF_COL.chalk });
+    });
+    M(c1, [TX(String.raw`\Delta V_{FB} = -\frac{Q_{ox}}{C_{ox}}`)], { x: 394, y: 616, size: 28, fill: ICF_COL.good, anchor: 'middle' });
+
+    const fig = icfOxideChargeExplorer(p, { x: 745, y: 165, w: 760, h: 500, initNf: 0.2 });
+    put(fig.g, { o: 0 });
+    show(fig.g, 0.16, 0.45);
+    prog(q => {
+      fig.to(0.2 + Math.round(q * 11) * 0.2);
+    }, m('shift'), icfDur(m('shift'), 3.0, D));
+  }],
+
+  ['q1', '随堂测验 1', () => {
+    const p = panel(0);
+    chHeader(p, '随堂测验 1 · 界面电荷', '模拟 C-V 负向漂移 & 区分四类电荷来源');
+    S.q1Fig = icfOxideChargeExplorer(p, { x: 745, y: 165, w: 760, h: 500, initNf: 0.2 });
+  }, {
+    ask: done => quiz(Q1_CARD, [
+      {
+        id: 'c-cv-shift',
+        prompt: ['向右拖动滑块（或按 →）增大正固定电荷 ', $tex('Q_f/q'), '，使平带电压左移达到 ', $tex('|\\Delta V_{FB}| \\ge 1.0\\,\\text{V}'), '。'],
+        build: icfSliderTask(S.q1Fig, {
+          getVal: () => S.q1Fig.getNf(),
+          step: 0.2, min: 0, max: 3.0,
+          format: () => `当前：Qf/q = ${S.q1Fig.getNf().toFixed(1)}×10¹² cm⁻²，ΔVFB = ${S.q1Fig.getDv().toFixed(2)} V`,
+          predicate: () => Math.abs(S.q1Fig.getDv()) >= 1.0,
+          why: '正确！当 Qf/q ≥ 2.2×10¹² cm⁻² 时，ΔVFB 负移超过 1.0 V，严重拉偏晶体管阈值电压。',
+          hintMsg: '还不对：当前 |ΔVFB| < 1.0 V，请继续向右增大固定电荷密度。',
+          answerVal: 2.2,
+          hint: '拖动滑块或按 → 调至 Qf/q ≥ 2.2×10¹² cm⁻²，按 Enter 检查',
+        }),
+      },
+      {
+        id: 'c-q-grid',
+        prompt: ['将下列物理描述与对应的氧化层寄生电荷类型匹配：'],
+        build: grid(Q1_GRID_ROWS, Q1_GRID_COLS, { multi: false, text: true }),
+      },
+    ], done, '随堂测验 1'),
+  }],
+
+  ['rca', 'RCA 标准湿法清洗工艺', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '03 · 进炉前净化防线', 'RCA 标准三步湿法清洗：去油污、去金属、去氧化皮');
+
+    const stages = [
+      ['SC-1（标准清洗 1）', 'NH₄OH : H₂O₂ : H₂O = 1:1:5', '温度：~75–80 ℃', '去除有机物与颗粒污染', ICF_COL.beam, 'sc1'],
+      ['SC-2（标准清洗 2）', 'HCl : H₂O₂ : H₂O = 1:1:6', '温度：~75–80 ℃', '去除 Na⁺/Fe³⁺/Cu²⁺ 金属离子', ICF_COL.light, 'sc2'],
+      ['DHF（稀释氢氟酸）', 'HF : H₂O = 1:50', '常温短时浸泡', '剥离表面自然氧化层', ICF_COL.good, 'hf'],
+    ];
+    stages.forEach(([t, f, temp, d, col, mkName], i) => {
+      const gx = 84 + i * 488;
+      const g = G(p, { o: 0, y: 14 });
+      mk('rect', { x: gx, y: 195, width: 452, height: 425, rx: 14, fill: ICF_COL.card, stroke: col, 'stroke-width': 2.2, 'stroke-opacity': 0.7 }, g);
+      T(g, t, { x: gx + 28, y: 252, size: 23, fill: col, weight: 700 });
+      mk('rect', { x: gx + 24, y: 294, width: 404, height: 78, rx: 10, fill: '#1b2824', stroke: col, 'stroke-opacity': 0.45 }, g);
+      T(g, f, { x: gx + 226, y: 341, size: 19, fill: ICF_COL.light, anchor: 'middle', weight: 700 });
+      T(g, '• ' + temp, { x: gx + 28, y: 444, size: 20, fill: ICF_COL.dim });
+      T(g, '• ' + d, { x: gx + 28, y: 506, size: 20, fill: ICF_COL.chalk, weight: 600 });
+      if (i < 2) icfArrow(p, gx + 454, 405, gx + 486, 405, ICF_COL.light, 3.2);
+      tw(g, { o: 1, y: 0 }, m(mkName), 0.5, out);
+    });
+  }],
+
+  ['locos', 'LOCOS 局部氧化隔离与鸟嘴', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '04 · 器件隔离工艺', 'LOCOS 局部氧化（Si₃N₄ 阻氧）与“鸟嘴效应”');
+
+    const c = chCard(p, 84, 180, 1432, 455, ICF_COL.metal, m('bird'));
+    // Cross-section diagram of LOCOS Bird's Beak
+    const ox = 220, oy = 330;
+    mk('rect', { x: ox, y: oy + 60, width: 560, height: 150, rx: 4, fill: ICF_COL.si, stroke: ICF_COL.dim, 'stroke-width': 2 }, c);
+    // Field oxide with bird's beak profile
+    mk('path', {
+      d: `M${ox} ${oy + 60} H${ox + 150} Q${ox + 210} ${oy + 60} ${ox + 240} ${oy + 22} H${ox + 320} Q${ox + 350} ${oy + 60} ${ox + 410} ${oy + 60} H${ox + 560} V${oy + 88} H${ox + 400} Q${ox + 360} ${oy + 118} ${ox + 320} ${oy + 118} H${ox + 240} Q${ox + 200} ${oy + 118} ${ox + 160} ${oy + 88} H${ox} Z`,
+      fill: ICF_COL.light, 'fill-opacity': 0.55, stroke: ICF_COL.light, 'stroke-width': 2.2,
+    }, c);
+    // Si3N4 hard masks bent up by bird's beak
+    mk('path', { d: `M${ox} ${oy + 12} H${ox + 170} Q${ox + 200} ${oy + 10} ${ox + 224} ${oy - 12} V${oy + 22} H${ox} Z`, fill: ICF_COL.purp, 'fill-opacity': 0.75, stroke: ICF_COL.purp, 'stroke-width': 2 }, c);
+    mk('path', { d: `M${ox + 560} ${oy + 12} H${ox + 390} Q${ox + 360} ${oy + 10} ${ox + 336} ${oy - 12} V${oy + 22} H${ox + 560} Z`, fill: ICF_COL.purp, 'fill-opacity': 0.75, stroke: ICF_COL.purp, 'stroke-width': 2 }, c);
+    T(c, 'Si₃N₄ 阻氧掩模', { x: ox + 84, y: oy - 12, size: 17, fill: ICF_COL.purp, anchor: 'middle', weight: 700 });
+    T(c, '厚场氧 (FOX)', { x: ox + 280, y: oy + 76, size: 17, fill: COL.board, anchor: 'middle', weight: 700 });
+    T(c, '鸟嘴钻蚀', { x: ox + 178, y: oy + 118, size: 16, fill: ICF_COL.bad, anchor: 'middle', weight: 700 });
+
+    T(c, 'LOCOS 关键特性：', { x: 860, y: 274, size: 26, fill: ICF_COL.metal, weight: 700 });
+    T(c, '• 底层垫氧（Pad Oxide）缓解 Si₃N₄ 强拉应力', { x: 860, y: 344, size: 21, fill: ICF_COL.chalk });
+    T(c, '• 氮化硅阻挡 O₂/H₂O，仅开口处生长厚场氧', { x: 860, y: 404, size: 21, fill: ICF_COL.chalk });
+    T(c, '• 缺陷：横向氧化钻入形成“鸟嘴”侵占器件宽度', { x: 860, y: 464, size: 21, fill: ICF_COL.bad, weight: 700 });
+    T(c, '（现代先进节点改用浅槽隔离 STI 替代）', { x: 860, y: 524, size: 20, fill: ICF_COL.dim });
+  }],
+
+  ['metro_equip', '厚度测量与热氧化设备', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '05 · 测厚与装备', '椭圆偏振仪 / 台阶仪 & 批量管式炉 vs 快速热处理 RTP');
+
+    const c1 = chCard(p, 84, 175, 690, 470, ICF_COL.beam, m('metro'));
+    T(c1, 'SiO₂ 厚度测量三大手段', { x: 120, y: 228, size: 25, fill: ICF_COL.beam, weight: 700 });
+    T(c1, '• 目测色卡：利用薄膜干涉颜色粗估（误差大）', { x: 120, y: 306, size: 20, fill: ICF_COL.dim });
+    T(c1, '• 椭圆偏振仪 (Ellipsometry)：非接触高精度', { x: 120, y: 378, size: 21, fill: ICF_COL.good, weight: 700 });
+    T(c1, '  测反射偏振光的振幅与相位变化反推膜厚与折射率', { x: 120, y: 422, size: 18, fill: ICF_COL.chalk });
+    T(c1, '• 台阶仪 (Profilometer)：金刚石探针接触扫描', { x: 120, y: 496, size: 21, fill: ICF_COL.light, weight: 700 });
+    T(c1, '  适合刻蚀出台阶后的厚膜高度测量', { x: 120, y: 540, size: 18, fill: ICF_COL.chalk });
+
+    const c2 = chCard(p, 822, 175, 690, 470, ICF_COL.light, m('equip'));
+    T(c2, '热氧化核心设备对比', { x: 858, y: 228, size: 25, fill: ICF_COL.light, weight: 700 });
+    mk('rect', { x: 858, y: 282, width: 618, height: 146, rx: 12, fill: '#1b2824', stroke: ICF_COL.dim, 'stroke-opacity': 0.5 }, c2);
+    T(c2, '批量管式炉（水平 / 垂直）', { x: 886, y: 326, size: 21, fill: ICF_COL.beam, weight: 700 });
+    T(c2, '100–150 片/批 | 升温 ~10 ℃/min | 高产能但热预算大', { x: 886, y: 374, size: 18, fill: ICF_COL.chalk });
+    T(c2, '适合厚场氧与长时退火。', { x: 886, y: 408, size: 17, fill: ICF_COL.dim });
+
+    mk('rect', { x: 858, y: 454, width: 618, height: 146, rx: 12, fill: '#1b2824', stroke: ICF_COL.good, 'stroke-opacity': 0.6 }, c2);
+    T(c2, '快速热处理炉 (RTP)', { x: 886, y: 498, size: 21, fill: ICF_COL.good, weight: 700 });
+    T(c2, '单片卤素灯加热 | 100–200 ℃/s | 极低热预算', { x: 886, y: 546, size: 18, fill: ICF_COL.chalk });
+    T(c2, '最适合先进超薄栅氧与尖峰退火！', { x: 886, y: 580, size: 17, fill: ICF_COL.good });
+  }],
+
+  ['q2', '随堂测验 2', () => {
+    const p = panel(0);
+    chHeader(p, '随堂测验 2 · 清洗与隔离', 'RCA 清洗配比 & LOCOS 鸟嘴效应');
+    const ref = chCard(p, 785, 165, 725, 495, ICF_COL.dim, 0.05);
+    T(ref, 'RCA 配方速记', { x: 820, y: 214, size: 24, fill: ICF_COL.light, weight: 700 });
+    T(ref, '• SC-1：NH₄OH : H₂O₂ : H₂O = 1:1:5（去有机物/颗粒）', { x: 820, y: 286, size: 19, fill: ICF_COL.beam });
+    T(ref, '• SC-2：HCl : H₂O₂ : H₂O = 1:1:6（去金属离子）', { x: 820, y: 344, size: 19, fill: ICF_COL.light });
+    T(ref, '• DHF：HF : H₂O = 1:50（去自然氧化层）', { x: 820, y: 402, size: 19, fill: ICF_COL.good });
+  }, {
+    ask: done => quiz(Q2_CARD, [
+      {
+        id: 'c-rca-ratio',
+        prompt: ['RCA 清洗中用于去除有机物和颗粒的 SC-1 溶液，其 NH₄OH : H₂O₂ : H₂O 体积比最后一位数字是多少？'],
+        build: blanks(Q2_RCA_ROWS),
+      },
+      {
+        id: 'c-locos-beak',
+        prompt: ['LOCOS 局部氧化隔离工艺中产生“鸟嘴（Bird’s beak）”效应的根本原因是：'],
+        build: choice(
+          [
+            ['氧化剂从 Si₃N₄ 掩模边缘下方横向扩散氧化硅衬底'],
+            ['硅片表面被光刻胶直接烧蚀出尖角'],
+            ['垫氧层完全阻挡了一切氧气'],
+          ],
+          0,
+          '正确！横向氧化钻入氮化硅边缘下方形成鸟嘴尖角，侵占有效有源区宽度。',
+          [
+            null,
+            'LOCOS 高温炉中不存在光刻胶。',
+            '恰恰相反，垫氧层允许氧气横向扩散钻蚀。',
+          ]
+        ),
+      },
+    ], done, '随堂测验 2'),
+  }],
+
+  ['wrap', '本章小结', (m) => {
+    const p = panel(0);
+    chHeader(p, '本章核心回顾', '氧化掺杂效应、界面电荷、RCA 与 LOCOS 四要点');
+    const items = [
+      ['磷加速低温界面反应，硼疏松氧化层加速扩散；分凝使磷堆积、硼耗尽。', 'w1', ICF_COL.light],
+      ['Qf/Qm/Qit/Qot 四类氧化电荷中，正电荷会使 MOS C-V 曲线负向左移。', 'w2', ICF_COL.purp],
+      ['RCA 清洗：SC-1 (1:1:5) 去颗粒有机物，SC-2 (1:1:6) 去金属，DHF 去自然氧。', 'w3', ICF_COL.beam],
+      ['LOCOS 氮化硅隔离存在鸟嘴效应；RTP 炉低热预算适于先进超薄栅氧。', 'w4', ICF_COL.good],
+    ];
+    items.forEach(([str, mkName, col], i) => {
+      const y = 210 + i * 124;
+      const g = G(p, { x: -18, y, o: 0 });
+      mk('rect', { x: 110, y: -42, width: 1380, height: 92, rx: 14, fill: ICF_COL.card, stroke: col, 'stroke-width': 2, 'stroke-opacity': 0.55 }, g);
+      mk('circle', { cx: 165, cy: 4, r: 24, fill: col }, g);
+      T(g, String(i + 1), { x: 165, y: 14, size: 26, fill: COL.board, weight: 700, anchor: 'middle' });
+      T(g, str, { x: 218, y: 13, size: 23, fill: ICF_COL.chalk, weight: 600 });
+      tw(g, { o: 1, x: 0 }, m(mkName), 0.55, out);
+    });
+  }],
+
+  ['final1', '章节综合练习', () => { panel(0); }, {
+    ask: done => quiz(SCREEN, [
+      {
+        id: 'p-sc2-metal',
+        prompt: ['RCA 标准清洗流程中，专门用于去除硅片表面 Na⁺、Fe³⁺、Cu²⁺ 等金属离子污染的是：'],
+        build: choice(
+          [
+            ['SC-2（HCl : H₂O₂ : H₂O = 1:1:6）'],
+            ['SC-1（NH₄OH : H₂O₂ : H₂O = 1:1:5）'],
+            ['纯丙酮浸泡'],
+          ],
+          0,
+          '正确！酸性氧化环境 SC-2 专门络合并去除金属离子污染。',
+          [
+            null,
+            'SC-1 主要去除有机物与颗粒。',
+            '丙酮不能有效去除金属离子。',
+          ]
+        ),
+      },
+      {
+        id: 'p-seg-b-dep',
+        prompt: ['热氧化过程中，以下哪种掺杂剂容易被生长出的 SiO₂ 吸收，导致硅表面出现耗尽（Depletion）？'],
+        build: choice(
+          [
+            ['硼（B）'],
+            ['磷（P）'],
+            ['砷（As）'],
+          ],
+          0,
+          '正确！硼偏向溶入 SiO₂ 使硅表面耗尽；磷与砷则偏向留在硅侧形成堆积。',
+          [
+            null,
+            '磷在硅侧形成堆积（pile-up）。',
+            '砷同样在硅侧形成堆积。',
+          ]
+        ),
+      },
+      {
+        id: 'p-rtp-adv',
+        prompt: ['相比传统批量管式炉，快速热处理炉（RTP）用于超薄栅氧工艺的最大优势是：'],
+        build: choice(
+          [
+            ['极速升降温（100–200 ℃/s），热预算极低'],
+            ['一次能同时装载 150 片晶圆'],
+            ['不需要任何温度传感器'],
+          ],
+          0,
+          '正确！RTP 极大缩短高温驻留时间，有效抑制掺杂再扩散。',
+          [
+            null,
+            'RTP 通常为单片处理，产能较低。',
+            'RTP 对精准快速测温要求极高。',
+          ]
+        ),
+      },
+    ], done, '章节综合练习'),
+  }],
+
+  ['finish', '完成成绩单', () => { panel(0); }, { ask: finishCard }],
+].map(([id, title, run, extra]) => ({ id, title, run, ...extra }));
+
+boot();
+</script>
+</body>
+</html>

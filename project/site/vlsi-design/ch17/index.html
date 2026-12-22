@@ -1,0 +1,379 @@
+<!doctype html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>第 17 章：二进制乘法器：阵列、CSA、Wallace 树与 Booth</title>
+<link rel="icon" href="../../assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../lib/engine.css">
+<link rel="expect" href="#bar" blocking="render">
+</head>
+<body>
+<script src="../lib/engine.js"></script>
+<script src="../lib/mathjax.js"></script>
+<script src="../lib/vlsi.js"></script>
+<script src="audio/zh/timings.js"></script>
+<script>
+'use strict';
+const CHAPTER = { number: 17, title: '二进制乘法器：阵列、CSA、Wallace 树与 Booth', minutes: 5, language: 'zh', next: '../ch18/' };
+
+/* ---------- chapter helpers (all prefixed ch_ to avoid engine clashes) ---------- */
+const chHeader = (p, kicker, titleStr, t0 = 0.08) => {
+  const g = G(p, { o: 0, y: -8 });
+  T(g, kicker, { x: 84, y: 66, size: 19, fill: VLSI_COL.dim, weight: 600, anchor: 'start' });
+  T(g, titleStr, { x: 84, y: 108, size: 36, fill: VLSI_COL.chalk, weight: 700, anchor: 'start' });
+  tw(g, { o: 1, y: 0 }, t0, 0.45, out);
+  return g;
+};
+const chCard = (p, x, y, w, h, stroke = VLSI_COL.dim, t0 = 0.2) => {
+  const g = G(p, { o: 0, y: 12 });
+  mk('rect', { x, y, width: w, height: h, rx: 14, fill: '#243530', stroke, 'stroke-width': 2.2, 'stroke-opacity': 0.7 }, g);
+  tw(g, { o: 1, y: 0 }, t0, 0.45, out);
+  return g;
+};
+
+/* ---------- quiz card positions & data ---------- */
+const Q1_CARD = { x: 48, y: 165, w: 690, cls: 'side' };
+const Q2_CARD = { x: 48, y: 155, w: 920, cls: 'side' };
+
+const Q1_CNT_ROWS = [
+  {
+    parts: [TX(String.raw`4\times 4\text{ 逐位阵列 FA 数} = `), { box: '8' }, ' 个'],
+    why: '4×4 逐位进位乘法器共需 8 个全加器 FA 和 3 个半加器 HA。',
+    hint: '参考教材 p380：逐位进位阵列为 8 全加 + 3 半加。',
+  },
+  {
+    parts: [TX(String.raw`4\times 4\text{ Wallace 树 FA 数} = `), { box: '3' }, ' 个'],
+    why: 'Wallace 树压缩后仅需 3 个全加器 FA + 3 个半加器 HA，数量锐减！',
+    hint: '参考教材 p380：Wallace 树优化后为 3 全加 + 3 半加。',
+  },
+];
+
+const Q2_MULT_ROWS = [
+  { parts: ['逐位进位阵列'], ans: ['arr'], why: '最规整，tcarry 和 tsum 同等重要，多条关键路径。' },
+  { parts: ['进位保留 CSA'], ans: ['csa'], why: '行内不横传进位，Carry 斜向下保留，末级接合并加法器。' },
+  { parts: ['Wallace 树'], ans: ['wal'], why: '并行压缩树高最快最省 FA，但连线不规则版图难。' },
+  { parts: ['基-4 Booth 编码'], ans: ['bth'], why: '每 2 位生成 1 个部分积，行数与延时直接减半。' },
+];
+const Q2_MULT_COLS = [
+  ['arr', '规则串行链', VLSI_COL.dim, '1'],
+  ['csa', '斜下保留', VLSI_COL.nmos, '2'],
+  ['wal', '最省FA快', VLSI_COL.good, '3'],
+  ['bth', '行数减半', VLSI_COL.vtc, '4'],
+];
+
+const FINAL_MULT_ROWS = [
+  {
+    parts: [TX(String.raw`8\text{ 位基-4 Booth 部分积行数} = `), { box: '4' }, ' 行'],
+    why: '基-4 Booth 编码每次处理 2 位乘数，8 ÷ 2 = 4 行部分积。',
+    hint: '将乘数位宽 8 除以 2。',
+  },
+  {
+    parts: [TX(String.raw`23\times X\; (32X-8X-X)\text{ 加减次数} = `), { box: '2' }, ' 次'],
+    why: '三个移位项（32X, 8X, X）之间只需 2 次减法即可完成。',
+    hint: '3 个非零项相加减需要几次加减运算？',
+  },
+];
+
+/* ---------- BEATS (10 beats, matching narration.zh.json) ---------- */
+const BEATS = [
+  ['intro', '二进制乘法器：阵列、CSA 与 Wallace 树', (m, D) => {
+    const g = G(scene, { o: 0, y: 20 });
+    T(g, 'UNIT 7 · 第 17 章', { x: 800, y: 255, size: 26, fill: VLSI_COL.vtc, weight: 700, anchor: 'middle' });
+    T(g, '高速二进制乘法器', { x: 800, y: 360, size: 64, fill: VLSI_COL.chalk, weight: 700, anchor: 'middle' });
+    T(g, '阵列乘法 · 进位保留 CSA · Wallace 树 · Booth / CSD', { x: 800, y: 440, size: 28, fill: VLSI_COL.dim, weight: 500, anchor: 'middle' });
+    tw(g, { o: 1, y: 0 }, 0.15, 0.85, out);
+
+    const art = G(scene, { x: 800, y: 585, o: 0 });
+    show(art, m('sub'), 0.4);
+    for (let r = 0; r < 4; r++) {
+      for (let c = 0; c < 4; c++) {
+        mk('circle', { cx: -75 + c * 34 + (3 - r) * 18, cy: -42 + r * 28, r: 6.5, fill: r % 2 === 0 ? VLSI_COL.nmos : VLSI_COL.vtc }, art);
+      }
+    }
+    tw(g, { o: 0, y: -18 }, D - 0.8, 0.6);
+    hide(art, D - 0.8, 0.6);
+  }],
+
+  ['mult_array', '部分积与逐位进位阵列乘法器', (m) => {
+    const p = panel(0);
+    chHeader(p, '01 · 乘法器基础', 'AND 阵列生成部分积 + 逐位进位阵列累加（PPT p372–376）');
+
+    const l1 = chCard(p, 80, 172, 650, 480, VLSI_COL.nmos, m('arr'));
+    T(l1, '无符号 4×4 部分积点阵（移位靠布线）', { x: 405, y: 222, size: 22, fill: VLSI_COL.nmos, weight: 700, anchor: 'middle' });
+    for (let r = 0; r < 4; r++) {
+      T(l1, `Y${r}`, { x: 145, y: 292 + r * 54, size: 19, fill: VLSI_COL.vtc, weight: 700, anchor: 'end' });
+      for (let c = 0; c < 4; c++) {
+        const cx = 250 + (c + 3 - r) * 58;
+        const cy = 286 + r * 54;
+        mk('circle', { cx, cy, r: 17, fill: '#1f3b46', stroke: VLSI_COL.nmos, 'stroke-width': 2.2 }, l1);
+        T(l1, `${c}${r}`, { x: cx, y: cy + 6, size: 13, fill: VLSI_COL.chalk, anchor: 'middle' });
+      }
+    }
+    mk('line', { x1: 185, y1: 492, x2: 660, y2: 492, stroke: VLSI_COL.good, 'stroke-width': 2.6 }, l1);
+    T(l1, '部分积由 M×N 个 AND 门同时并行产生，移位无需额外逻辑门！', { x: 405, y: 540, size: 18, fill: VLSI_COL.chalk, anchor: 'middle' });
+    T(l1, '（若用串行移位累加则需 n² 个周期，速度慢）', { x: 405, y: 584, size: 17, fill: VLSI_COL.dim, anchor: 'middle' });
+
+    const r1 = chCard(p, 770, 172, 750, 225, VLSI_COL.vtc, m('arr') + 0.25);
+    T(r1, 'M×N 逐位进位阵列乘法器延时', { x: 806, y: 222, size: 23, fill: VLSI_COL.vtc, weight: 700 });
+    M(r1, [TX(String.raw`t_{\text{mult}} = [(M-1)+(N-2)]\,t_{\text{carry}} + (N-1)\,t_{\text{sum}} + t_{\text{and}}`)], { x: 1145, y: 298, size: 21, fill: VLSI_COL.chalk, anchor: 'middle' });
+    T(r1, '共需 N−1 个 M 位行波加法器，占绝大部分芯片面积。', { x: 806, y: 360, size: 19, fill: VLSI_COL.dim });
+
+    const r2 = chCard(p, 770, 425, 750, 227, VLSI_COL.bad, m('key'));
+    T(r2, '★ 乘法器 vs 加法器的本质区别！', { x: 806, y: 476, size: 24, fill: VLSI_COL.bad, weight: 700 });
+    T(r2, '• 加法器：只须全力优化进位延时 tcarry；', { x: 806, y: 530, size: 20, fill: VLSI_COL.chalk });
+    T(r2, '• 乘法器：关键路径既横传进位又纵传和，', { x: 806, y: 572, size: 20, fill: VLSI_COL.chalk });
+    T(r2, '  因此 tcarry 与 tsum 同等重要！', { x: 806, y: 614, size: 21, fill: VLSI_COL.vtc, weight: 700 });
+  }],
+
+  ['csa_mult', '进位保留乘法器（CSA）', (m) => {
+    const p = panel(0);
+    chHeader(p, '02 · 砍掉行内横传进位', '进位保留乘法器（Carry-Save）：Carry 斜向下保留给下一级');
+
+    const dg = chCard(p, 80, 172, 1440, 275, VLSI_COL.good, m('diag'));
+    T(dg, 'CSA 并行加速机理（PPT p377）', { x: 800, y: 218, size: 23, fill: VLSI_COL.good, weight: 700, anchor: 'middle' });
+    for (let r = 0; r < 2; r++) {
+      for (let c = 0; c < 4; c++) {
+        const bx = 360 + c * 210;
+        const by = 248 + r * 92;
+        mk('rect', { x: bx, y: by, width: 130, height: 52, rx: 9, fill: '#1f3b46', stroke: VLSI_COL.nmos, 'stroke-width': 2.2 }, dg);
+        T(dg, 'FA', { x: bx + 65, y: by + 33, size: 19, fill: VLSI_COL.nmos, weight: 700, anchor: 'middle' });
+        if (r === 0) {
+          // Sum straight down, Carry diagonal down-left
+          mk('line', { x1: bx + 65, y1: by + 52, x2: bx + 65, y2: by + 92, stroke: VLSI_COL.good, 'stroke-width': 2.8 }, dg);
+          if (c > 0) mk('line', { x1: bx + 32, y1: by + 52, x2: bx - 145, y2: by + 92, stroke: VLSI_COL.vtc, 'stroke-width': 2.8, 'stroke-dasharray': '6 4' }, dg);
+        }
+      }
+    }
+    T(dg, '绿实线 = Sum 本列直下', { x: 185, y: 315, size: 18, fill: VLSI_COL.good, weight: 700, anchor: 'middle' });
+    T(dg, '黄虚线 = Carry 斜下保留', { x: 185, y: 352, size: 18, fill: VLSI_COL.vtc, weight: 700, anchor: 'middle' });
+    T(dg, '行内零横向进位等待！', { x: 1320, y: 332, size: 20, fill: VLSI_COL.vtc, weight: 700, anchor: 'middle' });
+
+    const b1 = chCard(p, 80, 474, 695, 185, VLSI_COL.vtc, m('merge'));
+    T(b1, '末级：向量合并加法器', { x: 118, y: 524, size: 24, fill: VLSI_COL.vtc, weight: 700 });
+    T(b1, '最后剩 2 行（Sum 向量 + Carry 向量），', { x: 118, y: 576, size: 20, fill: VLSI_COL.chalk });
+    T(b1, '接一个高速加法器（如 CLA/树形）收口！', { x: 118, y: 616, size: 20, fill: VLSI_COL.good, weight: 600 });
+
+    const b2 = chCard(p, 825, 474, 695, 185, VLSI_COL.nmos, m('merge') + 0.2);
+    T(b2, '延时公式显著简化', { x: 863, y: 524, size: 24, fill: VLSI_COL.nmos, weight: 700 });
+    M(b2, [TX(String.raw`t_{\text{mult}} = (N-1)\,t_{\text{carry}} + t_{\text{merge}} + t_{\text{and}}`)], { x: 1172, y: 598, size: 24, fill: VLSI_COL.chalk, anchor: 'middle' });
+  }],
+
+  ['wallace_tree', 'Wallace 树形压缩与数量对比', (m) => {
+    const p = panel(0);
+    chHeader(p, '03 · 树形并行压缩', 'Wallace 树：反复使用 FA(3-2) / HA(2-2) 极速削减部分积高度');
+
+    // Left: 4x4 adder count comparison bar chart (PPT p380)
+    const cg = chCard(p, 80, 175, 760, 475, VLSI_COL.good, m('num'));
+    T(cg, '4×4 无符号乘法器加法器用量对比（PPT p380）', { x: 460, y: 226, size: 22, fill: VLSI_COL.vtc, weight: 700, anchor: 'middle' });
+    const bars = [
+      ['逐位进位阵列', 8, 3, VLSI_COL.bad],
+      ['进位保留 CSA', 8, 8, VLSI_COL.pmos],
+      ['Wallace 树', 3, 3, VLSI_COL.good],
+    ];
+    bars.forEach(([lbl, fa, ha, col], i) => {
+      const yy = 300 + i * 112;
+      T(cg, lbl, { x: 122, y: yy, size: 21, fill: VLSI_COL.chalk, weight: 700 });
+      T(cg, `${fa} FA + ${ha} HA（共 ${fa + ha} 个）`, { x: 798, y: yy, size: 19, fill: col, weight: 700, anchor: 'end' });
+      mk('rect', { x: 122, y: yy + 16, width: fa * 38, height: 32, rx: 6, fill: col, 'fill-opacity': 0.88 }, cg);
+      mk('rect', { x: 128 + fa * 38, y: yy + 16, width: ha * 38, height: 32, rx: 6, fill: VLSI_COL.nmos, 'fill-opacity': 0.72 }, cg);
+    });
+    T(cg, '■ 主色 = 全加器 FA (3-2)    ■ 蓝 = 半加器 HA (2-2)', { x: 460, y: 618, size: 17, fill: VLSI_COL.dim, anchor: 'middle' });
+
+    const r1 = chCard(p, 880, 175, 640, 225, VLSI_COL.nmos, m('comp'));
+    T(r1, '核心压缩算法', { x: 916, y: 224, size: 24, fill: VLSI_COL.nmos, weight: 700 });
+    T(r1, '• 找到点阵中堆叠最密的列；', { x: 916, y: 276, size: 20, fill: VLSI_COL.chalk });
+    T(r1, '• 用 FA 把 3 位压为 2 位，HA 把 2 位压为 2 位；', { x: 916, y: 318, size: 20, fill: VLSI_COL.chalk });
+    T(r1, '• 直到整张点阵压扁为仅剩 2 行后合并相加！', { x: 916, y: 360, size: 20, fill: VLSI_COL.good, weight: 600 });
+
+    const r2 = chCard(p, 880, 428, 640, 222, VLSI_COL.pmos, m('num') + 0.2);
+    T(r2, '性能与工程代价', { x: 916, y: 477, size: 24, fill: VLSI_COL.pmos, weight: 700 });
+    T(r2, '• 优点：树高对数下降，速度极快且最省 FA；', { x: 916, y: 530, size: 20, fill: VLSI_COL.good, weight: 600 });
+    T(r2, '• 缺点：树形连线极不规则，定制版图设计', { x: 916, y: 572, size: 20, fill: VLSI_COL.bad });
+    T(r2, '  与布线拥塞处理难度高！', { x: 916, y: 610, size: 20, fill: VLSI_COL.bad });
+  }],
+
+  ['q1', '随堂测验 1', () => {
+    const p = panel(0);
+    chHeader(p, '随堂测验 1 · 乘法器用量与 CSA', '对比 4×4 逐位阵列与 Wallace 树的全加器数量');
+
+    const ref = chCard(p, 785, 165, 735, 480, VLSI_COL.dim, 0.05);
+    T(ref, '4×4 无符号乘法器压缩回顾（PPT p380）', { x: 820, y: 218, size: 23, fill: VLSI_COL.vtc, weight: 700 });
+    T(ref, '• 逐位进位阵列：8 个全加器 + 3 个半加器', { x: 820, y: 288, size: 21, fill: VLSI_COL.bad });
+    T(ref, '• 进位保留 CSA：8 个全加器 + 8 个半加器', { x: 820, y: 342, size: 21, fill: VLSI_COL.pmos });
+    T(ref, '• Wallace 树形：3 个全加器 + 3 个半加器', { x: 820, y: 396, size: 21, fill: VLSI_COL.good, weight: 700 });
+    T(ref, '树形压缩不仅最快，还能显著减少全加器面积！', { x: 820, y: 472, size: 20, fill: VLSI_COL.chalk });
+  }, {
+    ask: done => quiz(Q1_CARD, [
+      {
+        id: 'c-mult-fa-cnt',
+        prompt: ['根据教材统计，填写 4×4 无符号乘法器在两种结构下所需的全加器（FA）个数：'],
+        build: blanks(Q1_CNT_ROWS),
+      },
+      {
+        id: 'c-csa-why',
+        prompt: ['进位保留乘法器（CSA）相比逐位进位阵列乘法器能够大幅提速的核心原因是什么？'],
+        build: choice(
+          [
+            ['取消行内横向进位传播，将进位斜向下保留给下一级并行运算'],
+            ['不需要生成任何部分积'],
+            ['把二进制乘法变成了单周期查表'],
+          ],
+          0,
+          '正确！所有列同时运算，仅在最后一步用向量合并加法器处理残余进位。',
+          [
+            null,
+            'CSA 仍然需要生成全部部分积，只是优化了累加路径。',
+            'CSA 属于并行加法阵列结构，并非查表 ROM。',
+          ]
+        ),
+      },
+    ], done, '随堂测验 1'),
+  }],
+
+  ['booth_ccm', '基-4 Booth 编码与常数乘法 CSD', (m) => {
+    const p = panel(0);
+    chHeader(p, '04 · 从源头砍半部分积', '基-4 Booth 编码 + 常数乘法 CSD 表示（PPT p381–383）');
+
+    const c1 = chCard(p, 80, 175, 695, 475, VLSI_COL.vtc, m('booth'));
+    T(c1, '基-4 Booth 编码（Radix-4 Booth）', { x: 118, y: 226, size: 25, fill: VLSI_COL.vtc, weight: 700 });
+    T(c1, '每次扫描乘数的 2 位，直接决定部分积：', { x: 118, y: 278, size: 20, fill: VLSI_COL.chalk });
+    const rows = [
+      ['00 → 0 × A', '全零跳过', VLSI_COL.dim],
+      ['01 → +1 × A', '直接加 A', VLSI_COL.good],
+      ['10 → 4A − 2A', '等效 −2A（借位到下一组 +4A）', VLSI_COL.nmos],
+      ['11 → 4A − A', '等效 −A（借位到下一组 +4A）', VLSI_COL.pmos],
+    ];
+    rows.forEach(([a, b, col], i) => {
+      const yy = 336 + i * 62;
+      mk('rect', { x: 118, y: yy - 24, width: 618, height: 48, rx: 8, fill: '#1c2b26', stroke: col, 'stroke-width': 1.8 }, c1);
+      T(c1, a, { x: 142, y: yy + 6, size: 20, fill: col, weight: 700 });
+      T(c1, b, { x: 716, y: yy + 6, size: 18, fill: VLSI_COL.chalk, anchor: 'end' });
+    });
+    T(c1, '收益：部分积行数减半（N → N/2），延时显著下降！', { x: 118, y: 614, size: 20, fill: VLSI_COL.vtc, weight: 700 });
+
+    const c2 = chCard(p, 825, 175, 695, 475, VLSI_COL.good, m('csd'));
+    T(c2, '常数系数乘法（CCM）与 CSD 编码', { x: 863, y: 226, size: 25, fill: VLSI_COL.good, weight: 700 });
+    T(c2, '乘以 2 的幂只需移位；密集 1 可改写为减法！', { x: 863, y: 278, size: 20, fill: VLSI_COL.chalk });
+    mk('rect', { x: 863, y: 318, width: 618, height: 118, rx: 12, fill: '#1c2b26', stroke: VLSI_COL.good, 'stroke-width': 2 }, c2);
+    T(c2, '15 = (01111)₂  →  3 次加法', { x: 892, y: 364, size: 21, fill: VLSI_COL.bad });
+    T(c2, '15 = 16 − 1 = (10001̄)csd → 仅 1 次减法！', { x: 892, y: 410, size: 21, fill: VLSI_COL.good, weight: 700 });
+    mk('rect', { x: 863, y: 462, width: 618, height: 118, rx: 12, fill: '#1c2b26', stroke: VLSI_COL.nmos, 'stroke-width': 2 }, c2);
+    T(c2, '23 = (010111)₂  →  3 次加法', { x: 892, y: 508, size: 21, fill: VLSI_COL.bad });
+    T(c2, '23 = 32 − 8 − 1 → 仅 2 次减法！', { x: 892, y: 554, size: 21, fill: VLSI_COL.vtc, weight: 700 });
+    T(c2, '（CSD = Canonic Signed Digit 规范有符号数字）', { x: 1172, y: 618, size: 17, fill: VLSI_COL.dim, anchor: 'middle' });
+  }],
+
+  ['q2', '随堂测验 2', () => {
+    const p = panel(0);
+    chHeader(p, '随堂测验 2 · 乘法器选型与 CSD', '匹配四大乘法器核心特点，判断 15×X 的最少加减次数');
+
+    const ref = chCard(p, 1005, 155, 520, 485, VLSI_COL.dim, 0.05);
+    T(ref, '乘法器速查', { x: 1038, y: 208, size: 24, fill: VLSI_COL.vtc, weight: 700 });
+    T(ref, '• 逐位阵列：规则但横纵慢', { x: 1038, y: 274, size: 20, fill: VLSI_COL.dim });
+    T(ref, '• CSA：进位斜下保留无横传', { x: 1038, y: 326, size: 20, fill: VLSI_COL.nmos });
+    T(ref, '• Wallace 树：FA 最少速度极快', { x: 1038, y: 378, size: 20, fill: VLSI_COL.good });
+    T(ref, '• 基-4 Booth：部分积行数减半', { x: 1038, y: 430, size: 20, fill: VLSI_COL.vtc });
+  }, {
+    ask: done => quiz(Q2_CARD, [
+      {
+        id: 'c-mult-grid',
+        prompt: ['将四项二进制乘法器架构/技术与核心特点匹配：'],
+        build: grid(Q2_MULT_ROWS, Q2_MULT_COLS, { multi: false, text: true }),
+      },
+      {
+        id: 'c-csd-15',
+        prompt: ['采用 CSD（规范有符号数字）编码实现常数乘法 15 × X，最少需要几次加/减法运算？'],
+        build: choice(
+          [
+            ['1 次（16X − X）'],
+            ['3 次（8X + 4X + 2X + X）'],
+            ['15 次累加'],
+          ],
+          0,
+          '正确！把 15 写成 16 − 1 后只需移位与 1 次减法，大幅节省硬件面积与功耗。',
+          [
+            null,
+            '这是普通无符号二进制的加法次数，CSD 可将其进一步压到 1 次。',
+            '用移位与减法绝不需要 15 次累加。',
+          ]
+        ),
+      },
+    ], done, '随堂测验 2'),
+  }],
+
+  ['wrap', '本章小结', (m) => {
+    const p = panel(0);
+    chHeader(p, '本章核心回顾', '二进制乘法器：阵列、CSA、Wallace 树与 Booth 四要点');
+    const items = [
+      ['阵列乘法器中 tcarry 与 tsum 同等重要，移位直接靠斜向布线实现。', 'w1', VLSI_COL.bad],
+      ['进位保留 CSA 消除行内横传进位，末级由向量合并加法器收口。', 'w2', VLSI_COL.nmos],
+      ['Wallace 树大幅减少 FA 用量（8→3）与延时，但连线不规则版图难。', 'w3', VLSI_COL.good],
+      ['基-4 Booth 砍半部分积行数；CSD 令密集 1 常数乘法仅需极少加减。', 'w4', VLSI_COL.vtc],
+    ];
+    items.forEach(([str, mkName, col], i) => {
+      const y = 210 + i * 124;
+      const g = G(p, { x: -20, y, o: 0 });
+      mk('rect', { x: 110, y: -42, width: 1380, height: 92, rx: 14, fill: '#243530', stroke: col, 'stroke-width': 2, 'stroke-opacity': 0.55 }, g);
+      mk('circle', { cx: 165, cy: 4, r: 24, fill: col }, g);
+      T(g, String(i + 1), { x: 165, y: 14, size: 26, fill: COL.board, weight: 700, anchor: 'middle' });
+      T(g, str, { x: 218, y: 13, size: 25, fill: VLSI_COL.chalk, weight: 600 });
+      tw(g, { o: 1, x: 0 }, m(mkName), 0.55, out);
+    });
+  }],
+
+  ['final1', '章节综合练习', () => {
+    panel(0);
+  }, {
+    ask: done => quiz(SCREEN, [
+      {
+        id: 'p-mult-calc',
+        prompt: ['计算下列基-4 Booth 编码与常数乘法 CSD 表示的核心指标：'],
+        build: blanks(FINAL_MULT_ROWS),
+      },
+      {
+        id: 'p-carry-sum',
+        prompt: ['与加法器相比，阵列乘法器在关键路径延时优化上最大的不同点是什么？'],
+        build: choice(
+          [
+            ['tcarry 与 tsum 同等重要，两者都必须优化'],
+            ['完全不用关心 tcarry'],
+            ['完全不用关心 tsum'],
+          ],
+          0,
+          '正确！阵列乘法器的关键路径既有横向进位又有纵向求和，两者都直接决定乘法速度。',
+          [
+            null,
+            'tcarry 仍出现在关键路径里，非常重要。',
+            '纵向传递的和信号 tsum 同样在关键路径上。',
+          ]
+        ),
+      },
+      {
+        id: 'p-wallace-con',
+        prompt: ['Wallace 树形乘法器虽然速度极快、全加器用量少，但它最主要的工程缺点是？'],
+        build: choice(
+          [
+            ['树形连线极不规则，版图设计与布线难度高'],
+            ['需要比逐位阵列多一倍的全加器'],
+            ['不能处理无符号二进制数'],
+          ],
+          0,
+          '正确！不规则的 3-2 / 2-2 压缩连线增加定制版图复杂度与布线拥塞。',
+          [
+            null,
+            '恰恰相反，Wallace 树用的全加器比逐位阵列少得多（4×4 从 8 个降到 3 个）。',
+            '无符号数和有符号数均可用 Wallace 树加速累加。',
+          ]
+        ),
+      },
+    ], done, '章节综合练习'),
+  }],
+
+  ['finish', '完成成绩单', () => { panel(0); }, { ask: finishCard }],
+].map(([id, title, run, extra]) => ({ id, title, run, ...extra }));
+
+boot();
+</script>
+</body>
+</html>

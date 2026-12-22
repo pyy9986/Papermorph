@@ -1,0 +1,376 @@
+<!doctype html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>第 13 章：同步时序约束：Setup/Hold 与 Skew/Jitter</title>
+<link rel="icon" href="../../assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../lib/engine.css">
+<link rel="expect" href="#bar" blocking="render">
+</head>
+<body>
+<script src="../lib/engine.js"></script>
+<script src="../lib/mathjax.js"></script>
+<script src="../lib/vlsi.js"></script>
+<script src="audio/zh/timings.js"></script>
+<script>
+'use strict';
+const CHAPTER = { number: 13, title: '同步时序约束：Setup/Hold 与 Skew/Jitter', minutes: 6, language: 'zh', next: '../ch14/' };
+
+/* ---------- chapter helpers (all prefixed ch_ to avoid engine clashes) ---------- */
+const chText = (p, str, x, y, t0, { size = 24, fill = VLSI_COL.chalk, anchor = 'start', weight = 500 } = {}) => {
+  const e = T(p, str, { x, y, size, fill, anchor, weight, o: 0 });
+  show(e, t0, 0.45);
+  return e;
+};
+const chHeader = (p, kicker, titleStr, t0 = 0.08) => {
+  const g = G(p, { o: 0, y: -8 });
+  T(g, kicker, { x: 84, y: 66, size: 19, fill: VLSI_COL.dim, weight: 600, anchor: 'start' });
+  T(g, titleStr, { x: 84, y: 108, size: 36, fill: VLSI_COL.chalk, weight: 700, anchor: 'start' });
+  tw(g, { o: 1, y: 0 }, t0, 0.45, out);
+  return g;
+};
+const chCard = (p, x, y, w, h, stroke = VLSI_COL.dim, t0 = 0.2) => {
+  const g = G(p, { o: 0, y: 12 });
+  mk('rect', { x, y, width: w, height: h, rx: 14, fill: '#243530', stroke, 'stroke-width': 2.2, 'stroke-opacity': 0.7 }, g);
+  tw(g, { o: 1, y: 0 }, t0, 0.45, out);
+  return g;
+};
+
+/* ---------- quiz card positions & data ---------- */
+const Q1_CARD = { x: 48, y: 175, w: 660, cls: 'side' };
+const Q2_CARD = { x: 48, y: 155, w: 920, cls: 'side' };
+
+const Q1_CALC_ROWS = [
+  {
+    parts: [TX(String.raw`T_{\min} = t_{c\text{-}q} + t_{\text{logic}} + t_{su} = `), { box: '1.85' }, ' ns'],
+    why: '0.30 + 1.30 + 0.25 = 1.85 ns，这是不考虑抖动与偏差时的理论最短周期。',
+    hint: '将 tc-q=0.30、tlogic=1.30、tsu=0.25 三个延时相加。',
+  },
+  {
+    parts: [TX(String.raw`\text{最小允许 } (t_{c\text{-}q,cd}+t_{\text{logic},cd}) = `), { box: '0.2' }, ' ns'],
+    why: '无偏差时要求最短路径延时大于 thold = 0.20 ns。',
+    hint: '保持时间约束下限等于本例的 thold（0.20 ns）。',
+  },
+];
+
+const Q2_TIMING_ROWS = [
+  { parts: ['正偏差 δ > 0'], ans: ['pos'], why: 'CLK2 变晚放宽 Setup 提频，但挤压 Hold 易竞争。' },
+  { parts: ['负偏差 δ < 0'], ans: ['neg'], why: 'CLK2 提前消除竞争，但压缩 Setup 降低主频。' },
+  { parts: ['时钟抖动 Jitter'], ans: ['jit'], why: '最坏双边压缩周期 2·tjitter，永远降低性能。' },
+  { parts: ['最短污染延时'], ans: ['cd'], why: '决定是否发生 Hold 违例，与周期 T 无关。' },
+];
+const Q2_TIMING_COLS = [
+  ['pos', '提频易竞争', VLSI_COL.pmos, '1'],
+  ['neg', '稳健但降频', VLSI_COL.nmos, '2'],
+  ['jit', '双边扣2倍', VLSI_COL.bad, '3'],
+  ['cd', '保Hold下限', VLSI_COL.good, '4'],
+];
+
+const FINAL_JIT_ROWS = [
+  {
+    parts: [TX(String.raw`\text{抖动项系数 } (T > \dots + k\cdot t_{\text{jitter}}),\; k = `), { box: '2' }, ''],
+    why: '最坏情况发射沿偏晚 +tjitter、采样沿偏早 −tjitter，共压缩 2·tjitter。',
+    hint: '最坏情况左右各损失一个 tjitter，总计几倍？',
+  },
+  {
+    parts: [TX(String.raw`T_{\min} = 1.85 + 2 \times 0.10 = `), { box: '2.05' }, ' ns'],
+    why: '1.85 + 0.20 = 2.05 ns，引入 0.10 ns 抖动后周期被迫拉长至 2.05 ns。',
+    hint: '计算 1.85 加上 2 × 0.10。',
+  },
+];
+
+/* ---------- BEATS (11 beats, matching narration.zh.json) ---------- */
+const BEATS = [
+  ['intro', '同步时序约束：Setup/Hold 与 Skew/Jitter', (m, D) => {
+    const g = G(scene, { o: 0, y: 20 });
+    T(g, 'UNIT 6 · 第 13 章', { x: 800, y: 255, size: 26, fill: VLSI_COL.nmos, weight: 700, anchor: 'middle' });
+    T(g, '同步时序约束与时钟偏差', { x: 800, y: 360, size: 62, fill: VLSI_COL.chalk, weight: 700, anchor: 'middle' });
+    T(g, 'Setup / Hold · Clock Skew · Clock Jitter · 抗扰手段', { x: 800, y: 440, size: 28, fill: VLSI_COL.dim, weight: 500, anchor: 'middle' });
+    tw(g, { o: 1, y: 0 }, 0.15, 0.85, out);
+
+    const art = G(scene, { x: 800, y: 585, o: 0 });
+    show(art, m('sub'), 0.4);
+    const clk1 = path(art, 'M-210 18 H-140 V-30 H-40 V18 H60 V-30 H160 V18 H210', { stroke: VLSI_COL.nmos, 'stroke-width': 3.5, fill: 'none', 'stroke-linejoin': 'round' }, { d: 0 });
+    const clk2 = path(art, 'M-210 52 H-115 V4 H-15 V52 H85 V4 H185 V52 H210', { stroke: VLSI_COL.vtc, 'stroke-width': 3.2, 'stroke-dasharray': '7 5', fill: 'none' }, { d: 0 });
+    draw(clk1, m('sub') + 0.15, 0.8);
+    draw(clk2, m('sub') + 0.6, 0.8);
+
+    tw(g, { o: 0, y: -18 }, D - 0.8, 0.6);
+    hide(art, D - 0.8, 0.6);
+  }],
+
+  ['sync_path', '全局时钟与时序路径', (m) => {
+    const p = panel(0);
+    chHeader(p, '01 · 同步时序基础', '全局时钟协调数亿寄存器：发射 → 组合逻辑 → 采样');
+
+    // Top path diagram
+    const top = chCard(p, 80, 168, 1440, 248, VLSI_COL.nmos, m('path'));
+    T(top, '经典同步时序路径（Timing Path）', { x: 800, y: 210, size: 23, fill: VLSI_COL.vtc, weight: 700, anchor: 'middle' });
+    mk('rect', { x: 185, y: 244, width: 170, height: 108, rx: 12, fill: '#1f3b46', stroke: VLSI_COL.nmos, 'stroke-width': 2.8 }, top);
+    T(top, '发射寄存器 R1', { x: 270, y: 292, size: 21, fill: VLSI_COL.nmos, weight: 700, anchor: 'middle' });
+    T(top, 'tc-q', { x: 270, y: 328, size: 17, fill: VLSI_COL.chalk, anchor: 'middle' });
+    mk('rect', { x: 525, y: 238, width: 550, height: 120, rx: 18, fill: '#3d331d', stroke: VLSI_COL.vtc, 'stroke-width': 2.8 }, top);
+    T(top, '组合逻辑云（Combinational Logic）', { x: 800, y: 290, size: 23, fill: VLSI_COL.vtc, weight: 700, anchor: 'middle' });
+    T(top, '最大延时 tlogic（关键路径）  ·  最小污染延时 tlogic,cd', { x: 800, y: 330, size: 18, fill: VLSI_COL.chalk, anchor: 'middle' });
+    mk('rect', { x: 1245, y: 244, width: 170, height: 108, rx: 12, fill: '#223833', stroke: VLSI_COL.good, 'stroke-width': 2.8 }, top);
+    T(top, '采样寄存器 R2', { x: 1330, y: 292, size: 21, fill: VLSI_COL.good, weight: 700, anchor: 'middle' });
+    T(top, 'tsu / thold', { x: 1330, y: 328, size: 17, fill: VLSI_COL.chalk, anchor: 'middle' });
+    mk('path', { d: 'M355 298 H525 M1075 298 H1245', stroke: VLSI_COL.vtc, 'stroke-width': 3.5, fill: 'none' }, top);
+    // Common clock line
+    mk('path', { d: 'M270 378 V352 M1330 378 V352 M270 378 H1330', stroke: VLSI_COL.pmos, 'stroke-width': 2.8, fill: 'none' }, top);
+    T(top, '全局公共时钟 CLK（周期 T）', { x: 800, y: 403, size: 17, fill: VLSI_COL.pmos, weight: 700, anchor: 'middle' });
+
+    // Bottom 2 cards: Sync vs Async signals
+    const b1 = chCard(p, 80, 442, 695, 222, VLSI_COL.good, m('cmp'));
+    T(b1, '同步信号（Synchronous）', { x: 116, y: 492, size: 24, fill: VLSI_COL.good, weight: 700 });
+    T(b1, '• 与本地时钟具有完全相同的频率；', { x: 116, y: 544, size: 20, fill: VLSI_COL.chalk });
+    T(b1, '• 维持已知的固定相位差；', { x: 116, y: 584, size: 20, fill: VLSI_COL.chalk });
+    T(b1, '• 每一周期状态仅在时钟沿安全更新一次。', { x: 116, y: 624, size: 20, fill: VLSI_COL.vtc, weight: 600 });
+
+    const b2 = chCard(p, 825, 442, 695, 222, VLSI_COL.pmos, m('cmp') + 0.25);
+    T(b2, '异步信号（Asynchronous）', { x: 861, y: 492, size: 24, fill: VLSI_COL.pmos, weight: 700 });
+    T(b2, '• 不服从任何本地时钟，可能在任意时刻跳变；', { x: 861, y: 544, size: 20, fill: VLSI_COL.chalk });
+    T(b2, '• 如外部按键、跨时钟域接口信号；', { x: 861, y: 584, size: 20, fill: VLSI_COL.chalk });
+    T(b2, '• 需通过同步器或自定时握手安全接入。', { x: 861, y: 624, size: 20, fill: VLSI_COL.dim });
+  }],
+
+  ['setup_hold_eq', 'Max Setup 与 Min Hold 约束', (m) => {
+    const p = panel(0);
+    chHeader(p, '02 · 同步时序两大铁律', '建立时间管“慢路径”上限，保持时间管“快路径”下限');
+
+    const c1 = chCard(p, 80, 175, 695, 470, VLSI_COL.vtc, m('max'));
+    T(c1, '约束一 · 建立时间（Max / Setup）', { x: 118, y: 226, size: 25, fill: VLSI_COL.vtc, weight: 700 });
+    mk('rect', { x: 118, y: 262, width: 618, height: 108, rx: 12, fill: '#1c2b26', stroke: VLSI_COL.vtc, 'stroke-width': 2 }, c1);
+    M(c1, [TX(String.raw`T > t_{c\text{-}q} + t_{\text{logic}} + t_{su}`)], { x: 427, y: 326, size: 30, fill: VLSI_COL.vtc, anchor: 'middle' });
+    T(c1, '物理含义：数据再慢也要在下一个上升沿到来前', { x: 118, y: 422, size: 20, fill: VLSI_COL.chalk });
+    T(c1, '提前 tsu 稳定到达采样寄存器 R2！', { x: 118, y: 460, size: 20, fill: VLSI_COL.chalk });
+    T(c1, '• 延时最长的路径决定全芯片「关键路径」；', { x: 118, y: 514, size: 20, fill: VLSI_COL.nmos, weight: 600 });
+    T(c1, '• 直接限定最短周期 Tmin 与最高时钟频率 Fmax；', { x: 118, y: 556, size: 20, fill: VLSI_COL.nmos, weight: 600 });
+    T(c1, '• 修复方法：优化逻辑 / 流水线 / 降低工作频率。', { x: 118, y: 598, size: 20, fill: VLSI_COL.good });
+
+    const c2 = chCard(p, 825, 175, 695, 470, VLSI_COL.bad, m('min'));
+    T(c2, '约束二 · 保持时间（Min / Hold）', { x: 863, y: 226, size: 25, fill: VLSI_COL.bad, weight: 700 });
+    mk('rect', { x: 863, y: 262, width: 618, height: 108, rx: 12, fill: '#1c2b26', stroke: VLSI_COL.bad, 'stroke-width': 2 }, c2);
+    M(c2, [TX(String.raw`t_{c\text{-}q,cd} + t_{\text{logic},cd} > t_{hold}`)], { x: 1172, y: 326, size: 30, fill: VLSI_COL.bad, anchor: 'middle' });
+    T(c2, '物理含义：数据跑得太快会在当前沿刚过时就把', { x: 863, y: 422, size: 20, fill: VLSI_COL.chalk });
+    T(c2, 'R2 本该采样的旧数据冲掉！', { x: 863, y: 460, size: 20, fill: VLSI_COL.chalk });
+    T(c2, '• 注意：方程里根本没有时钟周期 T ！', { x: 863, y: 514, size: 21, fill: VLSI_COL.bad, weight: 700 });
+    T(c2, '• 降频 / 加大 T 绝对无法修复 Hold 违例！', { x: 863, y: 556, size: 20, fill: VLSI_COL.pmos, weight: 600 });
+    T(c2, '• 修复方法：在短路径中插入缓冲器增加延时。', { x: 863, y: 598, size: 20, fill: VLSI_COL.good });
+  }],
+
+  ['skew_effect', '时钟偏差 Skew 对裕量的双刃剑效应', (m) => {
+    const p = panel(0);
+    chHeader(p, '03 · 空间相位差：Clock Skew (δ)', '正偏差提频但危及 Hold，负偏差稳健但牺牲性能');
+
+    const fig = vlsiSkewExplorer(p, { x: 80, y: 175, w: 760, h: 480, skew: 0.0 });
+    fig.to({ skew: 0.40 }, m('pos'), 2.2, io);
+    fig.to({ skew: -0.35 }, m('neg'), 2.4, io);
+
+    const r1 = chCard(p, 880, 175, 640, 225, VLSI_COL.pmos, m('pos'));
+    T(r1, '正偏差 δ > 0（时钟与数据同向）', { x: 914, y: 222, size: 23, fill: VLSI_COL.pmos, weight: 700 });
+    M(r1, [TX(String.raw`T + \delta > t_{c\text{-}q} + t_{\text{logic}} + t_{su}`)], { x: 1200, y: 280, size: 22, fill: VLSI_COL.good, anchor: 'middle' });
+    M(r1, [TX(String.raw`t_{c\text{-}q,cd} + t_{\text{logic},cd} > t_{hold} + \delta`)], { x: 1200, y: 330, size: 22, fill: VLSI_COL.bad, anchor: 'middle' });
+    T(r1, '可借时间提高主频，但过大立即引发 Hold 竞争！', { x: 914, y: 376, size: 19, fill: VLSI_COL.chalk });
+
+    const r2 = chCard(p, 880, 430, 640, 225, VLSI_COL.nmos, m('neg'));
+    T(r2, '负偏差 δ < 0（时钟与数据反向）', { x: 914, y: 477, size: 23, fill: VLSI_COL.nmos, weight: 700 });
+    T(r2, '• CLK2 先于 CLK1 翻转 → 杜绝新数据冲掉旧值；', { x: 914, y: 530, size: 20, fill: VLSI_COL.chalk });
+    T(r2, '• 绝不会发生 Hold 违例，抗竞争极强；', { x: 914, y: 572, size: 20, fill: VLSI_COL.good, weight: 600 });
+    T(r2, '• 代价：缩短有效周期，降低最高时钟频率。', { x: 914, y: 614, size: 20, fill: VLSI_COL.pmos });
+  }],
+
+  ['q1', '随堂测验 1', () => {
+    const p = panel(0);
+    chHeader(p, '随堂测验 1 · Skew 交互调控与周期计算', '寻找仅触发 Hold 违例的正偏差，再计算无偏差基准');
+  }, {
+    ask: done => {
+      const fig = vlsiSkewExplorer(panel(0), { x: 755, y: 175, w: 760, h: 480, skew: 0.0 });
+      quiz(Q1_CARD, [
+        {
+          id: 'c-skew-hold',
+          prompt: ['拖动右侧滑块调整时钟偏差 ', $tex('\\delta'), '，找到「Setup 仍达标但 Hold 发生违例」的区域：'],
+          build: vlsiSkewTask(
+            fig,
+            (_, s) => s.setupOk && !s.holdOk,
+            '正确！当 δ > +0.20 ns 时，CLK2 过晚导致 Hold 裕量转负而 Setup 仍为正——这就是典型的正偏差竞争风险！',
+            '提示：当前未触发 Hold 违例。向右拖动滑块到正偏差 δ > +0.20 ns（如 +0.40 ns）试试。',
+            0.40
+          ),
+        },
+        {
+          id: 'c-setup-hold-calc',
+          prompt: ['在 ', $tex('\\delta=0'), ' 理想情况下（', $tex('t_{c\\text{-}q}=0.30,\\; t_{\\text{logic}}=1.30,\\; t_{su}=0.25,\\; t_{hold}=0.20\\text{ ns}'), '），计算：'],
+          build: blanks(Q1_CALC_ROWS),
+        },
+      ], done, '随堂测验 1');
+    },
+  }],
+
+  ['jitter_impact', '时钟抖动 Jitter 与最坏双边压缩', (m) => {
+    const p = panel(0);
+    chHeader(p, '04 · 时间上的周期波动：Clock Jitter', '最坏情况左右各啃掉一个抖动，Jitter 永远降低性能！');
+
+    const wc = chCard(p, 80, 175, 810, 470, VLSI_COL.bad, m('wc'));
+    T(wc, '最坏情况双边压缩示意（PPT p299）', { x: 485, y: 224, size: 23, fill: VLSI_COL.bad, weight: 700, anchor: 'middle' });
+    // Ideal clock vs worst-case jittered clock
+    mk('line', { x1: 185, y1: 265, x2: 185, y2: 430, stroke: VLSI_COL.dim, 'stroke-width': 2, 'stroke-dasharray': '5 5' }, wc);
+    mk('line', { x1: 775, y1: 265, x2: 775, y2: 430, stroke: VLSI_COL.dim, 'stroke-width': 2, 'stroke-dasharray': '5 5' }, wc);
+    T(wc, '理想周期 T', { x: 480, y: 274, size: 18, fill: VLSI_COL.dim, anchor: 'middle' });
+    // Shaded jitter bands
+    const j1 = mk('rect', { x: 185, y: 295, width: 78, height: 120, fill: VLSI_COL.bad, 'fill-opacity': 0.25 }, wc);
+    const j2 = mk('rect', { x: 697, y: 295, width: 78, height: 120, fill: VLSI_COL.bad, 'fill-opacity': 0.25 }, wc);
+    put(j1, { o: 0 }); put(j2, { o: 0 });
+    show(j1, m('wc'), 0.45); show(j2, m('wc'), 0.45);
+    mk('path', { d: 'M115 390 H263 V318 H460 V390 H697 V318 H845', stroke: VLSI_COL.vtc, 'stroke-width': 4, fill: 'none' }, wc);
+    T(wc, '+tjitter', { x: 224, y: 444, size: 17, fill: VLSI_COL.bad, weight: 700, anchor: 'middle' });
+    T(wc, '−tjitter', { x: 736, y: 444, size: 17, fill: VLSI_COL.bad, weight: 700, anchor: 'middle' });
+    T(wc, '实际可用最短窗口 = T − 2·tjitter', { x: 480, y: 492, size: 22, fill: VLSI_COL.vtc, weight: 700, anchor: 'middle' });
+    M(wc, [TX(String.raw`T > t_{c\text{-}q} + t_{\text{logic}} + t_{su} + 2\,t_{\text{jitter}}`)], { x: 485, y: 568, size: 28, fill: VLSI_COL.chalk, anchor: 'middle' });
+
+    const r1 = chCard(p, 930, 175, 590, 225, VLSI_COL.vtc, m('src'));
+    T(r1, 'Skew vs Jitter 本质对比', { x: 964, y: 224, size: 23, fill: VLSI_COL.vtc, weight: 700 });
+    T(r1, '• Skew：空间差异，周期不变仅相移；', { x: 964, y: 276, size: 20, fill: VLSI_COL.chalk });
+    T(r1, '• Jitter：时间抖动，周期逐拍随机变化；', { x: 964, y: 318, size: 20, fill: VLSI_COL.chalk });
+    T(r1, '• 正 Skew 可提频，Jitter 永远降频！', { x: 964, y: 360, size: 20, fill: VLSI_COL.bad, weight: 700 });
+
+    const r2 = chCard(p, 930, 428, 590, 217, VLSI_COL.pmos, m('src') + 0.25);
+    T(r2, '抖动的最大元凶：电源噪声', { x: 964, y: 477, size: 23, fill: VLSI_COL.pmos, weight: 700 });
+    T(r2, 'VDD 波动 → 时钟缓冲器延时漂移！', { x: 964, y: 530, size: 20, fill: VLSI_COL.chalk });
+    T(r2, '须靠片上去耦电容与高效低感封装稳压。', { x: 964, y: 572, size: 20, fill: VLSI_COL.good, weight: 600 });
+  }],
+
+  ['mitigate_skew_jitter', '抑制 Skew 与 Jitter 的五大手段', (m) => {
+    const p = panel(0);
+    chHeader(p, '05 · 物理设计工程措施', '从电源、版图到互连屏蔽的五招组合拳（PPT p304）');
+
+    const cards = [
+      [80, 175, 450, 220, '1. 驱动器旁去耦电容', '在时钟缓冲器附近密集插入 Decap，吸收瞬态电流、压低高频电源抖动。', VLSI_COL.nmos, m('m1')],
+      [575, 175, 450, 220, '2. Dummy 虚假金属填充', '让版图金属图形密度均匀，消除层间介质厚度起伏导致的电容偏差。', VLSI_COL.vtc, m('m1') + 0.2],
+      [1070, 175, 450, 220, '3. 控制温度梯度', '均衡芯片表面功耗密度，避免局部热点使时钟缓冲器延时漂移失配。', VLSI_COL.pmos, m('m1') + 0.4],
+      [250, 430, 510, 220, '4. 慎用门控时钟 / 控 IR Drop', '门控时钟虽省动态功耗，却令时钟负载随数据变化、放大 IR drop 与 Jitter。', VLSI_COL.bad, m('m2')],
+      [840, 430, 510, 220, '5. VDD / GND 屏蔽线', '在高速时钟线两侧布设电源/地线屏蔽，隔离相邻信号串扰引发的边沿抖动。', VLSI_COL.good, m('m2') + 0.25],
+    ];
+    cards.forEach(([x, y, w, h, title, desc, col, t0]) => {
+      const c = chCard(p, x, y, w, h, col, t0);
+      T(c, title, { x: x + 32, y: y + 54, size: 22, fill: col, weight: 700 });
+      const mid = desc.indexOf('，') + 1;
+      T(c, desc.slice(0, mid), { x: x + 32, y: y + 114, size: 19, fill: VLSI_COL.chalk });
+      T(c, desc.slice(mid), { x: x + 32, y: y + 154, size: 19, fill: VLSI_COL.chalk });
+    });
+  }],
+
+  ['q2', '随堂测验 2', () => {
+    const p = panel(0);
+    chHeader(p, '随堂测验 2 · Skew / Jitter 机理辨析', '匹配四大时序概念效应，判断降频能否救 Hold 违例');
+
+    const ref = chCard(p, 1005, 155, 520, 485, VLSI_COL.dim, 0.05);
+    T(ref, '核心公式速查', { x: 1038, y: 208, size: 24, fill: VLSI_COL.vtc, weight: 700 });
+    T(ref, '• 正 δ：放宽 Setup，压迫 Hold', { x: 1038, y: 274, size: 20, fill: VLSI_COL.pmos });
+    T(ref, '• 负 δ：保护 Hold，压迫 Setup', { x: 1038, y: 326, size: 20, fill: VLSI_COL.nmos });
+    T(ref, '• Jitter：最坏扣 2·tjitter', { x: 1038, y: 378, size: 20, fill: VLSI_COL.bad });
+    T(ref, '• 污染延时 cd：保 Hold 下限', { x: 1038, y: 430, size: 20, fill: VLSI_COL.good });
+  }, {
+    ask: done => quiz(Q2_CARD, [
+      {
+        id: 'c-skew-jit-grid',
+        prompt: ['将四项同步时序概念与对应的核心效应匹配：'],
+        build: grid(Q2_TIMING_ROWS, Q2_TIMING_COLS, { multi: false, text: true }),
+      },
+      {
+        id: 'c-fix-hold',
+        prompt: ['芯片流片后若某条路径出现 Hold（保持时间）违例，单纯增大时钟周期（降频）能否解决？'],
+        build: choice(
+          [
+            ['不能！Hold 约束与时钟周期 T 无关，必须靠增加短路径延时修复'],
+            ['能！只要频率降得足够低就一定能解决'],
+            ['只要把电源电压提高一倍即可彻底消除'],
+          ],
+          0,
+          '正确！Hold 检查针对同一个时钟沿的前后关系，方程中不含周期 T，因此降频无效！',
+          [
+            null,
+            '降频只能修复 Setup（建立时间）违例，无法拯救 Hold 违例。',
+            '提高电压反而会让短路径跑得更快，Hold 违例可能更严重！',
+          ]
+        ),
+      },
+    ], done, '随堂测验 2'),
+  }],
+
+  ['wrap', '本章小结', (m) => {
+    const p = panel(0);
+    chHeader(p, '本章核心回顾', '同步时序约束：Setup/Hold 与 Skew/Jitter 四要点');
+    const items = [
+      ['最长路径 Setup 约束决定最高主频；最短路径 Hold 约束与周期 T 无关。', 'w1', VLSI_COL.vtc],
+      ['正偏差 δ>0 放宽 Setup 易引发 Hold 竞争；负偏差 δ<0 抗竞争但降频。', 'w2', VLSI_COL.pmos],
+      ['时钟抖动 Jitter 最坏双边压缩周期 2·tjitter，永远降低系统性能。', 'w3', VLSI_COL.bad],
+      ['去耦电容、dummy 填充、温控与 VDD/GND 屏蔽可有效压制偏差与抖动。', 'w4', VLSI_COL.good],
+    ];
+    items.forEach(([str, mkName, col], i) => {
+      const y = 210 + i * 124;
+      const g = G(p, { x: -20, y, o: 0 });
+      mk('rect', { x: 110, y: -42, width: 1380, height: 92, rx: 14, fill: '#243530', stroke: col, 'stroke-width': 2, 'stroke-opacity': 0.55 }, g);
+      mk('circle', { cx: 165, cy: 4, r: 24, fill: col }, g);
+      T(g, String(i + 1), { x: 165, y: 14, size: 26, fill: COL.board, weight: 700, anchor: 'middle' });
+      T(g, str, { x: 218, y: 13, size: 25, fill: VLSI_COL.chalk, weight: 600 });
+      tw(g, { o: 1, x: 0 }, m(mkName), 0.55, out);
+    });
+  }],
+
+  ['final1', '章节综合练习', () => {
+    panel(0);
+  }, {
+    ask: done => quiz(SCREEN, [
+      {
+        id: 'p-jitter-calc',
+        prompt: ['基准路径延时之和为 ', $tex('1.85\\text{ ns}'), '，若时钟单边抖动 ', $tex('t_{\\text{jitter}}=0.10\\text{ ns}'), '（无偏差），求：'],
+        build: blanks(FINAL_JIT_ROWS),
+      },
+      {
+        id: 'p-skew-dir',
+        prompt: ['为了让同步流水线获得最强抗 Hold 竞争能力（牺牲一定主频），时钟布线方向应与数据流？'],
+        build: choice(
+          [
+            ['相反（形成负偏差 δ < 0）'],
+            ['完全相同（形成大正偏差 δ > 0）'],
+            ['随机交叉布线'],
+          ],
+          0,
+          '正确！反向布线让采样时钟领先发射时钟，彻底杜绝新数据冲掉旧值。',
+          [
+            null,
+            '同向布线形成正偏差，虽可提频却会加剧 Hold 竞争风险。',
+            '随机布线会导致难以预测的巨大 Skew。',
+          ]
+        ),
+      },
+      {
+        id: 'p-shield-why',
+        prompt: ['在高速时钟线两侧布置电源线 VDD 或地线 GND（屏蔽线），主要目的是？'],
+        build: choice(
+          [
+            ['屏蔽相邻信号线串扰，防止引入与数据相关的时钟边沿抖动'],
+            ['让时钟信号电压自动翻倍'],
+            ['替代芯片里所有的去耦电容'],
+          ],
+          0,
+          '正确！电源/地屏蔽隔离了耦合电容干扰，保持时钟沿干净陡峭。',
+          [
+            null,
+            '屏蔽线不会提升电源或时钟电压。',
+            '去耦电容用于稳住电源轨 IR drop，与信号屏蔽互补。',
+          ]
+        ),
+      },
+    ], done, '章节综合练习'),
+  }],
+
+  ['finish', '完成成绩单', () => { panel(0); }, { ask: finishCard }],
+].map(([id, title, run, extra]) => ({ id, title, run, ...extra }));
+
+boot();
+</script>
+</body>
+</html>

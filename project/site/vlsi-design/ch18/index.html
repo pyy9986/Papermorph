@@ -1,0 +1,356 @@
+<!doctype html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>第 18 章：算术衍生电路与 AI 存算芯片</title>
+<link rel="icon" href="../../assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../lib/engine.css">
+<link rel="expect" href="#bar" blocking="render">
+</head>
+<body>
+<script src="../lib/engine.js"></script>
+<script src="../lib/mathjax.js"></script>
+<script src="../lib/vlsi.js"></script>
+<script src="audio/zh/timings.js"></script>
+<script>
+'use strict';
+const CHAPTER = { number: 18, title: '算术衍生电路（移位器/译码器）与 AI 存算芯片', minutes: 5, language: 'zh', next: '../ch19/' };
+
+/* ---------- chapter helpers (all prefixed ch_ to avoid engine clashes) ---------- */
+const chHeader = (p, kicker, titleStr, t0 = 0.08) => {
+  const g = G(p, { o: 0, y: -8 });
+  T(g, kicker, { x: 84, y: 66, size: 19, fill: VLSI_COL.dim, weight: 600, anchor: 'start' });
+  T(g, titleStr, { x: 84, y: 108, size: 36, fill: VLSI_COL.chalk, weight: 700, anchor: 'start' });
+  tw(g, { o: 1, y: 0 }, t0, 0.45, out);
+  return g;
+};
+const chCard = (p, x, y, w, h, stroke = VLSI_COL.dim, t0 = 0.2) => {
+  const g = G(p, { o: 0, y: 12 });
+  mk('rect', { x, y, width: w, height: h, rx: 14, fill: '#243530', stroke, 'stroke-width': 2.2, 'stroke-opacity': 0.7 }, g);
+  tw(g, { o: 1, y: 0 }, t0, 0.45, out);
+  return g;
+};
+
+/* ---------- quiz card positions & data ---------- */
+const Q1_CARD = { x: 48, y: 165, w: 690, cls: 'side' };
+const Q2_CARD = { x: 48, y: 155, w: 920, cls: 'side' };
+
+const Q1_DER_ROWS = [
+  {
+    parts: [TX(String.raw`\text{桶形移位器最多经过传输门} = `), { box: '1' }, ' 个'],
+    why: '开关矩阵直连输出，无论移几位，信号最多只穿过 1 个传输门！',
+    hint: '桶形移位器是二维开关矩阵，任意移位仅通过几个传输门？',
+  },
+  {
+    parts: [TX(String.raw`4\text{ 位二进制 } 0101\text{ 的补码} = `), { box: '1011' }, ''],
+    why: '全部按位取反得 1010，再最低位加 1 得 1011（对应十进制 −5）。',
+    hint: '先将 0101 按位取反得 1010，再加 1。',
+  },
+];
+
+const Q2_TECH_ROWS = [
+  { parts: ['桶形移位器'], ans: ['bs'], why: '开关矩阵直通，任意移位延时近似常数 O(1)。' },
+  { parts: ['DVFS 动态调压调频'], ans: ['dvfs'], why: '运行期随负载动态调节 VDD 与频率，显著降耗。' },
+  { parts: ['Chiplet 芯粒技术'], ans: ['chip'], why: '硅片级模块化重用，多工艺节点灵活组装。' },
+  { parts: ['存算一体 CIM'], ans: ['cim'], why: '计算直接嵌入存储器内，打破冯·诺依曼存储墙。' },
+];
+const Q2_TECH_COLS = [
+  ['bs', 'O(1)移位', VLSI_COL.vtc, '1'],
+  ['dvfs', '运行期省电', VLSI_COL.nmos, '2'],
+  ['chip', '硅片级重用', VLSI_COL.good, '3'],
+  ['cim', '破存储墙', VLSI_COL.purp, '4'],
+];
+
+/* ---------- BEATS (10 beats, matching narration.zh.json) ---------- */
+const BEATS = [
+  ['intro', '算术衍生电路与 AI 存算芯片', (m, D) => {
+    const g = G(scene, { o: 0, y: 20 });
+    T(g, 'UNIT 7 · 第 18 章', { x: 800, y: 255, size: 26, fill: VLSI_COL.vtc, weight: 700, anchor: 'middle' });
+    T(g, '算术衍生电路与 AI 存算芯片', { x: 800, y: 360, size: 60, fill: VLSI_COL.chalk, weight: 700, anchor: 'middle' });
+    T(g, '补码/比较器 · 桶形移位器 · 译码器 · DVFS · Chiplet & CIM', { x: 800, y: 440, size: 27, fill: VLSI_COL.dim, weight: 500, anchor: 'middle' });
+    tw(g, { o: 1, y: 0 }, 0.15, 0.85, out);
+
+    const art = G(scene, { x: 800, y: 585, o: 0 });
+    show(art, m('sub'), 0.4);
+    for (let r = 0; r < 4; r++) {
+      for (let c = 0; c < 4; c++) {
+        mk('rect', { x: -110 + c * 58, y: -46 + r * 26, width: 42, height: 18, rx: 4, fill: r === c ? VLSI_COL.vtc : VLSI_COL.nmos, 'fill-opacity': r === c ? 0.95 : 0.4 }, art);
+      }
+    }
+    tw(g, { o: 0, y: -18 }, D - 0.8, 0.6);
+    hide(art, D - 0.8, 0.6);
+  }],
+
+  ['derived_units', '补码、增量器、减法器与比较器', (m) => {
+    const p = panel(0);
+    chHeader(p, '01 · 基于全加器的衍生电路', '补码求负、增量计数、减法与数值比较（PPT p384–386）');
+
+    const c1 = chCard(p, 80, 175, 695, 470, VLSI_COL.vtc, m('comp'));
+    T(c1, '二进制补码求负电路（勘误修正版）', { x: 118, y: 226, size: 24, fill: VLSI_COL.vtc, weight: 700 });
+    T(c1, '正确口诀：全部按位取反，再最低位加 1！', { x: 118, y: 282, size: 22, fill: VLSI_COL.good, weight: 700 });
+    mk('rect', { x: 118, y: 320, width: 618, height: 170, rx: 12, fill: '#1c2b26', stroke: VLSI_COL.vtc, 'stroke-width': 2 }, c1);
+    T(c1, '示例：+5  =  (0101)₂', { x: 158, y: 374, size: 23, fill: VLSI_COL.chalk, weight: 600 });
+    T(c1, '① 按位取反  →  (1010)₂', { x: 158, y: 422, size: 22, fill: VLSI_COL.nmos });
+    T(c1, '② 最低位加 1 →  (1011)₂ = −5', { x: 158, y: 470, size: 23, fill: VLSI_COL.good, weight: 700 });
+    T(c1, '注：教材 p384 误写为“仅最高位取反”，已按标准补码修正。', { x: 118, y: 556, size: 17, fill: VLSI_COL.dim });
+
+    const c2 = chCard(p, 825, 175, 695, 225, VLSI_COL.nmos, m('more'));
+    T(c2, '增量器（Incrementer: A + 1）', { x: 863, y: 226, size: 24, fill: VLSI_COL.nmos, weight: 700 });
+    T(c2, '• 将加数固定为 0，仅令最低位 Cin = 1；', { x: 863, y: 280, size: 20, fill: VLSI_COL.chalk });
+    T(c2, '• 每位只需一个半加器 HA，极度精简！', { x: 863, y: 324, size: 20, fill: VLSI_COL.good, weight: 600 });
+    T(c2, '• 常用于程序计数器 PC + 1 与地址递增。', { x: 863, y: 366, size: 19, fill: VLSI_COL.dim });
+
+    const c3 = chCard(p, 825, 425, 695, 220, VLSI_COL.pmos, m('more') + 0.25);
+    T(c3, '减法器与数值比较器（A − B）', { x: 863, y: 476, size: 24, fill: VLSI_COL.pmos, weight: 700 });
+    T(c3, '• 利用 A − B = A + B̄ + 1 直接复用加法器；', { x: 863, y: 530, size: 20, fill: VLSI_COL.chalk });
+    T(c3, '• 输出符号位 / 借位即可判定 A < B 或 A ≥ B！', { x: 863, y: 574, size: 20, fill: VLSI_COL.vtc, weight: 600 });
+  }],
+
+  ['shifters', '三类移位与桶形移位器', (m) => {
+    const p = panel(0);
+    chHeader(p, '02 · 数据高速移位核心', '普通移位器 >2 位变慢 vs 桶形移位器 O(1) 常数延时（PPT p387–390）');
+
+    const l1 = chCard(p, 80, 175, 595, 225, VLSI_COL.nmos, 0.15);
+    T(l1, '三类常见移位操作', { x: 116, y: 224, size: 24, fill: VLSI_COL.nmos, weight: 700 });
+    T(l1, '• 逻辑移位：移出丢弃，空位补 0；', { x: 116, y: 278, size: 20, fill: VLSI_COL.chalk });
+    T(l1, '• 算术移位：右移时高位补符号位（保正负！）；', { x: 116, y: 320, size: 20, fill: VLSI_COL.vtc, weight: 600 });
+    T(l1, '• 循环旋转：移出位从另一端绕回。', { x: 116, y: 362, size: 20, fill: VLSI_COL.chalk });
+
+    const l2 = chCard(p, 80, 428, 595, 225, VLSI_COL.bad, m('norm'));
+    T(l2, '普通逐级左右移位器的痛点', { x: 116, y: 477, size: 23, fill: VLSI_COL.bad, weight: 700 });
+    T(l2, '• 仅支持单步左移、右移或不移；', { x: 116, y: 530, size: 20, fill: VLSI_COL.chalk });
+    T(l2, '• 移位宽度 > 2 位时多级串联延时恶化；', { x: 116, y: 572, size: 20, fill: VLSI_COL.pmos, weight: 600 });
+    T(l2, '• 无法满足单周期任意移位指令需求。', { x: 116, y: 614, size: 19, fill: VLSI_COL.dim });
+
+    const br = chCard(p, 715, 175, 805, 478, VLSI_COL.good, m('barrel'));
+    T(br, '桶形移位器（Barrel Shifter）二维开关矩阵', { x: 1117, y: 224, size: 24, fill: VLSI_COL.good, weight: 700, anchor: 'middle' });
+    T(br, '行 = 数据字长    ·    列 = 最大移位宽度', { x: 1117, y: 264, size: 18, fill: VLSI_COL.dim, anchor: 'middle' });
+    for (let r = 0; r < 4; r++) {
+      T(br, `A${3 - r}`, { x: 845, y: 326 + r * 48, size: 18, fill: VLSI_COL.chalk, anchor: 'end' });
+      for (let c = 0; c < 4; c++) {
+        const hit = (r + 1) % 4 === c;
+        mk('rect', { x: 875 + c * 122, y: 300 + r * 48, width: 96, height: 34, rx: 7, fill: hit ? VLSI_COL.vtc : '#1c2b26', stroke: hit ? VLSI_COL.vtc : VLSI_COL.dim, 'stroke-width': 2 }, br);
+        T(br, hit ? 'TG 通' : `sh${c}`, { x: 923 + c * 122, y: 323 + r * 48, size: 15, fill: hit ? COL.board : VLSI_COL.dim, weight: 700, anchor: 'middle' });
+      }
+    }
+    T(br, '★ 任意移位量最多仅经过 1 个传输门 → 延时近似常数 O(1)！', { x: 1117, y: 540, size: 21, fill: VLSI_COL.good, weight: 700, anchor: 'middle' });
+    T(br, '代价：控制线缓冲器电容随「最大移位宽度」线性增加。', { x: 1117, y: 586, size: 19, fill: VLSI_COL.pmos, anchor: 'middle' });
+  }],
+
+  ['decoders_alu', '动态行译码器、74181 ALU 与低功耗', (m) => {
+    const p = panel(0);
+    chHeader(p, '03 · 译码器、ALU 与运行期功耗管理', '衔接存储阵列的译码器，以及经典 4-bit ALU 与 DVFS/DTS');
+
+    const c1 = chCard(p, 80, 175, 695, 225, VLSI_COL.nmos, 0.15);
+    T(c1, '动态 NOR / NAND 行译码器（PPT p391–392）', { x: 118, y: 224, size: 23, fill: VLSI_COL.nmos, weight: 700 });
+    T(c1, '• 高速地址译码，可直接驱动存储器字线（Wordline）；', { x: 118, y: 278, size: 20, fill: VLSI_COL.chalk });
+    T(c1, '• 大译码器拆分为多级小译码器（预译码降扇入）；', { x: 118, y: 320, size: 20, fill: VLSI_COL.chalk });
+    T(c1, '• 下一单元存储器（Unit 8）将大量使用！', { x: 118, y: 362, size: 20, fill: VLSI_COL.vtc, weight: 600 });
+
+    const c2 = chCard(p, 80, 428, 695, 225, VLSI_COL.vtc, 0.35);
+    T(c2, '经典里程碑：4-bit TTL ALU 74181', { x: 118, y: 477, size: 23, fill: VLSI_COL.vtc, weight: 700 });
+    T(c2, '• 史上第一块集成算术逻辑单元芯片；', { x: 118, y: 530, size: 20, fill: VLSI_COL.chalk });
+    T(c2, '• 将加减法、移位、按位 AND/OR/XOR 合二为一；', { x: 118, y: 572, size: 20, fill: VLSI_COL.chalk });
+    T(c2, '• 是现代 CPU / MCU 算术核心的鼻祖。', { x: 118, y: 614, size: 20, fill: VLSI_COL.dim });
+
+    const c3 = chCard(p, 825, 175, 695, 478, VLSI_COL.good, m('lp'));
+    T(c3, 'ALU 与数据通路低功耗管理（PPT p396）', { x: 863, y: 228, size: 24, fill: VLSI_COL.good, weight: 700 });
+    const items = [
+      ['降压 + 流水线', '压低 VDD² 动态功耗，用并行度换回频率'],
+      ['多电源域', '末端大电容驱动降压，比降逻辑电压更划算'],
+      ['多阈值 (Multi-VT)', '关键路径低 VT 保速，非关键高 VT 止漏'],
+      ['DVS / DVFS', '运行期随算力需求动态调压调频'],
+      ['DTS 动态阈值', '实时偏置衬底电压以动态调控漏电与速度'],
+    ];
+    items.forEach(([h, d], i) => {
+      const yy = 294 + i * 68;
+      T(c3, `• ${h}：`, { x: 863, y: yy, size: 20, fill: VLSI_COL.vtc, weight: 700 });
+      T(c3, d, { x: 888, y: yy + 30, size: 18, fill: VLSI_COL.chalk });
+    });
+  }],
+
+  ['q1', '随堂测验 1', () => {
+    const p = panel(0);
+    chHeader(p, '随堂测验 1 · 桶形移位器与补码', '验证传输门级数、二进制补码求负与电容代价规律');
+
+    const ref = chCard(p, 785, 165, 735, 480, VLSI_COL.dim, 0.05);
+    T(ref, '算术衍生电路速查', { x: 820, y: 218, size: 24, fill: VLSI_COL.vtc, weight: 700 });
+    T(ref, '• 标准补码求负：全部按位取反 + 最低位加 1', { x: 820, y: 286, size: 21, fill: VLSI_COL.chalk });
+    T(ref, '• 桶形移位器：二维开关矩阵直通输出', { x: 820, y: 342, size: 21, fill: VLSI_COL.good });
+    T(ref, '• 优势：任意移位延时理论为常数 O(1)', { x: 820, y: 398, size: 21, fill: VLSI_COL.nmos });
+    T(ref, '• 代价：驱动电容随最大移位宽度线性增加。', { x: 820, y: 454, size: 21, fill: VLSI_COL.pmos });
+  }, {
+    ask: done => quiz(Q1_CARD, [
+      {
+        id: 'c-barrel-comp',
+        prompt: ['填写 8 位桶形移位器经过的最少/最多传输门数，以及 4 位二进制 ', $tex('0101'), ' 的补码：'],
+        build: blanks(Q1_DER_ROWS),
+      },
+      {
+        id: 'c-barrel-cap',
+        prompt: ['桶形移位器的控制端缓冲器电容代价会随什么参数线性增长？'],
+        build: choice(
+          [
+            ['最大移位宽度'],
+            ['芯片封装引脚总数'],
+            ['外部时钟晶振频率'],
+          ],
+          0,
+          '正确！矩阵列数等于最大移位宽度，因此驱动电容随最大移位宽度线性增大。',
+          [
+            null,
+            '电容取决于内部开关矩阵规模，而非封装引脚数。',
+            '电容是物理版图参数，不随工作频率变化。',
+          ]
+        ),
+      },
+    ], done, '随堂测验 1'),
+  }],
+
+  ['ai_chiplet_cim', 'Chiplet、近似计算与存算一体 CIM', (m) => {
+    const p = panel(0);
+    chHeader(p, '04 · 后摩尔时代算力芯片新范式', '从传统 ALU 迈向芯粒、近似加法、存算一体与类脑计算（PPT p393, 398–404）');
+
+    const cards = [
+      [80, '1. Chiplet 芯粒技术', ['硅片级模块化重用：把复杂 SoC 拆成', '多种单一功能裸片，可混搭不同工艺节点', '灵活封装集成，大幅提升良率与迭代速度。'], VLSI_COL.good, m('chip')],
+      [572, '2. 神经网络近似计算', ['面向 AI 推理容错特性，采用近似自适应', '加法器，以几乎无感的精度损失换取面积、', '延时与能耗的显著下降！'], VLSI_COL.vtc, m('nn')],
+      [1064, '3. 存算一体 CIM 与类脑', ['让矩阵乘加直接发生在存储器阵列内部，', '消除冯·诺依曼架构海量数据搬运瓶颈，', '彻底打破「存储墙」！'], VLSI_COL.purp, m('cim')],
+    ];
+    cards.forEach(([bx, title, lines, col, t0]) => {
+      const c = chCard(p, bx, 180, 456, 360, col, t0);
+      T(c, title, { x: bx + 32, y: 238, size: 24, fill: col, weight: 700 });
+      mk('line', { x1: bx + 32, y1: 266, x2: bx + 424, y2: 266, stroke: col, 'stroke-opacity': 0.35, 'stroke-width': 2 }, c);
+      lines.forEach((ln, li) => T(c, ln, { x: bx + 32, y: 318 + li * 44, size: 19, fill: VLSI_COL.chalk }));
+    });
+
+    const bot = chCard(p, 80, 568, 1440, 96, VLSI_COL.nmos, m('cim') + 0.2);
+    T(bot, '全书课程脉络衔接：完成 Unit 7 算术单元后，Unit 8 将深入存储器层次、ROM/Flash、6T SRAM 与 DRAM！（p407–457）', { x: 800, y: 626, size: 22, fill: VLSI_COL.nmos, weight: 700, anchor: 'middle' });
+  }],
+
+  ['q2', '随堂测验 2', () => {
+    const p = panel(0);
+    chHeader(p, '随堂测验 2 · 算术衍生与前沿技术', '匹配四大技术核心价值，区分算术右移与逻辑右移');
+
+    const ref = chCard(p, 1005, 155, 520, 485, VLSI_COL.dim, 0.05);
+    T(ref, '技术速查', { x: 1038, y: 208, size: 24, fill: VLSI_COL.vtc, weight: 700 });
+    T(ref, '• 桶形移位器：O(1) 常数延时', { x: 1038, y: 274, size: 20, fill: VLSI_COL.vtc });
+    T(ref, '• DVFS：动态调压调频省电', { x: 1038, y: 326, size: 20, fill: VLSI_COL.nmos });
+    T(ref, '• Chiplet：多工艺硅片级重用', { x: 1038, y: 378, size: 20, fill: VLSI_COL.good });
+    T(ref, '• 存算一体 CIM：打破存储墙', { x: 1038, y: 430, size: 20, fill: VLSI_COL.purp });
+  }, {
+    ask: done => quiz(Q2_CARD, [
+      {
+        id: 'c-tech-grid',
+        prompt: ['将下列四项算术衍生与前沿芯片技术归入对应的核心价值：'],
+        build: grid(Q2_TECH_ROWS, Q2_TECH_COLS, { multi: false, text: true }),
+      },
+      {
+        id: 'c-arith-shift',
+        prompt: ['对一个带符号的二进制负数执行「算术右移 1 位」时，最高位（符号位）应填入什么？'],
+        build: choice(
+          [
+            ['原符号位 1（保留负数符号语义）'],
+            ['固定填 0'],
+            ['最低位绕回的值'],
+          ],
+          0,
+          '正确！算术右移保持符号位不变（等价于除以 2 向下取整），而逻辑右移固定补 0。',
+          [
+            null,
+            '固定补 0 是逻辑右移，会把负数错误变成正数。',
+            '把最低位绕回最高位是循环右移（Rotate）。',
+          ]
+        ),
+      },
+    ], done, '随堂测验 2'),
+  }],
+
+  ['wrap', '本章小结', (m) => {
+    const p = panel(0);
+    chHeader(p, 'Unit 7 收官回顾', '算术衍生电路与 AI 存算芯片四要点');
+    const items = [
+      ['补码求负须全部按位取反再加 1，减法与比较器均可由此衍生。', 'w1', VLSI_COL.vtc],
+      ['桶形移位器任意移位最多经 1 个传输门，延时 O(1) 电容随移位宽线性增。', 'w2', VLSI_COL.good],
+      ['动态译码器与 74181 式 ALU 配合 DVFS、多阈值管理能效与漏电。', 'w3', VLSI_COL.nmos],
+      ['Chiplet、近似加法与存算一体 CIM 引领后摩尔时代算力芯片新范式。', 'w4', VLSI_COL.purp],
+    ];
+    items.forEach(([str, mkName, col], i) => {
+      const y = 210 + i * 124;
+      const g = G(p, { x: -20, y, o: 0 });
+      mk('rect', { x: 110, y: -42, width: 1380, height: 92, rx: 14, fill: '#243530', stroke: col, 'stroke-width': 2, 'stroke-opacity': 0.55 }, g);
+      mk('circle', { cx: 165, cy: 4, r: 24, fill: col }, g);
+      T(g, String(i + 1), { x: 165, y: 14, size: 26, fill: COL.board, weight: 700, anchor: 'middle' });
+      T(g, str, { x: 218, y: 13, size: 25, fill: VLSI_COL.chalk, weight: 600 });
+      tw(g, { o: 1, x: 0 }, m(mkName), 0.55, out);
+    });
+  }],
+
+  ['final1', '章节综合练习', () => {
+    panel(0);
+  }, {
+    ask: done => quiz(SCREEN, [
+      {
+        id: 'p-cim-wall',
+        prompt: ['存算一体（CIM, Computing-in-Memory）芯片最核心解决的体系结构瓶颈是？'],
+        build: choice(
+          [
+            ['冯·诺依曼架构中处理器与存储器间频繁搬运数据的「存储墙」功耗与延时'],
+            ['无法制造 4 位加法器的问题'],
+            ['时钟晶振无法起振的问题'],
+          ],
+          0,
+          '正确！CIM 让计算就地发生在存储阵列内，大幅削减海量数据搬运功耗。',
+          [
+            null,
+            '传统 CMOS 早就能轻松制造任意位宽加法器。',
+            '存算一体针对的是数据搬运瓶颈，与晶振起振无关。',
+          ]
+        ),
+      },
+      {
+        id: 'p-dvfs-role',
+        prompt: ['运行期功耗管理技术 DVFS（动态电压频率调节）的主要工作原理是？'],
+        build: choice(
+          [
+            ['随工作负载高低动态降低电源电压 VDD 与工作频率以大幅降低动态功耗'],
+            ['永远把芯片锁死在最高电压和最低频率'],
+            ['拆掉芯片内所有去耦电容'],
+          ],
+          0,
+          '正确！由于动态功耗与 VDD²·f 成正比，轻载时降压降频能带来极显著的省电效果。',
+          [
+            null,
+            '最高电压低频率最耗电且性能差，违背低功耗目标。',
+            '去耦电容用于稳压抑制抖动，不能拆除。',
+          ]
+        ),
+      },
+      {
+        id: 'p-comp-neg',
+        prompt: ['用补码求任意二进制数的相反数（负值）时，以下哪步操作才是完全正确的？'],
+        build: choice(
+          [
+            ['全部各位按位取反，再在最低位加 1'],
+            ['仅把最高位（符号位）取反即可'],
+            ['把所有位向左移动 3 位'],
+          ],
+          0,
+          '正确！全部按位取反再加 1 才是标准二进制补码求负规则（例如 0101 → 1011）。',
+          [
+            null,
+            '仅取反符号位得到的是原码负数而非补码，这也是教材 p384 的常见笔误。',
+            '左移 3 位等价于乘以 8，而非求负。',
+          ]
+        ),
+      },
+    ], done, '章节综合练习'),
+  }],
+
+  ['finish', '完成成绩单', () => { panel(0); }, { ask: finishCard }],
+].map(([id, title, run, extra]) => ({ id, title, run, ...extra }));
+
+boot();
+</script>
+</body>
+</html>

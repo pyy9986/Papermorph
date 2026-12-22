@@ -1,0 +1,360 @@
+<!doctype html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>第 10 章：制程总览、晶体结构与米勒指数</title>
+<link rel="icon" href="../../assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../lib/engine.css">
+<link rel="expect" href="#bar" blocking="render">
+</head>
+<body>
+<script src="../lib/engine.js"></script>
+<script src="../lib/mathjax.js"></script>
+<script src="../lib/icfab.js"></script>
+<script src="audio/zh/timings.js"></script>
+<script>
+'use strict';
+const CHAPTER = { number: 10, title: '制程总览、晶体结构与米勒指数', minutes: 5, language: 'zh', next: '../ch11/' };
+
+const chHeader = (p, kicker, titleStr, t0 = 0.08) => {
+  const g = G(p, { o: 0, y: -8 });
+  T(g, kicker, { x: 84, y: 66, size: 19, fill: ICF_COL.dim, weight: 600, anchor: 'start' });
+  T(g, titleStr, { x: 84, y: 108, size: 35, fill: ICF_COL.chalk, weight: 700, anchor: 'start' });
+  tw(g, { o: 1, y: 0 }, t0, 0.42, out);
+  return g;
+};
+const chCard = (p, x, y, w, h, stroke = ICF_COL.dim, t0 = 0.18) => {
+  const g = G(p, { o: 0, y: 10 });
+  mk('rect', { x, y, width: w, height: h, rx: 14, fill: ICF_COL.card, stroke, 'stroke-width': 2.2, 'stroke-opacity': 0.68 }, g);
+  tw(g, { o: 1, y: 0 }, t0, 0.42, out);
+  return g;
+};
+
+const Q1_CARD = { x: 48, y: 155, w: 635, cls: 'side' };
+const Q2_CARD = { x: 48, y: 165, w: 680, cls: 'side' };
+
+const Q1_GRID_ROWS = [
+  { parts: ['单晶硅（Si）、锗（Ge）'], ans: ['dia'], why: 'Si/Ge 为金刚石立方结构，每晶胞 8 个原子、配位数 4。' },
+  { parts: ['铝（Al）、铜（Cu）、金（Au）'], ans: ['fcc'], why: '常见互连金属 Al/Cu/Au 为面心立方 FCC，每晶胞 4 个原子、配位数 12。' },
+  { parts: ['铁（Fe）、钠（Na）、钾（K）'], ans: ['bcc'], why: '碱金属与常温 α-Fe 为体心立方 BCC，每晶胞 2 个原子、配位数 8。' },
+];
+const Q1_GRID_COLS = [
+  ['bcc', 'BCC (2, 8)', ICF_COL.light, '1'],
+  ['fcc', 'FCC (4, 12)', ICF_COL.purp, '2'],
+  ['dia', 'Diamond (8, 4)', ICF_COL.good, '3'],
+];
+
+const Q2_MILLER_ROWS = [
+  {
+    parts: [TX(String.raw`\text{截距 } (1/2, 1/4, 1/2) \;\Rightarrow\; (`), { box: '121' }, TX(String.raw`)`)],
+    why: '先取倒数得 (2, 4, 2)，再除以最大公约数 2 化简为最小整数 (121)。',
+    hint: '将截距 (1/2, 1/4, 1/2) 取倒数得 (2, 4, 2)，化简为三位数字。',
+  },
+];
+
+const BEATS = [
+  ['intro', '制程总览与晶体结构', (m, D) => {
+    const g = G(scene, { o: 0, y: 18 });
+    T(g, 'UNIT 5 · 第 10 章', { x: 800, y: 255, size: 26, fill: ICF_COL.purp, weight: 700, anchor: 'middle' });
+    T(g, '制程总览、晶体结构与米勒指数', { x: 800, y: 360, size: 62, fill: ICF_COL.chalk, weight: 700, anchor: 'middle' });
+    T(g, 'CMOS 制造 · 三类材料 · 金刚石立方晶胞 · 米勒指数', { x: 800, y: 440, size: 28, fill: ICF_COL.dim, weight: 500, anchor: 'middle' });
+    tw(g, { o: 1, y: 0 }, 0.12, 0.85, out);
+
+    const art = G(scene, { x: 800, y: 585, o: 0 });
+    show(art, m('sub'), 0.45);
+    const cube = path(art, 'M-60 -20 L0 -52 L60 -20 L60 36 L0 68 L-60 36 Z M0 -52 V12 L60 36 M0 12 L-60 36', { stroke: ICF_COL.purp, 'stroke-width': 3.2, fill: 'none' }, { d: 0 });
+    draw(cube, m('sub') + 0.1, 0.9);
+    tw(g, { o: 0, y: -16 }, D - 0.75, 0.6);
+    hide(art, D - 0.75, 0.6);
+  }],
+
+  ['overview', '晶圆制程总览', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '01 · 前道工艺起点', '从沙子到芯片：制程核心环节与晶圆尺寸演进');
+
+    const c1 = chCard(p, 84, 175, 760, 470, ICF_COL.beam, m('step'));
+    T(c1, '集成电路制造核心闭环', { x: 120, y: 228, size: 25, fill: ICF_COL.beam, weight: 700 });
+    const steps = [
+      ['1. 材料准备', '硅片、光刻胶、特种气体与金属靶材', ICF_COL.light],
+      ['2. 前处理清洗', '去油污、去自然氧化层与表面抛光', ICF_COL.beam],
+      ['3. 核心制程循环', '薄膜沉积 · 光刻 · 刻蚀 · 掺杂 · 退火', ICF_COL.good],
+      ['4. 工艺参数控制', '温度、时间、压力与气体气氛', ICF_COL.purp],
+    ];
+    steps.forEach(([k, v, col], i) => {
+      const sy = 286 + i * 86;
+      mk('rect', { x: 118, y: sy - 22, width: 692, height: 64, rx: 10, fill: '#1b2824', stroke: col, 'stroke-opacity': 0.5 }, c1);
+      T(c1, k, { x: 142, y: sy + 18, size: 21, fill: col, weight: 700 });
+      T(c1, v, { x: 328, y: sy + 18, size: 19, fill: ICF_COL.chalk });
+    });
+
+    const c2 = chCard(p, 880, 175, 632, 470, ICF_COL.light, m('wafer'));
+    T(c2, '晶圆尺寸与超净间标准', { x: 916, y: 228, size: 25, fill: ICF_COL.light, weight: 700 });
+    // Concentric wafer sizes
+    const wcx = 1196, wcy = 408;
+    [[118, '12" (300 mm)', ICF_COL.good], [82, '8"', ICF_COL.beam], [58, '6"', ICF_COL.purp], [36, '4"', ICF_COL.light]].forEach(([r, lbl, col]) => {
+      mk('circle', { cx: wcx, cy: wcy, r, fill: 'none', stroke: col, 'stroke-width': 2.5, 'stroke-opacity': 0.85 }, c2);
+      T(c2, lbl, { x: wcx + r * 0.72, y: wcy - r * 0.72 + 4, size: 15, fill: col, weight: 700 });
+    });
+    T(c2, '业界主流：12 英寸晶圆 | ISO 14644-1 超净间', { x: 1196, y: 586, size: 19, fill: ICF_COL.chalk, anchor: 'middle', weight: 600 });
+  }],
+
+  ['materials', '器件三类材料与硅形态', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '02 · 半导体材料基础', '三类基础材料、硅取代锗的秘密与三种原子排列');
+
+    const c1 = chCard(p, 84, 175, 690, 470, ICF_COL.good, m('semi'));
+    T(c1, '构成晶体管的三大材料', { x: 120, y: 228, size: 25, fill: ICF_COL.good, weight: 700 });
+    T(c1, '• 半导体：Si、Ge、SiGe、GaAs、ZnO', { x: 120, y: 286, size: 20, fill: ICF_COL.light, weight: 700 });
+    T(c1, '• 绝缘体：SiO₂、Si₃N₄、HfO₂、Al₂O₃', { x: 120, y: 334, size: 20, fill: ICF_COL.purp, weight: 700 });
+    T(c1, '• 导体：Al、Cu、Au、NiSi/TiSi₂、重掺杂硅', { x: 120, y: 382, size: 20, fill: ICF_COL.metal, weight: 700 });
+    const whyG = G(c1); put(whyG, { o: 0 });
+    mk('rect', { x: 118, y: 428, width: 622, height: 176, rx: 12, fill: '#1b2824', stroke: ICF_COL.good, 'stroke-opacity': 0.5 }, whyG);
+    T(whyG, '为什么硅（Si）取代了锗（Ge）？', { x: 146, y: 472, size: 22, fill: ICF_COL.good, weight: 700 });
+    T(whyG, '• Ge 氧化物质量差、易漏电，初代后被淘汰', { x: 146, y: 522, size: 19, fill: ICF_COL.dim });
+    T(whyG, '• Si 天然生成致密 SiO₂，绝缘与钝化性能极佳！', { x: 146, y: 568, size: 19, fill: ICF_COL.chalk, weight: 600 });
+    show(whyG, m('why'), 0.45);
+
+    const c2 = chCard(p, 822, 175, 690, 470, ICF_COL.purp, m('forms'));
+    T(c2, '硅原子排列的三种形态', { x: 858, y: 228, size: 25, fill: ICF_COL.purp, weight: 700 });
+    const forms = [
+      ['单晶硅 (Single-Crystal)', '长程严格周期有序 → 主导集成电路 (IC)', ICF_COL.good],
+      ['多晶硅 (Poly-Si)', '多个小晶粒拼接 → 太阳能电池、MOS 栅极', ICF_COL.light],
+      ['非晶硅 (a-Si)', '短程有序、长程无序 → 平板显示 TFT 面板', ICF_COL.metal],
+    ];
+    forms.forEach(([k, v, col], i) => {
+      const fy = 296 + i * 114;
+      mk('rect', { x: 858, y: fy - 24, width: 618, height: 86, rx: 12, fill: '#1b2824', stroke: col, 'stroke-opacity': 0.5 }, c2);
+      T(c2, k, { x: 886, y: fy + 10, size: 22, fill: col, weight: 700 });
+      T(c2, v, { x: 886, y: fy + 44, size: 18, fill: ICF_COL.chalk });
+    });
+  }],
+
+  ['cells', '四种立方晶胞与金刚石结构', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '03 · 晶体学核心', '晶格基矢量与四种立方晶胞：硅属于金刚石立方结构');
+
+    const c1 = chCard(p, 84, 170, 620, 492, ICF_COL.beam, m('types'));
+    T(c1, '晶格平移矢量定义', { x: 116, y: 220, size: 23, fill: ICF_COL.beam, weight: 700 });
+    M(c1, [TX(String.raw`\vec{r} = n_1\vec{a} + n_2\vec{b} + n_3\vec{c}`)], { x: 394, y: 280, size: 26, fill: ICF_COL.light, anchor: 'middle' });
+    const rows = [
+      ['SC 简单立方', '1 原子/胞', '配位数 6', 'Po', ICF_COL.beam],
+      ['BCC 体心立方', '2 原子/胞', '配位数 8', 'Na, K, Fe', ICF_COL.light],
+      ['FCC 面心立方', '4 原子/胞', '配位数 12', 'Al, Cu, Au', ICF_COL.purp],
+      ['Diamond 金刚石', '8 原子/胞', '配位数 4', 'Si, Ge, C', ICF_COL.good],
+    ];
+    rows.forEach(([k, a, c, mStr, col], i) => {
+      const ry = 356 + i * 74;
+      mk('rect', { x: 112, y: ry - 26, width: 564, height: 58, rx: 10, fill: '#1b2824', stroke: col, 'stroke-opacity': 0.5 }, c1);
+      T(c1, k, { x: 130, y: ry + 9, size: 17, fill: col, weight: 700 });
+      T(c1, a, { x: 298, y: ry + 9, size: 16, fill: ICF_COL.chalk });
+      T(c1, c, { x: 422, y: ry + 9, size: 16, fill: ICF_COL.chalk });
+      T(c1, mStr, { x: 546, y: ry + 9, size: 16, fill: ICF_COL.dim });
+    });
+
+    const fig = icfCrystalMillerExplorer(p, { x: 745, y: 165, w: 760, h: 500, initIdx: 0 });
+    put(fig.g, { o: 0 });
+    show(fig.g, 0.16, 0.45);
+    prog(q => {
+      fig.to(Math.min(3, Math.floor(q * 4)));
+    }, m('diamond'), icfDur(m('diamond'), 3.2, D));
+  }],
+
+  ['q1', '随堂测验 1', () => {
+    const p = panel(0);
+    chHeader(p, '随堂测验 1 · 晶胞交互', '切换至金刚石立方晶胞 & 匹配典型材料');
+    S.q1Fig = icfCrystalMillerExplorer(p, { x: 745, y: 165, w: 760, h: 500, initIdx: 0 });
+  }, {
+    ask: done => quiz(Q1_CARD, [
+      {
+        id: 'c-dia-cell',
+        prompt: ['向右拖动右侧滑块（或按 →），将晶胞切换为单晶硅所属的金刚石立方结构（Diamond）。'],
+        build: icfSliderTask(S.q1Fig, {
+          getVal: () => S.q1Fig.getIdx(),
+          step: 1, min: 0, max: 3,
+          format: () => `当前：${['SC 简单立方', 'BCC 体心立方', 'FCC 面心立方', 'Diamond 金刚石立方'][S.q1Fig.getIdx()]}`,
+          predicate: () => S.q1Fig.getIdx() === 3,
+          why: '正确！金刚石立方结构由两套 FCC 沿 [111] 平移 1/4 构成，每晶胞 8 个原子、配位数 4。',
+          hintMsg: '还不对：请继续向右切换至最右侧的 Diamond（金刚石立方）。',
+          answerVal: 3,
+          hint: '拖动滑块或按 → 切换至 Diamond，按 Enter 检查',
+        }),
+      },
+      {
+        id: 'c-cell-mat',
+        prompt: ['将下列常见半导体及金属材料与对应的立方晶胞结构配对：'],
+        build: grid(Q1_GRID_ROWS, Q1_GRID_COLS, { multi: false, text: true }),
+      },
+    ], done, '随堂测验 1'),
+  }],
+
+  ['miller_dir', '米勒指数：晶向表示', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '04 · 米勒指数（一）', '晶向 [hkl] 与等价晶向族 <hkl>');
+
+    const c1 = chCard(p, 84, 175, 690, 470, ICF_COL.light, m('dir'));
+    T(c1, '晶向符号规则 [hkl]', { x: 120, y: 228, size: 25, fill: ICF_COL.light, weight: 700 });
+    T(c1, '• 使用方括号：如 [001]、[111]、[110]', { x: 120, y: 296, size: 22, fill: ICF_COL.chalk });
+    T(c1, '• 负方向在数字上方加横线：[0, 0, -1] 记作 [001̄]', { x: 120, y: 356, size: 21, fill: ICF_COL.chalk });
+    T(c1, '• 晶向只表示方向矢量，与起点位置无关！', { x: 120, y: 416, size: 21, fill: ICF_COL.good, weight: 700 });
+    T(c1, '（平行的任意多条直线均代表同一晶向）', { x: 120, y: 468, size: 19, fill: ICF_COL.dim });
+
+    const c2 = chCard(p, 822, 175, 690, 470, ICF_COL.purp, m('fam'));
+    T(c2, '等价晶向族 <hkl>', { x: 858, y: 228, size: 25, fill: ICF_COL.purp, weight: 700 });
+    mk('rect', { x: 866, y: 288, width: 602, height: 112, rx: 12, fill: '#1b2824', stroke: ICF_COL.purp, 'stroke-opacity': 0.5 }, c2);
+    T(c2, '⟨100⟩ = {[100], [1̄00], [010], [01̄0], [001], [001̄]}', { x: 1167, y: 352, size: 20, fill: ICF_COL.light, anchor: 'middle', weight: 700 });
+    T(c2, '• 立方晶系 a = b = c 时，六个坐标轴方向完全等价', { x: 858, y: 466, size: 20, fill: ICF_COL.chalk });
+    T(c2, '• 常用表示区分：', { x: 858, y: 520, size: 20, fill: ICF_COL.beam, weight: 700 });
+    T(c2, '  [ ] 单一晶向   |   ⟨ ⟩ 晶向族   |   ( ) 单一晶面   |   { } 晶面族', { x: 858, y: 566, size: 18, fill: ICF_COL.chalk });
+  }],
+
+  ['miller_plane', '米勒指数：晶面表示', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '05 · 米勒指数（二）', '晶面 (hkl) 三步法与常用硅晶圆晶面');
+
+    const c1 = chCard(p, 84, 175, 690, 470, ICF_COL.beam, m('ex'));
+    T(c1, '求晶面指数三步法口诀', { x: 120, y: 228, size: 25, fill: ICF_COL.beam, weight: 700 });
+    const steps = [
+      ['① 读截距', '(1/2,  1/4,  1/2)', ICF_COL.light],
+      ['② 取倒数', '(2,  4,  2)', ICF_COL.purp],
+      ['③ 化最简', '(1,  2,  1)  →  (121)', ICF_COL.good],
+    ];
+    steps.forEach(([k, v, col], i) => {
+      const sy = 300 + i * 92;
+      mk('rect', { x: 120, y: sy - 24, width: 618, height: 66, rx: 10, fill: '#1b2824', stroke: col, 'stroke-opacity': 0.5 }, c1);
+      T(c1, k, { x: 148, y: sy + 18, size: 22, fill: col, weight: 700 });
+      T(c1, v, { x: 318, y: sy + 18, size: 23, fill: ICF_COL.chalk, weight: 700 });
+    });
+
+    const c2 = chCard(p, 822, 175, 690, 470, ICF_COL.good, m('common'));
+    T(c2, '芯片制造常用硅晶面', { x: 858, y: 228, size: 25, fill: ICF_COL.good, weight: 700 });
+    mk('rect', { x: 866, y: 288, width: 602, height: 132, rx: 12, fill: '#1b2824', stroke: ICF_COL.good, 'stroke-opacity': 0.5 }, c2);
+    T(c2, '(100) 晶圆 → 主流 MOS 器件', { x: 896, y: 338, size: 24, fill: ICF_COL.good, weight: 700 });
+    T(c2, '悬挂键少、Si/SiO₂ 界面态密度低，沟道迁移率优。', { x: 896, y: 384, size: 19, fill: ICF_COL.chalk });
+    mk('rect', { x: 866, y: 454, width: 602, height: 132, rx: 12, fill: '#1b2824', stroke: ICF_COL.light, 'stroke-opacity': 0.5 }, c2);
+    T(c2, '(111) 晶圆 → 传统双极型器件 (BJT)', { x: 896, y: 504, size: 24, fill: ICF_COL.light, weight: 700 });
+    T(c2, '原子排列最密集，表面化学反应与氧化速率更快。', { x: 896, y: 550, size: 19, fill: ICF_COL.chalk });
+  }],
+
+  ['q2', '随堂测验 2', () => {
+    const p = panel(0);
+    chHeader(p, '随堂测验 2 · 米勒指数', '晶面指数三步换算 & MOS 晶圆晶面');
+    const ref = chCard(p, 785, 165, 725, 495, ICF_COL.dim, 0.05);
+    T(ref, '符号速查', { x: 820, y: 214, size: 24, fill: ICF_COL.light, weight: 700 });
+    T(ref, '• 晶向：[hkl]    |   等价晶向族：⟨hkl⟩', { x: 820, y: 282, size: 21, fill: ICF_COL.chalk });
+    T(ref, '• 晶面：(hkl)    |   等价晶面族：{hkl}', { x: 820, y: 342, size: 21, fill: ICF_COL.chalk });
+    T(ref, '• 平行于某轴时截距为 ∞，倒数为 0', { x: 820, y: 402, size: 21, fill: ICF_COL.beam });
+  }, {
+    ask: done => quiz(Q2_CARD, [
+      {
+        id: 'c-miller-121',
+        prompt: ['某晶面在 x、y、z 轴上的截距分别为 1/2、1/4、1/2，其米勒指数 (hkl) 是多少（填 3 位数字）？'],
+        build: blanks(Q2_MILLER_ROWS),
+      },
+      {
+        id: 'c-mos-plane',
+        prompt: ['现代 CMOS 与 MOS 集成电路最常选用的单晶硅晶圆表面晶向是：'],
+        build: choice(
+          [
+            ['(100) 晶面'],
+            ['(111) 晶面'],
+            ['(121) 晶面'],
+          ],
+          0,
+          '正确！(100) 晶面 Si/SiO₂ 界面态密度最低，是主流 MOS 器件的标准晶圆。',
+          [
+            null,
+            '(111) 原子最密、界面态较高，多用于双极型器件。',
+            '(121) 不是半导体标准晶圆晶面。',
+          ]
+        ),
+      },
+    ], done, '随堂测验 2'),
+  }],
+
+  ['wrap', '本章小结', (m) => {
+    const p = panel(0);
+    chHeader(p, '本章核心回顾', '制程总览、晶体结构与米勒指数四要点');
+    const items = [
+      ['前道工艺在 ISO 14644-1 超净间循环执行薄膜、光刻、刻蚀、掺杂与退火。', 'w1', ICF_COL.beam],
+      ['硅凭借优异的天然氧化物 SiO₂ 成为主流，分单晶、多晶与非晶三种形态。', 'w2', ICF_COL.light],
+      ['硅属金刚石立方结构（两套 FCC 平移 1/4），每晶胞 8 个原子、配位数 4。', 'w3', ICF_COL.good],
+      ['米勒指数：[ ] 晶向、( ) 晶面；求晶面遵循读截距 → 取倒数 → 化最简。', 'w4', ICF_COL.purp],
+    ];
+    items.forEach(([str, mkName, col], i) => {
+      const y = 210 + i * 124;
+      const g = G(p, { x: -18, y, o: 0 });
+      mk('rect', { x: 110, y: -42, width: 1380, height: 92, rx: 14, fill: ICF_COL.card, stroke: col, 'stroke-width': 2, 'stroke-opacity': 0.55 }, g);
+      mk('circle', { cx: 165, cy: 4, r: 24, fill: col }, g);
+      T(g, String(i + 1), { x: 165, y: 14, size: 26, fill: COL.board, weight: 700, anchor: 'middle' });
+      T(g, str, { x: 218, y: 13, size: 24, fill: ICF_COL.chalk, weight: 600 });
+      tw(g, { o: 1, x: 0 }, m(mkName), 0.55, out);
+    });
+  }],
+
+  ['final1', '章节综合练习', () => { panel(0); }, {
+    ask: done => quiz(SCREEN, [
+      {
+        id: 'p-si-over-ge',
+        prompt: ['单晶硅（Si）取代初代半导体材料锗（Ge）成为集成电路主流的核心原因是：'],
+        build: choice(
+          [
+            ['硅能生长出致密稳定的天然绝缘钝化层 SiO₂'],
+            ['硅的熔点比锗更低，容易熔化'],
+            ['硅属于金属导体，无需掺杂'],
+          ],
+          0,
+          '正确！SiO₂ 优异的绝缘与界面钝化特性是 CMOS 工艺得以规模化的基石。',
+          [
+            null,
+            '硅的熔点（1410 ℃）反而高于锗（938 ℃）。',
+            '硅是典型元素半导体。',
+          ]
+        ),
+      },
+      {
+        id: 'p-dia-count',
+        prompt: ['金刚石立方结构（如 Si、Ge）的单个晶胞内共有多少个等效原子？配位数是多少？'],
+        build: choice(
+          [
+            ['8 个原子，配位数 4'],
+            ['4 个原子，配位数 12'],
+            ['2 个原子，配位数 8'],
+          ],
+          0,
+          '正确！两套 FCC 沿体对角线平移 1/4，每个晶胞含 4 + 4 = 8 个原子，每个原子与 4 个近邻成共价键。',
+          [
+            null,
+            '4 个原子、配位数 12 是面心立方 FCC。',
+            '2 个原子、配位数 8 是体心立方 BCC。',
+          ]
+        ),
+      },
+      {
+        id: 'p-miller-bracket',
+        prompt: ['在米勒指数记法中，用来表示等价“晶面族”的括号是：'],
+        build: choice(
+          [
+            ['花括号 {hkl}'],
+            ['方括号 [hkl]'],
+            ['尖括号 ⟨hkl⟩'],
+          ],
+          0,
+          '正确！{hkl} 表示等价晶面族，⟨hkl⟩ 表示等价晶向族。',
+          [
+            null,
+            '方括号 [hkl] 表示单一晶向。',
+            '尖括号 ⟨hkl⟩ 表示等价晶向族。',
+          ]
+        ),
+      },
+    ], done, '章节综合练习'),
+  }],
+
+  ['finish', '完成成绩单', () => { panel(0); }, { ask: finishCard }],
+].map(([id, title, run, extra]) => ({ id, title, run, ...extra }));
+
+boot();
+</script>
+</body>
+</html>

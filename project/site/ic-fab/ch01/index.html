@@ -1,0 +1,542 @@
+<!doctype html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>第 1 章：微纳加工总流程与薄膜核心特性</title>
+<link rel="icon" href="../../assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../lib/engine.css">
+<link rel="expect" href="#bar" blocking="render">
+</head>
+<body>
+<script src="../lib/engine.js"></script>
+<script src="../lib/mathjax.js"></script>
+<script src="../lib/icfab.js"></script>
+<script src="audio/zh/timings.js"></script>
+<script>
+'use strict';
+const CHAPTER = { number: 1, title: '微纳加工总流程与薄膜核心特性', minutes: 6, language: 'zh', next: '../ch02/' };
+
+/* ---------- chapter helpers (all prefixed ch_ to avoid engine clashes) ---------- */
+const chText = (p, str, x, y, t0, { size = 24, fill = ICF_COL.chalk, anchor = 'start', weight = 500 } = {}) => {
+  const e = T(p, str, { x, y, size, fill, anchor, weight, o: 0 });
+  show(e, t0, 0.45);
+  return e;
+};
+const chHeader = (p, kicker, titleStr, t0 = 0.08) => {
+  const g = G(p, { o: 0, y: -8 });
+  T(g, kicker, { x: 84, y: 66, size: 19, fill: ICF_COL.dim, weight: 600, anchor: 'start' });
+  T(g, titleStr, { x: 84, y: 108, size: 36, fill: ICF_COL.chalk, weight: 700, anchor: 'start' });
+  tw(g, { o: 1, y: 0 }, t0, 0.42, out);
+  return g;
+};
+const chCard = (p, x, y, w, h, stroke = ICF_COL.dim, t0 = 0.18) => {
+  const g = G(p, { o: 0, y: 10 });
+  mk('rect', { x, y, width: w, height: h, rx: 14, fill: ICF_COL.card, stroke, 'stroke-width': 2.2, 'stroke-opacity': 0.68 }, g);
+  tw(g, { o: 1, y: 0 }, t0, 0.42, out);
+  return g;
+};
+
+/* ---------- quiz card positions & question data ---------- */
+const Q1_CARD = { x: 48, y: 155, w: 635, cls: 'side' };
+const Q2_CARD = { x: 48, y: 165, w: 680, cls: 'side' };
+
+const Q1_GRID_ROWS = [
+  { parts: ['多晶硅、外延 Si / SiGe'], ans: ['semi'], why: '这些材料用于栅极、沟道或单晶器件有源区，属于半导体薄膜。' },
+  { parts: [$tex(String.raw`\mathrm{SiO_2,\; Si_3N_4}`), '、高/低 k 介质'], ans: ['diel'], why: '用于层间绝缘、隔离与栅电容，属于介质绝缘薄膜。' },
+  { parts: ['Al、Cu、W、Ti'], ans: ['metal'], why: '承担导电互连、通孔填充与阻挡/粘附功能，属于金属薄膜。' },
+];
+const Q1_GRID_COLS = [
+  ['semi', '半导体薄膜', ICF_COL.good, '1'],
+  ['diel', '介质绝缘膜', ICF_COL.purp, '2'],
+  ['metal', '金属薄膜', ICF_COL.metal, '3'],
+];
+
+const Q2_CALC_ROWS = [
+  {
+    parts: [TX(String.raw`SC = T_{\mathrm{side}} / T_{\mathrm{top}} = `), { box: '60' }, ' %'],
+    why: '180 / 300 = 0.60，即台阶覆盖率为 60%。',
+    hint: '用侧壁最薄厚度 180 nm 除以顶面厚度 300 nm，再乘以 100%。',
+  },
+  {
+    parts: [TX(String.raw`AR = H / W = `), { box: '4' }],
+    why: '沟槽深 800 nm、宽 200 nm，深宽比 AR = 800 / 200 = 4。',
+    hint: '深宽比等于沟槽深度 H 除以宽度 W（800 / 200）。',
+  },
+];
+
+const FINAL_UNI_ROWS = [
+  {
+    parts: [TX(String.raw`U = \frac{T_{\max}-T_{\min}}{2\,T_{\mathrm{avg}}} = `), { box: '5' }, ' %'],
+    why: '(525 − 475) / (2 × 500) = 50 / 1000 = 0.05，即 ±5% 均匀性误差。',
+    hint: '分子是最大与最小厚度之差 50 nm，分母是平均厚度 500 nm 的 2 倍。',
+  },
+];
+
+/* ---------- BEATS (13 beats, matching narration.zh.json) ---------- */
+const BEATS = [
+  ['intro', '微纳加工总流程与薄膜核心特性', (m, D) => {
+    const g = G(scene, { o: 0, y: 18 });
+    T(g, 'UNIT 1 · 第 1 章', { x: 800, y: 255, size: 26, fill: ICF_COL.good, weight: 700, anchor: 'middle' });
+    T(g, '微纳加工总流程与薄膜特性', { x: 800, y: 360, size: 70, fill: ICF_COL.chalk, weight: 700, anchor: 'middle' });
+    T(g, '三大基本过程 · 材料分类 · 台阶覆盖 · 膜应力与表征', { x: 800, y: 440, size: 29, fill: ICF_COL.dim, weight: 500, anchor: 'middle' });
+    tw(g, { o: 1, y: 0 }, 0.12, 0.85, out);
+
+    // Decorative conformal trench film sketch below title
+    const art = G(scene, { x: 800, y: 585, o: 0 });
+    show(art, m('sub'), 0.45);
+    const subP = path(art, 'M-240 16 H-72 V74 H72 V16 H240', { stroke: ICF_COL.si, 'stroke-width': 5, fill: 'none', 'stroke-linejoin': 'round' }, { d: 0 });
+    const flmP = path(art, 'M-240 -8 H-48 V50 H48 V-8 H240', { stroke: ICF_COL.light, 'stroke-width': 4.5, fill: 'none', 'stroke-linejoin': 'round' }, { d: 0 });
+    draw(subP, m('sub') + 0.1, 0.7);
+    draw(flmP, m('sub') + 0.45, 0.9);
+    for (let i = -3; i <= 3; i++) {
+      const lx = i * 56;
+      const arr = path(art, `M${lx} -64 V-28`, { stroke: ICF_COL.beam, 'stroke-width': 2.6, 'stroke-dasharray': '6 5', fill: 'none' }, { d: 0 });
+      draw(arr, m('sub') + 0.35 + Math.abs(i) * 0.08, 0.5);
+    }
+
+    tw(g, { o: 0, y: -16 }, D - 0.75, 0.6);
+    hide(art, D - 0.75, 0.6);
+  }],
+
+  ['three_ops', '微纳加工三大过程与 CMOS 循环', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '01 · 全局视角', '微纳加工三大基本过程与 CMOS 四类操作闭环');
+
+    // Top row: 3 fundamental steps with wafer cross-section icons
+    const steps = [
+      ['1. 薄膜沉积', 'Deposition', '生长导电 / 绝缘 / 半导体层', ICF_COL.light, 110, 0.2],
+      ['2. 图形成像', 'Lithography', '掩模曝光转移至光刻胶', ICF_COL.beam, 595, m('three') + 0.8],
+      ['3. 图形转移', 'Etching', '刻蚀将图案转入下层薄膜', ICF_COL.metal, 1080, m('three') + 1.8],
+    ];
+    steps.forEach(([title, eng, desc, col, sx, t0], idx) => {
+      const c = chCard(p, sx, 165, 415, 250, col, t0);
+      T(c, title, { x: sx + 28, y: 212, size: 28, fill: col, weight: 700 });
+      T(c, eng, { x: sx + 388, y: 210, size: 18, fill: ICF_COL.dim, anchor: 'end' });
+      // Mini cross-section illustration
+      mk('rect', { x: sx + 85, y: 292, width: 245, height: 42, fill: ICF_COL.si, 'fill-opacity': 0.6, stroke: ICF_COL.chalk, 'stroke-width': 1.6 }, c);
+      if (idx === 0) {
+        mk('rect', { x: sx + 85, y: 266, width: 245, height: 26, fill: col, 'fill-opacity': 0.65, stroke: col, 'stroke-width': 1.6 }, c);
+      } else if (idx === 1) {
+        mk('rect', { x: sx + 85, y: 266, width: 245, height: 26, fill: ICF_COL.light, 'fill-opacity': 0.45 }, c);
+        mk('rect', { x: sx + 85, y: 242, width: 72, height: 24, fill: col, 'fill-opacity': 0.72 }, c);
+        mk('rect', { x: sx + 258, y: 242, width: 72, height: 24, fill: col, 'fill-opacity': 0.72 }, c);
+      } else {
+        mk('rect', { x: sx + 85, y: 266, width: 72, height: 26, fill: ICF_COL.light, 'fill-opacity': 0.65 }, c);
+        mk('rect', { x: sx + 258, y: 266, width: 72, height: 26, fill: ICF_COL.light, 'fill-opacity': 0.65 }, c);
+        mk('rect', { x: sx + 85, y: 244, width: 72, height: 22, fill: ICF_COL.beam, 'fill-opacity': 0.45, 'stroke-dasharray': '4 3', stroke: ICF_COL.beam }, c);
+        mk('rect', { x: sx + 258, y: 244, width: 72, height: 22, fill: ICF_COL.beam, 'fill-opacity': 0.45, 'stroke-dasharray': '4 3', stroke: ICF_COL.beam }, c);
+      }
+      T(c, desc, { x: sx + 207, y: 382, size: 20, fill: ICF_COL.chalk, anchor: 'middle' });
+    });
+
+    const a1 = G(p, { o: 0 }); icfArrow(a1, 535, 290, 585, 290, { color: ICF_COL.chalk, width: 3 }); show(a1, m('three') + 0.6, 0.35);
+    const a2 = G(p, { o: 0 }); icfArrow(a2, 1020, 290, 1070, 290, { color: ICF_COL.chalk, width: 3 }); show(a2, m('three') + 1.6, 0.35);
+
+    // Bottom: CMOS 4 basic operations loop
+    const bot = chCard(p, 110, 465, 1385, 235, ICF_COL.good, m('four'));
+    T(bot, 'CMOS IC 制造流程模型：四类基本操作循环', { x: 148, y: 512, size: 26, fill: ICF_COL.good, weight: 700 });
+    const ops = [
+      ['薄膜', 'Thin Film', ICF_COL.light],
+      ['光刻', 'Lithography', ICF_COL.beam],
+      ['刻蚀', 'Etching', ICF_COL.metal],
+      ['掺杂', 'Doping / Implant', ICF_COL.purp],
+    ];
+    ops.forEach(([zh, en, col], i) => {
+      const bx = 175 + i * 320;
+      mk('rect', { x: bx, y: 545, width: 220, height: 92, rx: 12, fill: col, 'fill-opacity': 0.16, stroke: col, 'stroke-width': 2.2 }, bot);
+      T(bot, zh, { x: bx + 110, y: 586, size: 27, fill: col, weight: 700, anchor: 'middle' });
+      T(bot, en, { x: bx + 110, y: 618, size: 18, fill: ICF_COL.dim, anchor: 'middle' });
+      if (i < 3) icfArrow(bot, bx + 228, 591, bx + 312, 591, { color: ICF_COL.dim, width: 2.5 });
+    });
+    const loopT = chText(p, '反复迭代数十至上百次 → 在单晶硅片上堆叠出三维晶体管与多层金属互连', 802, 675, m('loop'), { size: 21, fill: ICF_COL.chalk, anchor: 'middle', weight: 600 });
+    void loopT;
+  }],
+
+  ['film_roles', '薄膜定义与三大材料分类', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '02 · 薄膜概述', '什么是薄膜？三大材料阵营与功能角色');
+
+    // Left: Stacked chip cross-section showing film layers
+    const stack = chCard(p, 84, 165, 580, 520, ICF_COL.dim, 0.15);
+    T(stack, '典型 CMOS 局部截面中的薄膜角色（nm–μm）', { x: 112, y: 206, size: 22, fill: ICF_COL.chalk, weight: 700 });
+    const layers = [
+      ['钝化保护膜 (Si3N4 / SiO2)', ICF_COL.purp, 240, 48],
+      ['金属互连层 (Cu / Al) + 阻挡层 (Ti/TiN)', ICF_COL.metal, 294, 58],
+      ['层间介质 ILD (低 k / SiO2)', ICF_COL.beam, 358, 58],
+      ['钨塞通孔 (W Plug) 垂直互连', ICF_COL.light, 422, 52],
+      ['多晶硅栅 / 高 k 栅介质', ICF_COL.good, 480, 52],
+      ['单晶硅衬底 / 外延层 (Si)', ICF_COL.si, 538, 86],
+    ];
+    layers.forEach(([lbl, col, ly, lh]) => {
+      mk('rect', { x: 120, y: ly, width: 508, height: lh, rx: 6, fill: col, 'fill-opacity': 0.28, stroke: col, 'stroke-width': 2 }, stack);
+      T(stack, lbl, { x: 374, y: ly + lh * 0.5 + 7, size: 20, fill: ICF_COL.chalk, weight: 600, anchor: 'middle' });
+    });
+    T(stack, '功能角色：导电 / 绝缘 / 钝化 / 硬掩模 / 牺牲层', { x: 374, y: 658, size: 19, fill: ICF_COL.dim, anchor: 'middle' });
+
+    // Right: 3 material class cards
+    const c1 = chCard(p, 715, 165, 795, 152, ICF_COL.good, m('cat'));
+    T(c1, '半导体薄膜', { x: 748, y: 210, size: 27, fill: ICF_COL.good, weight: 700 });
+    T(c1, '多晶硅（Poly-Si）、单晶外延硅、SiGe 等', { x: 748, y: 252, size: 22, fill: ICF_COL.chalk });
+    T(c1, '主要功能：栅电极、沟道有源层、双极晶体管集电区。', { x: 748, y: 290, size: 20, fill: ICF_COL.dim });
+
+    const c2 = chCard(p, 715, 344, 795, 152, ICF_COL.purp, m('diel'));
+    T(c2, '介质绝缘薄膜', { x: 748, y: 389, size: 27, fill: ICF_COL.purp, weight: 700 });
+    T(c2, 'SiO2、Si3N4、BPSG、高 k（HfO2）/ 低 k 介质', { x: 748, y: 431, size: 22, fill: ICF_COL.chalk });
+    T(c2, '主要功能：电气绝缘、浅沟槽隔离、栅介质电容与钝化保护。', { x: 748, y: 469, size: 20, fill: ICF_COL.dim });
+
+    const c3 = chCard(p, 715, 523, 795, 162, ICF_COL.metal, m('metal'));
+    T(c3, '金属薄膜', { x: 748, y: 568, size: 27, fill: ICF_COL.metal, weight: 700 });
+    T(c3, 'Al、Cu、W、Ti / TiN 等', { x: 748, y: 610, size: 22, fill: ICF_COL.chalk });
+    T(c3, '主要功能：低阻互连布线（Al/Cu）、通孔塞（W）、扩散阻挡与粘附（Ti）。', { x: 748, y: 648, size: 20, fill: ICF_COL.dim });
+  }],
+
+  ['step_cov', '台阶覆盖率与共形覆盖', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '03 · 核心指标一', '台阶覆盖率 SC：共形 vs 非共形覆盖');
+
+    // Left: Definition & comparison cards
+    const defC = chCard(p, 84, 165, 620, 160, ICF_COL.light, m('def'));
+    T(defC, '台阶覆盖率定义（Step Coverage）', { x: 114, y: 208, size: 24, fill: ICF_COL.light, weight: 700 });
+    M(defC, [TX(String.raw`SC = \frac{T_{\mathrm{side}}}{T_{\mathrm{top}}} \times 100\%`)], { x: 394, y: 276, size: 32, fill: ICF_COL.chalk, anchor: 'middle' });
+
+    const cBad = chCard(p, 84, 355, 620, 145, ICF_COL.bad, m('nonconf'));
+    T(cBad, '非共形覆盖（SC 低）', { x: 114, y: 398, size: 24, fill: ICF_COL.bad, weight: 700 });
+    T(cBad, '• 顶角堆积厚（面包条效应），侧壁与底部明显变薄', { x: 114, y: 438, size: 21, fill: ICF_COL.chalk });
+    T(cBad, '• 后果：台阶处电流拥挤、电阻激增，甚至微裂纹断线', { x: 114, y: 474, size: 20, fill: ICF_COL.dim });
+
+    const cGood = chCard(p, 84, 526, 620, 145, ICF_COL.good, m('conf'));
+    T(cGood, '共形覆盖（Conformal，SC ≈ 100%）', { x: 114, y: 569, size: 24, fill: ICF_COL.good, weight: 700 });
+    T(cGood, '• 顶面、侧壁、底面厚度几乎完全一致', { x: 114, y: 609, size: 21, fill: ICF_COL.chalk });
+    T(cGood, '• 代表工艺：LPCVD、原子层沉积 ALD（极佳保形性）', { x: 114, y: 645, size: 20, fill: ICF_COL.dim });
+
+    // Right: Animated Step Coverage Explorer
+    const fig = icfStepCoverageExplorer(p, { x: 755, y: 165, w: 745, h: 506, ar: 2.0, initSc: 0.30 });
+    put(fig.g, { o: 0 });
+    show(fig.g, 0.18, 0.45);
+    const tNC = m('nonconf'), tCF = m('conf');
+    prog(q => {
+      const sc = 0.30 - 0.10 * Math.sin(q * Math.PI * 0.5);
+      fig.to(Math.round(sc * 20) / 20);
+    }, tNC, icfDur(tNC, 1.8, D));
+    prog(q => {
+      const sc = 0.25 + 0.75 * out(q);
+      fig.to(Math.round(sc * 20) / 20);
+    }, tCF, icfDur(tCF, 2.2, D));
+  }],
+
+  ['gap_fill', '深宽比与高深宽比沟槽填充', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '04 · 核心指标二', '深宽比 AR 与高深宽比间隙填充（Gap Fill）');
+
+    // Left: AR definition + 2 trench fill diagrams
+    const arCard = chCard(p, 84, 165, 595, 165, ICF_COL.beam, m('ar'));
+    T(arCard, '深宽比（Aspect Ratio）', { x: 114, y: 208, size: 24, fill: ICF_COL.beam, weight: 700 });
+    M(arCard, [TX(String.raw`AR = \frac{H}{W}`)], { x: 382, y: 274, size: 36, fill: ICF_COL.chalk, anchor: 'middle' });
+    T(arCard, '沟槽深度 H 越大、开口 W 越窄 → AR 越高，填充越困难', { x: 382, y: 312, size: 19, fill: ICF_COL.dim, anchor: 'middle' });
+
+    // Comparison cards
+    const cVoid = chCard(p, 84, 360, 595, 152, ICF_COL.bad, m('void'));
+    T(cVoid, '缺陷：槽口提前封口 → Keyhole 空洞', { x: 114, y: 404, size: 23, fill: ICF_COL.bad, weight: 700 });
+    T(cVoid, '• 气相分子在顶部边缘优先沉积，阻断后续粒子进入', { x: 114, y: 444, size: 20, fill: ICF_COL.chalk });
+    T(cVoid, '• 隐患：介质击穿、水汽滞留、互连电阻飙升', { x: 114, y: 480, size: 20, fill: ICF_COL.dim });
+
+    const cFill = chCard(p, 84, 538, 595, 145, ICF_COL.good, m('good'));
+    T(cFill, '对策：致密无空洞填充', { x: 114, y: 582, size: 23, fill: ICF_COL.good, weight: 700 });
+    T(cFill, '• 提升表面迁移率、采用低粘附系数反应物或 HDP-CVD', { x: 114, y: 622, size: 20, fill: ICF_COL.chalk });
+    T(cFill, '• 金属 Cu 互连采用电镀超填（Superfill，自下而上生长）', { x: 114, y: 658, size: 20, fill: ICF_COL.dim });
+
+    // Right: Animated gap fill side-by-side comparison
+    const rBox = chCard(p, 725, 165, 785, 518, ICF_COL.dim, 0.2);
+    T(rBox, '同一高深宽比沟槽（AR = 4.0）：两种填充结果', { x: 1117, y: 210, size: 23, fill: ICF_COL.chalk, weight: 700, anchor: 'middle' });
+
+    // Left trench: Keyhole (symmetric overhang closing the mouth)
+    const lx = 915, ty = 285, tw = 110, th = 270;
+    mk('path', { d: `M${lx - 130} ${ty} H${lx - tw / 2} V${ty + th} H${lx + tw / 2} V${ty} H${lx + 130} V${ty + th + 42} H${lx - 130} Z`, fill: ICF_COL.si, 'fill-opacity': 0.58, stroke: ICF_COL.chalk, 'stroke-width': 2 }, rBox);
+    const lFilm = mk('path', { d: `M${lx - 130} ${ty} V${ty - 44} H${lx + 130} V${ty} H${lx + tw / 2} V${ty + th} H${lx - tw / 2} V${ty} Z`, fill: ICF_COL.bad, 'fill-opacity': 0.35, stroke: ICF_COL.bad, 'stroke-width': 2.2 }, rBox);
+    const lVoid = mk('ellipse', { cx: lx, cy: ty + 145, rx: 24, ry: 68, fill: COL.board, stroke: ICF_COL.bad, 'stroke-width': 2.5, 'stroke-dasharray': '6 4' }, rBox);
+    put(lVoid, { o: 0 });
+    T(rBox, '提前封口（空洞）', { x: lx, y: ty + th + 76, size: 21, fill: ICF_COL.bad, weight: 700, anchor: 'middle' });
+
+    // Right trench: Superfill
+    const rx = 1315;
+    mk('path', { d: `M${rx - 130} ${ty} H${rx - tw / 2} V${ty + th} H${rx + tw / 2} V${ty} H${rx + 130} V${ty + th + 42} H${rx - 130} Z`, fill: ICF_COL.si, 'fill-opacity': 0.58, stroke: ICF_COL.chalk, 'stroke-width': 2 }, rBox);
+    const rFill = mk('rect', { x: rx - tw / 2 + 2, y: ty + th, width: tw - 4, height: 0, fill: ICF_COL.good, 'fill-opacity': 0.45, stroke: ICF_COL.good, 'stroke-width': 2 }, rBox);
+    const rTop = mk('rect', { x: rx - 130, y: ty - 34, width: 260, height: 34, fill: ICF_COL.good, 'fill-opacity': 0.45, stroke: ICF_COL.good, 'stroke-width': 2 }, rBox);
+    put(rTop, { o: 0 });
+    T(rBox, '自下而上无空洞填充', { x: rx, y: ty + th + 76, size: 21, fill: ICF_COL.good, weight: 700, anchor: 'middle' });
+
+    // H / W dimension labels
+    T(rBox, 'W', { x: rx, y: ty - 48, size: 19, fill: ICF_COL.beam, weight: 700, anchor: 'middle' });
+    T(rBox, 'H', { x: rx - tw / 2 - 22, y: ty + th * 0.5 + 6, size: 19, fill: ICF_COL.beam, weight: 700, anchor: 'end' });
+    void lFilm;
+    show(lVoid, m('void') + 0.4, 0.55);
+    prog(q => {
+      const k = Math.round(q * 20) / 20;
+      const fh = Math.round(th * k);
+      rFill.setAttribute('y', String(ty + th - fh));
+      rFill.setAttribute('height', String(fh));
+    }, m('good'), icfDur(m('good'), 1.9, D));
+    show(rTop, m('good') + 1.5, 0.45);
+  }],
+
+  ['q1', '随堂测验 1', () => {
+    const p = panel(0);
+    chHeader(p, '随堂测验 1 · 交互实验与分类', '调节台阶覆盖率 SC & 薄膜三大材料分类');
+
+    const fig = icfStepCoverageExplorer(p, { x: 745, y: 165, w: 755, h: 500, ar: 2.0, initSc: 0.35 });
+    S.q1Fig = fig;
+  }, {
+    ask: done => quiz(Q1_CARD, [
+      {
+        id: 'c-sc-drag',
+        prompt: ['拖动右侧滑块（或聚焦后按 ← / → 方向键），将薄膜工艺调至共形优良区（', $tex('SC \\ge 85\\%'), '），消除空洞。'],
+        build: icfSliderTask(S.q1Fig, {
+          getVal: () => S.q1Fig.getSc(),
+          step: 0.05, min: 0.15, max: 1.0,
+          format: v => `当前台阶覆盖率：SC = ${Math.round(v * 100)}%`,
+          predicate: v => v >= 0.85,
+          why: '正确！侧壁与底部薄膜连续均匀，不再形成 Keyhole 空洞。',
+          hintMsg: '还不对：当前 SC 仍低于 85%。继续向右拖动滑块或按 → 键提升台阶覆盖率。',
+          answerVal: 0.90,
+          hint: '拖动右侧滑块或按 ← / → 调整 SC，按 Enter 检查',
+        }),
+      },
+      {
+        id: 'c-film-cat',
+        prompt: ['将以下三种常见集成电路薄膜材料归入对应类别：'],
+        build: grid(Q1_GRID_ROWS, Q1_GRID_COLS, { multi: false, text: true }),
+      },
+    ], done, '随堂测验 1'),
+  }],
+
+  ['uniformity', '均匀性、纯度与化学计量比', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '05 · 质量指标三至五', '厚度均匀性四层次、纯度致密度与计量配比');
+
+    // Left: 2x2 grid of wafer uniformity levels
+    const uCard = chCard(p, 84, 165, 670, 515, ICF_COL.beam, m('uni'));
+    T(uCard, '厚度均匀性的四个监控层级', { x: 118, y: 212, size: 25, fill: ICF_COL.beam, weight: 700 });
+    const levels = [
+      ['片内均匀性 (WIW)', '同一晶圆中心 vs 边缘厚度差', 120, 248],
+      ['片间均匀性 (WTW)', '同一批次内不同硅片均值差', 428, 248],
+      ['批内均匀性 (LTL)', '多批次反应腔稳定性', 120, 398],
+      ['批间均匀性 (BTB)', '跨周期/保养后长期重复性', 428, 398],
+    ];
+    levels.forEach(([t, s, lx, ly], i) => {
+      mk('rect', { x: lx, y: ly, width: 282, height: 125, rx: 12, fill: '#1b2824', stroke: ICF_COL.beam, 'stroke-width': 1.8, 'stroke-opacity': 0.55 }, uCard);
+      if (i === 0) {
+        mk('circle', { cx: lx + 42, cy: ly + 42, r: 22, fill: ICF_COL.si, stroke: ICF_COL.beam, 'stroke-width': 2 }, uCard);
+        mk('circle', { cx: lx + 42, cy: ly + 42, r: 7, fill: ICF_COL.light }, uCard);
+      } else {
+        for (let k = 0; k < 3; k++) mk('ellipse', { cx: lx + 36 + k * 14, cy: ly + 42, rx: 10, ry: 20, fill: ICF_COL.si, stroke: ICF_COL.beam, 'stroke-width': 1.8 }, uCard);
+      }
+      T(uCard, t, { x: lx + 82, y: ly + 48, size: 19, fill: ICF_COL.chalk, weight: 700 });
+      T(uCard, s, { x: lx + 141, y: ly + 96, size: 17, fill: ICF_COL.dim, anchor: 'middle' });
+    });
+    M(uCard, [TX(String.raw`U = \frac{T_{\max}-T_{\min}}{2\,T_{\mathrm{avg}}} \times 100\%`)], { x: 419, y: 602, size: 28, fill: ICF_COL.light, anchor: 'middle' });
+    T(uCard, 'U 越小，薄膜厚度越均匀（工业界常要求 < 1%~3%）', { x: 419, y: 648, size: 18, fill: ICF_COL.dim, anchor: 'middle' });
+
+    // Right: Purity / Density / Stoichiometry
+    const p1 = chCard(p, 795, 165, 715, 240, ICF_COL.good, m('pure'));
+    T(p1, '4. 高纯度与高密度', { x: 828, y: 214, size: 26, fill: ICF_COL.good, weight: 700 });
+    T(p1, '• 高纯度：剔除 Na+ 等可移动离子、金属污染与颗粒杂质。', { x: 828, y: 262, size: 21, fill: ICF_COL.chalk });
+    T(p1, '• 高密度：尽量减少膜内针孔（Pinhole）与微孔洞。', { x: 828, y: 304, size: 21, fill: ICF_COL.chalk });
+    T(p1, '• 密度越高 → 介质耐压越高、抗潮气腐蚀越强、湿法刻蚀越慢。', { x: 828, y: 348, size: 20, fill: ICF_COL.dim });
+
+    const p2 = chCard(p, 795, 435, 715, 245, ICF_COL.purp, m('stoich'));
+    T(p2, '5. 可控的化学计量配比（Stoichiometry）', { x: 828, y: 484, size: 26, fill: ICF_COL.purp, weight: 700 });
+    T(p2, '• 如 Si3N4 需保持 Si : N ≈ 3 : 4，避免富硅偏离理想配比。', { x: 828, y: 534, size: 21, fill: ICF_COL.chalk });
+    T(p2, '• 配比失衡会直接改写折射率、介电常数、应力与禁带宽度。', { x: 828, y: 576, size: 21, fill: ICF_COL.chalk });
+    T(p2, '• 需通过气流量比、温度与等离子体功率精准调控。', { x: 828, y: 620, size: 20, fill: ICF_COL.dim });
+  }],
+
+  ['stress', '薄膜应力：本征 vs 外应力', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '06 · 质量指标六', '薄膜应力来源：张应力开裂 vs 压应力小丘');
+
+    // Top row: Origins (extrinsic vs intrinsic)
+    const o1 = chCard(p, 84, 160, 690, 148, ICF_COL.metal, m('extr'));
+    T(o1, '非本征应力（外应力 / 热应力）', { x: 116, y: 204, size: 25, fill: ICF_COL.metal, weight: 700 });
+    T(o1, '薄膜与 Si 衬底热膨胀系数（CTE）不同，高温冷却后产生错配应变。', { x: 116, y: 246, size: 20, fill: ICF_COL.chalk });
+    T(o1, '此外还包括外部封装机械应力等非结构内因。', { x: 116, y: 280, size: 19, fill: ICF_COL.dim });
+
+    const o2 = chCard(p, 820, 160, 690, 148, ICF_COL.beam, m('intr'));
+    T(o2, '本征应力（内应力）', { x: 852, y: 204, size: 25, fill: ICF_COL.beam, weight: 700 });
+    T(o2, '沉积瞬间原子缺乏足够动能或时间迁移到最低能量晶格位置，', { x: 852, y: 246, size: 20, fill: ICF_COL.chalk });
+    T(o2, '被后续原子“冻结”在非平衡态而产生的内部残余应力。', { x: 852, y: 280, size: 19, fill: ICF_COL.dim });
+
+    // Bottom row: Tensile vs Compressive wafer bow diagrams
+    const tCard = chCard(p, 84, 342, 690, 345, ICF_COL.bad, m('tensile'));
+    T(tCard, '张应力（Tensile Stress）：薄膜拉紧收缩', { x: 116, y: 388, size: 25, fill: ICF_COL.bad, weight: 700 });
+    // Concave-up bowed wafer
+    mk('path', { d: 'M175 470 Q429 535 683 470 V496 Q429 561 175 496 Z', fill: ICF_COL.si, 'fill-opacity': 0.65, stroke: ICF_COL.chalk, 'stroke-width': 2 }, tCard);
+    mk('path', { d: 'M175 456 Q429 521 683 456', stroke: ICF_COL.bad, 'stroke-width': 8, fill: 'none' }, tCard);
+    icfArrow(tCard, 300, 446, 230, 434, { color: ICF_COL.bad, width: 2.5 });
+    icfArrow(tCard, 558, 446, 628, 434, { color: ICF_COL.bad, width: 2.5 });
+    // Crack symbol
+    mk('path', { d: 'M424 470 L432 496 L422 508 L434 522', stroke: ICF_COL.chalk, 'stroke-width': 2.6, fill: 'none' }, tCard);
+    T(tCard, '晶圆向上凹弯（碗状）· 过高张应力 → 薄膜开裂（Cracking）', { x: 429, y: 618, size: 21, fill: ICF_COL.chalk, anchor: 'middle', weight: 600 });
+    T(tCard, '改善手段：降低沉积温度、调整等离子体轰击能量', { x: 429, y: 656, size: 19, fill: ICF_COL.dim, anchor: 'middle' });
+
+    const cCard = chCard(p, 820, 342, 690, 345, ICF_COL.light, m('comp'));
+    T(cCard, '压应力（Compressive Stress）：薄膜膨胀挤压', { x: 852, y: 388, size: 25, fill: ICF_COL.light, weight: 700 });
+    // Convex-up bowed wafer
+    mk('path', { d: 'M911 506 Q1165 445 1419 506 V532 Q1165 471 911 532 Z', fill: ICF_COL.si, 'fill-opacity': 0.65, stroke: ICF_COL.chalk, 'stroke-width': 2 }, cCard);
+    mk('path', { d: 'M911 492 Q1165 431 1419 492', stroke: ICF_COL.light, 'stroke-width': 8, fill: 'none' }, cCard);
+    // Hillock bump
+    mk('path', { d: 'M1135 462 Q1165 416 1195 462', fill: ICF_COL.light, stroke: ICF_COL.chalk, 'stroke-width': 2 }, cCard);
+    T(cCard, '小丘 Hillock', { x: 1165, y: 422, size: 17, fill: ICF_COL.light, weight: 700, anchor: 'middle' });
+    icfArrow(cCard, 966, 444, 1036, 434, { color: ICF_COL.light, width: 2.5 });
+    icfArrow(cCard, 1364, 444, 1294, 434, { color: ICF_COL.light, width: 2.5 });
+    T(cCard, '晶圆向下凸弯（伞状）· 过高压应力 → 小丘与分层脱落', { x: 1165, y: 618, size: 21, fill: ICF_COL.chalk, anchor: 'middle', weight: 600 });
+    T(cCard, '适当微弱压应力往往比张应力更不易产生贯穿裂纹', { x: 1165, y: 656, size: 19, fill: ICF_COL.dim, anchor: 'middle' });
+  }],
+
+  ['elec_adh', '电学特性表征与粘附性', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '07 · 质量指标七与八', '电学特性首选测量技术与界面粘附性');
+
+    const tbl = chCard(p, 84, 165, 1430, 340, ICF_COL.beam, m('elec'));
+    T(tbl, '7. 电学特性目标参数与首选测量技术', { x: 120, y: 210, size: 25, fill: ICF_COL.beam, weight: 700 });
+    // Table header
+    mk('rect', { x: 116, y: 232, width: 1366, height: 48, rx: 6, fill: ICF_COL.beam, opacity: 0.16 }, tbl);
+    T(tbl, '目标参数', { x: 148, y: 263, size: 21, fill: ICF_COL.light, weight: 700 });
+    T(tbl, '首选测量技术', { x: 640, y: 263, size: 21, fill: ICF_COL.light, weight: 700 });
+    T(tbl, '所需测试结构', { x: 1100, y: 263, size: 21, fill: ICF_COL.light, weight: 700 });
+
+    const rows = [
+      ['薄层电阻 (Rs)、电阻率 (ρ)', '四探针法 (4-Point Probe)', '平整薄膜'],
+      ['Rs、ρ、载流子浓度 (n)、迁移率 (μ)', '范德堡 - Hall 效应测量', '范德堡图形（欧姆接触）'],
+      ['介电常数 (κ)、C-V 特性与界面态', 'C-V 测量', 'MIM 或 MIS 电容结构'],
+      ['漏电流、击穿场强 (Eb)', 'I-V 测量', 'MIM 或 MS 接触结构'],
+    ];
+    rows.forEach(([a, b, c], i) => {
+      const ry = 318 + i * 52;
+      mk('line', { x1: 116, y1: ry - 26, x2: 1482, y2: ry - 26, stroke: ICF_COL.dim, 'stroke-opacity': 0.22, 'stroke-width': 1.2 }, tbl);
+      T(tbl, a, { x: 148, y: ry, size: 21, fill: ICF_COL.chalk, weight: 500 });
+      T(tbl, b, { x: 640, y: ry, size: 21, fill: ICF_COL.good, weight: 600 });
+      T(tbl, c, { x: 1100, y: ry, size: 21, fill: ICF_COL.dim });
+    });
+
+    const adh = chCard(p, 84, 535, 1430, 150, ICF_COL.metal, m('adh'));
+    T(adh, '8. 对衬底或下层膜的良好粘附性（Adhesion）', { x: 120, y: 580, size: 25, fill: ICF_COL.metal, weight: 700 });
+    T(adh, '核心目标：防止薄膜在后续刻蚀、热循环或化学机械抛光（CMP）中发生分层、起泡或剥落。', { x: 120, y: 624, size: 21, fill: ICF_COL.chalk });
+    T(adh, '关键决定因素：衬底表面洁净度（去油污/水汽/颗粒）与界面粘附层材料（如 Cu/SiO2 间加 Ti/TaN）。', { x: 120, y: 660, size: 20, fill: ICF_COL.dim });
+  }],
+
+  ['q2', '随堂测验 2', () => {
+    const p = panel(0);
+    chHeader(p, '随堂测验 2 · 计算与概念', '台阶覆盖率/深宽比计算 & 应力缺陷辨析');
+
+    const ref = chCard(p, 785, 165, 725, 495, ICF_COL.dim, 0.05);
+    T(ref, '核心公式备忘', { x: 820, y: 214, size: 24, fill: ICF_COL.light, weight: 700 });
+    M(ref, [TX(String.raw`SC = \frac{T_{\mathrm{side}}}{T_{\mathrm{top}}} \times 100\%`)], { x: 820, y: 280, size: 26, fill: ICF_COL.good, anchor: 'start' });
+    M(ref, [TX(String.raw`AR = \frac{H}{W}`)], { x: 820, y: 344, size: 28, fill: ICF_COL.beam, anchor: 'start' });
+    mk('line', { x1: 820, y1: 388, x2: 1475, y2: 388, stroke: ICF_COL.dim, 'stroke-opacity': 0.25, 'stroke-width': 1.5 }, ref);
+    T(ref, '应力直觉口诀：', { x: 820, y: 432, size: 23, fill: ICF_COL.metal, weight: 700 });
+    T(ref, '• 张应力：薄膜收缩拉紧 → 碗状凹弯 → 易开裂', { x: 820, y: 476, size: 21, fill: ICF_COL.chalk });
+    T(ref, '• 压应力：薄膜膨胀挤出 → 伞状凸弯 → 小丘/起泡', { x: 820, y: 518, size: 21, fill: ICF_COL.chalk });
+  }, {
+    ask: done => quiz(Q2_CARD, [
+      {
+        id: 'c-sc-ar',
+        prompt: ['某沟槽宽 ', $tex('W = 200\\text{ nm}'), '、深 ', $tex('H = 800\\text{ nm}'), '，沉积薄膜顶面厚 ', $tex('T_{\\mathrm{top}} = 300\\text{ nm}'), '、侧壁最薄 ', $tex('T_{\\mathrm{side}} = 180\\text{ nm}'), '：'],
+        build: blanks(Q2_CALC_ROWS),
+      },
+      {
+        id: 'c-stress-type',
+        prompt: ['若薄膜冷却后硅片呈现中间下凹、边缘上翘的碗状弯曲，且膜面出现微小裂纹，说明该薄膜处于哪种应力状态？'],
+        build: choice(
+          [
+            ['过高的张应力（Tensile Stress）'],
+            ['过高的压应力（Compressive Stress）'],
+            ['零应力理想状态，裂纹仅由电迁移引起'],
+          ],
+          0,
+          '正确！张应力像拉紧的橡皮筋把硅片边缘向上拉翘，超过强度极限便发生开裂。',
+          [
+            null,
+            '压应力会使硅片向下凸弯并挤出小丘（Hillock），不会将薄膜拉裂。',
+            '热失配与非平衡生长必然带来残余应力，碗状翘曲与开裂是典型张应力特征。',
+          ]
+        ),
+      },
+    ], done, '随堂测验 2'),
+  }],
+
+  ['wrap', '本章小结', (m) => {
+    const p = panel(0);
+    chHeader(p, '本章核心回顾', '微纳加工流程与薄膜特性四要点');
+    const items = [
+      ['三大过程（沉积、光刻成像、图形转移）叠加掺杂，构成完整 CMOS 循环。', 'w1', ICF_COL.good],
+      ['台阶覆盖率 SC = Tside/Ttop 与深宽比 AR = H/W 决定三维结构填充成败。', 'w2', ICF_COL.light],
+      ['均匀性（片内/片间/批内/批间）、高纯致密、准确配比与低应力缺一不可。', 'w3', ICF_COL.beam],
+      ['四探针 / 范德堡 Hall / C-V / I-V 表征电学性能，界面洁净度决定粘附可靠性。', 'w4', ICF_COL.metal],
+    ];
+    items.forEach(([str, mkName, col], i) => {
+      const y = 210 + i * 124;
+      const g = G(p, { x: -18, y, o: 0 });
+      mk('rect', { x: 110, y: -42, width: 1380, height: 92, rx: 14, fill: ICF_COL.card, stroke: col, 'stroke-width': 2, 'stroke-opacity': 0.55 }, g);
+      mk('circle', { cx: 165, cy: 4, r: 24, fill: col }, g);
+      T(g, String(i + 1), { x: 165, y: 14, size: 26, fill: COL.board, weight: 700, anchor: 'middle' });
+      T(g, str, { x: 218, y: 13, size: 25, fill: ICF_COL.chalk, weight: 600 });
+      tw(g, { o: 1, x: 0 }, m(mkName), 0.55, out);
+    });
+  }],
+
+  ['final1', '章节综合练习', () => {
+    panel(0);
+  }, {
+    ask: done => quiz(SCREEN, [
+      {
+        id: 'p-uni-calc',
+        prompt: ['某 12 英寸晶圆薄膜平均厚度 ', $tex('T_{\\mathrm{avg}}=500\\text{ nm}'), '，实测最厚 ', $tex('525\\text{ nm}'), '、最薄 ', $tex('475\\text{ nm}'), '。按公式计算片内厚度不均匀性：'],
+        build: blanks(FINAL_UNI_ROWS),
+      },
+      {
+        id: 'p-keyhole',
+        prompt: ['在高深宽比（AR > 4）沟槽中沉积介质膜时，形成内部 Keyhole 空洞的根本原因是：'],
+        build: choice(
+          [
+            ['台阶覆盖率不足，槽口顶部提前封口阻断反应物进入底部'],
+            ['沉积速率过慢导致底部反应过度膨胀'],
+            ['衬底温度过低引起金属小丘（Hillock）'],
+          ],
+          0,
+          '正确！非共形沉积在槽口顶角产生面包条悬垂并提前闭合，将内部空间封成空洞。',
+          [
+            null,
+            '底部反应过度膨胀不会形成空洞，问题恰恰是反应物到不了底部。',
+            '小丘（Hillock）是压应力引发的凸起缺陷，与高深宽比槽口封口无关。',
+          ]
+        ),
+      },
+      {
+        id: 'p-elec-match',
+        prompt: ['若要同时测量一层掺杂多晶硅薄膜的载流子浓度 ', $tex('n'), ' 与迁移率 ', $tex('\\mu'), '，首选哪种测量技术？'],
+        build: choice(
+          [
+            ['范德堡 - Hall 效应测量'],
+            ['常规四探针法（仅测 Rs 和 ρ）'],
+            ['C-V 电容电压测量'],
+          ],
+          0,
+          '正确！范德堡图形配合磁场 Hall 效应测量可同时得到 Rs、ρ、载流子浓度 n 和迁移率 μ。',
+          [
+            null,
+            '常规四探针法只能测出薄层电阻 Rs 与电阻率 ρ，不能分离 n 与 μ。',
+            'C-V 测量主要用于绝缘层介电常数 κ 和界面态密度评估。',
+          ]
+        ),
+      },
+    ], done, '章节综合练习'),
+  }],
+
+  ['finish', '完成成绩单', () => { panel(0); }, { ask: finishCard }],
+].map(([id, title, run, extra]) => ({ id, title, run, ...extra }));
+
+boot();
+</script>
+</body>
+</html>

@@ -1,0 +1,489 @@
+<!doctype html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>第 10 章：有比逻辑、传输管逻辑与动态 CMOS</title>
+<link rel="icon" href="../../assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../lib/engine.css">
+<link rel="expect" href="#bar" blocking="render">
+</head>
+<body>
+<script src="../lib/engine.js"></script>
+<script src="../lib/mathjax.js"></script>
+<script src="../lib/vlsi.js"></script>
+<script src="audio/zh/timings.js"></script>
+<script>
+'use strict';
+const CHAPTER = { number: 10, title: '有比逻辑、传输管逻辑（PTL）与动态 CMOS', minutes: 7, language: 'zh', next: '../ch11/' };
+
+/* ---------- chapter helpers (all prefixed ch_ to avoid engine clashes) ---------- */
+const chText = (p, str, x, y, t0, { size = 24, fill = VLSI_COL.chalk, anchor = 'start', weight = 500 } = {}) => {
+  const e = T(p, str, { x, y, size, fill, anchor, weight, o: 0 });
+  show(e, t0, 0.45);
+  return e;
+};
+const chHeader = (p, kicker, titleStr, t0 = 0.08) => {
+  const g = G(p, { o: 0, y: -8 });
+  T(g, kicker, { x: 84, y: 66, size: 19, fill: VLSI_COL.dim, weight: 600, anchor: 'start' });
+  T(g, titleStr, { x: 84, y: 108, size: 36, fill: VLSI_COL.chalk, weight: 700, anchor: 'start' });
+  tw(g, { o: 1, y: 0 }, t0, 0.45, out);
+  return g;
+};
+const chCard = (p, x, y, w, h, stroke = VLSI_COL.dim, t0 = 0.2) => {
+  const g = G(p, { o: 0, y: 12 });
+  mk('rect', { x, y, width: w, height: h, rx: 14, fill: '#243530', stroke, 'stroke-width': 2.2, 'stroke-opacity': 0.7 }, g);
+  tw(g, { o: 1, y: 0 }, t0, 0.45, out);
+  return g;
+};
+const chPtsToD = (pts, px, py) => pts.map(([a, b], i) => `${i ? 'L' : 'M'}${px(a).toFixed(1)} ${py(b).toFixed(1)}`).join(' ');
+
+/* ---------- quiz card positions & data ---------- */
+const Q1_CARD = { x: 48, y: 165, w: 690, cls: 'side' };
+const Q2_CARD = { x: 48, y: 155, w: 920, cls: 'side' };
+
+const Q1_CNT_ROWS = [
+  {
+    parts: [TX(String.raw`\text{静态互补 4-NOR (}2N\text{)} = `), { box: '8' }, ' 管'],
+    why: 'N = 4，静态互补 CMOS 需要 4 只 PMOS + 4 只 NMOS = 2N = 8 只管子。',
+    hint: '代入 N = 4 到公式 2N。',
+  },
+  {
+    parts: [TX(String.raw`\text{伪 NMOS 4-NOR (}N+1\text{)} = `), { box: '5' }, ' 管'],
+    why: '4 只并联 NMOS 下拉 + 1 只栅接地 PMOS 负载 = N + 1 = 5 只管子。',
+    hint: '代入 N = 4 到公式 N + 1。',
+  },
+  {
+    parts: [TX(String.raw`\text{动态 CMOS 4-NOR (}N+2\text{)} = `), { box: '6' }, ' 管'],
+    why: '4 只 PDN NMOS + 1 只预充 PMOS + 1 只求值 NMOS = N + 2 = 6 只管子。',
+    hint: '代入 N = 4 到公式 N + 2。',
+  },
+];
+
+const Q2_LOGIC_ROWS = [
+  { parts: ['静态互补 CMOS'], ans: ['stat'], why: '2N 管、无比逻辑、满摆幅且无静态功耗，稳健通用。' },
+  { parts: ['伪 NMOS 有比逻辑'], ans: ['ratio'], why: 'N+1 管最省 NOR 面积，但 VOL ≠ 0 且存在静态电流。' },
+  { parts: ['动态 CMOS / Domino'], ans: ['dyn'], why: 'N+2 管分预充/求值两相，电容小速度快，但须防误放电。' },
+  { parts: ['传输管 / 传输门 TG'], ans: ['ptl'], why: '允许输入驱动源漏端，N 管实现 MUX / XOR 高效低阻。' },
+];
+const Q2_LOGIC_COLS = [
+  ['stat', '2N稳健', VLSI_COL.nmos, '1'],
+  ['ratio', 'N+1有比', VLSI_COL.pmos, '2'],
+  ['dyn', 'N+2高速', VLSI_COL.vtc, '3'],
+  ['ptl', 'N管MUX', VLSI_COL.good, '4'],
+];
+
+/* ---------- BEATS (11 beats, matching narration.zh.json) ---------- */
+const BEATS = [
+  ['intro', '有比逻辑、传输管与动态 CMOS', (m, D) => {
+    const g = G(scene, { o: 0, y: 20 });
+    T(g, 'UNIT 4 · 第 10 章', { x: 800, y: 255, size: 26, fill: VLSI_COL.good, weight: 700, anchor: 'middle' });
+    T(g, '有比逻辑、PTL 与动态 CMOS', { x: 800, y: 360, size: 62, fill: VLSI_COL.chalk, weight: 700, anchor: 'middle' });
+    T(g, '伪 NMOS · DCVSL · 传输门 TG · Domino 多米诺逻辑', { x: 800, y: 440, size: 28, fill: VLSI_COL.dim, weight: 500, anchor: 'middle' });
+    tw(g, { o: 1, y: 0 }, 0.15, 0.85, out);
+
+    const art = G(scene, { x: 800, y: 585, o: 0 });
+    show(art, m('sub'), 0.4);
+    const clk = path(art, 'M-210 28 H-150 V-28 H-50 V28 H50 V-28 H150 V28 H210', { stroke: VLSI_COL.vtc, 'stroke-width': 3.6, fill: 'none', 'stroke-linejoin': 'round' }, { d: 0 });
+    const q = path(art, 'M-210 -24 H-140 Q-110 -24 -90 22 H40 Q70 22 95 -24 H210', { stroke: VLSI_COL.good, 'stroke-width': 3.2, 'stroke-dasharray': '8 5', fill: 'none' }, { d: 0 });
+    draw(clk, m('sub') + 0.15, 0.85);
+    draw(q, m('sub') + 0.65, 0.85);
+
+    tw(g, { o: 0, y: -18 }, D - 0.8, 0.6);
+    hide(art, D - 0.8, 0.6);
+  }],
+
+  ['pseudo_nmos', '伪 NMOS 有比逻辑', (m) => {
+    const p = panel(0);
+    chHeader(p, '01 · 有比逻辑（Ratioed Logic）', '伪 NMOS：用常开 PMOS 负载替代整个 PUN，管数降至 N+1');
+
+    // Left: Schematic block (VDD -> grounded PMOS -> Out -> PDN -> GND)
+    const sc = chCard(p, 80, 168, 430, 495, VLSI_COL.pmos, m('struct'));
+    T(sc, '伪 NMOS 4-NOR 结构', { x: 295, y: 214, size: 23, fill: VLSI_COL.pmos, weight: 700, anchor: 'middle' });
+    mk('line', { x1: 215, y1: 256, x2: 375, y2: 256, stroke: VLSI_COL.pmos, 'stroke-width': 4 }, sc);
+    T(sc, 'VDD', { x: 295, y: 245, size: 17, fill: VLSI_COL.pmos, weight: 700, anchor: 'middle' });
+    mk('line', { x1: 295, y1: 256, x2: 295, y2: 292, stroke: VLSI_COL.pmos, 'stroke-width': 3 }, sc);
+    mk('rect', { x: 225, y: 292, width: 140, height: 74, rx: 10, fill: '#3f2a24', stroke: VLSI_COL.pmos, 'stroke-width': 2.6 }, sc);
+    T(sc, 'PMOS 常开', { x: 295, y: 326, size: 19, fill: VLSI_COL.pmos, weight: 700, anchor: 'middle' });
+    T(sc, '栅极接 GND', { x: 295, y: 352, size: 16, fill: VLSI_COL.chalk, anchor: 'middle' });
+    mk('path', { d: 'M225 329 H185 V365 M168 365 H202 M176 373 H194', stroke: VLSI_COL.dim, 'stroke-width': 2.2, fill: 'none' }, sc);
+    mk('path', { d: 'M295 366 V440 M295 403 H405', stroke: VLSI_COL.vtc, 'stroke-width': 3.5, fill: 'none' }, sc);
+    T(sc, 'Out', { x: 416, y: 409, size: 20, fill: VLSI_COL.vtc, weight: 700 });
+    mk('rect', { x: 175, y: 440, width: 240, height: 100, rx: 10, fill: '#1f3b46', stroke: VLSI_COL.nmos, 'stroke-width': 2.6 }, sc);
+    T(sc, '4 只并联 NMOS', { x: 295, y: 484, size: 20, fill: VLSI_COL.nmos, weight: 700, anchor: 'middle' });
+    T(sc, 'A  ∥  B  ∥  C  ∥  D', { x: 295, y: 518, size: 18, fill: VLSI_COL.chalk, anchor: 'middle' });
+    mk('path', { d: 'M295 540 V572 M258 572 H332 M272 581 H318 M284 590 H306', stroke: VLSI_COL.nmos, 'stroke-width': 2.8, fill: 'none' }, sc);
+    T(sc, '总计仅 5 只管子！', { x: 295, y: 634, size: 20, fill: VLSI_COL.good, weight: 700, anchor: 'middle' });
+
+    // Middle: VTC curves for different Wp/Wn ratios showing VOL > 0
+    const cg = G(p, { o: 0 });
+    show(cg, m('cost'), 0.45);
+    const x0 = 565, y0 = 215, w = 445, h = 365;
+    const px = v => x0 + (v / 2.5) * w;
+    const py = v => y0 + h - (v / 2.5) * h;
+    mk('path', { d: `M${x0} ${y0} V${y0 + h} H${x0 + w}`, stroke: VLSI_COL.chalk, 'stroke-width': 2.5, fill: 'none' }, cg);
+    T(cg, 'Vin (V)', { x: x0 + w / 2, y: y0 + h + 44, size: 18, fill: VLSI_COL.chalk, anchor: 'middle' });
+    T(cg, 'Vout (V)', { x: x0 - 4, y: y0 - 16, size: 18, fill: VLSI_COL.vtc, weight: 700 });
+    [0, 1, 2].forEach(v => {
+      T(cg, String(v), { x: px(v), y: y0 + h + 24, size: 15, fill: VLSI_COL.dim, anchor: 'middle' });
+      T(cg, String(v), { x: x0 - 10, y: py(v) + 5, size: 15, fill: VLSI_COL.dim, anchor: 'end' });
+    });
+    const mkVtc = (vol, vm) => Array.from({ length: 40 }, (_, i) => {
+      const vin = (i / 39) * 2.5;
+      const s = 1 / (1 + Math.exp((vin - vm) * 7.5));
+      return [vin, vol + (2.5 - vol) * s];
+    });
+    const c1 = path(cg, chPtsToD(mkVtc(0.12, 1.0), px, py), { stroke: VLSI_COL.good, 'stroke-width': 3.6, fill: 'none' }, { d: 0 });
+    const c2 = path(cg, chPtsToD(mkVtc(0.45, 1.25), px, py), { stroke: VLSI_COL.vtc, 'stroke-width': 3.6, fill: 'none' }, { d: 0 });
+    const c3 = path(cg, chPtsToD(mkVtc(0.95, 1.55), px, py), { stroke: VLSI_COL.bad, 'stroke-width': 3.6, fill: 'none' }, { d: 0 });
+    draw(c1, m('cost') + 0.1, 0.7);
+    draw(c2, m('cost') + 0.35, 0.7);
+    draw(c3, m('cost') + 0.6, 0.7);
+    // Clean legend placed outside the curves so nothing crosses the VTC lines
+    T(cg, 'Wp 越大 → VOL 越高', { x: x0 + w, y: y0 - 16, size: 16, fill: VLSI_COL.dim, weight: 600, anchor: 'end' });
+    T(cg, '— 小 Wp/Wn (≤1:2)', { x: x0 + 8, y: y0 + h + 74, size: 16, fill: VLSI_COL.good, weight: 600, anchor: 'start' });
+    T(cg, '— 中 Wp/Wn', { x: x0 + 215, y: y0 + h + 74, size: 16, fill: VLSI_COL.vtc, weight: 600, anchor: 'start' });
+    T(cg, '— 大 Wp/Wn (失效风险)', { x: x0 + 8, y: y0 + h + 102, size: 16, fill: VLSI_COL.bad, weight: 600, anchor: 'start' });
+
+    // Right: Pros/Cons & NOR vs NAND
+    const rc1 = chCard(p, 1060, 168, 460, 232, VLSI_COL.bad, m('cost'));
+    T(rc1, '两大固有代价', { x: 1094, y: 214, size: 23, fill: VLSI_COL.bad, weight: 700 });
+    T(rc1, '• VOL ≠ 0 V，噪声容限变窄；', { x: 1094, y: 264, size: 20, fill: VLSI_COL.chalk });
+    T(rc1, '• 下拉导通时存在 VDD→GND', { x: 1094, y: 306, size: 20, fill: VLSI_COL.chalk });
+    T(rc1, '  静态直流通路，静态功耗高！', { x: 1094, y: 344, size: 20, fill: VLSI_COL.bad, weight: 600 });
+
+    const rc2 = chCard(p, 1060, 428, 460, 235, VLSI_COL.good, m('nor'));
+    T(rc2, '为何偏爱 Pseudo-NOR？', { x: 1094, y: 474, size: 23, fill: VLSI_COL.good, weight: 700 });
+    T(rc2, '• 4-NOR：并联下拉，仅 5 管；', { x: 1094, y: 524, size: 20, fill: VLSI_COL.chalk });
+    T(rc2, '• 4-NAND：串联下拉阻值大，', { x: 1094, y: 566, size: 20, fill: VLSI_COL.chalk });
+    T(rc2, '  必须加大尺寸，面积优势尽失。', { x: 1094, y: 604, size: 20, fill: VLSI_COL.dim });
+  }],
+
+  ['dcvsl', 'DCVSL 差分正反馈消除静态功耗', (m) => {
+    const p = panel(0);
+    chHeader(p, '02 · 改进有比逻辑', 'DCVSL：交叉耦合 PMOS 正反馈 + 互斥下拉网络');
+
+    // Left: DCVSL block diagram
+    const lc = chCard(p, 80, 168, 670, 495, VLSI_COL.nmos, m('arch'));
+    T(lc, 'DCVSL 差分架构（Differential Cascode Voltage Switch）', { x: 415, y: 214, size: 21, fill: VLSI_COL.vtc, weight: 700, anchor: 'middle' });
+    mk('line', { x1: 200, y1: 256, x2: 630, y2: 256, stroke: VLSI_COL.pmos, 'stroke-width': 4 }, lc);
+    T(lc, 'VDD', { x: 415, y: 245, size: 17, fill: VLSI_COL.pmos, weight: 700, anchor: 'middle' });
+    // Two PMOS boxes
+    mk('rect', { x: 200, y: 288, width: 140, height: 68, rx: 10, fill: '#3f2a24', stroke: VLSI_COL.pmos, 'stroke-width': 2.6 }, lc);
+    T(lc, 'M1 (PMOS)', { x: 270, y: 330, size: 19, fill: VLSI_COL.pmos, weight: 700, anchor: 'middle' });
+    mk('rect', { x: 490, y: 288, width: 140, height: 68, rx: 10, fill: '#3f2a24', stroke: VLSI_COL.pmos, 'stroke-width': 2.6 }, lc);
+    T(lc, 'M2 (PMOS)', { x: 560, y: 330, size: 19, fill: VLSI_COL.pmos, weight: 700, anchor: 'middle' });
+    mk('path', { d: 'M270 256 V288 M560 256 V288 M270 356 V445 M560 356 V445', stroke: VLSI_COL.chalk, 'stroke-width': 2.6, fill: 'none' }, lc);
+    // Cross-coupled feedback arrows
+    const fbp = path(lc, 'M270 404 H375 L455 322 H490 M560 404 H455 L375 322 H340', { stroke: VLSI_COL.vtc, 'stroke-width': 2.8, 'stroke-dasharray': '7 5', fill: 'none' }, { d: 0 });
+    draw(fbp, m('fb'), 0.85);
+    T(lc, 'Q', { x: 235, y: 408, size: 22, fill: VLSI_COL.good, weight: 700, anchor: 'end' });
+    T(lc, 'Q̄', { x: 595, y: 408, size: 22, fill: VLSI_COL.good, weight: 700, anchor: 'start' });
+    // Mutually exclusive PDNs
+    mk('rect', { x: 185, y: 445, width: 170, height: 102, rx: 12, fill: '#1f3b46', stroke: VLSI_COL.nmos, 'stroke-width': 2.6 }, lc);
+    T(lc, 'PDN₁', { x: 270, y: 492, size: 21, fill: VLSI_COL.nmos, weight: 700, anchor: 'middle' });
+    T(lc, '（实现 F）', { x: 270, y: 524, size: 17, fill: VLSI_COL.chalk, anchor: 'middle' });
+    mk('rect', { x: 475, y: 445, width: 170, height: 102, rx: 12, fill: '#1f3b46', stroke: VLSI_COL.nmos, 'stroke-width': 2.6 }, lc);
+    T(lc, 'PDN₂', { x: 560, y: 492, size: 21, fill: VLSI_COL.nmos, weight: 700, anchor: 'middle' });
+    T(lc, '（实现 F̄）', { x: 560, y: 524, size: 17, fill: VLSI_COL.chalk, anchor: 'middle' });
+    mk('path', { d: 'M270 547 V580 H560 V547 M415 580 V606 M375 606 H455 M390 615 H440', stroke: VLSI_COL.nmos, 'stroke-width': 2.8, fill: 'none' }, lc);
+    T(lc, '任意时刻仅一侧导通（互斥）', { x: 415, y: 644, size: 19, fill: VLSI_COL.vtc, weight: 700, anchor: 'middle' });
+
+    // Right cards
+    const r1 = chCard(p, 800, 168, 720, 232, VLSI_COL.good, m('fb'));
+    T(r1, '正反馈消除静态功耗的 3 步', { x: 834, y: 214, size: 24, fill: VLSI_COL.good, weight: 700 });
+    T(r1, '1. 左路 PDN₁ 导通下拉 Q，右路 PDN₂ 截止（Q̄ 高阻）；', { x: 834, y: 266, size: 20, fill: VLSI_COL.chalk });
+    T(r1, '2. Q 低于 VDD − |VTp| 时，交叉耦合 M2 导通把 Q̄ 充至 VDD；', { x: 834, y: 310, size: 20, fill: VLSI_COL.chalk });
+    T(r1, '3. Q̄ 升至 VDD 彻底关断 M1 → 零静态电流、满摆幅输出！', { x: 834, y: 354, size: 20, fill: VLSI_COL.vtc, weight: 700 });
+
+    const r2 = chCard(p, 800, 428, 720, 235, VLSI_COL.pmos, m('xor'));
+    T(r2, '工程权衡与典型应用', { x: 834, y: 474, size: 24, fill: VLSI_COL.pmos, weight: 700 });
+    T(r2, '• 优点：互补输出齐备，全摆幅，消除静态功耗；', { x: 834, y: 526, size: 20, fill: VLSI_COL.chalk });
+    T(r2, '• 缺点：需差分输入布线，翻转瞬态存在短暂竞争短路电流；', { x: 834, y: 568, size: 20, fill: VLSI_COL.chalk });
+    T(r2, '• 经典实例：XOR / XNOR 门可共用下拉晶体管节省面积。', { x: 834, y: 610, size: 20, fill: VLSI_COL.nmos, weight: 600 });
+  }],
+
+  ['ptl_tg', '传输管逻辑 PTL 与传输门 TG', (m) => {
+    const p = panel(0);
+    chHeader(p, '03 · 传输管逻辑（PTL）', '输入驱动源/漏端：克服 NMOS 阈值损失，首选互补传输门 TG');
+
+    // Top row: NMOS pass-1 loss waveform vs TG full swing
+    const lCard = chCard(p, 80, 165, 690, 265, VLSI_COL.bad, m('loss'));
+    T(lCard, '单个 NMOS 传输管：强 0 弱 1', { x: 114, y: 210, size: 23, fill: VLSI_COL.bad, weight: 700 });
+    T(lCard, '• 传 0：直落 GND (0 V)，完全无损；', { x: 114, y: 262, size: 21, fill: VLSI_COL.good });
+    T(lCard, '• 传 1：VGS 降至 VTn 后截止，最高仅达', { x: 114, y: 306, size: 21, fill: VLSI_COL.chalk });
+    M(lCard, [TX(String.raw`V_{OH} = V_{DD} - V_{Tn}\;\;(\text{含衬偏效应 } V_{SB} > 0)`)], { x: 425, y: 372, size: 24, fill: VLSI_COL.bad, anchor: 'middle' });
+
+    const rCard = chCard(p, 810, 165, 710, 265, VLSI_COL.good, m('fix'));
+    T(rCard, '互补传输门 TG（NMOS ∥ PMOS）', { x: 844, y: 210, size: 23, fill: VLSI_COL.good, weight: 700 });
+    // Mini TG symbol
+    mk('path', { d: 'M905 318 H975 M1095 318 H1165 M975 278 H1095 M975 358 H1095 M975 278 V358 M1095 278 V358', stroke: VLSI_COL.good, 'stroke-width': 3, fill: 'none' }, rCard);
+    mk('rect', { x: 998, y: 262, width: 74, height: 32, rx: 6, fill: '#3f2a24', stroke: VLSI_COL.pmos, 'stroke-width': 2 }, rCard);
+    T(rCard, 'P (C̄)', { x: 1035, y: 284, size: 16, fill: VLSI_COL.pmos, weight: 700, anchor: 'middle' });
+    mk('rect', { x: 998, y: 342, width: 74, height: 32, rx: 6, fill: '#1f3b46', stroke: VLSI_COL.nmos, 'stroke-width': 2 }, rCard);
+    T(rCard, 'N (C)', { x: 1035, y: 364, size: 16, fill: VLSI_COL.nmos, weight: 700, anchor: 'middle' });
+    T(rCard, 'In', { x: 894, y: 324, size: 19, fill: VLSI_COL.chalk, anchor: 'end' });
+    T(rCard, 'Out', { x: 1176, y: 324, size: 19, fill: VLSI_COL.vtc, weight: 700 });
+    T(rCard, 'NMOS 强 0 + PMOS 强 1', { x: 1245, y: 294, size: 20, fill: VLSI_COL.good, weight: 700 });
+    T(rCard, '→ 无损全摆幅 VDD ~ GND', { x: 1245, y: 332, size: 19, fill: VLSI_COL.chalk });
+    T(rCard, '控制信号 C / C̄ 需互补', { x: 1245, y: 368, size: 18, fill: VLSI_COL.dim });
+
+    // Bottom 3 engineering remedies
+    const fixes = [
+      [80, '方法 1 · 电平恢复器', '在输出反相器旁加弱 PMOS 反馈管，', '拉回满摆幅 VDD，消除后级静态漏电。', VLSI_COL.nmos],
+      [575, '方法 2 · 差分 CPL / 双阈值', '互补传输管逻辑模块化强；或采用', '低斜率反相器与低 VT 管加速上升沿。', VLSI_COL.vtc],
+      [1070, '设计避坑提示', 'PTL 非单向且无再生能力：防电荷共享，', '避免串联过长，前后须配反相器。', VLSI_COL.pmos],
+    ];
+    fixes.forEach(([bx, title, line1, line2, col]) => {
+      const fc = chCard(p, bx, 462, 450, 200, col, m('fix') + 0.15);
+      T(fc, title, { x: bx + 30, y: 508, size: 22, fill: col, weight: 700 });
+      T(fc, line1, { x: bx + 30, y: 562, size: 19, fill: VLSI_COL.chalk });
+      T(fc, line2, { x: bx + 30, y: 598, size: 19, fill: VLSI_COL.chalk });
+    });
+  }],
+
+  ['q1', '随堂测验 1', () => {
+    const p = panel(0);
+    chHeader(p, '随堂测验 1 · 晶体管数量与 DCVSL', '比较 4 输入 NOR 门在不同风格下的晶体管总数');
+
+    const ref = chCard(p, 785, 165, 735, 480, VLSI_COL.dim, 0.05);
+    T(ref, 'N 输入逻辑门晶体管数量公式（PPT p211）', { x: 820, y: 215, size: 23, fill: VLSI_COL.vtc, weight: 700 });
+    T(ref, '• 静态互补 CMOS：2N（N 只 PMOS + N 只 NMOS）', { x: 820, y: 280, size: 21, fill: VLSI_COL.nmos });
+    T(ref, '• 伪 NMOS（有比逻辑）：N + 1', { x: 820, y: 332, size: 21, fill: VLSI_COL.pmos });
+    T(ref, '• 动态 CMOS 门：N + 2（加预充 P 与求值 N）', { x: 820, y: 384, size: 21, fill: VLSI_COL.vtc });
+    T(ref, '• 传输管/传输门：约 N（不计前后级反相器）', { x: 820, y: 436, size: 21, fill: VLSI_COL.good });
+    T(ref, '本题代入 N = 4（4 输入 NOR 门）计算。', { x: 820, y: 515, size: 20, fill: VLSI_COL.dim });
+  }, {
+    ask: done => quiz(Q1_CARD, [
+      {
+        id: 'c-nor4-cnt',
+        prompt: ['计算 4 输入 NOR 门（', $tex('N=4'), '）在三种电路风格下所需的晶体管总数：'],
+        build: blanks(Q1_CNT_ROWS),
+      },
+      {
+        id: 'c-dcvsl-power',
+        prompt: ['DCVSL 差分逻辑相比伪 NMOS，是靠什么机理彻底消除稳态静态功耗的？'],
+        build: choice(
+          [
+            ['互斥双下拉网络 + 交叉耦合 PMOS 正反馈关断不需要的负载管'],
+            ['取消了电源 VDD 供电'],
+            ['把所有晶体管的阈值电压设为 0'],
+          ],
+          0,
+          '正确！哪一侧下拉成功，就通过正反馈把该侧 PMOS 彻底关断，稳态不存在 VDD→GND 通路。',
+          [
+            null,
+            'DCVSL 仍然连接 VDD，只是通过互斥结构阻断了直流通路。',
+            '阈值电压为 0 只会让漏电流暴增。',
+          ]
+        ),
+      },
+    ], done, '随堂测验 1'),
+  }],
+
+  ['dynamic_cmos', '动态 CMOS 预充与求值', (m) => {
+    const p = panel(0);
+    chHeader(p, '04 · 动态 CMOS 逻辑', '时钟节拍接管运算：预充电（CLK=0）与求值（CLK=1）');
+
+    // Two phase cards
+    const p1 = chCard(p, 80, 168, 690, 290, VLSI_COL.pmos, m('pre'));
+    T(p1, '阶段一：预充电 Precharge（CLK = 0）', { x: 114, y: 218, size: 24, fill: VLSI_COL.pmos, weight: 700 });
+    T(p1, '• 顶部预充 PMOS 导通 → Out 充至 VDD；', { x: 114, y: 274, size: 21, fill: VLSI_COL.chalk });
+    T(p1, '• 底部求值 NMOS 截止 → 切断地路径；', { x: 114, y: 318, size: 21, fill: VLSI_COL.chalk });
+    T(p1, '• 输出电荷暂存在负载电容 CL 上。', { x: 114, y: 362, size: 21, fill: VLSI_COL.vtc, weight: 600 });
+    T(p1, '状态：Out = 1（准备就绪，不可读逻辑结果）', { x: 114, y: 418, size: 19, fill: VLSI_COL.dim });
+
+    const p2 = chCard(p, 810, 168, 710, 290, VLSI_COL.nmos, m('eval'));
+    T(p2, '阶段二：求值 Evaluate（CLK = 1）', { x: 844, y: 218, size: 24, fill: VLSI_COL.nmos, weight: 700 });
+    T(p2, '• 顶部预充 PMOS 关断，底部求值 NMOS 导通；', { x: 844, y: 274, size: 21, fill: VLSI_COL.chalk });
+    T(p2, '• PDN 导通 → Out 放电至 0（不可恢复，等下次预充）；', { x: 844, y: 318, size: 21, fill: VLSI_COL.chalk });
+    T(p2, '• PDN 关断 → Out 依靠 CL 保持高电平 1。', { x: 844, y: 362, size: 21, fill: VLSI_COL.good, weight: 600 });
+    T(p2, '状态：每个时钟周期最多翻转一次！', { x: 844, y: 418, size: 19, fill: VLSI_COL.vtc, weight: 600 });
+
+    // Bottom characteristics summary
+    const bot = chCard(p, 80, 490, 1440, 175, VLSI_COL.good, m('pros'));
+    T(bot, '动态 CMOS 四大突出特征', { x: 114, y: 536, size: 24, fill: VLSI_COL.good, weight: 700 });
+    const feats = [
+      [114, '① 无比逻辑', 'PMOS 尺寸不影响 VOL'],
+      [465, '② 管数仅 N+2', '前级输入仅挂 1 个栅电容'],
+      [815, '③ 理想无直流通路', '无短路功耗，高速低负载'],
+      [1165, '④ 开关阈值 ≈ VTn', '噪声容限不对称，需防泄露'],
+    ];
+    feats.forEach(([fx, h, d]) => {
+      T(bot, h, { x: fx, y: 590, size: 21, fill: VLSI_COL.vtc, weight: 700 });
+      T(bot, d, { x: fx, y: 630, size: 18, fill: VLSI_COL.chalk });
+    });
+  }],
+
+  ['domino_summary', 'Domino 逻辑与四类门全景对比', (m) => {
+    const p = panel(0);
+    chHeader(p, '05 · 级联方案与全章对比', 'Domino 多米诺逻辑与四类组合逻辑全景表（PPT p211）');
+
+    // Top Domino block diagram
+    const dom = chCard(p, 80, 152, 1440, 138, VLSI_COL.vtc, m('dom'));
+    T(dom, 'Domino 逻辑 = n 型动态门 + 静态反相器', { x: 114, y: 196, size: 23, fill: VLSI_COL.vtc, weight: 700 });
+    mk('rect', { x: 114, y: 216, width: 220, height: 50, rx: 10, fill: '#1f3b46', stroke: VLSI_COL.nmos, 'stroke-width': 2.4 }, dom);
+    T(dom, 'n 型动态逻辑块', { x: 224, y: 248, size: 19, fill: VLSI_COL.nmos, weight: 700, anchor: 'middle' });
+    mk('path', { d: 'M334 241 H404', stroke: VLSI_COL.vtc, 'stroke-width': 3, fill: 'none' }, dom);
+    mk('rect', { x: 404, y: 216, width: 170, height: 50, rx: 10, fill: '#3d331d', stroke: VLSI_COL.vtc, 'stroke-width': 2.4 }, dom);
+    T(dom, '静态 INV', { x: 489, y: 248, size: 19, fill: VLSI_COL.vtc, weight: 700, anchor: 'middle' });
+    mk('path', { d: 'M574 241 H644', stroke: VLSI_COL.good, 'stroke-width': 3, fill: 'none' }, dom);
+    T(dom, '求值期仅允许 0 → 1 单调跳变！', { x: 660, y: 234, size: 20, fill: VLSI_COL.good, weight: 700 });
+    T(dom, '杜绝级联误放电；局限：仅实现非反向逻辑（可配双轨差分补足）', { x: 660, y: 266, size: 18, fill: VLSI_COL.chalk });
+
+    // Bottom Comparison Table (PPT p211 corrected)
+    const tg = chCard(p, 80, 318, 1440, 360, VLSI_COL.dim, m('tbl'));
+    const cols = [
+      { x: 110, w: 230, hdr: '对比维度' },
+      { x: 350, w: 280, hdr: '静态互补 CMOS' },
+      { x: 640, w: 280, hdr: '伪 NMOS' },
+      { x: 930, w: 280, hdr: '动态 CMOS' },
+      { x: 1220, w: 280, hdr: 'PTL / 传输门' },
+    ];
+    mk('rect', { x: 96, y: 332, width: 1408, height: 56, rx: 8, fill: '#1b2925' }, tg);
+    cols.forEach((c, i) => {
+      T(tg, c.hdr, { x: c.x + c.w / 2, y: 368, size: 20, fill: [VLSI_COL.dim, VLSI_COL.nmos, VLSI_COL.pmos, VLSI_COL.vtc, VLSI_COL.good][i], weight: 700, anchor: 'middle' });
+    });
+    const rows = [
+      ['N 输入管数', '2N', 'N + 1', 'N + 2', 'N（不含反相器）'],
+      ['无比 / 有比', '无比逻辑', '有比逻辑', '无比逻辑', '无比（恢复管有比）'],
+      ['电压摆幅', '全摆幅', 'VOL ≠ 0（依赖 WP）', '全摆幅', 'NMOS 弱 1 / TG 全摆幅'],
+      ['功耗特点', '无静态功耗', '存在静态电流', '理想无直流通路*', '无静态功耗（恢复后）'],
+      ['典型场景', '通用稳健单元', '大扇入 NOR', '高速关键路径', 'MUX / XOR / 加法器'],
+    ];
+    rows.forEach((r, ri) => {
+      const yy = 424 + ri * 52;
+      if (ri % 2 === 1) mk('rect', { x: 96, y: yy - 28, width: 1408, height: 48, fill: '#1f2f2a', opacity: 0.55 }, tg);
+      r.forEach((cell, ci) => {
+        T(tg, cell, { x: cols[ci].x + cols[ci].w / 2, y: yy + 3, size: 18, fill: ci === 0 ? VLSI_COL.vtc : VLSI_COL.chalk, weight: ci === 0 ? 700 : 500, anchor: 'middle' });
+      });
+    });
+    T(tg, '* 注：动态门理想无 VDD→GND 直流通路，实际需关注亚阈值漏电与电荷泄露。', { x: 110, y: 668, size: 15, fill: VLSI_COL.dim });
+  }],
+
+  ['q2', '随堂测验 2', () => {
+    const p = panel(0);
+    chHeader(p, '随堂测验 2 · 逻辑风格选型与 Domino', '匹配四类组合逻辑门核心特征，理解多米诺反相器作用');
+
+    const ref = chCard(p, 1005, 155, 520, 485, VLSI_COL.dim, 0.05);
+    T(ref, '四大逻辑速查', { x: 1038, y: 208, size: 24, fill: VLSI_COL.vtc, weight: 700 });
+    T(ref, '• 静态互补：2N 管，无比稳健', { x: 1038, y: 274, size: 20, fill: VLSI_COL.nmos });
+    T(ref, '• 伪 NMOS：N+1 管，有比静态功耗', { x: 1038, y: 326, size: 20, fill: VLSI_COL.pmos });
+    T(ref, '• 动态 CMOS：N+2 管，预充/求值', { x: 1038, y: 378, size: 20, fill: VLSI_COL.vtc });
+    T(ref, '• 传输门 TG：N 管，MUX/XOR 利器', { x: 1038, y: 430, size: 20, fill: VLSI_COL.good });
+  }, {
+    ask: done => quiz(Q2_CARD, [
+      {
+        id: 'c-logic-family-grid',
+        prompt: ['将四种组合逻辑风格与对应的核心特征标签匹配：'],
+        build: grid(Q2_LOGIC_ROWS, Q2_LOGIC_COLS, { multi: false, text: true }),
+      },
+      {
+        id: 'c-domino-inv',
+        prompt: ['为什么 Domino（多米诺）逻辑必须在每个动态门的输出端紧接一个静态反相器？'],
+        build: choice(
+          [
+            ['保证求值期输出只从 0 单调升到 1，防止级联动态门中途误放电'],
+            ['为了把供电电压提高一倍'],
+            ['为了让动态门不再需要时钟信号 CLK'],
+          ],
+          0,
+          '正确！静态反相器既驱动扇出又把预充高电平变为 0，求值时只可能单调 0→1，杜绝误触发。',
+          [
+            null,
+            '静态反相器无法提升芯片电源电压。',
+            'Domino 逻辑仍由时钟控制预充与求值两相。',
+          ]
+        ),
+      },
+    ], done, '随堂测验 2'),
+  }],
+
+  ['wrap', '本章小结', (m) => {
+    const p = panel(0);
+    chHeader(p, 'Unit 4 收官回顾', '有比逻辑、传输管逻辑与动态 CMOS 四要点');
+    const items = [
+      ['伪 NMOS 用 N+1 管节省面积，但存在 VOL ≠ 0 与稳态静态功耗。', 'w1', VLSI_COL.pmos],
+      ['DCVSL 靠互斥双 PDN + 正反馈 PMOS，恢复全摆幅并消除静态功耗。', 'w2', VLSI_COL.nmos],
+      ['传输门 TG（NMOS ∥ PMOS）克服阈值损失，是 MUX/XOR 黄金元件。', 'w3', VLSI_COL.good],
+      ['动态 CMOS 与 Domino 分预充/求值两相，高速低电容，级联仅非反向。', 'w4', VLSI_COL.vtc],
+    ];
+    items.forEach(([str, mkName, col], i) => {
+      const y = 210 + i * 124;
+      const g = G(p, { x: -20, y, o: 0 });
+      mk('rect', { x: 110, y: -42, width: 1380, height: 92, rx: 14, fill: '#243530', stroke: col, 'stroke-width': 2, 'stroke-opacity': 0.55 }, g);
+      mk('circle', { cx: 165, cy: 4, r: 24, fill: col }, g);
+      T(g, String(i + 1), { x: 165, y: 14, size: 26, fill: COL.board, weight: 700, anchor: 'middle' });
+      T(g, str, { x: 218, y: 13, size: 25, fill: VLSI_COL.chalk, weight: 600 });
+      tw(g, { o: 1, x: 0 }, m(mkName), 0.55, out);
+    });
+  }],
+
+  ['final1', '章节综合练习', () => {
+    panel(0);
+  }, {
+    ask: done => quiz(SCREEN, [
+      {
+        id: 'p-pseudo-nor',
+        prompt: ['在大扇入电路中，为什么伪 NMOS 更适合实现 NOR 门而不是 NAND 门？'],
+        build: choice(
+          [
+            ['Pseudo-NOR 的 NMOS 为并联结构无串联堆叠，仅 N+1 管且面积小'],
+            ['Pseudo-NOR 完全没有静态功耗'],
+            ['Pseudo-NAND 无法实现布尔逻辑'],
+          ],
+          0,
+          '正确！NOR 下拉全部并联，免去大串联阻值恶化；而 NAND 下拉串联，需大幅加宽丧失面积优势。',
+          [
+            null,
+            '无论 NOR 还是 NAND，伪 NMOS 只要下拉导通都存在静态电流。',
+            'Pseudo-NAND 可以实现逻辑，只是串联堆叠导致性能和面积变差。',
+          ]
+        ),
+      },
+      {
+        id: 'p-tg-swing',
+        prompt: ['相比单个 NMOS 传输管，互补传输门 TG（NMOS 与 PMOS 并联）的最大优势是什么？'],
+        build: choice(
+          [
+            ['结合 NMOS 强 0 与 PMOS 强 1，消除阈值损失并实现全摆幅传输'],
+            ['只需要 1 只晶体管就能工作'],
+            ['完全不需要任何时钟或控制信号'],
+          ],
+          0,
+          '正确！TG 实现无损全摆幅 VDD~GND 传输，广泛用于标准单元库的 MUX 与 XOR。',
+          [
+            null,
+            '传输门 TG 由 2 只互补晶体管并联构成。',
+            'TG 需要一对互补控制信号 C 和 C̄。',
+          ]
+        ),
+      },
+      {
+        id: 'p-dyn-toggle',
+        prompt: ['动态 CMOS 逻辑门在求值阶段（Evaluate）中，输出节点最多能翻转几次？'],
+        build: choice(
+          [
+            ['最多 1 次（只能从预充高电平 1 放电到 0，不可反向恢复）'],
+            ['可以随输入毛刺无限次来回翻转'],
+            ['0 次，输出永远固定不变'],
+          ],
+          0,
+          '正确！动态门求值期间无法再次充电，只能单向放电一次，因此没有无用毛刺翻转。',
+          [
+            null,
+            '求值阶段预充管关断，一旦放电就必须等到下一周期预充才能回高。',
+            '当 PDN 导通时输出可以从 1 放电到 0。',
+          ]
+        ),
+      },
+    ], done, '章节综合练习'),
+  }],
+
+  ['finish', '完成成绩单', () => { panel(0); }, { ask: finishCard }],
+].map(([id, title, run, extra]) => ({ id, title, run, ...extra }));
+
+boot();
+</script>
+</body>
+</html>

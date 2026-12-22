@@ -1,0 +1,373 @@
+<!doctype html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>第 4 章：平行板静电驱动、吸合效应与典型器件</title>
+<link rel="icon" href="../../assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../lib/engine.css">
+<link rel="expect" href="#bar" blocking="render">
+</head>
+<body>
+<script src="../lib/engine.js"></script>
+<script src="../lib/mathjax.js"></script>
+<script src="../lib/mems.js"></script>
+<script src="audio/zh/timings.js"></script>
+<script>
+'use strict';
+const CHAPTER = { number: 4, title: '平行板静电驱动、吸合效应与典型器件', minutes: 6, language: 'zh', next: '../ch05/' };
+
+const chHeader = (p, kicker, titleStr, t0 = 0.08) => {
+  const g = G(p, { o: 0, y: -8 });
+  T(g, kicker, { x: 84, y: 66, size: 19, fill: MEMS_COL.dim, weight: 600, anchor: 'start' });
+  T(g, titleStr, { x: 84, y: 108, size: 36, fill: MEMS_COL.chalk, weight: 700, anchor: 'start' });
+  tw(g, { o: 1, y: 0 }, t0, 0.45, out);
+  return g;
+};
+const chCard = (p, x, y, w, h, stroke = MEMS_COL.dim, t0 = 0.2) => {
+  const g = G(p, { o: 0, y: 12 });
+  mk('rect', { x, y, width: w, height: h, rx: 14, fill: '#243530', stroke, 'stroke-width': 2.2, 'stroke-opacity': 0.7 }, g);
+  tw(g, { o: 1, y: 0 }, t0, 0.45, out);
+  return g;
+};
+
+const Q1_CARD = { x: 48, y: 120, w: 685, cls: 'side' };
+const Q2_CARD = { x: 48, y: 165, w: 680, cls: 'side' };
+
+const Q1_GRID_ROWS = [
+  { parts: ['V < Vpi'], ans: ['1'], why: '静电力曲线与弹簧直线在 x < d0/3 处存在稳定交点。' },
+  { parts: ['V = Vpi'], ans: ['2'], why: '两曲线刚好在 x = d0/3 处相切，达到最大稳定行程极限。' },
+  { parts: ['V > Vpi'], ans: ['3'], why: '静电力处处大于弹簧恢复力，上极板瞬间失稳吸合。' },
+];
+const Q1_GRID_COLS = [
+  ['1', '稳定平衡', MEMS_COL.good, '1'],
+  ['2', '临界相切', MEMS_COL.hi, '2'],
+  ['3', '吸合失稳', MEMS_COL.bad, '3'],
+];
+
+const Q2_PI_ROWS = [
+  {
+    parts: [TX(String.raw`x_{pi} = \frac{d_0}{3} = `), { box: '3' }, ' μm'],
+    why: '9 μm ÷ 3 = 3 μm，这就是平行板执行器最大稳定位移。',
+    hint: '吸合临界位移固定为初始间隙 d0 的 1/3。',
+  },
+  {
+    parts: [TX(String.raw`d_{\text{remain}} = d_0 - x_{pi} = `), { box: '6' }, ' μm'],
+    why: '9 μm − 3 μm = 6 μm（初始间隙的 2/3）。',
+    hint: '用初始间隙 9 μm 减去吸合位移 3 μm。',
+  },
+];
+
+const FINAL_FE_ROWS = [
+  {
+    parts: [TX(String.raw`V \to 2V,\quad F_{e,\text{new}}/F_e = `), { box: '4' }, ' 倍'],
+    why: '静电力 Fe ∝ V²，电压翻倍时静电力增大到 2² = 4 倍。',
+    hint: '静电力与偏压 V 是平方关系。',
+  },
+];
+
+const BEATS = [
+  ['intro', '平行板静电驱动与吸合效应', (m, D) => {
+    const g = G(scene, { o: 0, y: 20 });
+    T(g, 'UNIT 2 · 第 4 章', { x: 800, y: 255, size: 26, fill: MEMS_COL.hi, weight: 700, anchor: 'middle' });
+    T(g, '平行板静电驱动与吸合效应', { x: 800, y: 360, size: 68, fill: MEMS_COL.chalk, weight: 700, anchor: 'middle' });
+    T(g, '静电力公式 · Pull-in 失稳 · 硅麦与加速度计 · 数字微镜 DMD', { x: 800, y: 440, size: 28, fill: MEMS_COL.dim, weight: 500, anchor: 'middle' });
+    tw(g, { o: 1, y: 0 }, 0.15, 0.9, out);
+
+    const art = G(scene, { x: 800, y: 585, o: 0 });
+    show(art, m('sub'), 0.45);
+    const bot = path(art, 'M-180 42 H180', { stroke: MEMS_COL.dim, 'stroke-width': 8, 'stroke-linecap': 'round' }, { d: 0 });
+    const top = path(art, 'M-160 -26 H160', { stroke: MEMS_COL.elec, 'stroke-width': 8, 'stroke-linecap': 'round' }, { d: 0 });
+    const spr = path(art, 'M0 -64 L-12 -52 L12 -40 L-12 -28 L0 -26', { stroke: MEMS_COL.mech, 'stroke-width': 3.5, fill: 'none' }, { d: 0 });
+    draw(bot, m('sub') + 0.1, 0.5);
+    draw(top, m('sub') + 0.45, 0.6);
+    draw(spr, m('sub') + 0.75, 0.7);
+    tw(g, { o: 0, y: -18 }, D - 0.8, 0.65);
+    hide(art, D - 0.8, 0.65);
+  }],
+
+  ['overview', '静电原理优势与短板', (m) => {
+    const p = panel(0);
+    chHeader(p, '01 · 静电换能概述', '为什么微尺度下静电驱动如此受欢迎？');
+
+    const pro = chCard(p, 80, 175, 690, 440, MEMS_COL.good, m('pros'));
+    T(pro, '三大核心优势', { x: 118, y: 228, size: 27, fill: MEMS_COL.good, weight: 700 });
+    const ps = [
+      ['1. 结构极简 Simplicity', '只需两块金属/硅极板，易于标准微加工集成'],
+      ['2. 超低功耗 Low Power', '电容隔直，稳态几乎无直流泄漏电流'],
+      ['3. 响应极快 Fast Response', '微尺度惯性小，开关/谐振频率可达 kHz~MHz'],
+    ];
+    ps.forEach(([t, d], i) => {
+      T(pro, t, { x: 118, y: 310 + i * 102, size: 24, fill: MEMS_COL.chalk, weight: 700 });
+      T(pro, d, { x: 118, y: 348 + i * 102, size: 20, fill: MEMS_COL.dim });
+    });
+
+    const con = chCard(p, 810, 175, 710, 440, MEMS_COL.bad, m('cons'));
+    T(con, '两大工程挑战', { x: 848, y: 228, size: 27, fill: MEMS_COL.bad, weight: 700 });
+    const cs = [
+      ['1. 高压驱动 High Voltage', '典型执行器常需数伏至上百伏偏压（依赖气隙与刚度）'],
+      ['2. 电容量极小 Small C', '静止电容常在 fF ~ pF 量级，需紧邻 CMOS 低噪声放大器'],
+    ];
+    cs.forEach(([t, d], i) => {
+      T(con, t, { x: 848, y: 325 + i * 130, size: 24, fill: MEMS_COL.chalk, weight: 700 });
+      T(con, d, { x: 848, y: 365 + i * 130, size: 20, fill: MEMS_COL.dim });
+    });
+    T(con, '双向能力：同一电容结构既可作传感器，也可作执行器！', { x: 848, y: 562, size: 20, fill: MEMS_COL.hi, weight: 600 });
+  }],
+
+  ['parallel_force', '平行板电容与静电力', (m) => {
+    const p = panel(0);
+    chHeader(p, '02 · 平行板物理模型', '电容、静电能与虚功法求静电力');
+
+    const c1 = chCard(p, 80, 170, 690, 220, MEMS_COL.elec, m('cap'));
+    T(c1, '平行板电容与静电能', { x: 118, y: 216, size: 24, fill: MEMS_COL.elec, weight: 700 });
+    M(c1, [TX(String.raw`C(x) = \frac{\varepsilon_0 \varepsilon_{\text{air}} A}{d_0 - x},\qquad U = \frac{1}{2} C V^2`)], { x: 425, y: 302, size: 27, fill: MEMS_COL.chalk, anchor: 'middle' });
+    T(c1, 'd0：零偏压初始间距，x：可动极板向下位移', { x: 425, y: 362, size: 19, fill: MEMS_COL.dim, anchor: 'middle' });
+
+    const c2 = chCard(p, 80, 418, 690, 232, MEMS_COL.hi, m('force'));
+    T(c2, '虚功法求静电吸引力', { x: 118, y: 464, size: 24, fill: MEMS_COL.hi, weight: 700 });
+    M(c2, [TX(String.raw`F_e = \frac{dU}{dx} = \frac{1}{2} V^2 \frac{dC}{dx} = \frac{\varepsilon A V^2}{2(d_0 - x)^2}`)], { x: 425, y: 545, size: 26, fill: MEMS_COL.chalk, anchor: 'middle' });
+    T(c2, '恒为吸引力：Fe ∝ V²，且随间隙缩小按 1/(d0 − x)² 急剧暴涨！', { x: 425, y: 616, size: 19, fill: MEMS_COL.bad, anchor: 'middle', weight: 600 });
+
+    const c3 = chCard(p, 810, 170, 710, 480, MEMS_COL.mech, m('bal'));
+    T(c3, '静态偏压平衡方程（Fe = Fk）', { x: 848, y: 218, size: 24, fill: MEMS_COL.mech, weight: 700 });
+    // Simple plate schematic
+    mk('rect', { x: 1030, y: 280, width: 270, height: 22, rx: 3, fill: MEMS_COL.elec, 'fill-opacity': 0.7 }, c3);
+    mk('rect', { x: 1030, y: 410, width: 270, height: 22, rx: 3, fill: MEMS_COL.dim, 'fill-opacity': 0.7 }, c3);
+    mk('path', { d: 'M1165 245 L1152 256 L1178 268 L1165 280', fill: 'none', stroke: MEMS_COL.mech, 'stroke-width': 3 }, c3);
+    mk('path', { d: 'M1165 302 V368 M1156 356 L1165 370 L1174 356', fill: 'none', stroke: MEMS_COL.hi, 'stroke-width': 3.5 }, c3);
+    T(c3, 'Fe ↓', { x: 1188, y: 344, size: 20, fill: MEMS_COL.hi, weight: 700 });
+    T(c3, 'Fk ↑', { x: 1190, y: 266, size: 20, fill: MEMS_COL.mech, weight: 700 });
+    M(c3, [TX(String.raw`\frac{\varepsilon A V^2}{2(d_0 - x)^2} = k x`)], { x: 1165, y: 515, size: 30, fill: MEMS_COL.chalk, anchor: 'middle' });
+    T(c3, '非线性三次方程：增大电压会让两力曲线由相交走向相切！', { x: 1165, y: 590, size: 19, fill: MEMS_COL.dim, anchor: 'middle' });
+  }],
+
+  ['pull_in', 'Pull-in 吸合效应仿真', (m) => {
+    const p = panel(0);
+    chHeader(p, '03 · 非线性失稳核心', 'Pull-in 吸合效应实时求解与临界公式');
+
+    const fig = memsPullInExplorer(p, { x: 75, y: 170, w: 690, h: 470 });
+    put(fig.g, { o: 0 });
+    show(fig.g, 0.12, 0.45);
+    prog(q => fig.setVolt(q * 0.85), m('move'), 1.8, io);
+    prog(q => fig.setVolt(0.85 + q * 0.25), m('snap'), 1.2, io);
+
+    const c1 = chCard(p, 800, 170, 720, 165, MEMS_COL.bad, m('pi'));
+    T(c1, '临界吸合条件：Fe = Fk 且 dFe/dx = k', { x: 836, y: 214, size: 23, fill: MEMS_COL.bad, weight: 700 });
+    M(c1, [TX(String.raw`x_{pi} = \frac{d_0}{3},\qquad V_{pi} = \sqrt{\frac{8 k d_0^3}{27 \varepsilon A}}`)], { x: 1160, y: 284, size: 27, fill: MEMS_COL.chalk, anchor: 'middle' });
+
+    const c2 = chCard(p, 800, 360, 720, 130, MEMS_COL.good, m('eq'));
+    T(c2, '稳定工作区（0 ≤ x < d0/3）', { x: 836, y: 404, size: 23, fill: MEMS_COL.good, weight: 700 });
+    T(c2, '微扰下弹簧力能压过静电力，极板自动回到平衡点。', { x: 836, y: 452, size: 20, fill: MEMS_COL.chalk });
+
+    const c3 = chCard(p, 800, 515, 720, 125, MEMS_COL.hi, m('snap'));
+    T(c3, '设计启示', { x: 836, y: 558, size: 23, fill: MEMS_COL.hi, weight: 700 });
+    T(c3, '模拟连续调谐器件行程 ≤ d0/3；开关/DMD 则主动利用吸合双稳态！', { x: 836, y: 604, size: 19, fill: MEMS_COL.chalk });
+  }],
+
+  ['q1', '随堂测验 1', () => {
+    const p = panel(0);
+    chHeader(p, '随堂测验 1 · 交互与分类', '拖动偏压触发吸合失稳 & 判别三态');
+    const fig = memsPullInExplorer(p, { x: 750, y: 170, w: 690, h: 470 });
+    put(fig.g, { o: 0 });
+    show(fig.g, 0.1, 0.4);
+    S.q1Fig = fig;
+  }, {
+    ask: done => quiz(Q1_CARD, [
+      {
+        id: 'c-pullin-drag',
+        prompt: ['拖动右侧电压滑块（或按 ← / → 键），将偏压升至吸合区 ', $tex('V \\ge 1.00\\,V_{pi}'), ' 触发上极板失稳吸合。'],
+        build: (body, api) => {
+          const out = h('div', { style: 'margin-top:10px;font-size:20px;color:#f3c95c;font-weight:700' }, '');
+          body.appendChild(out);
+          const sync = u => { out.textContent = `当前偏压：${u.toFixed(2)} Vpi（${u >= 1 ? '已吸合 Pull-in!' : '稳定区'}）`; };
+          S.q1Fig.setVolt(0.50);
+          sync(0.50);
+          let locked = false;
+          S.q1Fig.live(u => { if (!locked) sync(u); });
+          return {
+            hint: '继续向右升高电压越过 Vpi 红线，观察极板瞬跳吸合。',
+            reveal: () => { S.q1Fig.setVolt(1.05); sync(1.05); },
+            check: () => {
+              const u = S.q1Fig.getVolt();
+              const ok = u >= 1.0;
+              api.grade(ok, ok
+                ? `正确！在 V = ${u.toFixed(2)} Vpi ≥ Vpi 时曲线不再相交，极板瞬间失稳吸合到止动层。`
+                : `还不对：当前 V = ${u.toFixed(2)} Vpi 仍处于稳定区，请升高至 ≥ 1.00 Vpi。`, { right: ok ? 1 : 0, total: 1 });
+            },
+            lock: () => { locked = true; S.q1Fig.live(null); },
+            key: e => {
+              if (locked) return false;
+              if (e.key === 'ArrowRight') { const q = S.q1Fig.setVolt(S.q1Fig.getVolt() + 0.05); sync(q); return true; }
+              if (e.key === 'ArrowLeft') { const q = S.q1Fig.setVolt(S.q1Fig.getVolt() - 0.05); sync(q); return true; }
+              return false;
+            },
+          };
+        },
+      },
+      {
+        id: 'c-pi-grid',
+        prompt: ['匹配平行板执行器在三种偏压条件下的力学状态：'],
+        build: grid(Q1_GRID_ROWS, Q1_GRID_COLS, { multi: false, text: true }),
+      },
+    ], done, '随堂测验 1'),
+  }],
+
+  ['sensors', '平行板电容式传感器应用', (m) => {
+    const p = panel(0);
+    chHeader(p, '04 · 典型电容传感器', '加速度计、压力计、硅麦克风与流量/触觉传感');
+
+    const apps = [
+      ['惯性加速度计', '2.2 mV/g · 位移 68 nm/g · 22 kHz\n扭转式结构静止电容 150 pF，温漂仅 200 ppm/K', MEMS_COL.elec, 'acc'],
+      ['薄膜压力传感器', '量程 500–800 torr · 分辨率 25 mtorr\n灵敏度可达 25 fF/torr', MEMS_COL.good, 'press'],
+      ['硅电容麦克风', '集成 DCDC 与 MOS 缓冲放大器\n1.9 V 供电下灵敏度 29 mV/Pa，带宽 27 kHz', MEMS_COL.hi, 'press'],
+      ['流量与触觉传感器', '利用剪切应力测流速（52 μV/Pa）\n双轴阵列同时检测法向力与剪切力', MEMS_COL.mech, 'other'],
+    ];
+    apps.forEach(([title, body, col, mk], i) => {
+      const colI = i % 2, rowI = Math.floor(i / 2);
+      const cx = 80 + colI * 735, cy = 180 + rowI * 235;
+      const g = chCard(p, cx, cy, 705, 198, col, m(mk));
+      T(g, title, { x: cx + 38, y: cy + 56, size: 26, fill: col, weight: 700 });
+      body.split('\n').forEach((line, li) => {
+        T(g, line, { x: cx + 38, y: cy + 108 + li * 40, size: 21, fill: MEMS_COL.chalk });
+      });
+    });
+  }],
+
+  ['dmd_sda', '典型执行器：SDA 与数字微镜 DMD', (m) => {
+    const p = panel(0);
+    chHeader(p, '05 · 静电执行器典范', '抓爬式执行器（SDA）与数字微镜阵列（DMD）');
+
+    const c1 = chCard(p, 80, 175, 690, 455, MEMS_COL.hi, m('sda'));
+    T(c1, '抓爬式执行器（Scratch Drive Actuator）', { x: 118, y: 226, size: 24, fill: MEMS_COL.hi, weight: 700 });
+    mk('rect', { x: 145, y: 368, width: 560, height: 18, fill: MEMS_COL.dim, 'fill-opacity': 0.6 }, c1);
+    mk('rect', { x: 255, y: 320, width: 220, height: 18, fill: MEMS_COL.hi, 'fill-opacity': 0.75 }, c1);
+    mk('rect', { x: 255, y: 338, width: 22, height: 30, fill: MEMS_COL.mech }, c1);
+    T(c1, '→ 步进推进', { x: 505, y: 336, size: 20, fill: MEMS_COL.good, weight: 700 });
+    T(c1, '• 驱动力大：40 μN @ 40 V（V1, V2）', { x: 118, y: 458, size: 21, fill: MEMS_COL.chalk });
+    T(c1, '• 速度快：80 μm/s @ 1000 kHz', { x: 118, y: 504, size: 21, fill: MEMS_COL.chalk });
+    T(c1, '• 通过交替吸合与弹性释放实现纳米级步进累积大行程。', { x: 118, y: 556, size: 19, fill: MEMS_COL.dim });
+
+    const c2 = chCard(p, 810, 175, 710, 455, MEMS_COL.elec, m('dmd'));
+    T(c2, '数字微镜器件（TI DMD）', { x: 848, y: 226, size: 24, fill: MEMS_COL.elec, weight: 700 });
+    // Tilted mirror over CMOS SRAM
+    mk('rect', { x: 960, y: 375, width: 410, height: 32, fill: MEMS_COL.purp, 'fill-opacity': 0.4, stroke: MEMS_COL.purp, 'stroke-width': 2 }, c2);
+    T(c2, '底层 CMOS SRAM 存储电路', { x: 1165, y: 398, size: 17, fill: MEMS_COL.chalk, anchor: 'middle' });
+    mk('line', { x1: 1165, y1: 375, x2: 1165, y2: 322, stroke: MEMS_COL.dim, 'stroke-width': 6 }, c2);
+    mk('polygon', { points: '1015,282 1315,342 1310,356 1010,296', fill: MEMS_COL.elec, stroke: MEMS_COL.chalk, 'stroke-width': 2 }, c2);
+    T(c2, '±θ 高速吸合偏转', { x: 1165, y: 274, size: 18, fill: MEMS_COL.hi, anchor: 'middle', weight: 700 });
+
+    T(c2, '• 结构材料用铝合金而非多晶硅 → 完全兼容 CMOS 工艺', { x: 848, y: 460, size: 20, fill: MEMS_COL.good, weight: 600 });
+    T(c2, '• 牺牲层用 DUV 硬化光刻胶，等离子干法释放降低黏附', { x: 848, y: 506, size: 20, fill: MEMS_COL.chalk });
+    T(c2, '• 共 6 层光刻掩膜，主动利用 Pull-in 双稳态开关！', { x: 848, y: 552, size: 20, fill: MEMS_COL.dim });
+  }],
+
+  ['q2', '随堂测验 2', () => {
+    const p = panel(0);
+    chHeader(p, '随堂测验 2 · 吸合计算', '临界吸合位移计算 & 吸合电压比例关系');
+    const ref = chCard(p, 785, 165, 730, 420, MEMS_COL.dim, 0.08);
+    T(ref, 'Pull-in 公式备忘', { x: 822, y: 222, size: 24, fill: MEMS_COL.bad, weight: 700 });
+    M(ref, [TX(String.raw`x_{pi} = \frac{d_0}{3},\qquad V_{pi} = \sqrt{\frac{8 k d_0^3}{27 \varepsilon A}}`)], { x: 1150, y: 325, size: 27, fill: MEMS_COL.hi, anchor: 'middle' });
+    T(ref, '• 间隙 d0 越大，吸合电压按 d0^(3/2) 迅速升高。', { x: 822, y: 440, size: 20, fill: MEMS_COL.chalk });
+    T(ref, '• 面积 A 越大或刚度 k 越小，所需驱动电压越低。', { x: 822, y: 486, size: 20, fill: MEMS_COL.dim });
+  }, {
+    ask: done => quiz(Q2_CARD, [
+      {
+        id: 'c-pi-calc',
+        prompt: ['某平行板执行器初始气隙 ', $tex('d_0 = 9\\,\\mu\\text{m}'), '，求发生 Pull-in 时的临界位移与剩余间隙：'],
+        build: blanks(Q2_PI_ROWS),
+      },
+      {
+        id: 'c-vpi-gap',
+        prompt: ['保持弹簧刚度 k 与极板面积 A 不变，若增大初始气隙 d0，吸合电压 Vpi 将：'],
+        build: choice(
+          [
+            ['显著升高（Vpi ∝ d0^(3/2)）'],
+            ['保持完全不变'],
+            ['显著降低'],
+          ],
+          0,
+          '正确！公式分子包含 d0³ 的平方根，即 d0^(3/2)，气隙加倍时吸合电压提高约 2.83 倍。',
+          [
+            null,
+            'Vpi 与初始气隙 d0 强相关。',
+            '拉开极板间距会削弱电场，必须更高电压才能触发吸合。',
+          ]
+        ),
+      },
+    ], done, '随堂测验 2'),
+  }],
+
+  ['wrap', '本章小结', (m) => {
+    const p = panel(0);
+    chHeader(p, '本章核心回顾', '平行板静电驱动与吸合效应四要点');
+    const items = [
+      ['静电原理结构简、功耗低、响应快，短板在于高压驱动与 fF–pF 小电容。', 'w1', MEMS_COL.elec],
+      ['平行板静电力 Fe = εAV² / [2(d0−x)²]，恒为吸引力且随位移剧烈非线性增大。', 'w2', MEMS_COL.hi],
+      ['临界吸合点位于 x = d0/3，Vpi = √(8kd0³ / 27εA)；模拟器件应限于 d0/3 内。', 'w3', MEMS_COL.bad],
+      ['加速度计、硅麦、压力计与 CMOS 兼容铝合金 DMD 是平行板结构经典应用。', 'w4', MEMS_COL.good],
+    ];
+    items.forEach(([str, mkName, col], i) => {
+      const y = 210 + i * 124;
+      const g = G(p, { x: -20, y, o: 0 });
+      mk('rect', { x: 110, y: -42, width: 1380, height: 92, rx: 14, fill: '#243530', stroke: col, 'stroke-width': 2, 'stroke-opacity': 0.55 }, g);
+      mk('circle', { cx: 165, cy: 4, r: 24, fill: col }, g);
+      T(g, String(i + 1), { x: 165, y: 14, size: 26, fill: COL.board, weight: 700, anchor: 'middle' });
+      T(g, str, { x: 218, y: 13, size: 25, fill: MEMS_COL.chalk, weight: 600 });
+      tw(g, { o: 1, x: 0 }, m(mkName), 0.55, out);
+    });
+  }],
+
+  ['final1', '章节综合练习', () => { panel(0); }, {
+    ask: done => quiz(SCREEN, [
+      {
+        id: 'p-fe-v2',
+        prompt: ['固定平行板间距不变，将驱动电压 V 提升为原来的 2 倍，静电吸引力 Fe 变为原来的几倍？'],
+        build: blanks(FINAL_FE_ROWS),
+      },
+      {
+        id: 'p-pi-pos',
+        prompt: ['平行板执行器从零偏压缓慢升压，最多能稳定连续调节到初始间隙的多少位置？'],
+        build: choice(
+          [
+            ['1/3（超过即发生 Pull-in 跳变）'],
+            ['1/2'],
+            ['2/3'],
+          ],
+          0,
+          '正确！dFe/dx = k 在 x = d0/3 处首次满足，此后系统进入失稳区。',
+          [
+            null,
+            '到达 1/2 之前早在 1/3 处就已失稳吸合。',
+            '剩余间隙为 2/3，位移是 1/3。',
+          ]
+        ),
+      },
+      {
+        id: 'p-dmd-mat',
+        prompt: ['TI 数字微镜 DMD 选用铝合金而非多晶硅作为微镜和铰链结构材料，核心原因是：'],
+        build: choice(
+          [
+            ['低温工艺完全兼容底层 CMOS SRAM 电路，且高反射率'],
+            ['铝合金不会发生任何变形'],
+            ['铝合金比单晶硅绝缘性更好'],
+          ],
+          0,
+          '正确！多晶硅沉积/退火温度过高会损坏已完成制造的 CMOS SRAM，铝合金满足低温后端集成。',
+          [
+            null,
+            '微镜正是靠铝合金弹性铰链扭转偏斜工作的。',
+            '铝是良导体，不是绝缘体。',
+          ]
+        ),
+      },
+    ], done, '章节综合练习'),
+  }],
+
+  ['finish', '完成成绩单', () => { panel(0); }, { ask: finishCard }],
+].map(([id, title, run, extra]) => ({ id, title, run, ...extra }));
+
+boot();
+</script>
+</body>
+</html>

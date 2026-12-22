@@ -1,0 +1,366 @@
+<!doctype html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>第 7 章：热电偶、热敏电阻与热式 MEMS 传感器应用</title>
+<link rel="icon" href="../../assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../lib/engine.css">
+<link rel="expect" href="#bar" blocking="render">
+</head>
+<body>
+<script src="../lib/engine.js"></script>
+<script src="../lib/mathjax.js"></script>
+<script src="../lib/mems.js"></script>
+<script src="audio/zh/timings.js"></script>
+<script>
+'use strict';
+const CHAPTER = { number: 7, title: '热电偶、热敏电阻与热式 MEMS 传感器应用', minutes: 6, language: 'zh', next: '../ch08/' };
+
+const chHeader = (p, kicker, titleStr, t0 = 0.08) => {
+  const g = G(p, { o: 0, y: -8 });
+  T(g, kicker, { x: 84, y: 66, size: 19, fill: MEMS_COL.dim, weight: 600, anchor: 'start' });
+  T(g, titleStr, { x: 84, y: 108, size: 36, fill: MEMS_COL.chalk, weight: 700, anchor: 'start' });
+  tw(g, { o: 1, y: 0 }, t0, 0.45, out);
+  return g;
+};
+const chCard = (p, x, y, w, h, stroke = MEMS_COL.dim, t0 = 0.2) => {
+  const g = G(p, { o: 0, y: 12 });
+  mk('rect', { x, y, width: w, height: h, rx: 14, fill: '#243530', stroke, 'stroke-width': 2.2, 'stroke-opacity': 0.7 }, g);
+  tw(g, { o: 1, y: 0 }, t0, 0.45, out);
+  return g;
+};
+
+const Q1_CARD = { x: 48, y: 120, w: 685, cls: 'side' };
+const Q2_CARD = { x: 48, y: 165, w: 680, cls: 'side' };
+
+const Q1_GRID_ROWS = [
+  { parts: ['单对双材料结测温差'], ans: ['1'], why: '单个热电偶输出 V = (α1 − α2)ΔT，自发电无需偏置。' },
+  { parts: ['N 对串联放大输出电压'], ans: ['2'], why: '热电堆把 N 对热电偶串联，电压放大 N 倍。' },
+  { parts: ['电阻随温度变化（TCR）'], ans: ['3'], why: '热敏电阻遵循 R = R0(1 + αΔT)，需防自发热误差。' },
+];
+const Q1_GRID_COLS = [
+  ['1', '热电偶', MEMS_COL.mech, '1'],
+  ['2', '热电堆', MEMS_COL.hi, '2'],
+  ['3', '热敏电阻', MEMS_COL.elec, '3'],
+];
+
+const Q2_TP_ROWS = [
+  {
+    parts: [TX(String.raw`V = N \Delta\alpha \Delta T = `), { box: '100' }, ' mV'],
+    why: '10 × 500 μV/K × 20 K = 100 000 μV = 100 mV。',
+    hint: '注意单位：1000 μV = 1 mV，10×0.5×20 = ?。',
+  },
+  {
+    parts: [TX(String.raw`R = R_0(1 + \alpha\Delta T) = `), { box: '104' }, ' Ω'],
+    why: '100 × (1 + 0.004 × 10) = 100 × 1.04 = 104 Ω。',
+    hint: '0.004 × 10 = 0.04，再乘 100 Ω 加上 R0。',
+  },
+];
+
+const FINAL_TP_ROWS = [
+  {
+    parts: [TX(String.raw`\Delta T = 50\,\text{K} \Rightarrow V = `), { box: '250' }, ' mV'],
+    why: '灵敏度 = 10 × 0.5 mV/K = 5 mV/K，5 × 50 = 250 mV。',
+    hint: '每开尔文输出 5 mV，乘以 50 K。',
+  },
+];
+
+const BEATS = [
+  ['intro', '热电偶、热敏电阻与热传感器', (m, D) => {
+    const g = G(scene, { o: 0, y: 20 });
+    T(g, 'UNIT 3 · 第 7 章', { x: 800, y: 255, size: 26, fill: MEMS_COL.mech, weight: 700, anchor: 'middle' });
+    T(g, '热电偶、热敏电阻与热传感', { x: 800, y: 360, size: 68, fill: MEMS_COL.chalk, weight: 700, anchor: 'middle' });
+    T(g, '塞贝克效应 · 多晶硅热电堆 · TCR 热敏电阻 · 无质量块加速度计', { x: 800, y: 440, size: 27, fill: MEMS_COL.dim, weight: 500, anchor: 'middle' });
+    tw(g, { o: 1, y: 0 }, 0.15, 0.9, out);
+
+    const art = G(scene, { x: 800, y: 585, o: 0 });
+    show(art, m('sub'), 0.45);
+    const l1 = path(art, 'M-190 36 L0 -46', { stroke: MEMS_COL.mech, 'stroke-width': 7, 'stroke-linecap': 'round' }, { d: 0 });
+    const l2 = path(art, 'M190 36 L0 -46', { stroke: MEMS_COL.elec, 'stroke-width': 7, 'stroke-linecap': 'round' }, { d: 0 });
+    const j = mk('circle', { cx: 0, cy: -46, r: 10, fill: MEMS_COL.bad, stroke: MEMS_COL.chalk, 'stroke-width': 2.5 }, art);
+    put(j, { o: 0 });
+    draw(l1, m('sub') + 0.15, 0.7);
+    draw(l2, m('sub') + 0.45, 0.7);
+    show(j, m('sub') + 0.8, 0.35);
+    tw(g, { o: 0, y: -18 }, D - 0.8, 0.65);
+    hide(art, D - 0.8, 0.65);
+  }],
+
+  ['seebeck', '塞贝克效应与材料对比', (m) => {
+    const p = panel(0);
+    chHeader(p, '01 · 塞贝克效应', '双材料热电偶电动势与典型塞贝克系数对比');
+
+    const c1 = chCard(p, 80, 170, 690, 470, MEMS_COL.mech, m('eq'));
+    T(c1, '塞贝克效应（Seebeck Effect, 1823）', { x: 118, y: 222, size: 24, fill: MEMS_COL.mech, weight: 700 });
+    // Simple thermocouple loop
+    mk('path', { d: 'M180 390 L380 285', stroke: MEMS_COL.mech, 'stroke-width': 7, 'stroke-linecap': 'round' }, c1);
+    mk('path', { d: 'M580 390 L380 285', stroke: MEMS_COL.elec, 'stroke-width': 7, 'stroke-linecap': 'round' }, c1);
+    mk('circle', { cx: 380, cy: 285, r: 9, fill: MEMS_COL.bad, stroke: MEMS_COL.chalk, 'stroke-width': 2 }, c1);
+    T(c1, '热端 Thot', { x: 380, y: 264, size: 17, fill: MEMS_COL.bad, anchor: 'middle', weight: 700 });
+    T(c1, '冷端 Tcold (+ V −)', { x: 380, y: 418, size: 17, fill: MEMS_COL.elec, anchor: 'middle', weight: 700 });
+    M(c1, [TX(String.raw`V = (\alpha_1 - \alpha_2)(T_{\text{hot}} - T_{\text{cold}})`)], { x: 425, y: 515, size: 28, fill: MEMS_COL.hi, anchor: 'middle' });
+    T(c1, '特点：自发电信号，无需外部偏置电源！', { x: 425, y: 582, size: 20, fill: MEMS_COL.good, anchor: 'middle', weight: 600 });
+
+    const c2 = chCard(p, 810, 170, 710, 470, MEMS_COL.elec, m('mat'));
+    T(c2, '典型材料相对铂（Pt=0）的塞贝克系数', { x: 848, y: 222, size: 23, fill: MEMS_COL.elec, weight: 700 });
+    const rows = [
+      ['材料', 'α (μV/K)', '类别 / 特点', MEMS_COL.dim],
+      ['Al（铝）', '+4.2', '金属（灵敏度低）', MEMS_COL.chalk],
+      ['Au（金）', '+7.8', '金属（灵敏度低）', MEMS_COL.chalk],
+      ['Ni（镍）', '−14.8', '金属', MEMS_COL.chalk],
+      ['Bi（铋）', '−73.4', '高系数金属', MEMS_COL.hi],
+      ['P-poly (400 Ω/□)', '+270', '多晶硅（高且兼容）', MEMS_COL.mech],
+      ['N-poly (2.6 kΩ/□)', '−450', '轻掺杂多晶硅', MEMS_COL.good],
+    ];
+    rows.forEach(([mat, val, note, col], i) => {
+      const ry = 282 + i * 50;
+      if (i > 0) mk('line', { x1: 846, y1: ry - 28, x2: 1482, y2: ry - 28, stroke: MEMS_COL.dim, 'stroke-opacity': 0.16, 'stroke-width': 1.2 }, c2);
+      T(c2, mat, { x: 850, y: ry, size: 19, fill: i === 0 ? MEMS_COL.dim : col, weight: i === 0 ? 700 : 600 });
+      T(c2, val, { x: 1120, y: ry, size: 20, fill: i === 0 ? MEMS_COL.dim : MEMS_COL.hi, weight: 700 });
+      T(c2, note, { x: 1255, y: ry, size: 18, fill: MEMS_COL.dim });
+    });
+  }],
+
+  ['thermopile', '热电堆仿真与电压放大', (m) => {
+    const p = panel(0);
+    chHeader(p, '02 · 热电堆（Thermopile）', 'N 对热电偶串联将微弱温差信号放大 N 倍');
+
+    const fig = memsThermocoupleExplorer(p, { x: 75, y: 170, w: 690, h: 470, dtMax: 60, nPairs: 10, dAlpha: 500 });
+    put(fig.g, { o: 0 });
+    show(fig.g, 0.12, 0.45);
+    prog(q => fig.setDeltaT(q * 40), m('anim'), 2.2, io);
+
+    const c1 = chCard(p, 800, 170, 720, 185, MEMS_COL.hi, m('anim'));
+    T(c1, 'N 对串联热电堆输出电压', { x: 836, y: 220, size: 24, fill: MEMS_COL.hi, weight: 700 });
+    M(c1, [TX(String.raw`V_{\text{pile}} = N (\alpha_1 - \alpha_2) \Delta T`)], { x: 1160, y: 300, size: 32, fill: MEMS_COL.chalk, anchor: 'middle' });
+
+    const c2 = chCard(p, 800, 382, 720, 258, MEMS_COL.good, m('ex'));
+    T(c2, '本图算例（P-poly / N-poly 配对）', { x: 836, y: 432, size: 24, fill: MEMS_COL.good, weight: 700 });
+    T(c2, '• 有效系数差 Δα = 500 μV/K，串联 N = 10 对', { x: 836, y: 486, size: 21, fill: MEMS_COL.chalk });
+    T(c2, '• 整堆灵敏度 = 10 × 0.5 = 5.0 mV/K', { x: 836, y: 534, size: 21, fill: MEMS_COL.hi, weight: 700 });
+    T(c2, '• 仅需 ΔT = 40 K 即可输出 200 mV 清晰电压！', { x: 836, y: 582, size: 21, fill: MEMS_COL.good, weight: 600 });
+  }],
+
+  ['q1', '随堂测验 1', () => {
+    const p = panel(0);
+    chHeader(p, '随堂测验 1 · 交互与分类', '调节温差控制热电堆输出 & 辨认热传感元件');
+    const fig = memsThermocoupleExplorer(p, { x: 750, y: 170, w: 690, h: 470, dtMax: 60, nPairs: 10, dAlpha: 500 });
+    put(fig.g, { o: 0 });
+    show(fig.g, 0.1, 0.4);
+    S.q1Fig = fig;
+  }, {
+    ask: done => quiz(Q1_CARD, [
+      {
+        id: 'c-tp-drag',
+        prompt: ['已知热电堆灵敏度为 5.0 mV/K。拖动滑块（或按 ← / → 键），使输出电压落在 ', $tex('150 \\le V \\le 200\\,\\text{mV}'), ' 之间。'],
+        build: (body, api) => {
+          const out = h('div', { style: 'margin-top:10px;font-size:20px;color:#f3c95c;font-weight:700' }, '');
+          body.appendChild(out);
+          const sync = dt => { out.textContent = `当前：ΔT = ${dt} K ⇒ V = ${dt * 5} mV`; };
+          S.q1Fig.setDeltaT(10);
+          sync(10);
+          let locked = false;
+          S.q1Fig.live(dt => { if (!locked) sync(dt); });
+          return {
+            hint: '目标电压 150–200 mV 对应温差 30–40 K，Enter 提交。',
+            reveal: () => { S.q1Fig.setDeltaT(35); sync(35); },
+            check: () => {
+              const dt = S.q1Fig.getDeltaT();
+              const v = dt * 5;
+              const ok = v >= 150 && v <= 200;
+              api.grade(ok, ok
+                ? `正确！ΔT = ${dt} K 时热电堆输出 V = ${v} mV。`
+                : `还不对：当前 V = ${v} mV，请调到 30–40 K。`, { right: ok ? 1 : 0, total: 1 });
+            },
+            lock: () => { locked = true; S.q1Fig.live(null); },
+            key: e => {
+              if (locked) return false;
+              if (e.key === 'ArrowRight') { const q = S.q1Fig.setDeltaT(S.q1Fig.getDeltaT() + 5); sync(q); return true; }
+              if (e.key === 'ArrowLeft') { const q = S.q1Fig.setDeltaT(S.q1Fig.getDeltaT() - 5); sync(q); return true; }
+              return false;
+            },
+          };
+        },
+      },
+      {
+        id: 'c-therm-grid',
+        prompt: ['将三类描述匹配到对应的热传感元件：'],
+        build: grid(Q1_GRID_ROWS, Q1_GRID_COLS, { multi: false, text: true }),
+      },
+    ], done, '随堂测验 1'),
+  }],
+
+  ['thermistor', '热敏电阻与 TCR', (m) => {
+    const p = panel(0);
+    chHeader(p, '03 · 热敏电阻（Thermistor）', '电阻温度系数 TCR 与避免自发热误差');
+
+    const c1 = chCard(p, 80, 185, 690, 415, MEMS_COL.elec, m('eq'));
+    T(c1, '线性温度-电阻关系', { x: 118, y: 240, size: 26, fill: MEMS_COL.elec, weight: 700 });
+    M(c1, [TX(String.raw`R(T) = R_0 (1 + \alpha \Delta T)`)], { x: 425, y: 365, size: 36, fill: MEMS_COL.hi, anchor: 'middle' });
+    T(c1, 'R0：参考温度 T0 下的基准阻值', { x: 118, y: 468, size: 21, fill: MEMS_COL.chalk });
+    T(c1, 'α：电阻温度系数 TCR（单位：°C⁻¹ 或 ppm/K）', { x: 118, y: 518, size: 21, fill: MEMS_COL.dim });
+
+    const c2 = chCard(p, 810, 185, 710, 415, MEMS_COL.bad, m('warn'));
+    T(c2, '工程要点与避坑指南', { x: 848, y: 240, size: 26, fill: MEMS_COL.bad, weight: 700 });
+    T(c2, '• 金属热敏电阻（如 Pt/Au）：正温度系数 PTC，线性度极佳。', { x: 848, y: 325, size: 20, fill: MEMS_COL.chalk });
+    T(c2, '• 半导体热敏电阻：灵敏度高，但常呈负温度系数且非线性。', { x: 848, y: 382, size: 20, fill: MEMS_COL.chalk });
+    T(c2, '⚠ 核心禁忌：工作电流过大产生焦耳自发热（I²R），导致测温偏高！', { x: 848, y: 462, size: 20, fill: MEMS_COL.bad, weight: 700 });
+    T(c2, '需配合低电流脉冲采样与惠斯通电桥读出。', { x: 848, y: 518, size: 20, fill: MEMS_COL.good });
+  }],
+
+  ['apps_conv', '无质量块热加速度计与流量计', (m) => {
+    const p = panel(0);
+    chHeader(p, '04 · 热对流传感器', '没有可动质量块的热加速度计 & 热膜流量计');
+
+    const c1 = chCard(p, 80, 175, 740, 455, MEMS_COL.hi, m('acc'));
+    T(c1, '无质量块热对流加速度计', { x: 118, y: 228, size: 25, fill: MEMS_COL.hi, weight: 700 });
+    // Bubble schematic
+    mk('rect', { x: 165, y: 280, width: 570, height: 120, rx: 18, fill: '#17231f', stroke: MEMS_COL.dim, 'stroke-width': 2 }, c1);
+    mk('ellipse', { cx: 485, cy: 340, rx: 135, ry: 42, fill: MEMS_COL.bad, 'fill-opacity': 0.25, stroke: MEMS_COL.bad, 'stroke-width': 2, 'stroke-dasharray': '5 4' }, c1);
+    mk('rect', { x: 438, y: 356, width: 24, height: 16, fill: MEMS_COL.hi }, c1);
+    mk('rect', { x: 265, y: 356, width: 24, height: 16, fill: MEMS_COL.elec }, c1);
+    mk('rect', { x: 611, y: 356, width: 24, height: 16, fill: MEMS_COL.mech }, c1);
+    T(c1, 'a →', { x: 215, y: 318, size: 20, fill: MEMS_COL.good, weight: 700 });
+    T(c1, '热气泡向右偏移！', { x: 495, y: 325, size: 17, fill: MEMS_COL.bad, anchor: 'middle', weight: 700 });
+    T(c1, '感温1', { x: 277, y: 390, size: 15, fill: MEMS_COL.elec, anchor: 'middle' });
+    T(c1, '加热器', { x: 450, y: 390, size: 15, fill: MEMS_COL.hi, anchor: 'middle' });
+    T(c1, '感温2', { x: 623, y: 390, size: 15, fill: MEMS_COL.mech, anchor: 'middle' });
+    T(c1, '• 热电堆读出灵敏度：115 μV/g（热敏电阻 25 μV/g）', { x: 118, y: 468, size: 20, fill: MEMS_COL.chalk });
+    T(c1, '• 没有易碎机械质量块，抗冲击性能极强！', { x: 118, y: 516, size: 20, fill: MEMS_COL.good, weight: 600 });
+    T(c1, '• 另一种有质量块热传递式灵敏度可达 9–25 mV/g（300 Hz）。', { x: 118, y: 564, size: 19, fill: MEMS_COL.dim });
+
+    const c2 = chCard(p, 855, 175, 665, 455, MEMS_COL.elec, m('flow'));
+    T(c2, '热丝风速仪与热膜流量计', { x: 892, y: 228, size: 25, fill: MEMS_COL.elec, weight: 700 });
+    T(c2, '• 加热微丝/微膜置于气流或液流中；', { x: 892, y: 318, size: 21, fill: MEMS_COL.chalk });
+    T(c2, '• 强迫对流随流速增加而增强散热，导致下游温度升高、上游冷却；', { x: 892, y: 382, size: 20, fill: MEMS_COL.chalk });
+    T(c2, '• 通过双侧热电堆温差或维持恒温所需功率，精确反推流速！', { x: 892, y: 454, size: 20, fill: MEMS_COL.hi });
+  }],
+
+  ['apps_ir', '红外 FPA 与热探针数据存储', (m) => {
+    const p = panel(0);
+    chHeader(p, '05 · 光学、存储与工艺传感', '红外焦平面阵列、热探针存储与薄膜监测');
+
+    const items = [
+      ['红外 FPA 敏感单元', '平板材料：Si₃N₄ + Au\nSi₃N₄ 在 8–14 μm 红外波段强吸收\nAu 作可见光反射器，200 μm 长梁绝热', MEMS_COL.mech, 'ir'],
+      ['热探针数据存储悬臂梁', '双悬臂梁结构（长 70 μm，厚 1 μm）\n局部写入温度达 350°C\n实现超高密度纳米压痕读写', MEMS_COL.hi, 'stor'],
+      ['薄膜厚度在线监测', '对聚对二甲苯等淀积薄膜脉冲加热\n测电阻变化瞬态曲线反推膜厚是否达标', MEMS_COL.good, 'stor'],
+    ];
+    items.forEach(([title, body, col, mk], i) => {
+      const cx = 80 + i * 490;
+      const g = chCard(p, cx, 185, 460, 420, col, m(mk));
+      T(g, title, { x: cx + 34, y: 245, size: 24, fill: col, weight: 700 });
+      body.split('\n').forEach((line, li) => {
+        T(g, line, { x: cx + 34, y: 332 + li * 54, size: 20, fill: MEMS_COL.chalk });
+      });
+    });
+  }],
+
+  ['q2', '随堂测验 2', () => {
+    const p = panel(0);
+    chHeader(p, '随堂测验 2 · 计算与材料', '热电堆/热敏电阻计算 & 多晶硅热电偶优势');
+    const ref = chCard(p, 785, 165, 730, 420, MEMS_COL.dim, 0.08);
+    T(ref, '热传感公式备忘', { x: 822, y: 222, size: 24, fill: MEMS_COL.hi, weight: 700 });
+    M(ref, [TX(String.raw`V = N \Delta\alpha \Delta T,\qquad R = R_0(1 + \alpha\Delta T)`)], { x: 1150, y: 325, size: 27, fill: MEMS_COL.elec, anchor: 'middle' });
+    T(ref, '提醒：注意 μV 与 mV 之间的 1000 倍换算！', { x: 822, y: 445, size: 21, fill: MEMS_COL.chalk });
+  }, {
+    ask: done => quiz(Q2_CARD, [
+      {
+        id: 'c-tp-calc',
+        prompt: ['① 热电堆 N = 10 对、Δα = 500 μV/K、ΔT = 20 K，求输出电压 V；② 热敏电阻 R0 = 100 Ω、TCR α = 0.004/K、ΔT = 10 K，求 R：'],
+        build: blanks(Q2_TP_ROWS),
+      },
+      {
+        id: 'c-poly-seeb',
+        prompt: ['MEMS 热电堆常优先采用掺杂多晶硅配对而非普通金属，最主要的原因是：'],
+        build: choice(
+          [
+            ['掺杂多晶硅塞贝克系数高出金属几十倍，且兼容标准微加工'],
+            ['多晶硅热导率无限大'],
+            ['多晶硅完全不需要温差就能产生电压'],
+          ],
+          0,
+          '正确！多晶硅温差电势高达数百 μV/K，且易于在 MEMS 膜片上高密度集成。',
+          [
+            null,
+            '恰恰相反，多晶硅热导率低于金属，反而有利于保持热冷端温差。',
+            '塞贝克效应必须存在温度梯度才会输出电压。',
+          ]
+        ),
+      },
+    ], done, '随堂测验 2'),
+  }],
+
+  ['wrap', '本章小结', (m) => {
+    const p = panel(0);
+    chHeader(p, 'Unit 3 收官回顾', '热电偶、热敏电阻与热式 MEMS 传感器四要点');
+    const items = [
+      ['塞贝克效应将温差直接转换为电压，属于无需外部偏置的自发电传感。', 'w1', MEMS_COL.mech],
+      ['多晶硅塞贝克系数远大于金属，N 对串联成热电堆可将输出电压放大 N 倍。', 'w2', MEMS_COL.hi],
+      ['热敏电阻满足 R = R0(1 + αΔT)，使用时须控制电流避免自发热误差。', 'w3', MEMS_COL.elec],
+      ['无质量块热加速度计、热膜流量计和 Si₃N₄ 红外热电堆阵列是典型应用。', 'w4', MEMS_COL.good],
+    ];
+    items.forEach(([str, mkName, col], i) => {
+      const y = 210 + i * 124;
+      const g = G(p, { x: -20, y, o: 0 });
+      mk('rect', { x: 110, y: -42, width: 1380, height: 92, rx: 14, fill: '#243530', stroke: col, 'stroke-width': 2, 'stroke-opacity': 0.55 }, g);
+      mk('circle', { cx: 165, cy: 4, r: 24, fill: col }, g);
+      T(g, String(i + 1), { x: 165, y: 14, size: 26, fill: COL.board, weight: 700, anchor: 'middle' });
+      T(g, str, { x: 218, y: 13, size: 25, fill: MEMS_COL.chalk, weight: 600 });
+      tw(g, { o: 1, x: 0 }, m(mkName), 0.55, out);
+    });
+  }],
+
+  ['final1', '章节综合练习', () => { panel(0); }, {
+    ask: done => quiz(SCREEN, [
+      {
+        id: 'p-tp-v',
+        prompt: ['某热电堆由 10 对 P-poly / N-poly 构成（Δα = 500 μV/K）。当热冷端温差为 50 K 时，开路输出电压为：'],
+        build: blanks(FINAL_TP_ROWS),
+      },
+      {
+        id: 'p-conv-acc',
+        prompt: ['无质量块热对流加速度计能显著提高抗机械冲击能力，根本原因是：'],
+        build: choice(
+          [
+            ['用腔内气体热气泡替代脆弱的固体悬空质量块作为敏感介质'],
+            ['使用厚钢板包裹'],
+            ['工作在绝对真空中'],
+          ],
+          0,
+          '正确！没有固体质量块与细梁，也就没有机械断裂风险，可承受数万 g 冲击。',
+          [
+            null,
+            '这只是封装强化，未改变敏感结构本身。',
+            '热对流加速度计恰恰依赖密封腔内气体的自然对流！',
+          ]
+        ),
+      },
+      {
+        id: 'p-ir-band',
+        prompt: ['在红外 FPA 热成像单元中，氮化硅（Si₃N₄）微平板主要承担的作用是：'],
+        build: choice(
+          [
+            ['吸收 8–14 μm 红外辐射并转化为温升'],
+            ['反射全部可见光与红外线'],
+            ['作为导电电极引线'],
+          ],
+          0,
+          '正确！Si₃N₄ 在 8–14 μm 大气窗口有强吸收峰，Au 才用作反射层。',
+          [
+            null,
+            'Au 才是用来做可见光反射器的。',
+            '氮化硅是优良绝缘体，不导电。',
+          ]
+        ),
+      },
+    ], done, '章节综合练习'),
+  }],
+
+  ['finish', '完成成绩单', () => { panel(0); }, { ask: finishCard }],
+].map(([id, title, run, extra]) => ({ id, title, run, ...extra }));
+
+boot();
+</script>
+</body>
+</html>

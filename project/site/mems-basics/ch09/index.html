@@ -1,0 +1,504 @@
+<!doctype html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>第 9 章：干法刻蚀、RIE 与深反应离子刻蚀（DRIE Bosch）</title>
+<link rel="icon" href="../../assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../lib/engine.css">
+<link rel="expect" href="#bar" blocking="render">
+</head>
+<body>
+<script src="../lib/engine.js"></script>
+<script src="../lib/mathjax.js"></script>
+<script src="../lib/mems.js"></script>
+<script src="audio/zh/timings.js"></script>
+<script>
+'use strict';
+const CHAPTER = { number: 9, title: '干法刻蚀、RIE 与深反应离子刻蚀（DRIE Bosch）', minutes: 9, language: 'zh', next: '../ch10/' };
+
+const chHeader = (p, kicker, titleStr, t0 = 0.08) => {
+  const g = G(p, { o: 0, y: -8 });
+  T(g, kicker, { x: 84, y: 66, size: 19, fill: MEMS_COL.dim, weight: 600, anchor: 'start' });
+  T(g, titleStr, { x: 84, y: 108, size: 36, fill: MEMS_COL.chalk, weight: 700, anchor: 'start' });
+  tw(g, { o: 1, y: 0 }, t0, 0.45, out);
+  return g;
+};
+const chCard = (p, x, y, w, h, stroke = MEMS_COL.dim, t0 = 0.2) => {
+  const g = G(p, { o: 0, y: 12 });
+  mk('rect', { x, y, width: w, height: h, rx: 14, fill: '#243530', stroke, 'stroke-width': 2.2, 'stroke-opacity': 0.7 }, g);
+  tw(g, { o: 1, y: 0 }, t0, 0.45, out);
+  return g;
+};
+
+const Q1_CARD = { x: 48, y: 120, w: 685, cls: 'side' };
+const Q2_CARD = { x: 48, y: 165, w: 680, cls: 'side' };
+
+const Q1_GRID_ROWS = [
+  { parts: ['方向性强、选择比低'], ans: ['1'], why: '物理溅射靠 Ar⁺ 定向轰击：高度各向异性，但几乎所有材料速率相近、选择比极差。' },
+  { parts: ['自由基主导、各向同性'], ans: ['2'], why: '化学等离子体靠活性自由基反应：选择比高，但各向同性、会横向钻蚀。' },
+  { parts: ['离子辅助、侧壁不暴露'], ans: ['3'], why: 'RIE 中定向离子只轰击沟槽底部，侧壁几乎不被钻蚀，因而得到垂直侧壁。' },
+];
+const Q1_GRID_COLS = [
+  ['1', '物理溅射', MEMS_COL.mech, '1'],
+  ['2', '化学等离子', MEMS_COL.purp, '2'],
+  ['3', 'RIE', MEMS_COL.good, '3'],
+];
+
+const Q2_RATE_ROWS = [
+  {
+    parts: [TX(String.raw`\text{Bosch： }6\,\mu\text{m/min}\times8\,\text{min}=`), { box: '48' }, ' μm'],
+    why: '6 μm/min × 8 min = 48 μm。',
+    hint: '用 6 乘以 8。',
+  },
+  {
+    parts: [TX(String.raw`\text{传统 RIE： }0.3\,\mu\text{m/min}\times8\,\text{min}=`), { box: '2.4' }, ' μm'],
+    why: '0.3 μm/min × 8 min = 2.4 μm，可见 Bosch 的速率高出约 20 倍。',
+    hint: '用 0.3 乘以 8。',
+  },
+];
+
+const FINAL_RATE_ROWS = [
+  {
+    parts: [TX(String.raw`\text{Bosch： }6\,\mu\text{m/min}\times5\,\text{min}=`), { box: '30' }, ' μm'],
+    why: '6 μm/min × 5 min = 30 μm。',
+    hint: '用 6 乘以 5。',
+  },
+  {
+    parts: [TX(String.raw`\text{传统 RIE： }0.3\,\mu\text{m/min}\times10\,\text{min}=`), { box: '3' }, ' μm'],
+    why: '0.3 μm/min × 10 min = 3 μm。',
+    hint: '用 0.3 乘以 10。',
+  },
+];
+
+const BEATS = [
+  ['intro', '干法刻蚀、RIE 与深反应离子刻蚀', (m, D) => {
+    const g = G(scene, { o: 0, y: 20 });
+    T(g, 'UNIT 4 · 第 9 章', { x: 800, y: 255, size: 26, fill: MEMS_COL.good, weight: 700, anchor: 'middle' });
+    T(g, '干法刻蚀、RIE 与深反应离子刻蚀', { x: 800, y: 360, size: 62, fill: MEMS_COL.chalk, weight: 700, anchor: 'middle' });
+    T(g, '物理溅射 · 化学等离子体 · RIE 离子辅助 · DRIE Bosch 循环 · HNA', { x: 800, y: 440, size: 26, fill: MEMS_COL.dim, weight: 500, anchor: 'middle' });
+    tw(g, { o: 1, y: 0 }, 0.15, 0.9, out);
+
+    const art = G(scene, { x: 800, y: 560, o: 0 });
+    show(art, m('sub'), 0.45);
+    mk('rect', { x: -220, y: 20, width: 440, height: 120, fill: MEMS_COL.elec, 'fill-opacity': 0.26, stroke: MEMS_COL.elec, 'stroke-width': 2 }, art);
+    mk('rect', { x: -220, y: 8, width: 150, height: 12, fill: MEMS_COL.purp, 'fill-opacity': 0.75 }, art);
+    mk('rect', { x: 70, y: 8, width: 150, height: 12, fill: MEMS_COL.purp, 'fill-opacity': 0.75 }, art);
+    const R = [], Lp = [];
+    for (let i = 0; i <= 32; i++) {
+      const u = i / 32, y = 20 + u * 100, bulge = 8 * Math.abs(Math.sin(Math.PI * u * 4));
+      R.push(`${(70 + bulge).toFixed(1)} ${y.toFixed(1)}`);
+      Lp.push(`${(-70 - bulge).toFixed(1)} ${y.toFixed(1)}`);
+    }
+    const d = 'M' + R.join(' L') + ' L' + Lp.reverse().join(' L') + ' Z';
+    const gr = path(art, d, { fill: '#16211e', stroke: MEMS_COL.hi, 'stroke-width': 2.6 }, { o: 0 });
+    show(gr, m('sub') + 0.25, 0.8);
+    [-34, 0, 34].forEach((ax, i) => {
+      const a = path(art, `M${ax} -24 L${ax} 4`, { stroke: MEMS_COL.good, 'stroke-width': 2.6 }, { d: 0 });
+      draw(a, m('sub') + 0.55 + i * 0.08, 0.4);
+    });
+    T(art, 'Bosch 扇贝纹 · SF₆ 刻蚀 ↔ C₄F₈ 钝化', { x: 0, y: 172, size: 20, fill: MEMS_COL.good, weight: 700, anchor: 'middle' });
+    tw(g, { o: 0, y: -18 }, D - 0.8, 0.65);
+    hide(art, D - 0.8, 0.65);
+  }],
+
+  ['why_dry', '为什么用干法刻蚀？', (m) => {
+    const p = panel(0);
+    chHeader(p, '01 · 干法刻蚀概述', '气相去除反应物：物理离子轰击 vs 化学等离子体');
+
+    const c1 = chCard(p, 80, 150, 700, 340, MEMS_COL.good, m('why'));
+    T(c1, '干法刻蚀的优势', { x: 116, y: 198, size: 25, fill: MEMS_COL.good, weight: 700 });
+    ['• 不需危险溶剂，气体用量少', '• 各向同性 / 各向异性剖面都可控', '• 忠实转移光刻胶图形：高分辨率、洁净', '• 钻蚀少，工艺控制好、易自动化', '• 适用 Cassette 批量装片'].forEach((s, i) => {
+      T(c1, s, { x: 116, y: 250 + i * 44, size: 20, fill: i % 2 === 0 ? MEMS_COL.chalk : MEMS_COL.dim });
+    });
+
+    const c2 = chCard(p, 820, 150, 700, 340, MEMS_COL.bad, m('cons'));
+    T(c2, '干法刻蚀的代价', { x: 856, y: 198, size: 25, fill: MEMS_COL.bad, weight: 700 });
+    ['• 部分气体有毒、有腐蚀性', '• 非挥发性化合物会再沉积', '• 需要昂贵、专用的等离子体设备'].forEach((s, i) => {
+      T(c2, s, { x: 856, y: 258 + i * 48, size: 21, fill: MEMS_COL.chalk });
+    });
+    T(c2, '→ 工艺选择要权衡选择比、各向异性与成本', { x: 856, y: 442, size: 19, fill: MEMS_COL.dim });
+
+    const c3 = chCard(p, 80, 510, 1440, 215, MEMS_COL.hi, m('types'));
+    T(c3, '按机理分类：物理刻蚀 vs 化学刻蚀', { x: 116, y: 556, size: 24, fill: MEMS_COL.hi, weight: 700 });
+    const gp = G(c3, { o: 0 });
+    T(gp, '物理刻蚀（Physical）', { x: 116, y: 604, size: 22, fill: MEMS_COL.mech, weight: 700 });
+    T(gp, '离子定向轰击 → 高度各向异性；几乎没有掩膜选择比', { x: 116, y: 642, size: 20, fill: MEMS_COL.chalk });
+    T(gp, '代表：溅射刻蚀（Ar⁺ 轰击）', { x: 116, y: 678, size: 18, fill: MEMS_COL.dim });
+    show(gp, m('phys'), 0.45);
+    const gc = G(c3, { o: 0 });
+    T(gc, '化学刻蚀（Chemical / Plasma）', { x: 830, y: 604, size: 22, fill: MEMS_COL.purp, weight: 700 });
+    T(gc, '等离子体自由基化学反应 → 选择比高，但各向同性、会钻蚀', { x: 830, y: 642, size: 20, fill: MEMS_COL.chalk });
+    T(gc, '代表：氧气灰化、氟基 / 氯基等离子体刻蚀', { x: 830, y: 678, size: 18, fill: MEMS_COL.dim });
+    show(gc, m('chem'), 0.45);
+  }],
+
+  ['sputter_plasma', '等离子体与溅射刻蚀', (m) => {
+    const p = panel(0);
+    chHeader(p, '02 · 等离子体与物理溅射', '部分电离的气体 · 射频激励 · Ar⁺ 定向轰击');
+
+    const c1 = chCard(p, 80, 150, 680, 520, MEMS_COL.elec, m('plasma'));
+    T(c1, '等离子体是什么？', { x: 116, y: 198, size: 25, fill: MEMS_COL.elec, weight: 700 });
+    T(c1, '• 部分电离气体：正离子数 = 电子数，整体呈电中性', { x: 116, y: 246, size: 19, fill: MEMS_COL.chalk });
+    T(c1, '• 同时含大量中性分子；电离与复合动态平衡', { x: 116, y: 284, size: 19, fill: MEMS_COL.dim });
+    mk('rect', { x: 140, y: 330, width: 560, height: 210, rx: 14, fill: '#16211e', stroke: MEMS_COL.elec, 'stroke-width': 2.2 }, c1);
+    mk('rect', { x: 180, y: 344, width: 480, height: 14, rx: 4, fill: MEMS_COL.dim, 'fill-opacity': 0.8 }, c1);
+    mk('rect', { x: 180, y: 514, width: 480, height: 14, rx: 4, fill: MEMS_COL.dim, 'fill-opacity': 0.8 }, c1);
+    mk('ellipse', { cx: 420, cy: 436, rx: 210, ry: 64, fill: MEMS_COL.purp, 'fill-opacity': 0.14, stroke: MEMS_COL.purp, 'stroke-width': 1.5, 'stroke-dasharray': '6 5' }, c1);
+    for (let i = 0; i < 12; i++) {
+      const px = 250 + ((i * 67) % 380);
+      const py = 384 + ((i * 29) % 72);
+      mk('circle', { cx: px, cy: py, r: 5, fill: i % 2 ? MEMS_COL.elec : MEMS_COL.mech, 'fill-opacity': 0.9 }, c1);
+    }
+    T(c1, 'RF 电源 → 电极', { x: 420, y: 322, size: 17, fill: MEMS_COL.hi, anchor: 'middle', weight: 700 });
+    T(c1, '● 正离子    ● 电子（虚线内为等离子体辉光区）', { x: 420, y: 572, size: 16, fill: MEMS_COL.dim, anchor: 'middle' });
+
+    const c2 = chCard(p, 790, 150, 730, 250, MEMS_COL.hi, m('gen'));
+    T(c2, '等离子体怎样建立？', { x: 826, y: 198, size: 23, fill: MEMS_COL.hi, weight: 700 });
+    ['① 反应腔抽真空，通入工艺气体', '② 一对电极加射频（RF）能量', '③ 电子被加速，碰撞中性气体分子', '④ 产生正离子与更多电子 → 雪崩倍增', '⑤ 电离 = 复合，达到稳态等离子体'].forEach((s, i) => {
+      T(c2, s, { x: 826, y: 244 + i * 34, size: 18, fill: i % 2 ? MEMS_COL.chalk : MEMS_COL.dim });
+    });
+
+    const c3 = chCard(p, 790, 420, 730, 250, MEMS_COL.mech, m('sputter'));
+    T(c3, '溅射刻蚀：物理离子轰击', { x: 826, y: 468, size: 23, fill: MEMS_COL.mech, weight: 700 });
+    T(c3, '• 低能 Ar⁺ 定向轰击：高度各向异性', { x: 826, y: 512, size: 19, fill: MEMS_COL.chalk });
+    T(c3, '• 多数材料速率相近 → 掩膜选择比极差', { x: 826, y: 548, size: 19, fill: MEMS_COL.chalk });
+    T(c3, '• 容易再沉积，并伴随结构与晶格损伤', { x: 826, y: 584, size: 19, fill: MEMS_COL.dim });
+    T(c3, '• 刻意用低能离子，避免像离子注入那样损伤', { x: 826, y: 620, size: 18, fill: MEMS_COL.dim });
+  }],
+
+  ['rie_mech', 'RIE：化学刻蚀与离子辅助', (m) => {
+    const p = panel(0);
+    chHeader(p, '03 · 反应离子刻蚀 RIE', '化学等离子体六步 · 定向离子轰击带来垂直侧壁');
+
+    const c1 = chCard(p, 80, 150, 720, 520, MEMS_COL.purp, m('chem6'));
+    T(c1, '化学等离子体刻蚀的六个步骤', { x: 116, y: 200, size: 24, fill: MEMS_COL.purp, weight: 700 });
+    const six = ['生成活性自由基（原子、自由基、离子）', '扩散到衬底表面', '吸附在表面', '与表面发生化学反应', '气态副产物脱附', '副产物扩散回气相并被抽走'];
+    six.forEach((s, i) => {
+      const yy = 252 + i * 52;
+      mk('circle', { cx: 138, cy: yy - 6, r: 17, fill: MEMS_COL.purp, 'fill-opacity': 0.9 }, c1);
+      T(c1, String(i + 1), { x: 138, y: yy, size: 17, fill: COL.board, weight: 700, anchor: 'middle' });
+      T(c1, s, { x: 170, y: yy, size: 20, fill: i === 0 ? MEMS_COL.chalk : (i === 4 ? MEMS_COL.hi : MEMS_COL.dim), weight: 500 });
+    });
+    T(c1, '关键：必须生成气态副产物，才能脱附并被抽走！', { x: 116, y: 590, size: 19, fill: MEMS_COL.hi, weight: 700 });
+    T(c1, '物理轰击可打断化学键、帮助产物脱附，并显著加快反应。', { x: 116, y: 630, size: 18, fill: MEMS_COL.dim });
+
+    const c2 = chCard(p, 840, 150, 680, 250, MEMS_COL.hi, m('rie'));
+    T(c2, 'RIE：反应离子刻蚀', { x: 876, y: 198, size: 24, fill: MEMS_COL.hi, weight: 700 });
+    T(c2, '• 化学刻蚀 + 等离子体离子轰击 = 离子辅助刻蚀', { x: 876, y: 246, size: 19, fill: MEMS_COL.chalk });
+    T(c2, '• 离子定向轰击：把能量集中在沟槽底部', { x: 876, y: 284, size: 19, fill: MEMS_COL.chalk });
+    T(c2, '• 自由基可化学刻蚀，被离子加速后反应快得多', { x: 876, y: 322, size: 19, fill: MEMS_COL.dim });
+    T(c2, '• 各向异性明显、速率大幅提高', { x: 876, y: 360, size: 19, fill: MEMS_COL.dim });
+
+    const c3 = chCard(p, 840, 416, 680, 254, MEMS_COL.good, m('result'));
+    T(c3, '为什么能得到垂直侧壁？', { x: 876, y: 464, size: 24, fill: MEMS_COL.good, weight: 700 });
+    T(c3, '✔ 侧壁没有暴露在定向离子轰击下 → 几乎无钻蚀', { x: 876, y: 508, size: 19, fill: MEMS_COL.good });
+    T(c3, '✔ 底部反应被离子激活，纵向速率大增', { x: 876, y: 544, size: 19, fill: MEMS_COL.good });
+    T(c3, '⚠ 代价：结构损伤、晶格缺陷增加', { x: 876, y: 592, size: 19, fill: MEMS_COL.bad });
+    T(c3, '⚠ 选择比下降（掩膜也会被消耗）', { x: 876, y: 626, size: 19, fill: MEMS_COL.bad });
+  }],
+
+  ['bosch_explorer', '交互仿真：DRIE Bosch 循环', (m) => {
+    const p = panel(0);
+    chHeader(p, '04 · 深反应离子刻蚀 DRIE', 'Bosch 工艺：SF₆ 刻蚀 ↔ C₄F₈ 钝化 的循环往复');
+
+    const fig = memsBoschExplorer(p, { x: 75, y: 170, w: 690, h: 470 });
+    put(fig.g, { o: 0 });
+    show(fig.g, 0.12, 0.45);
+    prog(q => { fig.setPassiv(0.8 + q * 0.8); }, m('drag'), 1.8, io);
+    prog(q => fig.setCycles(q * 5), m('cycle'), 4.2, io);
+    prog(q => fig.setCycles(5 + q * 5), m('scallop'), 3.6, io);
+    prog(q => fig.setPassiv(1.6 - q * 0.9), m('trade'), 2.0, io);
+    prog(q => fig.setPassiv(0.7 + q * 1.8), m('trade') + 2.1, 2.4, io);
+
+    const c1 = chCard(p, 800, 170, 720, 150, MEMS_COL.hi, m('cycle'));
+    T(c1, 'Bosch 循环：SF₆ 刻蚀 ↔ C₄F₈ 钝化', { x: 836, y: 214, size: 22, fill: MEMS_COL.hi, weight: 700 });
+    T(c1, '① SF₆ 各向同性刻蚀硅 → ② C₄F₈ 沉积氟碳聚合物', { x: 836, y: 252, size: 19, fill: MEMS_COL.chalk });
+    T(c1, '③ 离子定向轰击清底，侧壁聚合物保留 → 循环往复', { x: 836, y: 290, size: 18, fill: MEMS_COL.dim });
+
+    const c2 = chCard(p, 800, 336, 720, 150, MEMS_COL.good, m('scallop'));
+    T(c2, '扇贝纹 Scalloping', { x: 836, y: 380, size: 22, fill: MEMS_COL.good, weight: 700 });
+    T(c2, '每个循环在侧壁留下一个弧形凹痕：循环越短、越多，', { x: 836, y: 418, size: 19, fill: MEMS_COL.chalk });
+    T(c2, '扇贝纹越小 → 侧壁越光滑，但完成同样深度更慢。', { x: 836, y: 456, size: 18, fill: MEMS_COL.dim });
+
+    const c3 = chCard(p, 800, 502, 720, 150, MEMS_COL.bad, m('trade'));
+    T(c3, '钝化时间的权衡', { x: 836, y: 546, size: 22, fill: MEMS_COL.bad, weight: 700 });
+    T(c3, '钝化不足 → 侧壁被横向刻蚀、扇贝纹变粗；', { x: 836, y: 584, size: 19, fill: MEMS_COL.chalk });
+    T(c3, '钝化过久 → 清底更久，净刻蚀深度变慢。', { x: 836, y: 622, size: 18, fill: MEMS_COL.dim });
+
+    const na = T(p, 'ARDE：深宽比越高 → 活性粒子越难进入 → 刻蚀速率越慢', { x: 800, y: 692, size: 18, fill: MEMS_COL.hi, weight: 700, o: 0 });
+    show(na, m('arde'), 0.45);
+  }],
+
+  ['q1', '随堂测验 1', () => {
+    const p = panel(0);
+    chHeader(p, '随堂测验 1 · 交互与归类', '调出平滑的深槽 & 辨认三种干法刻蚀机理');
+    const fig = memsBoschExplorer(p, { x: 750, y: 170, w: 690, h: 470 });
+    put(fig.g, { o: 0 });
+    show(fig.g, 0.1, 0.4);
+    S.q1Fig = fig;
+  }, {
+    ask: done => quiz(Q1_CARD, [
+      {
+        id: 'c-bosch-drag',
+        prompt: ['把右侧仿真的钝化时间提高到 ', $tex('2.0\\,\\text{s}'), ' 以上，并把循环次数推进到至少 ', $tex('8'), ' 个循环。'],
+        build: (body, api) => {
+          const out = h('div', { style: 'margin-top:10px;font-size:20px;color:#f3c95c;font-weight:700' }, '');
+          body.appendChild(out);
+          const sync = (c, p) => { out.textContent = `当前：钝化 ${p.toFixed(2)} s，循环 ${c.toFixed(1)} 次`; };
+          S.q1Fig.setCycles(2);
+          S.q1Fig.setPassiv(0.8);
+          sync(2, 0.8);
+          let locked = false;
+          S.q1Fig.live((c, p) => { if (!locked) sync(c, p); });
+          return {
+            hint: '← / → 调循环次数（每次 ±1），↑ / ↓ 调钝化时间（每次 ±0.25 s）；Enter 提交。',
+            reveal: () => { S.q1Fig.setPassiv(2.0); S.q1Fig.setCycles(8); sync(8, 2.0); },
+            check: () => {
+              const c = S.q1Fig.getCycles(), p = S.q1Fig.getPassiv();
+              const ok = c >= 8 && p >= 2.0;
+              api.grade(ok, ok
+                ? `正确！钝化 ${p.toFixed(2)} s、${c.toFixed(1)} 个循环：侧壁扇贝纹更平缓，同时仍保持足够刻蚀深度。`
+                : `还不对：当前钝化 ${p.toFixed(2)} s、循环 ${c.toFixed(1)} 次；需要钝化 ≥ 2.0 s 且循环 ≥ 8。`, { right: ok ? 1 : 0, total: 1 });
+            },
+            lock: () => { locked = true; S.q1Fig.live(null); },
+            key: e => {
+              if (locked) return false;
+              if (e.key === 'ArrowRight') { const c = S.q1Fig.setCycles(S.q1Fig.getCycles() + 1); sync(c, S.q1Fig.getPassiv()); return true; }
+              if (e.key === 'ArrowLeft') { const c = S.q1Fig.setCycles(S.q1Fig.getCycles() - 1); sync(c, S.q1Fig.getPassiv()); return true; }
+              if (e.key === 'ArrowUp') { const p = S.q1Fig.setPassiv(S.q1Fig.getPassiv() + 0.25); sync(S.q1Fig.getCycles(), p); return true; }
+              if (e.key === 'ArrowDown') { const p = S.q1Fig.setPassiv(S.q1Fig.getPassiv() - 0.25); sync(S.q1Fig.getCycles(), p); return true; }
+              return false;
+            },
+          };
+        },
+      },
+      {
+        id: 'c-dry-grid',
+        prompt: ['把三种干法刻蚀机理与它们的特征归类：'],
+        build: grid(Q1_GRID_ROWS, Q1_GRID_COLS, { multi: false, text: true }),
+      },
+    ], done, '随堂测验 1'),
+  }],
+
+  ['drie_benefits', 'DRIE 典型指标、负载效应与 ARDE', (m) => {
+    const p = panel(0);
+    chHeader(p, '05 · DRIE 的性能与挑战', '刻蚀速率、选择比、深宽比相关刻蚀 ARDE 与负载效应');
+
+    const c1 = chCard(p, 80, 150, 700, 390, MEMS_COL.good, m('metrics'));
+    T(c1, 'ICP-RIE / Bosch 的典型指标', { x: 116, y: 200, size: 24, fill: MEMS_COL.good, weight: 700 });
+    T(c1, '指标', { x: 120, y: 250, size: 17, fill: MEMS_COL.dim, weight: 700 });
+    T(c1, 'Bosch / DRIE', { x: 350, y: 250, size: 17, fill: MEMS_COL.dim, weight: 700 });
+    T(c1, '传统 RIE', { x: 590, y: 250, size: 17, fill: MEMS_COL.dim, weight: 700 });
+    const tr = [
+      ['刻蚀速率', '≈ 6 μm/min', '0.1–0.5 μm/min'],
+      ['对光刻胶选择比', '> 75 : 1', '较低'],
+      ['对 SiO₂ 掩膜选择比', '≈ 150 : 1', '—'],
+      ['最大刻蚀深度', '> 500 μm，可贯穿', '较浅'],
+      ['侧壁形貌', '90° 垂直', '各向异性'],
+    ];
+    tr.forEach(([a, b, c], i) => {
+      const yy = 296 + i * 42;
+      if (i > 0) mk('line', { x1: 116, y1: yy - 26, x2: 750, y2: yy - 26, stroke: MEMS_COL.dim, 'stroke-opacity': 0.18, 'stroke-width': 1.2 }, c1);
+      T(c1, a, { x: 120, y: yy, size: 19, fill: i === 0 ? MEMS_COL.hi : MEMS_COL.chalk, weight: 700 });
+      T(c1, b, { x: 350, y: yy, size: 19, fill: MEMS_COL.good, weight: 700 });
+      T(c1, c, { x: 590, y: yy, size: 18, fill: MEMS_COL.dim, weight: 600 });
+    });
+    T(c1, '高密度等离子体源（ECR / ICP）· 0.5–3 mTorr · 低能离子', { x: 120, y: 508, size: 15, fill: MEMS_COL.dim });
+    T(c1, 'Bosch 反复刻蚀 / 钝化，可获得高深宽比的垂直深槽。', { x: 120, y: 530, size: 15, fill: MEMS_COL.dim });
+
+    const c2 = chCard(p, 800, 150, 720, 190, MEMS_COL.bad, m('load'));
+    T(c2, '负载效应 Loading', { x: 836, y: 198, size: 24, fill: MEMS_COL.bad, weight: 700 });
+    T(c2, '• 暴露的开口面积越大 → 消耗活性粒子越多', { x: 836, y: 242, size: 19, fill: MEMS_COL.chalk });
+    T(c2, '• 整体刻蚀速率下降（宏观负载效应）', { x: 836, y: 280, size: 19, fill: MEMS_COL.chalk });
+    T(c2, '→ 版图上开口密度应尽量均匀', { x: 836, y: 318, size: 17, fill: MEMS_COL.dim });
+
+    const c3 = chCard(p, 800, 356, 720, 184, MEMS_COL.hi, m('arde2'));
+    T(c3, 'ARDE / 刻蚀滞后', { x: 836, y: 404, size: 24, fill: MEMS_COL.hi, weight: 700 });
+    T(c3, '• 开口越小、深宽比越高 → 刻蚀越慢', { x: 836, y: 448, size: 19, fill: MEMS_COL.chalk });
+    T(c3, '• 同一晶圆上不同尺寸的沟槽深浅不一', { x: 836, y: 486, size: 19, fill: MEMS_COL.chalk });
+    T(c3, '→ 优化循环、气体流量，或加虚设图形补偿', { x: 836, y: 524, size: 17, fill: MEMS_COL.dim });
+
+    const bot = chCard(p, 80, 560, 1440, 130, MEMS_COL.dim, m('arde2') + 0.5);
+    T(bot, '工艺优化重点：Scalloping（侧壁光滑度） · ARDE（深宽比相关刻蚀） · Loading（负载效应）', { x: 118, y: 614, size: 21, fill: MEMS_COL.chalk, weight: 700 });
+    T(bot, '缩短循环可减小扇贝纹，但总额外时间增多；可用气体流量与版图密度补偿来改善均匀性。', { x: 118, y: 654, size: 18, fill: MEMS_COL.dim });
+  }],
+
+  ['chemistries', '不同材料的刻蚀气体', (m) => {
+    const p = panel(0);
+    chHeader(p, '06 · 刻蚀剂 Etch Chemistries', '有机物、氧化物 / 氮化物与硅，分别选用什么等离子体？');
+
+    const c1 = chCard(p, 80, 160, 440, 460, MEMS_COL.purp, m('organics'));
+    T(c1, '有机物薄膜', { x: 116, y: 214, size: 24, fill: MEMS_COL.purp, weight: 700 });
+    T(c1, 'O₂ 氧气等离子体', { x: 116, y: 252, size: 20, fill: MEMS_COL.hi, weight: 700 });
+    T(c1, '• 生成 CO、CO₂、H₂O', { x: 116, y: 310, size: 19, fill: MEMS_COL.chalk });
+    T(c1, '• 挥发性副产物可直接抽走', { x: 116, y: 350, size: 19, fill: MEMS_COL.chalk });
+    T(c1, '• 掩膜：Si、SiO₂、Al、Ti', { x: 116, y: 390, size: 19, fill: MEMS_COL.chalk });
+    T(c1, '加含氟气体 → 速率↑、选择比↓', { x: 116, y: 456, size: 18, fill: MEMS_COL.bad, weight: 700 });
+    T(c1, '（生成 HF，消耗掩膜）', { x: 116, y: 490, size: 17, fill: MEMS_COL.dim });
+    T(c1, '典型用途：去胶、有机牺牲层灰化。', { x: 116, y: 560, size: 17, fill: MEMS_COL.dim });
+
+    const c2 = chCard(p, 560, 160, 440, 460, MEMS_COL.elec, m('ox'));
+    T(c2, '氧化物 / 氮化物', { x: 596, y: 214, size: 24, fill: MEMS_COL.elec, weight: 700 });
+    T(c2, '氟基等离子体：CF₄', { x: 596, y: 252, size: 20, fill: MEMS_COL.hi, weight: 700 });
+    T(c2, '• 掩膜：光刻胶（PR）', { x: 596, y: 310, size: 19, fill: MEMS_COL.chalk });
+    T(c2, '• 加入 O₂ → 刻蚀速率提高', { x: 596, y: 350, size: 19, fill: MEMS_COL.chalk });
+    T(c2, '• 生成挥发性 SiF₄ 等产物', { x: 596, y: 390, size: 19, fill: MEMS_COL.chalk });
+    T(c2, '典型用途：SiO₂、Si₃N₄ 图形刻蚀。', { x: 596, y: 560, size: 17, fill: MEMS_COL.dim });
+
+    const c3 = chCard(p, 1040, 160, 440, 460, MEMS_COL.good, m('si'));
+    T(c3, '硅 Si', { x: 1076, y: 214, size: 24, fill: MEMS_COL.good, weight: 700 });
+    T(c3, '氟基 / 氯基 / 混合', { x: 1076, y: 252, size: 20, fill: MEMS_COL.hi, weight: 700 });
+    T(c3, '• 氟基：CF₄ 或 SF₆', { x: 1076, y: 310, size: 19, fill: MEMS_COL.chalk });
+    T(c3, '• 氯基：Cl₂', { x: 1076, y: 350, size: 19, fill: MEMS_COL.chalk });
+    T(c3, '• 混合：Cl₂ + SF₆', { x: 1076, y: 390, size: 19, fill: MEMS_COL.chalk });
+    T(c3, '深硅刻蚀 → Bosch 循环', { x: 1076, y: 456, size: 18, fill: MEMS_COL.good, weight: 700 });
+    T(c3, '侧壁钝化靠 C₄F₈ 氟碳聚合物。', { x: 1076, y: 490, size: 17, fill: MEMS_COL.dim });
+
+    const bot = chCard(p, 80, 644, 1440, 96, MEMS_COL.hi, m('si'));
+    T(bot, '选气思路：先看能否生成挥发性副产物，再看对掩膜的选择比；有机物用 O₂，氧化物 / 氮化物用氟基，硅可用氟基、氯基或混合等离子体。', { x: 118, y: 702, size: 19, fill: MEMS_COL.hi, weight: 700 });
+  }],
+
+  ['hna', '各向同性湿法刻蚀：HNA', (m) => {
+    const p = panel(0);
+    chHeader(p, '07 · 各向同性湿法刻蚀 HNA', 'HF + HNO₃ + CH₃COOH：扩散限制、极快、严重横向钻蚀');
+
+    const c1 = chCard(p, 80, 150, 700, 520, MEMS_COL.elec, m('hna'));
+    T(c1, '各向同性湿法刻蚀：HNA', { x: 116, y: 200, size: 25, fill: MEMS_COL.elec, weight: 700 });
+    T(c1, 'HF : HNO₃ : CH₃COOH 混合液', { x: 116, y: 240, size: 21, fill: MEMS_COL.hi, weight: 700 });
+    M(c1, [TX(String.raw`\text{Si}+\text{HNO}_3+6\text{HF}\rightarrow\text{H}_2\text{SiF}_6+\text{HNO}_2+\text{H}_2\text{O}+\text{H}_2`)], { x: 430, y: 302, size: 19, fill: MEMS_COL.chalk, anchor: 'middle' });
+    mk('rect', { x: 130, y: 390, width: 580, height: 136, fill: MEMS_COL.elec, 'fill-opacity': 0.22, stroke: MEMS_COL.elec, 'stroke-width': 1.8 }, c1);
+    mk('rect', { x: 130, y: 378, width: 160, height: 12, fill: MEMS_COL.purp, 'fill-opacity': 0.78 }, c1);
+    mk('rect', { x: 570, y: 378, width: 140, height: 12, fill: MEMS_COL.purp, 'fill-opacity': 0.78 }, c1);
+    mk('path', { d: 'M250 390 C250 482 340 524 430 524 C520 524 610 482 610 390 Z', fill: '#16211e', stroke: MEMS_COL.mech, 'stroke-width': 2.4 }, c1);
+    T(c1, '各向同性：横向 ≈ 纵向，严重钻蚀', { x: 430, y: 566, size: 18, fill: MEMS_COL.bad, weight: 700, anchor: 'middle' });
+    T(c1, '• 室温或略高于室温（< 50°C），扩散限制', { x: 116, y: 606, size: 18, fill: MEMS_COL.chalk });
+    T(c1, '• 刻蚀极快：1–几十 μm/min', { x: 116, y: 640, size: 18, fill: MEMS_COL.dim });
+
+    const c2 = chCard(p, 820, 150, 700, 170, MEMS_COL.purp, m('whyiso'));
+    T(c2, '两步机理 + 乙酸缓冲', { x: 856, y: 198, size: 23, fill: MEMS_COL.purp, weight: 700 });
+    T(c2, '① HNO₃ 把 Si 氧化（产生空穴）→ SiO₂', { x: 856, y: 240, size: 19, fill: MEMS_COL.chalk });
+    T(c2, '② HF 溶解 SiO₂ → 可溶性 H₂SiF₆；乙酸稀释缓冲', { x: 856, y: 278, size: 19, fill: MEMS_COL.chalk });
+
+    const c3 = chCard(p, 820, 336, 700, 170, MEMS_COL.good, m('mask'));
+    T(c3, '掩膜选择', { x: 856, y: 384, size: 23, fill: MEMS_COL.good, weight: 700 });
+    T(c3, '• SiO₂ 常用但会被钻蚀；Si₃N₄ 或 Au / Cr 更耐 HNA', { x: 856, y: 426, size: 19, fill: MEMS_COL.chalk });
+    T(c3, '• 各向同性钻蚀严重，掩膜图形要留足余量', { x: 856, y: 464, size: 19, fill: MEMS_COL.chalk });
+
+    const c4 = chCard(p, 820, 522, 700, 148, MEMS_COL.hi, m('doping'));
+    T(c4, '重掺杂反而刻得更快！', { x: 856, y: 570, size: 23, fill: MEMS_COL.hi, weight: 700 });
+    T(c4, '• 掺杂 ≥ 10¹⁷ cm⁻³ 的硅在 HNA 中速率更快', { x: 856, y: 610, size: 19, fill: MEMS_COL.chalk });
+    T(c4, '• 与 KOH 等各向异性刻蚀的 p++ 停止正好相反', { x: 856, y: 646, size: 18, fill: MEMS_COL.dim });
+  }],
+
+  ['q2', '随堂测验 2', () => {
+    const p = panel(0);
+    chHeader(p, '随堂测验 2 · 速率计算与循环气体', 'Bosch 与传统 RIE 的深度估算 & SF₆ / C₄F₈ 的分工');
+    const ref = chCard(p, 785, 165, 730, 420, MEMS_COL.dim, 0.08);
+    T(ref, '速率参考', { x: 822, y: 222, size: 24, fill: MEMS_COL.hi, weight: 700 });
+    T(ref, '• Bosch（DRIE）典型速率：≈ 6 μm/min', { x: 822, y: 288, size: 22, fill: MEMS_COL.good, weight: 700 });
+    T(ref, '• 传统 RIE 典型速率：≈ 0.3 μm/min', { x: 822, y: 346, size: 22, fill: MEMS_COL.elec, weight: 700 });
+    T(ref, '• 刻蚀深度 = 速率 × 时间', { x: 822, y: 410, size: 21, fill: MEMS_COL.chalk });
+    T(ref, '• SF₆：刻蚀硅；C₄F₈：沉积氟碳聚合物钝化', { x: 822, y: 466, size: 20, fill: MEMS_COL.chalk });
+    T(ref, '• 每一循环 = 刻蚀 → 钝化 → 离子清底', { x: 822, y: 520, size: 20, fill: MEMS_COL.dim });
+  }, {
+    ask: done => quiz(Q2_CARD, [
+      {
+        id: 'c-rie-rate',
+        prompt: ['按典型速率估算 8 min 的刻蚀深度：① Bosch 工艺（≈ 6 μm/min）；② 传统 RIE（≈ 0.3 μm/min）。'],
+        build: blanks(Q2_RATE_ROWS),
+      },
+      {
+        id: 'c-bosch-gas',
+        prompt: ['在 DRIE Bosch 循环中，SF₆ 与 C₄F₈ 两种气体的主要作用分别是：'],
+        build: choice(
+          [
+            ['SF₆ 刻蚀硅；C₄F₈ 沉积氟碳聚合物钝化侧壁'],
+            ['SF₆ 钝化侧壁；C₄F₈ 刻蚀硅'],
+            ['两者都是各向同性湿法刻蚀液'],
+          ],
+          0,
+          '正确！SF₆ 提供氟自由基各向同性刻蚀硅；C₄F₈ 沉积聚合物保护侧壁，离子再定向清除底部聚合物。',
+          [
+            null,
+            '说反了：SF₆ 是刻蚀气体，C₄F₈ 才是钝化气体。',
+            'Bosch 是干法等离子体工艺，不是湿法刻蚀液。',
+          ]
+        ),
+      },
+    ], done, '随堂测验 2'),
+  }],
+
+  ['wrap', '本章小结', (m) => {
+    const p = panel(0);
+    chHeader(p, '本章核心回顾', '干法刻蚀、RIE、DRIE Bosch 与 HNA 四要点');
+    const items = [
+      ['干法刻蚀在气相去除反应物：物理溅射方向性强但选择比低；化学等离子体选择比高但各向同性。', 'w1', MEMS_COL.mech],
+      ['RIE 用定向离子轰击激活底部反应，侧壁不受轰击 → 垂直侧壁；代价是损伤与选择比下降。', 'w2', MEMS_COL.good],
+      ['DRIE Bosch：SF₆ 刻蚀与 C₄F₈ 钝化交替 → 扇贝纹；深宽比越高越慢（ARDE），开口越大越慢（负载效应）。', 'w3', MEMS_COL.elec],
+      ['HNA 各向同性湿法刻蚀：HNO₃ 氧化 + HF 溶解，速率快、钻蚀掩膜明显；重掺杂硅反而刻得更快。', 'w4', MEMS_COL.purp],
+    ];
+    items.forEach(([str, mkName, col], i) => {
+      const y = 210 + i * 124;
+      const g = G(p, { x: -20, y, o: 0 });
+      mk('rect', { x: 110, y: -42, width: 1380, height: 92, rx: 14, fill: '#243530', stroke: col, 'stroke-width': 2, 'stroke-opacity': 0.55 }, g);
+      mk('circle', { cx: 165, cy: 4, r: 24, fill: col }, g);
+      T(g, String(i + 1), { x: 165, y: 14, size: 26, fill: COL.board, weight: 700, anchor: 'middle' });
+      T(g, str, { x: 218, y: 13, size: 23, fill: MEMS_COL.chalk, weight: 600 });
+      tw(g, { o: 1, x: 0 }, m(mkName), 0.55, out);
+    });
+  }],
+
+  ['final1', '章节综合练习', () => { panel(0); }, {
+    ask: done => quiz(SCREEN, [
+      {
+        id: 'p-rate',
+        prompt: ['Bosch 工艺典型刻蚀速率约 6 μm/min，刻蚀 5 min 的深度是多少？传统 RIE 约 0.3 μm/min，刻蚀 10 min 的深度是多少？'],
+        build: blanks(FINAL_RATE_ROWS),
+      },
+      {
+        id: 'p-arde',
+        prompt: ['同一晶圆上，开口更小、深宽比更高的沟槽，通常刻蚀速率会：'],
+        build: choice(
+          [
+            ['更慢——这就是 ARDE（深宽比相关刻蚀）'],
+            ['更快——深宽比越大越容易刻'],
+            ['完全不受开口尺寸与深宽比的影响'],
+          ],
+          0,
+          '正确！深宽比越高，活性粒子越难进入沟槽底部、产物越难排出，刻蚀就越慢，即 ARDE / 刻蚀滞后。',
+          [
+            null,
+            '恰好相反：深宽比越高，传质越困难，刻蚀越慢。',
+            '开口尺寸与深宽比会显著影响刻蚀速率，这就是 ARDE。',
+          ]
+        ),
+      },
+      {
+        id: 'p-hna',
+        prompt: ['关于 HNA（HF + HNO₃ + CH₃COOH）各向同性湿法刻蚀，下列说法正确的是：'],
+        build: choice(
+          [
+            ['所有方向速率相同、横向钻蚀明显；重掺杂硅刻蚀更快'],
+            ['只沿 {111} 晶面缓慢推进，是各向异性刻蚀'],
+            ['对氮化硅的刻蚀极快，因此不能用氮化硅做掩膜'],
+          ],
+          0,
+          '正确！HNA 是各向同性湿法刻蚀：横向与纵向速率相当，重掺杂（≥10¹⁷ cm⁻³）时反而更快。',
+          [
+            null,
+            '沿 {111} 晶面缓慢推进是 KOH / EDP / TMAH 等各向异性刻蚀的特征。',
+            'HNA 对氮化硅刻蚀非常慢，Si₃N₄ 恰恰是耐 HNA 的掩膜。',
+          ]
+        ),
+      },
+    ], done, '章节综合练习'),
+  }],
+
+  ['finish', '完成成绩单', () => { panel(0); }, { ask: finishCard }],
+].map(([id, title, run, extra]) => ({ id, title, run, ...extra }));
+
+boot();
+</script>
+</body>
+</html>

@@ -1,0 +1,392 @@
+<!doctype html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>第 19 章：存储器层次结构、ROM 与 Flash 非易失存储</title>
+<link rel="icon" href="../../assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../lib/engine.css">
+<link rel="expect" href="#bar" blocking="render">
+</head>
+<body>
+<script src="../lib/engine.js"></script>
+<script src="../lib/mathjax.js"></script>
+<script src="../lib/vlsi.js"></script>
+<script src="audio/zh/timings.js"></script>
+<script>
+'use strict';
+const CHAPTER = { number: 19, title: '存储器层次结构、ROM 与 Flash 非易失存储', minutes: 6, language: 'zh', next: '../ch20/' };
+
+/* ---------- chapter helpers (all prefixed ch_ to avoid engine clashes) ---------- */
+const chHeader = (p, kicker, titleStr, t0 = 0.08) => {
+  const g = G(p, { o: 0, y: -8 });
+  T(g, kicker, { x: 84, y: 66, size: 19, fill: VLSI_COL.dim, weight: 600, anchor: 'start' });
+  T(g, titleStr, { x: 84, y: 108, size: 36, fill: VLSI_COL.chalk, weight: 700, anchor: 'start' });
+  tw(g, { o: 1, y: 0 }, t0, 0.45, out);
+  return g;
+};
+const chCard = (p, x, y, w, h, stroke = VLSI_COL.dim, t0 = 0.2) => {
+  const g = G(p, { o: 0, y: 12 });
+  mk('rect', { x, y, width: w, height: h, rx: 14, fill: '#243530', stroke, 'stroke-width': 2.2, 'stroke-opacity': 0.7 }, g);
+  tw(g, { o: 1, y: 0 }, t0, 0.45, out);
+  return g;
+};
+
+/* ---------- quiz card positions & data ---------- */
+const Q1_CARD = { x: 48, y: 165, w: 690, cls: 'side' };
+const Q2_CARD = { x: 48, y: 155, w: 920, cls: 'side' };
+
+const Q1_ORG_ROWS = [
+  {
+    parts: [TX(String.raw`1024\text{ 字行译码地址线 } K = \log_2 1024 = `), { box: '10' }, ' 根'],
+    why: '2^10 = 1024，加入行译码器后只需 10 根地址线即可选中 1024 行。',
+    hint: '计算 log₂(1024)，即 2 的几次方等于 1024？',
+  },
+  {
+    parts: [TX(String.raw`256\text{ 行} \times 128\text{ 列阵列的宽高比} = `), { box: '2' }, ''],
+    why: '256 ÷ 128 = 2，从细长的 32 优化到接近正方形的 2！',
+    hint: '计算行数 256 除以列数 128。',
+  },
+];
+
+const Q2_MEM_ROWS = [
+  { parts: ['SRAM（片上缓存）'], ans: ['sram'], why: '易失高速 1 ns、差分读出、兼容逻辑工艺但面积大（60 F²）。' },
+  { parts: ['DRAM（系统主存）'], ans: ['dram'], why: '易失高密 4 F²、单端读出、需每 64 ms 定期刷新。' },
+  { parts: ['NOR Flash'], ans: ['nor'], why: '非易失、随机读快、地址数据独立支持 XiP 原地执行。' },
+  { parts: ['NAND Flash'], ans: ['nand'], why: '非易失、8–16 管串联高密度，按页读/按块擦用于 SSD。' },
+];
+const Q2_MEM_COLS = [
+  ['sram', '1ns高速缓存', VLSI_COL.nmos, '1'],
+  ['dram', '4F²需刷新', VLSI_COL.vtc, '2'],
+  ['nor', '随机读XiP', VLSI_COL.pmos, '3'],
+  ['nand', 'SSD高密按块', VLSI_COL.good, '4'],
+];
+
+/* ---------- BEATS (11 beats, matching narration.zh.json) ---------- */
+const BEATS = [
+  ['intro', '存储器层次结构、ROM 与 Flash', (m, D) => {
+    const g = G(scene, { o: 0, y: 20 });
+    T(g, 'UNIT 8 · 第 19 章', { x: 800, y: 255, size: 26, fill: VLSI_COL.good, weight: 700, anchor: 'middle' });
+    T(g, '存储层次、ROM 与 Flash', { x: 800, y: 360, size: 64, fill: VLSI_COL.chalk, weight: 700, anchor: 'middle' });
+    T(g, '存储墙 · 方正阵列与分块 · NOR/NAND ROM · 浮栅闪存', { x: 800, y: 440, size: 28, fill: VLSI_COL.dim, weight: 500, anchor: 'middle' });
+    tw(g, { o: 1, y: 0 }, 0.15, 0.85, out);
+
+    const art = G(scene, { x: 800, y: 585, o: 0 });
+    show(art, m('sub'), 0.4);
+    for (let i = 0; i < 4; i++) {
+      mk('line', { x1: -110, y1: -44 + i * 28, x2: 110, y2: -44 + i * 28, stroke: VLSI_COL.nmos, 'stroke-width': 2.6 }, art);
+      mk('line', { x1: -75 + i * 50, y1: -60, x2: -75 + i * 50, y2: 60, stroke: VLSI_COL.good, 'stroke-width': 2.6 }, art);
+      mk('circle', { cx: -75 + i * 50, cy: -44 + i * 28, r: 7, fill: VLSI_COL.vtc }, art);
+    }
+    tw(g, { o: 0, y: -18 }, D - 0.8, 0.6);
+    hide(art, D - 0.8, 0.6);
+  }],
+
+  ['mem_hierarchy', '存储器分类、熔丝与存储/功耗墙', (m) => {
+    const p = panel(0);
+    chHeader(p, '01 · 存储器家族与时代挑战', '易失 vs 非易失存储、eFuse/反熔丝与片外访存能耗墙');
+
+    const c1 = chCard(p, 80, 172, 695, 232, VLSI_COL.nmos, 0.15);
+    T(c1, '易失性（Volatile）vs 非易失（Non-Volatile）', { x: 116, y: 222, size: 22, fill: VLSI_COL.nmos, weight: 700 });
+    T(c1, '• SRAM：60 F²，1 ns/1 ns，高速但静态漏电大；', { x: 116, y: 274, size: 20, fill: VLSI_COL.chalk });
+    T(c1, '• DRAM：4 F²，10 ns/10 ns，低成本但须 64 ms 刷新；', { x: 116, y: 316, size: 20, fill: VLSI_COL.chalk });
+    T(c1, '• Flash：断电保存 10 年（<4 F²）；新兴 FeRAM/MRAM/PCRAM。', { x: 116, y: 358, size: 19, fill: VLSI_COL.good, weight: 600 });
+
+    const c2 = chCard(p, 80, 432, 695, 224, VLSI_COL.vtc, m('more'));
+    T(c2, '特色存储：CAM / TCAM 与一次性熔丝', { x: 116, y: 482, size: 22, fill: VLSI_COL.vtc, weight: 700 });
+    T(c2, '• CAM / TCAM：按数据内容直接查询匹配（路由表）；', { x: 116, y: 534, size: 20, fill: VLSI_COL.chalk });
+    T(c2, '• eFuse 熔丝：大电流熔断 → 阻值变大（易破解）；', { x: 116, y: 576, size: 20, fill: VLSI_COL.pmos });
+    T(c2, '• Anti-Fuse 反熔丝：高压击穿 → 阻值变小（高安全）。', { x: 116, y: 618, size: 20, fill: VLSI_COL.good, weight: 600 });
+
+    const w = chCard(p, 825, 172, 695, 484, VLSI_COL.bad, m('wall'));
+    T(w, '存储墙与功耗墙（PPT p414–415）', { x: 1172, y: 228, size: 25, fill: VLSI_COL.bad, weight: 700, anchor: 'middle' });
+    T(w, '40%–50%', { x: 1172, y: 348, size: 78, fill: VLSI_COL.vtc, weight: 700, anchor: 'middle' });
+    T(w, '系统总能耗耗散在片外存储器层次结构中！', { x: 1172, y: 404, size: 22, fill: VLSI_COL.chalk, anchor: 'middle' });
+    T(w, '• CPU 主频与多核狂飙，但 DRAM 带宽/延时滞后；', { x: 870, y: 478, size: 20, fill: VLSI_COL.chalk });
+    T(w, '• DRAM 即使空闲也因定期刷新持续耗电；', { x: 870, y: 524, size: 20, fill: VLSI_COL.chalk });
+    T(w, '• 破局：多级片上 Cache、HBM/3D 堆叠、存算一体！', { x: 870, y: 570, size: 20, fill: VLSI_COL.good, weight: 600 });
+  }],
+
+  ['array_org', '存储阵列组织、方正化与分层分块', (m) => {
+    const p = panel(0);
+    chHeader(p, '02 · 大规模存储阵列组织', '从细长条到方正矩阵与层次化四等分分块（PPT p416–421）');
+
+    const c1 = chCard(p, 80, 175, 455, 475, VLSI_COL.bad, m('dec'));
+    T(c1, '1. 行译码器压缩选择线', { x: 307, y: 226, size: 24, fill: VLSI_COL.bad, weight: 700, anchor: 'middle' });
+    mk('rect', { x: 268, y: 262, width: 78, height: 192, rx: 6, fill: '#3f2a24', stroke: VLSI_COL.bad, 'stroke-width': 2.2 }, c1);
+    T(c1, '1024', { x: 307, y: 356, size: 17, fill: VLSI_COL.bad, weight: 700, anchor: 'middle' });
+    T(c1, '×32', { x: 307, y: 380, size: 16, fill: VLSI_COL.chalk, anchor: 'middle' });
+    T(c1, '• 无译码：1024 根选择线！', { x: 118, y: 506, size: 20, fill: VLSI_COL.chalk });
+    T(c1, '• 加行译码：仅 K = log₂N = 10 根', { x: 118, y: 550, size: 20, fill: VLSI_COL.vtc, weight: 700 });
+    T(c1, '• 痛点：宽高比仍高达 32！', { x: 118, y: 594, size: 20, fill: VLSI_COL.pmos });
+
+    const c2 = chCard(p, 572, 175, 455, 475, VLSI_COL.vtc, m('sq'));
+    T(c2, '2. 列译码使阵列方正化', { x: 799, y: 226, size: 24, fill: VLSI_COL.vtc, weight: 700, anchor: 'middle' });
+    mk('rect', { x: 710, y: 282, width: 178, height: 152, rx: 8, fill: '#3d331d', stroke: VLSI_COL.vtc, 'stroke-width': 2.4 }, c2);
+    T(c2, '256 × 128', { x: 799, y: 364, size: 22, fill: VLSI_COL.vtc, weight: 700, anchor: 'middle' });
+    T(c2, '• 一行放 4 个字（K=2 列地址）', { x: 610, y: 506, size: 20, fill: VLSI_COL.chalk });
+    T(c2, '• 宽高比从 32 骤降至 2！', { x: 610, y: 550, size: 20, fill: VLSI_COL.good, weight: 700 });
+    T(c2, '• WL / BL 长度趋于均衡！', { x: 610, y: 594, size: 20, fill: VLSI_COL.chalk });
+
+    const c3 = chCard(p, 1064, 175, 456, 475, VLSI_COL.good, m('hier'));
+    T(c3, '3. 层次化分块与四等分', { x: 1292, y: 226, size: 24, fill: VLSI_COL.good, weight: 700, anchor: 'middle' });
+    for (let r = 0; r < 2; r++) {
+      for (let c = 0; c < 2; c++) {
+        mk('rect', { x: 1185 + c * 114, y: 278 + r * 86, width: 98, height: 70, rx: 8, fill: r === 0 && c === 1 ? '#223833' : '#1a2723', stroke: r === 0 && c === 1 ? VLSI_COL.good : VLSI_COL.dim, 'stroke-width': 2.2 }, c3);
+        T(c3, r === 0 && c === 1 ? '激活!' : '待机', { x: 1234 + c * 114, y: 320 + r * 86, size: 17, fill: r === 0 && c === 1 ? VLSI_COL.good : VLSI_COL.dim, weight: 700, anchor: 'middle' });
+      }
+    }
+    T(c3, '• 块地址 Z 仅唤醒被寻址子块', { x: 1102, y: 506, size: 20, fill: VLSI_COL.chalk });
+    T(c3, '• 显著缩短本地 WL / BL 电容', { x: 1102, y: 550, size: 20, fill: VLSI_COL.good, weight: 700 });
+    T(c3, '• 例：4 Mb = 32 × 128 Kb', { x: 1102, y: 594, size: 20, fill: VLSI_COL.nmos });
+  }],
+
+  ['rom_arrays', 'NOR ROM 与 NAND ROM 结构对比', (m) => {
+    const p = panel(0);
+    chHeader(p, '03 · 只读存储器 ROM', 'NOR ROM 并联快速 vs NAND ROM 串联超紧凑（PPT p422–425）');
+
+    const c1 = chCard(p, 80, 175, 695, 470, VLSI_COL.pmos, m('nor'));
+    T(c1, 'NOR ROM（并联下拉结构）', { x: 118, y: 226, size: 25, fill: VLSI_COL.pmos, weight: 700 });
+    mk('rect', { x: 118, y: 266, width: 618, height: 158, rx: 12, fill: '#1c2b26', stroke: VLSI_COL.pmos, 'stroke-width': 2 }, c1);
+    T(c1, '默认 BL 经上拉 PMOS 为高电平（1）', { x: 427, y: 318, size: 20, fill: VLSI_COL.chalk, anchor: 'middle' });
+    T(c1, '选中行 WL = 1：有 NMOS → 拉低读 0；无管 → 读 1', { x: 427, y: 368, size: 19, fill: VLSI_COL.pmos, weight: 700, anchor: 'middle' });
+    T(c1, '• 优点：无串联电阻，读取速度较快；', { x: 118, y: 484, size: 21, fill: VLSI_COL.good, weight: 600 });
+    T(c1, '• 缺点：每管需独立接地接触孔，面积偏大。', { x: 118, y: 534, size: 21, fill: VLSI_COL.chalk });
+    T(c1, '• 适合小容量快速查表与微码存储。', { x: 118, y: 584, size: 20, fill: VLSI_COL.dim });
+
+    const c2 = chCard(p, 825, 175, 695, 470, VLSI_COL.good, m('nand'));
+    T(c2, 'NAND ROM（串联下拉结构）', { x: 863, y: 226, size: 25, fill: VLSI_COL.good, weight: 700 });
+    mk('rect', { x: 863, y: 266, width: 618, height: 158, rx: 12, fill: '#1c2b26', stroke: VLSI_COL.good, 'stroke-width': 2 }, c2);
+    T(c2, '除选中行 WL = 0 外，其余 WL 全部保持高电平！', { x: 1172, y: 318, size: 20, fill: VLSI_COL.vtc, weight: 700, anchor: 'middle' });
+    T(c2, '交叉处无管 → 串联全通读 0；有管 → 截断读 1', { x: 1172, y: 368, size: 19, fill: VLSI_COL.good, weight: 700, anchor: 'middle' });
+    T(c2, '• 优点：仅 0 或 1 管/单元，免电源触点，极小面积！', { x: 863, y: 484, size: 21, fill: VLSI_COL.good, weight: 600 });
+    T(c2, '• 缺点：多管串联下拉阻力大，读取较慢。', { x: 863, y: 534, size: 21, fill: VLSI_COL.chalk });
+    T(c2, '• 启发了现代高密度 NAND Flash 闪存结构。', { x: 863, y: 584, size: 20, fill: VLSI_COL.dim });
+  }],
+
+  ['q1', '随堂测验 1', () => {
+    const p = panel(0);
+    chHeader(p, '随堂测验 1 · 阵列译码与分块', '计算行译码地址线数与方正化后的阵列宽高比');
+
+    const ref = chCard(p, 785, 165, 735, 480, VLSI_COL.dim, 0.05);
+    T(ref, '存储阵列规模计算公式', { x: 820, y: 218, size: 24, fill: VLSI_COL.vtc, weight: 700 });
+    T(ref, '• 行译码器输入地址线数：K = log₂(N)', { x: 820, y: 286, size: 21, fill: VLSI_COL.chalk });
+    T(ref, '• 原始 1024 字 × 32 bit：宽高比 = 32', { x: 820, y: 342, size: 21, fill: VLSI_COL.bad });
+    T(ref, '• 一行放 4 个字 → 256 行 × 128 列', { x: 820, y: 398, size: 21, fill: VLSI_COL.good, weight: 600 });
+    T(ref, '• 理想目标：使垂直与水平尺寸处于同一量级。', { x: 820, y: 472, size: 20, fill: VLSI_COL.dim });
+  }, {
+    ask: done => quiz(Q1_CARD, [
+      {
+        id: 'c-mem-org-calc',
+        prompt: ['计算 1024 字存储器采用行译码后的地址线数，以及方正化为 256×128 后的宽高比：'],
+        build: blanks(Q1_ORG_ROWS),
+      },
+      {
+        id: 'c-hier-block',
+        prompt: ['在大容量存储芯片中采用层次化分块（Block Address + 四等分），最核心的好处是什么？'],
+        build: choice(
+          [
+            ['缩短本地字/位线长度并只激活目标子块，显著降耗提速'],
+            ['让整个芯片完全不需要任何译码器'],
+            ['让断电后 SRAM 也能保存数据'],
+          ],
+          0,
+          '正确！闲置子块的译码器与灵敏放大器均关闭，大幅降低动态功耗与线电容延时。',
+          [
+            null,
+            '分块后反而需要块选择/预译码器配合本地译码器。',
+            '分块改变的是物理布线与功耗，不改变 SRAM 易失本质。',
+          ]
+        ),
+      },
+    ], done, '随堂测验 1'),
+  }],
+
+  ['floating_gate', '浮栅晶体管与 Flash 非易失机理', (m) => {
+    const p = panel(0);
+    chHeader(p, '04 · 非易失存储核心器件', '浮栅晶体管（Floating Gate）：电子关进 SiO₂ 牢笼保存十年（PPT p426–430）');
+
+    const fg = chCard(p, 80, 175, 695, 470, VLSI_COL.vtc, m('fg'));
+    T(fg, '浮栅 MOS 晶体管截面示意', { x: 427, y: 224, size: 23, fill: VLSI_COL.vtc, weight: 700, anchor: 'middle' });
+    // Layered cross section
+    mk('rect', { x: 245, y: 272, width: 364, height: 42, rx: 6, fill: '#3d331d', stroke: VLSI_COL.vtc, 'stroke-width': 2.4 }, fg);
+    T(fg, '控制栅 Control Gate（外接电压）', { x: 427, y: 299, size: 17, fill: VLSI_COL.vtc, weight: 700, anchor: 'middle' });
+    mk('rect', { x: 225, y: 314, width: 404, height: 112, fill: '#1a2723', stroke: VLSI_COL.dim, 'stroke-opacity': 0.5 }, fg);
+    T(fg, 'SiO₂ 绝缘层', { x: 242, y: 338, size: 14, fill: VLSI_COL.dim });
+    mk('rect', { x: 255, y: 344, width: 344, height: 46, rx: 6, fill: '#1f3b46', stroke: VLSI_COL.nmos, 'stroke-width': 2.6 }, fg);
+    T(fg, '浮栅 Floating Gate（无外引线！俘获 e⁻）', { x: 427, y: 373, size: 17, fill: VLSI_COL.nmos, weight: 700, anchor: 'middle' });
+    T(fg, '薄隧穿氧化层 tox', { x: 427, y: 416, size: 14, fill: VLSI_COL.good, anchor: 'middle' });
+    mk('rect', { x: 185, y: 426, width: 484, height: 86, rx: 6, fill: '#2c2530', stroke: VLSI_COL.purp, 'stroke-width': 2 }, fg);
+    T(fg, 'n+ 源', { x: 240, y: 472, size: 18, fill: VLSI_COL.nmos, weight: 700, anchor: 'middle' });
+    T(fg, 'p 型衬底', { x: 427, y: 472, size: 18, fill: VLSI_COL.purp, anchor: 'middle' });
+    T(fg, 'n+ 漏', { x: 614, y: 472, size: 18, fill: VLSI_COL.nmos, weight: 700, anchor: 'middle' });
+    T(fg, '编程：热电子注入浮栅 → 阈值电压 Vth 显著升高！', { x: 427, y: 562, size: 19, fill: VLSI_COL.good, weight: 700, anchor: 'middle' });
+    T(fg, '擦除：反向高压令电子隧穿回源极/衬底 → 恢复低 Vth', { x: 427, y: 602, size: 18, fill: VLSI_COL.pmos, anchor: 'middle' });
+
+    const r1 = chCard(p, 825, 175, 695, 225, VLSI_COL.good, m('flash'));
+    T(r1, 'EEPROM vs Flash 闪存本质区别', { x: 863, y: 226, size: 24, fill: VLSI_COL.good, weight: 700 });
+    T(r1, '• EEPROM：按「字节」独立擦写，灵活但容量小；', { x: 863, y: 278, size: 20, fill: VLSI_COL.chalk });
+    T(r1, '• Flash：按「块 / 扇区」闪电整体擦除，', { x: 863, y: 320, size: 20, fill: VLSI_COL.vtc, weight: 600 });
+    T(r1, '  密度暴增、成本骤降（由东芝舛冈富士雄发明）！', { x: 863, y: 360, size: 19, fill: VLSI_COL.chalk });
+
+    const r2 = chCard(p, 825, 428, 695, 217, VLSI_COL.pmos, m('flash') + 0.25);
+    T(r2, 'ETOX 闪存典型工作电压（PPT p428）', { x: 863, y: 478, size: 23, fill: VLSI_COL.pmos, weight: 700 });
+    T(r2, '• 编程（写入 0）：Vg / Vd = 12 V，Vs = GND', { x: 863, y: 530, size: 20, fill: VLSI_COL.chalk });
+    T(r2, '• 擦除（恢复 1）：Vg = GND，Vs = 12 V', { x: 863, y: 572, size: 20, fill: VLSI_COL.chalk });
+    T(r2, '• 断电保存时间：长达 10 年！', { x: 863, y: 614, size: 20, fill: VLSI_COL.good, weight: 700 });
+  }],
+
+  ['nor_vs_nand', 'NOR Flash 与 NAND Flash 全景对比', (m) => {
+    const p = panel(0);
+    chHeader(p, '05 · 闪存双雄争霸（PPT p433）', 'NOR Flash 随机读快支持 XiP，NAND Flash 超高密度制霸 SSD');
+
+    const tbl = chCard(p, 80, 172, 1440, 415, VLSI_COL.dim, m('cmp'));
+    const cols = [
+      { x: 110, w: 300, hdr: '对比维度' },
+      { x: 430, w: 510, hdr: 'NOR Flash（并联）' },
+      { x: 960, w: 530, hdr: 'NAND Flash（8–16 管串联）' },
+    ];
+    mk('rect', { x: 96, y: 188, width: 1408, height: 54, rx: 8, fill: '#1b2925' }, tbl);
+    cols.forEach((c, i) => T(tbl, c.hdr, { x: c.x + c.w / 2, y: 223, size: 21, fill: [VLSI_COL.dim, VLSI_COL.pmos, VLSI_COL.good][i], weight: 700, anchor: 'middle' }));
+    const rows = [
+      ['存储容量 / 密度', '较小（成本较高）', '极大（<4 F²，成本极低）'],
+      ['随机执行代码（XiP）', 'Yes（地址/数据线独立）', 'No（地址/数据线复用）'],
+      ['访问 / 读方式', '随机字节读取（极快）', '按页读取（较快）'],
+      ['写入 / 擦除速度', '写入慢 / 擦除很慢（0.1–1 s）', '写入快 / 擦除快'],
+      ['可擦写寿命', '约 10⁴ 次', '约 10⁶ 次'],
+      ['典型应用场景', 'BIOS / MCU 启动代码 / 固件', 'SSD 固态盘 / 存储卡 / 手机闪存'],
+    ];
+    rows.forEach((r, ri) => {
+      const yy = 282 + ri * 52;
+      if (ri % 2 === 1) mk('rect', { x: 96, y: yy - 28, width: 1408, height: 48, fill: '#1f2f2a', opacity: 0.55 }, tbl);
+      r.forEach((cell, ci) => T(tbl, cell, { x: cols[ci].x + cols[ci].w / 2, y: yy + 3, size: 19, fill: ci === 0 ? VLSI_COL.vtc : VLSI_COL.chalk, weight: ci === 0 ? 700 : 500, anchor: 'middle' }));
+    });
+    T(p, '共同点：写入只能从 1 → 0，从 0 → 1 必须整块（Block）擦除。', { x: 800, y: 642, size: 21, fill: VLSI_COL.vtc, weight: 700, anchor: 'middle' });
+  }],
+
+  ['q2', '随堂测验 2', () => {
+    const p = panel(0);
+    chHeader(p, '随堂测验 2 · 存储器选型与 XiP', '匹配四大主流存储器特征，理解 NOR Flash 原地执行代码');
+
+    const ref = chCard(p, 1005, 155, 520, 485, VLSI_COL.dim, 0.05);
+    T(ref, '四大主力速查', { x: 1038, y: 208, size: 24, fill: VLSI_COL.vtc, weight: 700 });
+    T(ref, '• SRAM：1 ns 差分高速缓存', { x: 1038, y: 274, size: 20, fill: VLSI_COL.nmos });
+    T(ref, '• DRAM：4 F² 需 64 ms 刷新', { x: 1038, y: 326, size: 20, fill: VLSI_COL.vtc });
+    T(ref, '• NOR Flash：随机读快支持 XiP', { x: 1038, y: 378, size: 20, fill: VLSI_COL.pmos });
+    T(ref, '• NAND Flash：高密按页读用于 SSD', { x: 1038, y: 430, size: 20, fill: VLSI_COL.good });
+  }, {
+    ask: done => quiz(Q2_CARD, [
+      {
+        id: 'c-mem-family-grid',
+        prompt: ['将四类主流存储器与对应的核心特征标签匹配：'],
+        build: grid(Q2_MEM_ROWS, Q2_MEM_COLS, { multi: false, text: true }),
+      },
+      {
+        id: 'c-nor-xip',
+        prompt: ['为什么 NOR Flash 可以支持 XiP（eXecute in Place，原地执行程序代码），而 NAND Flash 不能？'],
+        build: choice(
+          [
+            ['NOR 的地址线与数据线独立，支持快速随机寻址读取任意字节'],
+            ['NOR 不需要电源就能运行 CPU'],
+            ['NAND Flash 根本不能存储二进制 0 和 1'],
+          ],
+          0,
+          '正确！CPU 取指跳转需要按字节随机快速读取，这正是 NOR Flash 的强项。',
+          [
+            null,
+            'CPU 执行代码仍需供电，XiP 指无需把代码先搬运到 RAM。',
+            'NAND Flash 同样存储二进制数据，只是地址/数据复用需按页读取。',
+          ]
+        ),
+      },
+    ], done, '随堂测验 2'),
+  }],
+
+  ['wrap', '本章小结', (m) => {
+    const p = panel(0);
+    chHeader(p, '本章核心回顾', '存储器层次结构、ROM 与 Flash 四要点');
+    const items = [
+      ['片外访存耗掉约 40–50% 总能耗；反熔丝击穿变低阻、安全性更高。', 'w1', VLSI_COL.bad],
+      ['行列译码与层次化分块让阵列方正化（32→2），缩短线长并按块节能。', 'w2', VLSI_COL.nmos],
+      ['NAND ROM 串联下拉、选中 WL=0，免电源接触孔面积极小。', 'w3', VLSI_COL.vtc],
+      ['浮栅电子抬高 Vth 保存 10 年；NOR 随机读快支持 XiP，NAND 制霸 SSD。', 'w4', VLSI_COL.good],
+    ];
+    items.forEach(([str, mkName, col], i) => {
+      const y = 210 + i * 124;
+      const g = G(p, { x: -20, y, o: 0 });
+      mk('rect', { x: 110, y: -42, width: 1380, height: 92, rx: 14, fill: '#243530', stroke: col, 'stroke-width': 2, 'stroke-opacity': 0.55 }, g);
+      mk('circle', { cx: 165, cy: 4, r: 24, fill: col }, g);
+      T(g, String(i + 1), { x: 165, y: 14, size: 26, fill: COL.board, weight: 700, anchor: 'middle' });
+      T(g, str, { x: 218, y: 13, size: 25, fill: VLSI_COL.chalk, weight: 600 });
+      tw(g, { o: 1, x: 0 }, m(mkName), 0.55, out);
+    });
+  }],
+
+  ['final1', '章节综合练习', () => {
+    panel(0);
+  }, {
+    ask: done => quiz(SCREEN, [
+      {
+        id: 'p-antifuse',
+        prompt: ['一次性编程器件中，反熔丝（Anti-Fuse）经高压击穿编程后，其阻值会怎样变化？'],
+        build: choice(
+          [
+            ['由高阻变为低阻（安全性和可靠性更高）'],
+            ['由低阻变为断路高阻'],
+            ['阻值完全不变'],
+          ],
+          0,
+          '正确！Anti-Fuse 击穿薄介质形成导电通路，与熔断变高阻的 eFuse 相反。',
+          [
+            null,
+            '由低阻熔断变为高阻的是 eFuse，而非反熔丝 Anti-Fuse。',
+            '反熔丝编程会永久改变介质导电状态。',
+          ]
+        ),
+      },
+      {
+        id: 'p-nand-rom-wl',
+        prompt: ['在 NAND ROM 读取操作中，被选中那一行的字线（WL）应置为什么电平？'],
+        build: choice(
+          [
+            ['低电平 0（其余未选中行保持高电平 1）'],
+            ['高电平 1（其余行保持 0）'],
+            ['高阻态悬空'],
+          ],
+          0,
+          '正确！选中 WL=0 时，若交叉处有 NMOS 则截断读 1，无管子则整条串联导通拉低读 0。',
+          [
+            null,
+            '选中 WL=1 其余置 0 是 NOR ROM 的工作方式。',
+            '字线需要明确的高/低电平驱动晶体管通断。',
+          ]
+        ),
+      },
+      {
+        id: 'p-fg-vth',
+        prompt: ['向浮栅晶体管的浮栅中注入电子（编程）后，从控制栅看进去的阈值电压 Vth 会？'],
+        build: choice(
+          [
+            ['明显升高（需要更高栅压才能导通）'],
+            ['明显降低至 0 V 以下'],
+            ['完全不发生变化'],
+          ],
+          0,
+          '正确！浮栅带负电屏蔽控制栅电场，抬高开启阈值电压，从而区分 0 和 1。',
+          [
+            null,
+            '浮栅带负电会排斥沟道电子，使开启更困难即 Vth 升高。',
+            '正是利用编程前后 Vth 的显著差异来读取存储比特。',
+          ]
+        ),
+      },
+    ], done, '章节综合练习'),
+  }],
+
+  ['finish', '完成成绩单', () => { panel(0); }, { ask: finishCard }],
+].map(([id, title, run, extra]) => ({ id, title, run, ...extra }));
+
+boot();
+</script>
+</body>
+</html>

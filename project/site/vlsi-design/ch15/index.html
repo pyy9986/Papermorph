@@ -1,0 +1,368 @@
+<!doctype html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>第 15 章：数字处理器数据通路与 1-bit 全加器优化</title>
+<link rel="icon" href="../../assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../lib/engine.css">
+<link rel="expect" href="#bar" blocking="render">
+</head>
+<body>
+<script src="../lib/engine.js"></script>
+<script src="../lib/mathjax.js"></script>
+<script src="../lib/vlsi.js"></script>
+<script src="audio/zh/timings.js"></script>
+<script>
+'use strict';
+const CHAPTER = { number: 15, title: '数字处理器数据通路与 1-bit 全加器优化', minutes: 5, language: 'zh', next: '../ch16/' };
+
+/* ---------- chapter helpers (all prefixed ch_ to avoid engine clashes) ---------- */
+const chHeader = (p, kicker, titleStr, t0 = 0.08) => {
+  const g = G(p, { o: 0, y: -8 });
+  T(g, kicker, { x: 84, y: 66, size: 19, fill: VLSI_COL.dim, weight: 600, anchor: 'start' });
+  T(g, titleStr, { x: 84, y: 108, size: 36, fill: VLSI_COL.chalk, weight: 700, anchor: 'start' });
+  tw(g, { o: 1, y: 0 }, t0, 0.45, out);
+  return g;
+};
+const chCard = (p, x, y, w, h, stroke = VLSI_COL.dim, t0 = 0.2) => {
+  const g = G(p, { o: 0, y: 12 });
+  mk('rect', { x, y, width: w, height: h, rx: 14, fill: '#243530', stroke, 'stroke-width': 2.2, 'stroke-opacity': 0.7 }, g);
+  tw(g, { o: 1, y: 0 }, t0, 0.45, out);
+  return g;
+};
+
+/* ---------- quiz card positions & data ---------- */
+const Q1_CARD = { x: 48, y: 175, w: 660, cls: 'side' };
+const Q2_CARD = { x: 48, y: 165, w: 690, cls: 'side' };
+
+const Q1_GPD_ROWS = [
+  { parts: ['A = 0, B = 0'], ans: ['D'], why: '无论 Cin 为何值，Cout 均强制为 0（进位消除 Delete）。' },
+  { parts: ['A = 0, B = 1'], ans: ['P'], why: 'A ⊕ B = 1，Cout 直接等于 Cin（进位传播 Propagate）。' },
+  { parts: ['A = 1, B = 0'], ans: ['P'], why: 'A ⊕ B = 1，Cout 直接等于 Cin（进位传播 Propagate）。' },
+  { parts: ['A = 1, B = 1'], ans: ['G'], why: '无论 Cin 为何值，Cout 均强制为 1（进位产生 Generate）。' },
+];
+const Q1_GPD_COLS = [
+  ['D', '消除 D', VLSI_COL.bad, '1'],
+  ['P', '传播 P', VLSI_COL.nmos, '2'],
+  ['G', '产生 G', VLSI_COL.good, '3'],
+];
+
+const Q2_CNT_ROWS = [
+  {
+    parts: [TX(String.raw`\text{标准静态互补 CMOS FA 管数} = `), { box: '28' }, ' 管'],
+    why: '经典静态互补 CMOS 全加器共需 28 只晶体管。',
+    hint: '参考 PPT p341：标准互补静态 CMOS 全加器为 28 管。',
+  },
+  {
+    parts: [TX(String.raw`\text{镜像全加器 Mirror FA 管数} = `), { box: '24' }, ' 管'],
+    why: '镜像全加器去除了冗余，共需 24 只晶体管。',
+    hint: '参考 PPT p346：镜像全加器为 24 管。',
+  },
+  {
+    parts: [TX(String.raw`\text{传输门全加器 TG FA 管数} = `), { box: '24' }, ' 管'],
+    why: '基于 XOR 与多路开关的传输门全加器同样仅需 24 管。',
+    hint: '参考 PPT p348：传输门型全加器为 24 管。',
+  },
+];
+
+/* ---------- BEATS (10 beats, matching narration.zh.json) ---------- */
+const BEATS = [
+  ['intro', '数字处理器数据通路与 1-bit 全加器', (m, D) => {
+    const g = G(scene, { o: 0, y: 20 });
+    T(g, 'UNIT 7 · 第 15 章', { x: 800, y: 255, size: 26, fill: VLSI_COL.vtc, weight: 700, anchor: 'middle' });
+    T(g, '数据通路与 1-bit 全加器优化', { x: 800, y: 360, size: 62, fill: VLSI_COL.chalk, weight: 700, anchor: 'middle' });
+    T(g, '位片式结构 · G/P/D 模式 · 镜像与传输门全加器 · MCC', { x: 800, y: 440, size: 28, fill: VLSI_COL.dim, weight: 500, anchor: 'middle' });
+    tw(g, { o: 1, y: 0 }, 0.15, 0.85, out);
+
+    const art = G(scene, { x: 800, y: 585, o: 0 });
+    show(art, m('sub'), 0.4);
+    const fa = path(art, 'M-90 -44 H90 V44 H-90 Z M-150 -18 H-90 M-150 18 H-90 M90 -18 H150 M90 18 H150', { stroke: VLSI_COL.vtc, 'stroke-width': 3.5, fill: 'none' }, { d: 0 });
+    draw(fa, m('sub') + 0.15, 0.9);
+
+    tw(g, { o: 0, y: -18 }, D - 0.8, 0.6);
+    hide(art, D - 0.8, 0.6);
+  }],
+
+  ['datapath_bitslice', '数字处理器与位片式数据通路', (m) => {
+    const p = panel(0);
+    chHeader(p, '01 · 数字处理器架构', '四大功能模块、32/64 位片式复用与 MCU 弹性功耗');
+
+    const top = chCard(p, 80, 170, 1440, 215, VLSI_COL.nmos, 0.12);
+    T(top, '数字处理器四大核心模块（PPT p328）', { x: 800, y: 214, size: 23, fill: VLSI_COL.nmos, weight: 700, anchor: 'middle' });
+    const mods = [
+      [130, '存储 Memory', 'ROM / RAM / 缓冲器', VLSI_COL.purp],
+      [465, '数据通路 Datapath', '加法器 / 乘法器 / 移位器', VLSI_COL.vtc],
+      [800, '控制 Control', '状态机 / 计数器', VLSI_COL.good],
+      [1135, '输入输出 I/O', '片外接口与总线', VLSI_COL.pmos],
+    ];
+    mods.forEach(([bx, t1, t2, col]) => {
+      mk('rect', { x: bx, y: 244, width: 315, height: 108, rx: 12, fill: '#1c2b26', stroke: col, 'stroke-width': 2.5 }, top);
+      T(top, t1, { x: bx + 157, y: 290, size: 21, fill: col, weight: 700, anchor: 'middle' });
+      T(top, t2, { x: bx + 157, y: 326, size: 17, fill: VLSI_COL.chalk, anchor: 'middle' });
+    });
+
+    const b1 = chCard(p, 80, 415, 695, 240, VLSI_COL.vtc, m('slice'));
+    T(b1, '位片式结构（Bit-sliced Datapath）', { x: 118, y: 465, size: 24, fill: VLSI_COL.vtc, weight: 700 });
+    for (let i = 0; i < 4; i++) {
+      mk('rect', { x: 118 + i * 142, y: 498, width: 126, height: 58, rx: 8, fill: '#3d331d', stroke: VLSI_COL.vtc, 'stroke-width': 2 }, b1);
+      T(b1, `Bit ${3 - i}`, { x: 181 + i * 142, y: 534, size: 19, fill: VLSI_COL.vtc, weight: 700, anchor: 'middle' });
+    }
+    T(b1, '以字（32 / 64 位）为单位并排复用相同模块，高度规整易布线！', { x: 118, y: 604, size: 19, fill: VLSI_COL.chalk });
+
+    const b2 = chCard(p, 825, 415, 695, 240, VLSI_COL.good, m('mcu'));
+    T(b2, '低功耗 MCU 三档算力/功耗模式（PPT p335）', { x: 863, y: 465, size: 23, fill: VLSI_COL.good, weight: 700 });
+    const modes = [
+      ['模式 1 · 休眠', '~30 pW (<1 nA)', VLSI_COL.good],
+      ['模式 2 · 唤醒', '~300 nW (唤醒 0.1 ms)', VLSI_COL.nmos],
+      ['模式 3 · 应急', '~100 mA (响应 <1 µs)', VLSI_COL.pmos],
+    ];
+    modes.forEach(([m1, m2, col], i) => {
+      const yy = 516 + i * 48;
+      T(b2, m1, { x: 863, y: yy, size: 20, fill: col, weight: 700 });
+      T(b2, m2, { x: 1475, y: yy, size: 20, fill: VLSI_COL.chalk, anchor: 'end' });
+    });
+  }],
+
+  ['fa_boolean_gpd', '全加器 G/P/D 模式与实时探索', (m) => {
+    const p = panel(0);
+    chHeader(p, '02 · 1-bit 全加器与进位行为', '只看 A 和 B 即可预判进位：产生 G、传播 P、消除 D');
+
+    const fig = vlsiAdderExplorer(p, { x: 760, y: 175, w: 760, h: 480, idx: 6 });
+    fig.to({ idx: 2 }, m('gpd'), 1.8, lin);
+    fig.to({ idx: 0 }, m('exp'), 1.6, lin);
+
+    const l1 = chCard(p, 80, 175, 640, 232, VLSI_COL.vtc, m('gpd'));
+    T(l1, '进位三模式（仅依赖 A、B）', { x: 116, y: 224, size: 23, fill: VLSI_COL.vtc, weight: 700 });
+    T(l1, '• Generate（产生）：G = A · B → 强制 Cout = 1', { x: 116, y: 278, size: 20, fill: VLSI_COL.good, weight: 600 });
+    T(l1, '• Propagate（传播）：P = A ⊕ B → Cout = Cin', { x: 116, y: 320, size: 20, fill: VLSI_COL.nmos, weight: 600 });
+    T(l1, '• Delete（消除）：D = A′ · B′ → 强制 Cout = 0', { x: 116, y: 362, size: 20, fill: VLSI_COL.bad, weight: 600 });
+
+    const l2 = chCard(p, 80, 434, 640, 220, VLSI_COL.nmos, m('exp'));
+    T(l2, '共享逻辑布尔表达（免昂贵 XOR）', { x: 116, y: 484, size: 22, fill: VLSI_COL.nmos, weight: 700 });
+    M(l2, [TX(String.raw`C_o = AB + BC_i + AC_i`)], { x: 400, y: 540, size: 24, fill: VLSI_COL.chalk, anchor: 'middle' });
+    M(l2, [TX(String.raw`S = ABC_i + (A+B+C_i)\,\overline{C_o}`)], { x: 400, y: 598, size: 23, fill: VLSI_COL.vtc, anchor: 'middle' });
+  }],
+
+  ['fa_28t_inv', '28 管静态 CMOS 与反相特性优化', (m) => {
+    const p = panel(0);
+    chHeader(p, '03 · 晶体管级优化技巧', '关键信号 Ci 靠输出端 + 反相特性去掉进位链反相器（PPT p341–344）');
+
+    const c1 = chCard(p, 80, 175, 695, 470, VLSI_COL.nmos, m('ci'));
+    T(c1, '28 管静态互补 CMOS 全加器', { x: 118, y: 226, size: 25, fill: VLSI_COL.nmos, weight: 700 });
+    T(c1, '• 利用输出进位 Cout 反相信号共享构造 Sum；', { x: 118, y: 286, size: 20, fill: VLSI_COL.chalk });
+    T(c1, '• 优化核心：最晚到达的关键信号 Cin 应放在', { x: 118, y: 342, size: 20, fill: VLSI_COL.chalk });
+    T(c1, '  最靠近输出节点的位置！', { x: 118, y: 382, size: 21, fill: VLSI_COL.vtc, weight: 700 });
+    mk('rect', { x: 118, y: 422, width: 618, height: 110, rx: 12, fill: '#1c2b26', stroke: VLSI_COL.vtc, 'stroke-width': 2 }, c1);
+    T(c1, 'Cin 到来时仅需充放电输出节点电容，', { x: 427, y: 468, size: 20, fill: VLSI_COL.good, weight: 600, anchor: 'middle' });
+    T(c1, '大幅压低每比特进位传递延时 tcarry！', { x: 427, y: 506, size: 20, fill: VLSI_COL.chalk, anchor: 'middle' });
+    T(c1, '（注：与第 9 章「关键输入重排」准则完全一致）', { x: 427, y: 586, size: 17, fill: VLSI_COL.dim, anchor: 'middle' });
+
+    const c2 = chCard(p, 825, 175, 695, 470, VLSI_COL.good, m('inv'));
+    T(c2, '全加器的神奇「反相特性」', { x: 863, y: 226, size: 25, fill: VLSI_COL.good, weight: 700 });
+    M(c2, [TX(String.raw`f(\bar A,\bar B,\bar C_i) = \overline{f(A,B,C_i)}`)], { x: 1172, y: 300, size: 26, fill: VLSI_COL.vtc, anchor: 'middle' });
+    // Alternating even/odd FA block chain
+    const chain = [
+      [875, 'FA 0', 'A,B,Ci → C̄o', VLSI_COL.nmos],
+      [1085, 'FA 1 (反相)', 'Ā,B̄,C̄i → Co', VLSI_COL.good],
+      [1295, 'FA 2', 'A,B,Ci → C̄o', VLSI_COL.nmos],
+    ];
+    chain.forEach(([bx, t1, t2, col], i) => {
+      mk('rect', { x: bx, y: 356, width: 175, height: 92, rx: 10, fill: '#1c2b26', stroke: col, 'stroke-width': 2.5 }, c2);
+      T(c2, t1, { x: bx + 87, y: 394, size: 19, fill: col, weight: 700, anchor: 'middle' });
+      T(c2, t2, { x: bx + 87, y: 428, size: 16, fill: VLSI_COL.chalk, anchor: 'middle' });
+      if (i < 2) mk('line', { x1: bx + 175, y1: 402, x2: bx + 210, y2: 402, stroke: VLSI_COL.vtc, 'stroke-width': 3 }, c2);
+    });
+    T(c2, '奇数位采用反相输入，进位链上', { x: 1172, y: 522, size: 21, fill: VLSI_COL.chalk, anchor: 'middle' });
+    T(c2, '所有多余反相器被彻底消除！', { x: 1172, y: 564, size: 22, fill: VLSI_COL.good, weight: 700, anchor: 'middle' });
+  }],
+
+  ['q1', '随堂测验 1', () => {
+    const p = panel(0);
+    chHeader(p, '随堂测验 1 · 全加器交互与 G/P/D', '切换输入组合定位特定状态，并分类四种 AB 模式');
+  }, {
+    ask: done => {
+      const fig = vlsiAdderExplorer(panel(0), { x: 755, y: 175, w: 760, h: 480, idx: 0 });
+      quiz(Q1_CARD, [
+        {
+          id: 'c-fa-gen-zero',
+          prompt: ['切换右侧滑块，找出满足「进位产生（', $tex('G=1'), '）且本位和 ', $tex('\\text{Sum}=0'), '」的输入组合：'],
+          build: vlsiAdderTask(
+            fig,
+            (_, s) => s.mode === 'G' && s.sum === 0,
+            '正确！A=1, B=1, Cin=0（110）处于产生模式 G，输出进位 Cout=1 而本位和 Sum=0。',
+            '提示：产生模式 G 要求 A=1 且 B=1，再挑出让 Sum=0 的 Cin 值（110）。',
+            6
+          ),
+        },
+        {
+          id: 'c-fa-gpd-grid',
+          prompt: ['将四种 (A, B) 输入组合归入对应的进位模式：'],
+          build: grid(Q1_GPD_ROWS, Q1_GPD_COLS, { multi: false, text: true }),
+        },
+      ], done, '随堂测验 1');
+    },
+  }],
+
+  ['mirror_tg_mcc', '镜像、传输门 FA 与曼彻斯特进位链', (m) => {
+    const p = panel(0);
+    chHeader(p, '04 · 三大高速紧凑全加器方案', '从 28 管迈向 24 管镜像、传输门与曼彻斯特进位链（PPT p345–349）');
+
+    const c1 = chCard(p, 80, 175, 455, 475, VLSI_COL.good, m('mir'));
+    T(c1, '1. 24 管镜像全加器', { x: 307, y: 226, size: 25, fill: VLSI_COL.good, weight: 700, anchor: 'middle' });
+    T(c1, 'Mirror Adder（PPT p346）', { x: 307, y: 262, size: 17, fill: VLSI_COL.dim, anchor: 'middle' });
+    mk('rect', { x: 145, y: 296, width: 324, height: 68, rx: 10, fill: '#3f2a24', stroke: VLSI_COL.pmos, 'stroke-width': 2.2 }, c1);
+    T(c1, 'PUN = f(A, B, Ci)', { x: 307, y: 338, size: 19, fill: VLSI_COL.pmos, weight: 700, anchor: 'middle' });
+    mk('rect', { x: 145, y: 380, width: 324, height: 68, rx: 10, fill: '#1f3b46', stroke: VLSI_COL.nmos, 'stroke-width': 2.2 }, c1);
+    T(c1, 'PDN = 同拓扑镜像（非对偶）', { x: 307, y: 422, size: 18, fill: VLSI_COL.nmos, weight: 700, anchor: 'middle' });
+    T(c1, '• Cout 最多仅 2 只管子串联！', { x: 118, y: 506, size: 20, fill: VLSI_COL.good, weight: 700 });
+    T(c1, '• 消除反相器，比 28 管更快；', { x: 118, y: 548, size: 20, fill: VLSI_COL.chalk });
+    T(c1, '• 进位支路加宽优化，Sum 最小。', { x: 118, y: 590, size: 19, fill: VLSI_COL.dim });
+
+    const c2 = chCard(p, 572, 175, 455, 475, VLSI_COL.vtc, m('tg'));
+    T(c2, '2. 24 管传输门全加器', { x: 799, y: 226, size: 25, fill: VLSI_COL.vtc, weight: 700, anchor: 'middle' });
+    T(c2, 'TG Full Adder（PPT p348）', { x: 799, y: 262, size: 17, fill: VLSI_COL.dim, anchor: 'middle' });
+    mk('rect', { x: 642, y: 302, width: 314, height: 132, rx: 12, fill: '#3d331d', stroke: VLSI_COL.vtc, 'stroke-width': 2.4 }, c2);
+    T(c2, 'XOR 算 P = A ⊕ B', { x: 799, y: 354, size: 20, fill: VLSI_COL.vtc, weight: 700, anchor: 'middle' });
+    T(c2, 'MUX 选 Cout = Cin 或 A/B', { x: 799, y: 398, size: 18, fill: VLSI_COL.chalk, anchor: 'middle' });
+    T(c2, '• 主流高速高效全加器电路；', { x: 610, y: 506, size: 20, fill: VLSI_COL.vtc, weight: 700 });
+    T(c2, '• 传输管实现 XOR 极具速度优势；', { x: 610, y: 548, size: 20, fill: VLSI_COL.chalk });
+    T(c2, '• 需关注串联驱动与缓冲再生。', { x: 610, y: 590, size: 19, fill: VLSI_COL.dim });
+
+    const c3 = chCard(p, 1064, 175, 456, 475, VLSI_COL.nmos, m('mcc'));
+    T(c3, '3. 曼彻斯特进位链', { x: 1292, y: 226, size: 25, fill: VLSI_COL.nmos, weight: 700, anchor: 'middle' });
+    T(c3, 'Manchester Carry Chain', { x: 1292, y: 262, size: 17, fill: VLSI_COL.dim, anchor: 'middle' });
+    mk('rect', { x: 1134, y: 302, width: 316, height: 132, rx: 12, fill: '#1f3b46', stroke: VLSI_COL.nmos, 'stroke-width': 2.4 }, c3);
+    T(c3, '动态版：仅需 P / G + CLK', { x: 1292, y: 354, size: 19, fill: VLSI_COL.nmos, weight: 700, anchor: 'middle' });
+    T(c3, '静态版：采用 P / G / D 三信号', { x: 1292, y: 398, size: 18, fill: VLSI_COL.chalk, anchor: 'middle' });
+    T(c3, '• 高速紧凑，常见 16–32 位；', { x: 1102, y: 506, size: 20, fill: VLSI_COL.nmos, weight: 700 });
+    T(c3, '• 全定制数据通路最爱结构之一；', { x: 1102, y: 548, size: 20, fill: VLSI_COL.chalk });
+    T(c3, '• 需防范动态节点信号完整性。', { x: 1102, y: 590, size: 19, fill: VLSI_COL.dim });
+  }],
+
+  ['q2', '随堂测验 2', () => {
+    const p = panel(0);
+    chHeader(p, '随堂测验 2 · 全加器管数与结构', '巩固三种经典全加器晶体管数量与镜像加速原因');
+
+    const ref = chCard(p, 785, 165, 735, 480, VLSI_COL.dim, 0.05);
+    T(ref, '三种经典 1-bit 全加器对比', { x: 820, y: 218, size: 24, fill: VLSI_COL.vtc, weight: 700 });
+    T(ref, '• 标准互补静态 CMOS FA：PUN/PDN 严格对偶', { x: 820, y: 286, size: 20, fill: VLSI_COL.chalk });
+    T(ref, '• 镜像 Mirror FA：上下同拓扑对称（非对偶）', { x: 820, y: 342, size: 20, fill: VLSI_COL.good });
+    T(ref, '• 传输门 TG FA：XOR + 多路开关选择进位', { x: 820, y: 398, size: 20, fill: VLSI_COL.nmos });
+    T(ref, '注：精简结构把 28 管压缩到了 24 管。', { x: 820, y: 486, size: 20, fill: VLSI_COL.dim });
+  }, {
+    ask: done => quiz(Q2_CARD, [
+      {
+        id: 'c-fa-cnt',
+        prompt: ['填写三种经典 1-bit 全加器所需的晶体管总数：'],
+        build: blanks(Q2_CNT_ROWS),
+      },
+      {
+        id: 'c-mirror-fast',
+        prompt: ['为什么 24 管镜像全加器在进位翻转延时上比 28 管静态互补全加器更快？'],
+        build: choice(
+          [
+            ['Cout 路径最多仅 2 只晶体管串联，消除了冗余管与反相器'],
+            ['镜像全加器不需要任何电源供电'],
+            ['镜像全加器把所有晶体管串联成 10 级'],
+          ],
+          0,
+          '正确！对称非对偶拓扑把进位串联深度压到最多 2 管，大幅降低电阻与电容延时。',
+          [
+            null,
+            'CMOS 镜像全加器仍需正常 VDD 与 GND 供电。',
+            '串联级数越多延时越大，镜像结构正是减少了串联管数。',
+          ]
+        ),
+      },
+    ], done, '随堂测验 2'),
+  }],
+
+  ['wrap', '本章小结', (m) => {
+    const p = panel(0);
+    chHeader(p, '本章核心回顾', '数据通路与 1-bit 全加器优化四要点');
+    const items = [
+      ['现代处理器数据通路采用 32/64-bit 位片式复用结构，规整易布线。', 'w1', VLSI_COL.nmos],
+      ['G=AB、P=A⊕B、D=A′B′ 三模式清晰刻画进位产生、传播与消除。', 'w2', VLSI_COL.vtc],
+      ['关键信号 Cin 靠输出端 + 奇偶级反相特性可去除进位链多余反相器。', 'w3', VLSI_COL.good],
+      ['24 管镜像、24 管传输门与曼彻斯特进位链是三大高速紧凑全加器。', 'w4', VLSI_COL.pmos],
+    ];
+    items.forEach(([str, mkName, col], i) => {
+      const y = 210 + i * 124;
+      const g = G(p, { x: -20, y, o: 0 });
+      mk('rect', { x: 110, y: -42, width: 1380, height: 92, rx: 14, fill: '#243530', stroke: col, 'stroke-width': 2, 'stroke-opacity': 0.55 }, g);
+      mk('circle', { cx: 165, cy: 4, r: 24, fill: col }, g);
+      T(g, String(i + 1), { x: 165, y: 14, size: 26, fill: COL.board, weight: 700, anchor: 'middle' });
+      T(g, str, { x: 218, y: 13, size: 25, fill: VLSI_COL.chalk, weight: 600 });
+      tw(g, { o: 1, x: 0 }, m(mkName), 0.55, out);
+    });
+  }],
+
+  ['final1', '章节综合练习', () => {
+    panel(0);
+  }, {
+    ask: done => quiz(SCREEN, [
+      {
+        id: 'p-fa-inv',
+        prompt: ['利用全加器「所有输入取反则所有输出取反」的反相特性构建行波进位加法器时，最大的收益是？'],
+        build: choice(
+          [
+            ['消除级间进位路径上的反相器，显著缩短关键路径延时'],
+            ['让 1-bit 全加器不需要 A、B 输入'],
+            ['把加法器直接变成乘法器'],
+          ],
+          0,
+          '正确！奇数位改用反相信号即可直接衔接上一级的反相进位输出。',
+          [
+            null,
+            '全加器仍需正常的 A、B 输入数据。',
+            '反相特性只优化了进位链反相器开销，不改变加法功能。',
+          ]
+        ),
+      },
+      {
+        id: 'p-fa-prop',
+        prompt: ['当全加器输入 A = 1, B = 0 时，它处于哪种进位模式，输出进位 Cout 等于什么？'],
+        build: choice(
+          [
+            ['传播模式 P，Cout = Cin'],
+            ['产生模式 G，强制 Cout = 1'],
+            ['消除模式 D，强制 Cout = 0'],
+          ],
+          0,
+          '正确！A ⊕ B = 1 时低位进位 Cin 原样透传至 Cout。',
+          [
+            null,
+            '产生模式 G 需要 A = B = 1。',
+            '消除模式 D 需要 A = B = 0。',
+          ]
+        ),
+      },
+      {
+        id: 'p-fa-ci-pos',
+        prompt: ['在 28 管静态 CMOS 全加器中，最晚到达的关键信号 Cin 应放在哪个位置以最小化进位延时？'],
+        build: choice(
+          [
+            ['最靠近输出节点的位置'],
+            ['最靠近 VDD 或 GND 电源轨的最底层'],
+            ['任意位置延时完全一样'],
+          ],
+          0,
+          '正确！靠近输出端到来时只需充放电输出节点电容，无需驱动内部栈节点。',
+          [
+            null,
+            '靠近电源轨需额外充放内部节点电容，延时最长。',
+            '与输入重排原理相同，不同位置寄生电容充放路径不同。',
+          ]
+        ),
+      },
+    ], done, '章节综合练习'),
+  }],
+
+  ['finish', '完成成绩单', () => { panel(0); }, { ask: finishCard }],
+].map(([id, title, run, extra]) => ({ id, title, run, ...extra }));
+
+boot();
+</script>
+</body>
+</html>
