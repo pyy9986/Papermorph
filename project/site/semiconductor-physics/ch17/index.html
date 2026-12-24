@@ -1,0 +1,270 @@
+<!doctype html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>第 17 章：力、热、光：三种外界控制</title>
+<link rel="icon" href="../../assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../lib/engine.css">
+<link rel="expect" href="#bar" blocking="render">
+</head>
+<body>
+<script src="../lib/engine.js"></script>
+<script src="../lib/mathjax.js"></script>
+<script src="../lib/semi.js"></script>
+<script src="audio/zh/timings.js"></script>
+<script>
+'use strict';
+const CHAPTER = { number: 17, title: '力、热、光：三种外界控制', minutes: 7, language: 'zh', next: '../ch18/' };
+const chDur = (t0, want, D) => Math.max(0.35, Math.min(want, (D || 10) - t0 - 0.15));
+const chHeader = (p, kicker, titleStr, t0 = 0.08) => {
+  const g = G(p, { o: 0, y: -8 });
+  T(g, kicker, { x: 84, y: 64, size: 19, fill: SP_COL.dim, weight: 600 });
+  T(g, titleStr, { x: 84, y: 106, size: 35, fill: SP_COL.chalk, weight: 700 });
+  tw(g, { o: 1, y: 0 }, t0, 0.42, out);
+  return g;
+};
+const chCard = (p, x, y, w, h, stroke, t0 = 0.18) => {
+  const g = G(p, { o: 0, y: 10 });
+  mk('rect', { x, y, width: w, height: h, rx: 14, fill: SP_COL.card, stroke: stroke || SP_COL.dim, 'stroke-width': 2.2, 'stroke-opacity': 0.62 }, g);
+  tw(g, { o: 1, y: 0 }, t0, 0.42, out);
+  return g;
+};
+const chText = (p, str, x, y, t0, { size = 23, fill = SP_COL.chalk, anchor = 'start', weight = 550 } = {}) => {
+  const e = T(p, str, { x, y, size, fill, anchor, weight, o: 0 });
+  show(e, t0, 0.45);
+  return e;
+};
+const chTex = (p, tex, x, y, t0, { size = 30, fill = SP_COL.light, anchor = 'start' } = {}) => {
+  const e = M(p, [TX(tex)], { x, y, size, fill, anchor, o: 0 });
+  show(e, t0, 0.45);
+  return e;
+};
+const chWrap = (p, m, cells) => {
+  cells.forEach(([head, sub, col, mark], i) => {
+    const x = 110 + (i % 2) * 710, y = 190 + Math.floor(i / 2) * 240;
+    const g = G(p, { o: 0, y: 14 });
+    mk('rect', { x, y, width: 670, height: 200, rx: 16, fill: SP_COL.card, stroke: col, 'stroke-width': 2.4, 'stroke-opacity': 0.65 }, g);
+    mk('circle', { cx: x + 62, cy: y + 62, r: 27, fill: col }, g);
+    T(g, String(i + 1), { x: x + 62, y: y + 73, size: 29, fill: COL.board, weight: 700, anchor: 'middle' });
+    T(g, head, { x: x + 116, y: y + 76, size: 31, fill: SP_COL.chalk, weight: 700 });
+    T(g, sub, { x: x + 116, y: y + 130, size: 23, fill: SP_COL.dim, weight: 550 });
+    tw(g, { o: 1, y: 0 }, m(mark), 0.55, out);
+  });
+};
+// Band frame with Ec/Ev blocks; returns geometry.
+function chBands(p, x, y, w, gapH = 150) {
+  const g = G(p);
+  mk('rect', { x, y, width: w, height: 92, fill: SP_COL.beam, 'fill-opacity': 0.26, stroke: SP_COL.beam, 'stroke-width': 2.4 }, g);
+  T(g, '导带 Ec', { x: x + w / 2, y: y + 58, size: 24, fill: SP_COL.chalk, weight: 700, anchor: 'middle' });
+  mk('rect', { x, y: y + 92 + gapH, width: w, height: 92, fill: SP_COL.warm, 'fill-opacity': 0.26, stroke: SP_COL.warm, 'stroke-width': 2.4 }, g);
+  T(g, '价带 Ev', { x: x + w / 2, y: y + 92 + gapH + 58, size: 24, fill: SP_COL.chalk, weight: 700, anchor: 'middle' });
+  return { g, ecY: y + 92, evY: y + 92 + gapH };
+}
+
+const BEATS = [
+  ['intro', '开场', (m, D) => {
+    const p = panel(0);
+    const g = G(p, { o: 0, y: 16 });
+    T(g, 'UNIT 4 · 第 17 章', { x: 800, y: 158, size: 25, fill: SP_COL.good, weight: 700, anchor: 'middle' });
+    T(g, '力、热、光：三种外界控制', { x: 800, y: 232, size: 52, fill: SP_COL.chalk, weight: 700, anchor: 'middle' });
+    tw(g, { o: 1, y: 0 }, 0.1, 0.55, out);
+    const items = [['力 → 迁移率', SP_COL.beam], ['热 → 浓度分布', SP_COL.warm], ['光 → 产生载流子', SP_COL.light]];
+    items.forEach(([name, col], i) => {
+      const x = 230 + i * 400;
+      const c = chCard(p, x, 360, 360, 170, col, m('a') + i * 0.7);
+      T(c, name, { x: x + 180, y: 458, size: 27, fill: col, weight: 700, anchor: 'middle' });
+    });
+    chText(p, '先问它改变了什么，答案决定能做成什么器件', 800, 640, m('b'),
+      { size: 23, fill: SP_COL.light, anchor: 'middle', weight: 600 });
+  }],
+
+  ['piezo', '压阻机理', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '01 · 压阻效应', '应力改能带与迁移率，不是几何');
+    const dia = G(p, { o: 0 });
+    show(dia, 0.12, 0.45);
+    // Strained lattice: spacing changes
+    const atoms = [];
+    for (let i = 0; i < 7; i++) for (let j = 0; j < 3; j++) {
+      atoms.push({ c: mk('circle', { cx: 340 + i * 150, cy: 320 + j * 110, r: 25, fill: SP_COL.beam, 'fill-opacity': 0.65 }, dia), i, j });
+    }
+    prog(q => atoms.forEach(({ c, i, j }) => {
+      c.setAttribute('cx', (340 + i * (150 + q * 22)).toFixed(1));
+      c.setAttribute('cy', (320 + j * (110 - q * 14)).toFixed(1));
+    }), m('a'), chDur(m('a'), 6, D), io);
+    spArrow(dia, 240, 430, 320, 430, { color: SP_COL.bad, width: 4.4, head: 15 });
+    spArrow(dia, 1360, 430, 1280, 430, { color: SP_COL.bad, width: 4.4, head: 15 });
+    T(dia, '应力', { x: 800, y: 248, size: 24, fill: SP_COL.bad, weight: 700, anchor: 'middle' });
+    chTex(p, String.raw`\frac{\Delta\rho}{\rho}=\pi_{ab}X`, 800, 700, m('b'), { size: 34, anchor: 'middle' });
+    chText(p, '灵敏度比金属应变计高一个量级以上；强烈依赖晶向', 800, 752,
+      Math.min(D - 8, m('c') + 11), { size: 20, fill: SP_COL.dim, anchor: 'middle', weight: 600 });
+  }],
+
+  ['bridge', 'MEMS桥路', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '02 · MEMS 惠斯通桥', '一拉一压，差分输出翻倍');
+    const dia = G(p, { o: 0 });
+    show(dia, 0.12, 0.45);
+    // Membrane
+    const memb = path(dia, 'M380 300 H1220', { stroke: SP_COL.beam, 'stroke-width': 6, 'stroke-linecap': 'round' }, { d: 0 });
+    draw(memb, 0.3, 1);
+    prog(q => memb.setAttribute('d', `M380 300 Q800 ${300 + q * 90} 1220 300`), m('a'), chDur(m('a'), 5, D), io);
+    T(dia, '膜片受压变形', { x: 800, y: 258, size: 23, fill: SP_COL.beam, weight: 700, anchor: 'middle' });
+    // Wheatstone bridge diamond
+    const nodes = { top: [800, 470], left: [560, 590], right: [1040, 590], bot: [800, 710] };
+    const arms = [
+      ['top', 'left', 'R+ΔR 受拉', SP_COL.good], ['top', 'right', 'R−ΔR 受压', SP_COL.warm],
+      ['left', 'bot', 'R−ΔR 受压', SP_COL.warm], ['right', 'bot', 'R+ΔR 受拉', SP_COL.good],
+    ];
+    arms.forEach(([a, b, lab, col], i) => {
+      const ln = path(dia, `M${nodes[a][0]} ${nodes[a][1]} L${nodes[b][0]} ${nodes[b][1]}`,
+        { stroke: col, 'stroke-width': 4 }, { d: 0 });
+      draw(ln, m('b') + i * 0.4, 0.7);
+      T(dia, lab, { x: (nodes[a][0] + nodes[b][0]) / 2 + (i % 2 ? 90 : -90), y: (nodes[a][1] + nodes[b][1]) / 2,
+        size: 19, fill: col, weight: 700, anchor: 'middle' });
+    });
+    T(dia, '激励', { x: 800, y: 448, size: 20, fill: SP_COL.dim, weight: 700, anchor: 'middle' });
+    const out = G(dia, { o: 0 });
+    spArrow(out, 580, 590, 1020, 590, { color: SP_COL.light, width: 3.6, head: 13 });
+    T(out, 'ΔV 差分输出', { x: 800, y: 566, size: 21, fill: SP_COL.light, weight: 700, anchor: 'middle' });
+    show(out, m('c'), 0.5);
+  }],
+
+  ['thermal', '温度三区回收', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '03 · 热：三温区', '平台是器件最爱的工作区');
+    const fig = spTempTravel(p, { x: 240, y: 158, w: 1120, h: 500, title: '浓度三温区回收（拖动温度）',
+      slider: { label: '温度 T', min: 50, max: 700, step: 10, init: 90, unit: 'K' } });
+    S.fig = fig;
+    prog(q => fig.to(90 + q * 210), m('a'), chDur(m('a'), 6, D), io);
+    prog(q => fig.to(300 + q * 320), Math.min(D - 13, m('c') + 9), 6.5, io);
+    chText(p, '掺杂越重平台越高、本征区越晚；功率器件用宽带隙耐高温', 800, 716,
+      Math.min(D - 7, m('c') + 12), { size: 21, fill: SP_COL.light, anchor: 'middle', weight: 600 });
+  }],
+
+  ['seebeck', '热电效应', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '04 · 温差电动势', '热端向冷端扩散建场');
+    const dia = G(p, { o: 0 });
+    show(dia, 0.12, 0.45);
+    const grad = mk('rect', { x: 300, y: 340, width: 1000, height: 220, fill: SP_COL.warm, 'fill-opacity': 0.22, stroke: SP_COL.warm, 'stroke-width': 2.6 }, dia);
+    T(dia, '热端', { x: 400, y: 310, size: 25, fill: SP_COL.bad, weight: 700, anchor: 'middle' });
+    T(dia, '冷端', { x: 1200, y: 310, size: 25, fill: SP_COL.beam, weight: 700, anchor: 'middle' });
+    for (let i = 0; i < 8; i++) {
+      const dot = mk('circle', { cx: 400 + (i % 4) * 60, cy: 400 + Math.floor(i / 4) * 90, r: 14, fill: SP_COL.beam }, dia);
+      prog(q => dot.setAttribute('cx', (400 + (i % 4) * 60 + q * (560 + (i % 3) * 70)).toFixed(1)),
+        m('a') + i * 0.35, 2.6, io);
+    }
+    const field = G(dia, { o: 0 });
+    spArrow(field, 1150, 640, 450, 640, { color: SP_COL.good, width: 4, head: 14 });
+    T(field, '内建电场（漂移与扩散平衡）', { x: 800, y: 684, size: 21, fill: SP_COL.good, weight: 700, anchor: 'middle' });
+    show(field, m('b'), 0.5);
+    chText(p, '塞贝克效应：符号随导电类型反转，热探针判型', 800, 740, Math.min(D - 7, m('c') + 9),
+      { size: 22, fill: SP_COL.light, anchor: 'middle', weight: 600 });
+  }],
+
+  ['absorb', '光吸收', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '05 · 本征吸收', '光子能量达到带隙才打开');
+    const fig = spPhotonLab(p, { x: 240, y: 158, w: 1120, h: 500, title: '吸收阈值（拖动光子能量）' });
+    S.fig = fig;
+    prog(q => fig.to(0.8 + q * 0.9), m('a'), chDur(m('a'), 7, D), io);
+    chText(p, '直接带隙吸收发光都强；硅间接带隙吸收边缓、发光弱', 800, 716,
+      Math.min(D - 8, m('c') + 10), { size: 21, fill: SP_COL.light, anchor: 'middle', weight: 600 });
+  }],
+
+  ['photo', '丹倍与光伏', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '06 · 丹倍 vs 光伏', '扩散差 vs 内建场分离');
+    // Left: Dember - electrons outrun holes
+    const left = G(p, { o: 0 });
+    show(left, m('a') - 0.3, 0.5);
+    T(left, '丹倍效应（均匀材料）', { x: 430, y: 216, size: 24, fill: SP_COL.beam, weight: 700, anchor: 'middle' });
+    mk('rect', { x: 220, y: 260, width: 420, height: 300, fill: SP_COL.beam, 'fill-opacity': 0.12, stroke: SP_COL.beam, 'stroke-width': 2.4 }, left);
+    T(left, '光照面', { x: 430, y: 296, size: 20, fill: SP_COL.light, weight: 700, anchor: 'middle' });
+    for (let i = 0; i < 4; i++) {
+      const e = mk('circle', { cx: 300 + i * 85, cy: 360, r: 13, fill: SP_COL.beam }, left);
+      const hDot = mk('circle', { cx: 300 + i * 85, cy: 360, r: 14, fill: 'none', stroke: SP_COL.warm, 'stroke-width': 3.2 }, left);
+      prog(q => {
+        e.setAttribute('cy', (360 + q * 170).toFixed(1));
+        hDot.setAttribute('cy', (360 + q * 70).toFixed(1));
+      }, m('a') + i * 0.4, 2.6, io);
+    }
+    T(left, '电子跑得快，先到', { x: 430, y: 606, size: 21, fill: SP_COL.dim, weight: 600, anchor: 'middle' });
+    // Right: pn junction separation
+    const right = G(p, { o: 0 });
+    show(right, m('b') - 0.3, 0.5);
+    T(right, 'pn 结光伏（内建场）', { x: 1170, y: 216, size: 24, fill: SP_COL.good, weight: 700, anchor: 'middle' });
+    mk('rect', { x: 960, y: 260, width: 200, height: 300, fill: SP_COL.warm, 'fill-opacity': 0.3, stroke: SP_COL.warm, 'stroke-width': 2.4 }, right);
+    mk('rect', { x: 1160, y: 260, width: 200, height: 300, fill: SP_COL.beam, 'fill-opacity': 0.3, stroke: SP_COL.beam, 'stroke-width': 2.4 }, right);
+    T(right, 'p', { x: 1060, y: 420, size: 30, fill: SP_COL.warm, weight: 700, anchor: 'middle' });
+    T(right, 'n', { x: 1260, y: 420, size: 30, fill: SP_COL.beam, weight: 700, anchor: 'middle' });
+    const e2 = mk('circle', { cx: 1160, cy: 360, r: 14, fill: SP_COL.beam }, right);
+    const h2 = mk('circle', { cx: 1160, cy: 460, r: 15, fill: 'none', stroke: SP_COL.warm, 'stroke-width': 3.4 }, right);
+    prog(q => {
+      e2.setAttribute('cx', (1160 + q * 130).toFixed(1));
+      h2.setAttribute('cx', (1160 - q * 130).toFixed(1));
+    }, m('c'), chDur(m('c'), 4, D), io);
+    T(right, '内建场迅速分离', { x: 1170, y: 606, size: 21, fill: SP_COL.dim, weight: 600, anchor: 'middle' });
+    chText(p, '太阳能电池靠光伏；丹倍电压会冒充信号，实验要区分', 800, 700,
+      Math.min(D - 7, m('c') + 10), { size: 21, fill: SP_COL.light, anchor: 'middle', weight: 600 });
+  }],
+
+  ['q1', '光子能量门槛', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '随堂测验', '光子能量门槛');
+    const fig = spPhotonLab(p, { x: 724, y: 158, w: 792, h: 512, title: '吸收阈值（参考图）' });
+    S.fig = fig;
+  }, {
+    ask: done => quiz({ x: 48, y: 155, w: 635, cls: 'side' }, [
+      { id: 'c-ch17-1', prompt: ['把光子能量调到约 1.2 eV，刚超过硅的带隙。'],
+        build: spSliderTask(S.fig, { getVal: () => S.fig.getVal(), step: 0.1, min: 0.6, max: 2,
+          format: v => '当前 hν = ' + v.toFixed(1) + ' eV', predicate: v => v >= 1.1 && v <= 1.3,
+          why: '硅 Eg 约 1.12 eV，光子能量达到约 1.2 eV 时可发生本征吸收。',
+          hintMsg: '目标在 1.1 到 1.3 eV 之间。', answerVal: 1.2 }) },
+      { id: 'c-ch17-2', prompt: ['丹倍效应与 pn 结光伏的根本区别是？'],
+        build: choice([['丹倍靠扩散速度差，光伏靠内建场分离'], ['两者都需要 pn 结'], ['丹倍只发生在金属中']], 0,
+          '丹倍效应在均匀材料中由扩散差产生，pn 结光伏靠结区内建场分离。',
+          [null, '丹倍效应不需要结。', '丹倍效应发生在半导体中。']) },
+    ], done, '随堂测验'),
+  }],
+
+  ['wrap', '本章小结', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '本章核心回顾', '力、热、光：三种外界控制');
+    chWrap(p, m, [
+      ['力改迁移率', '压阻桥路读出', SP_COL.beam, 'w1'],
+      ['热改浓度', '三温区 + 温差电动势', SP_COL.warm, 'w2'],
+      ['光需过带隙', 'hν ≥ Eg 本征吸收', SP_COL.light, 'w3'],
+      ['丹倍 vs 光伏', '扩散差 vs 内建场', SP_COL.good, 'w4'],
+    ]);
+  }],
+
+  ['final', '章节综合练习', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '章节综合练习', '力、热、光：三种外界控制');
+  }, {
+    ask: done => quiz(SCREEN, [
+      { id: 'p-ch17-1', prompt: ['半导体压阻灵敏度高的主要原因是？'],
+        build: choice([['应力改变能带与迁移率'], ['样品长度变化大'], ['温度自动升高']], 0,
+          '压阻主要靠迁移率变化，而非几何尺寸。',
+          [null, '那是金属应变计的机制。', '压阻不依赖自发升温。']) },
+      { id: 'p-ch17-2', prompt: ['器件希望工作在浓度饱和区，是因为？'],
+        build: choice([['浓度近似不随温度变'], ['浓度随温度暴涨'], ['施主完全不电离']], 0,
+          '饱和区施主基本全电离，浓度稳定。',
+          [null, '暴涨是本征区，参数不稳定。', '弱电离区浓度随温度变化明显。']) },
+      { id: 'p-ch17-3', prompt: ['热探针判型时最需要注意什么？'],
+        build: choice([['先约定电压表正负端与接法'], ['热端永远为正'], ['与导电类型无关']], 0,
+          '符号取决于多子类型与接法约定，必须先固定几何。',
+          [null, '符号随类型与接法而变。', '判型正是利用符号与类型的关系。']) },
+    ], done, '章节综合练习'),
+  }],
+
+  ['finish', '完成成绩单', (m, D) => { panel(0); }, { ask: finishCard }],
+].map(([id, title, run, extra]) => ({ id, title, run, ...extra }));
+
+boot();
+</script>
+</body>
+</html>

@@ -4,11 +4,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>芯片与微纳制造 · 互动课程 | Papermorph</title>
-<meta name="description" content="三门中文互动微课：VLSI 设计、MEMS 基础与集成电路制造工艺。51 节动画课程，边听、边看、边动手。">
+<meta name="description" content="六门中文互动微课：固体物理、半导体物理、VLSI 设计、MEMS 基础、集成电路制造与先进封装。112 节动画课程，边听、边看、边动手。">
 <meta name="theme-color" content="#101b18">
 <meta property="og:type" content="website">
 <meta property="og:title" content="芯片与微纳制造 · 互动课程">
-<meta property="og:description" content="51 节中文互动微课，把公式变成看得见的电路与工艺。">
+<meta property="og:description" content="112 节中文互动微课，把公式变成看得见的物理、电路、工艺与封装。">
 <meta property="og:url" content="https://pyy9986.github.io/Papermorph/">
 <meta property="og:locale" content="zh_CN">
 <link rel="canonical" href="https://pyy9986.github.io/Papermorph/">
@@ -37,15 +37,15 @@
     <div class="hero-copy">
       <p class="eyebrow">Interactive micro-courses</p>
       <h1 id="hero-title">把公式变成<br><span class="chalk-mark">看得见</span>的<br>电路与工艺。</h1>
-      <p class="hero-lead">三门中文互动课程，51 节动画微课。边听、边看、边动手——在可拖动的曲线、剖面和图解里，理解芯片的底层逻辑。</p>
+      <p class="hero-lead">六门中文互动课程，112 节动画微课。从固体物理与半导体物理出发，一路走通芯片电路、微机电、晶圆制造与先进封装——在可拖动的曲线、能带和剖面里，看懂底层逻辑。</p>
       <div class="hero-actions">
         <a class="button" href="#courses">开始选课 <span aria-hidden="true">↓</span></a>
         <span class="action-note">免费 · 无需登录 · 纯静态</span>
       </div>
       <dl class="stats">
-        <div><dt>3</dt><dd>门互动课程</dd></div>
-        <div><dt>51</dt><dd>节动画微课</dd></div>
-        <div><dt>316</dt><dd>分钟总时长</dd></div>
+        <div><dt>6</dt><dd>门互动课程</dd></div>
+        <div><dt>112</dt><dd>节动画微课</dd></div>
+        <div><dt>680</dt><dd>分钟总时长</dd></div>
         <div><dt>0</dt><dd>安装与登录</dd></div>
       </dl>
     </div>
@@ -70,7 +70,7 @@
             <circle cx="352" cy="158" r="185" fill="url(#chip-glow)"/>
 
             <text x="44" y="50" class="s-mono s-gold">LAB NOTE 01</text>
-            <text x="44" y="75" class="s-title s-chalk">一片芯片的三种视角</text>
+            <text x="44" y="75" class="s-title s-chalk">从固体物理到芯片制造</text>
             <text x="582" y="57" text-anchor="end" class="s-formula s-gold">R = k₁ λ / NA</text>
 
             <!-- Voltage transfer curve -->
@@ -147,7 +147,7 @@
         </div>
         <div class="board-foot">
           <span><span class="dot"></span>INTERACTIVE LEARNING NOTES</span>
-          <span>VLSI / MEMS / IC FABRICATION</span>
+          <span>PHYSICS / SEMI / VLSI / MEMS / IC FAB / PKG</span>
         </div>
       </div>
     </div>
@@ -160,13 +160,108 @@
           <p class="eyebrow">The library</p>
           <h2 id="courses-title">从哪一门开始？</h2>
         </div>
-        <p class="section-note">三门课彼此独立，也可以按「器件 → 系统 → 制造」的顺序学习。每门课都从封面进入目录，按单元自由选择章节。</p>
+        <p class="section-note">六门课彼此独立，也可以按「物理基础 → 器件电路 → 制造与封装」的顺序由浅入深学习。每门课都从封面进入目录，按单元自由选择章节。</p>
       </div>
 
       <div class="course-grid">
+        <a class="course course--violet" href="solid-state-physics/">
+          <div class="course-top">
+            <span class="course-code">01 / SOLID-STATE PHYSICS</span>
+            <span class="course-arrow" aria-hidden="true">↗</span>
+          </div>
+          <svg class="course-art" viewBox="0 0 460 145" aria-hidden="true">
+            <!-- Left: diatomic spring chain (m / M) -->
+            <g>
+              <text x="16" y="22" class="course-formula" fill="#f3c95c">aᵢ · bⱼ = 2πδᵢⱼ</text>
+              <line x1="18" y1="84" x2="218" y2="84" class="wire" stroke="currentColor" stroke-width="1.2" stroke-dasharray="3 6" opacity=".28"/>
+              <path class="wire" stroke="currentColor" stroke-width="2" opacity=".72" d="M36 84 l7 -8 8 16 8 -16 8 16 7 -8 M88 84 l7 -8 8 16 8 -16 8 16 7 -8 M140 84 l7 -8 8 16 8 -16 8 16 7 -8 M192 84 l6 -7 6 14 6 -7"/>
+              <circle cx="30" cy="84" r="9" fill="#86c9e8" fill-opacity=".28" stroke="#86c9e8" stroke-width="2.4"/>
+              <circle cx="81" cy="84" r="13" fill="#f4a48c" fill-opacity=".25" stroke="#f4a48c" stroke-width="2.4"/>
+              <circle cx="133" cy="84" r="9" fill="#86c9e8" fill-opacity=".28" stroke="#86c9e8" stroke-width="2.4"/>
+              <circle cx="185" cy="84" r="13" fill="#f4a48c" fill-opacity=".25" stroke="#f4a48c" stroke-width="2.4"/>
+              <text x="30" y="65" text-anchor="middle" class="course-tiny" fill="#86c9e8">m</text>
+              <text x="81" y="61" text-anchor="middle" class="course-tiny" fill="#f4a48c">M</text>
+              <text x="133" y="65" text-anchor="middle" class="course-tiny" fill="#86c9e8">m</text>
+              <text x="185" y="61" text-anchor="middle" class="course-tiny" fill="#f4a48c">M</text>
+              <path class="wire" stroke="#f3c95c" stroke-width="1.6" d="M30 109 v6 H133 v-6" opacity=".75"/>
+              <text x="81" y="131" text-anchor="middle" class="course-tiny" fill="currentColor" opacity=".82">原胞 2a · 双原子链</text>
+            </g>
+            <!-- Right: acoustic / optical dispersion with forbidden gap -->
+            <g>
+              <text x="444" y="22" text-anchor="end" class="course-formula" fill="currentColor">ω₊ − ω₋</text>
+              <path class="wire" stroke="#f2efe6" stroke-width="1.8" opacity=".62" d="M258 28 V116 H442"/>
+              <rect x="259" y="64" width="182" height="22" fill="#e88686" fill-opacity=".18" stroke="none"/>
+              <line x1="259" y1="64" x2="441" y2="64" class="wire" stroke="#e88686" stroke-width="1.1" stroke-dasharray="3 5" opacity=".55"/>
+              <line x1="259" y1="86" x2="441" y2="86" class="wire" stroke="#e88686" stroke-width="1.1" stroke-dasharray="3 5" opacity=".55"/>
+              <path class="wire" stroke="currentColor" stroke-width="3.2" d="M262 39 C314 39 366 47 434 62"/>
+              <path class="wire" stroke="#8fd6b0" stroke-width="3.2" d="M262 114 C308 100 356 89 434 86"/>
+              <circle cx="348" cy="48" r="4.2" fill="#14231e" stroke="currentColor" stroke-width="2.2"/>
+              <circle cx="348" cy="94" r="4.2" fill="#14231e" stroke="#8fd6b0" stroke-width="2.2"/>
+              <line x1="348" y1="36" x2="348" y2="116" class="wire" stroke="#f3c95c" stroke-width="1.2" stroke-dasharray="3 5" opacity=".55"/>
+              <text x="270" y="34" class="course-tiny" fill="currentColor">光学支</text>
+              <text x="434" y="79" text-anchor="end" class="course-tiny" fill="#e88686">禁带</text>
+              <text x="270" y="109" class="course-tiny" fill="#8fd6b0">声学支</text>
+              <text x="249" y="35" text-anchor="end" class="course-tiny" fill="currentColor" opacity=".8">ω</text>
+              <text x="442" y="132" text-anchor="end" class="course-tiny" fill="currentColor" opacity=".8">π/2a</text>
+              <text x="350" y="132" text-anchor="middle" class="course-tiny" fill="currentColor" opacity=".7">q</text>
+            </g>
+          </svg>
+          <p class="course-meta">6 单元 · 21 章 · 约 109 分钟</p>
+          <h3>固体物理基础<span>从微观粒子到晶体能带</span></h3>
+          <p class="course-desc">从波函数、量子化与三种统计出发，走过晶体结构、倒格子、双原子链与声子，最终抵达布洛赫定理、能带形成与有效质量。</p>
+          <div class="course-bottom">
+            <div class="topics"><span>量子与统计</span><span>晶体与声子</span><span>电子能带</span></div>
+            <span class="course-cta">进入课程 <i aria-hidden="true">→</i></span>
+          </div>
+        </a>
+
+        <a class="course course--coral" href="semiconductor-physics/">
+          <div class="course-top">
+            <span class="course-code">02 / SEMICONDUCTOR PHYSICS</span>
+            <span class="course-arrow" aria-hidden="true">↗</span>
+          </div>
+          <svg class="course-art" viewBox="0 0 460 145" aria-hidden="true">
+            <text x="16" y="22" class="course-formula" fill="#f3c95c">n₀·p₀ = nᵢ²</text>
+            <text x="444" y="22" text-anchor="end" class="course-tiny" fill="currentColor" opacity=".8">p-n JUNCTION</text>
+            <!-- Depletion region shading -->
+            <rect x="176" y="34" width="108" height="84" rx="6" fill="#f3c95c" fill-opacity=".09" stroke="#f3c95c" stroke-width="1.2" stroke-dasharray="4 5" opacity=".6"/>
+            <line x1="230" y1="34" x2="230" y2="118" class="wire" stroke="currentColor" stroke-width="1.1" stroke-dasharray="3 6" opacity=".32"/>
+            <!-- Bent Ec / Ev and flat EF -->
+            <path class="wire" stroke="#86c9e8" stroke-width="3.2" d="M24 44 H158 C196 44 212 72 268 72 H436"/>
+            <path class="wire" stroke="currentColor" stroke-width="3.2" d="M24 84 H158 C196 84 212 112 268 112 H436"/>
+            <line x1="24" y1="77" x2="436" y2="77" class="wire" stroke="#f3c95c" stroke-width="2" stroke-dasharray="6 5" opacity=".9"/>
+            <!-- Barrier bracket qVD -->
+            <path class="wire" stroke="#8fd6b0" stroke-width="2" d="M222 44 h10 M227 44 V72 M222 72 h10"/>
+            <text x="239" y="61" class="course-formula" fill="#8fd6b0" style="font-size:14px">qVᴅ</text>
+            <!-- Built-in field arrow n -> p -->
+            <path class="wire" stroke="#f3c95c" stroke-width="2.2" d="M286 127 H174 M184 121 l-10 6 10 6"/>
+            <text x="230" y="142" text-anchor="middle" class="course-tiny" fill="#f3c95c">ℰ : n → p（内建电场）</text>
+            <!-- Electrons & holes -->
+            <circle cx="326" cy="60" r="4.5" fill="#86c9e8"/>
+            <circle cx="358" cy="56" r="4.5" fill="#86c9e8" opacity=".82"/>
+            <circle cx="388" cy="62" r="4.5" fill="#86c9e8" opacity=".7"/>
+            <circle cx="72" cy="96" r="5" fill="none" stroke="currentColor" stroke-width="2.1"/>
+            <circle cx="106" cy="100" r="5" fill="none" stroke="currentColor" stroke-width="2.1" opacity=".82"/>
+            <circle cx="136" cy="94" r="5" fill="none" stroke="currentColor" stroke-width="2.1" opacity=".7"/>
+            <!-- Band & region labels -->
+            <text x="441" y="75" class="course-tiny" fill="#86c9e8">Eᴄ</text>
+            <text x="441" y="83" class="course-tiny" fill="#f3c95c">Eꜰ</text>
+            <text x="441" y="116" class="course-tiny" fill="currentColor">Eᴠ</text>
+            <text x="36" y="128" class="course-label" fill="currentColor" opacity=".82">p 区</text>
+            <text x="424" y="128" text-anchor="end" class="course-label" fill="#86c9e8" opacity=".82">n 区</text>
+          </svg>
+          <p class="course-meta">6 单元 · 24 章 · 约 157 分钟</p>
+          <h3>半导体物理基础<span>载流子、输运与结物理</span></h3>
+          <p class="course-desc">系统拆解能带与载流子统计、掺杂调节、复合与散射、漂移扩散、连续性方程，直到 pn 结、异质结与金属-半导体接触。</p>
+          <div class="course-bottom">
+            <div class="topics"><span>载流子统计</span><span>漂移与扩散</span><span>pn 结与接触</span></div>
+            <span class="course-cta">进入课程 <i aria-hidden="true">→</i></span>
+          </div>
+        </a>
+
         <a class="course course--blue" href="vlsi-design/">
           <div class="course-top">
-            <span class="course-code">01 / VLSI DESIGN</span>
+            <span class="course-code">03 / VLSI DESIGN</span>
             <span class="course-arrow" aria-hidden="true">↗</span>
           </div>
           <svg class="course-art" viewBox="0 0 380 155" aria-hidden="true">
@@ -196,7 +291,7 @@
 
         <a class="course course--gold" href="mems-basics/">
           <div class="course-top">
-            <span class="course-code">02 / MEMS BASICS</span>
+            <span class="course-code">04 / MEMS BASICS</span>
             <span class="course-arrow" aria-hidden="true">↗</span>
           </div>
           <svg class="course-art" viewBox="0 0 380 155" aria-hidden="true">
@@ -226,7 +321,7 @@
 
         <a class="course course--green" href="ic-fab/">
           <div class="course-top">
-            <span class="course-code">03 / IC FABRICATION</span>
+            <span class="course-code">05 / IC FABRICATION</span>
             <span class="course-arrow" aria-hidden="true">↗</span>
           </div>
           <svg class="course-art" viewBox="0 0 380 155" aria-hidden="true">
@@ -255,6 +350,55 @@
           <p class="course-desc">从 CVD/ALD 与光刻，到单晶硅、热氧化、扩散和离子注入——沿着晶圆剖面，走完集成电路制造的主流程。</p>
           <div class="course-bottom">
             <div class="topics"><span>薄膜制备</span><span>光刻工艺</span><span>晶圆制造</span></div>
+            <span class="course-cta">进入课程 <i aria-hidden="true">→</i></span>
+          </div>
+        </a>
+
+        <a class="course course--teal" href="ic-packaging/">
+          <div class="course-top">
+            <span class="course-code">06 / IC PACKAGING</span>
+            <span class="course-arrow" aria-hidden="true">↗</span>
+          </div>
+          <svg class="course-art" viewBox="0 0 380 155" aria-hidden="true">
+            <text x="16" y="20" class="course-formula" fill="#f3c95c">vₜ = c / √εᵣ</text>
+            <text x="364" y="19" text-anchor="end" class="course-tiny" fill="currentColor" opacity=".82">3D TSV · RDL</text>
+            <!-- Top die (DIE 2) -->
+            <rect x="108" y="34" width="164" height="22" rx="4" fill="#86c9e8" fill-opacity=".16" stroke="#86c9e8" stroke-width="2.1"/>
+            <text x="190" y="49" text-anchor="middle" class="course-tiny" fill="#86c9e8">DIE 2</text>
+            <!-- Micro-bumps between DIE 2 and DIE 1 -->
+            <circle cx="136" cy="61" r="3" fill="#f3c95c"/>
+            <circle cx="190" cy="61" r="3" fill="#f3c95c"/>
+            <circle cx="244" cy="61" r="3" fill="#f3c95c"/>
+            <!-- Bottom die (DIE 1) with copper TSV pillars -->
+            <rect x="86" y="66" width="208" height="24" rx="4" fill="currentColor" fill-opacity=".13" stroke="currentColor" stroke-width="2.1"/>
+            <rect x="133" y="66" width="6" height="24" fill="#f3c95c"/>
+            <rect x="187" y="66" width="6" height="24" fill="#f3c95c"/>
+            <rect x="241" y="66" width="6" height="24" fill="#f3c95c"/>
+            <text x="163" y="82" text-anchor="middle" class="course-tiny" fill="#f2efe6" opacity=".82">DIE 1</text>
+            <text x="303" y="82" class="course-label" fill="#f3c95c">TSV</text>
+            <path class="wire" stroke="#f3c95c" stroke-width="1.2" opacity=".65" d="M298 78 H249"/>
+            <!-- Interposer / RDL fan-out layer -->
+            <rect x="46" y="96" width="288" height="19" rx="3" fill="#14231e" stroke="currentColor" stroke-width="1.9" opacity=".9"/>
+            <path class="wire" stroke="#86c9e8" stroke-width="1.7" d="M136 90 V102 H88 V115 M190 90 V115 M244 90 V102 H292 V115"/>
+            <text x="37" y="109" text-anchor="end" class="course-label" fill="#86c9e8">RDL</text>
+            <text x="303" y="50" class="course-label" fill="#86c9e8" opacity=".85">DIE</text>
+            <path class="wire" stroke="#86c9e8" stroke-width="1.2" opacity=".55" d="M298 46 H275"/>
+            <!-- BGA solder balls -->
+            <circle cx="88" cy="122" r="5" fill="#f4a48c" fill-opacity=".28" stroke="#f4a48c" stroke-width="1.8"/>
+            <circle cx="139" cy="122" r="5" fill="#f4a48c" fill-opacity=".28" stroke="#f4a48c" stroke-width="1.8"/>
+            <circle cx="190" cy="122" r="5" fill="#f4a48c" fill-opacity=".28" stroke="#f4a48c" stroke-width="1.8"/>
+            <circle cx="241" cy="122" r="5" fill="#f4a48c" fill-opacity=".28" stroke="#f4a48c" stroke-width="1.8"/>
+            <circle cx="292" cy="122" r="5" fill="#f4a48c" fill-opacity=".28" stroke="#f4a48c" stroke-width="1.8"/>
+            <text x="306" y="125" class="course-label" fill="#f4a48c">BGA</text>
+            <!-- Package substrate -->
+            <rect x="46" y="129" width="288" height="8" rx="2" fill="currentColor" fill-opacity=".2" stroke="currentColor" stroke-width="1.4" opacity=".75"/>
+            <text x="190" y="151" text-anchor="middle" class="course-tiny" fill="currentColor">扇出 · 三维堆叠 · 异构集成</text>
+          </svg>
+          <p class="course-meta">4 单元 · 16 章 · 约 98 分钟</p>
+          <h3>先进集成电路封装技术<span>无源集成、扇出与三维封装</span></h3>
+          <p class="course-desc">聚焦高阶先进封装：从无源元件集成、嵌入与扇出型封装，到 TSV 三维堆叠与射频、光电、MEMS 封装——沿剖面看懂芯片如何互联成系统。</p>
+          <div class="course-bottom">
+            <div class="topics"><span>扇出封装</span><span>TSV 三维</span><span>异构集成</span></div>
             <span class="course-cta">进入课程 <i aria-hidden="true">→</i></span>
           </div>
         </a>
@@ -307,7 +451,7 @@
         </span>
         <span class="brand-text"><b>Papermorph</b><i>互动课程库</i></span>
       </a>
-      <p class="footer-slogan">把公式变成看得见的电路与工艺。</p>
+      <p class="footer-slogan">把公式变成看得见的物理、电路与工艺。</p>
     </div>
     <nav class="footer-links" aria-label="页脚链接">
       <a href="https://github.com/pyy9986/Papermorph" target="_blank" rel="noopener noreferrer">GitHub 仓库 ↗</a>

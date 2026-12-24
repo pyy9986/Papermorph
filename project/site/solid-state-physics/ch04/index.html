@@ -1,0 +1,353 @@
+<!doctype html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>第 4 章：势阱与谐振子</title>
+<link rel="icon" href="../../assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../lib/engine.css">
+<link rel="expect" href="#bar" blocking="render">
+</head>
+<body>
+<script src="../lib/engine.js"></script>
+<script src="../lib/mathjax.js"></script>
+<script src="../lib/solid.js"></script>
+<script src="audio/zh/timings.js"></script>
+<script>
+'use strict';
+const CHAPTER = { number: 4, title: '势阱与谐振子：两种量子化', minutes: 6, language: 'zh', next: '../ch05/' };
+
+const chText = (p, str, x, y, t0, { size = 24, fill = SS_COL.chalk, anchor = 'start', weight = 500 } = {}) => {
+  const e = T(p, str, { x, y, size, fill, anchor, weight, o: 0 });
+  show(e, t0, 0.45);
+  return e;
+};
+const chHeader = (p, kicker, titleStr, t0 = 0.08) => {
+  const g = G(p, { o: 0, y: -8 });
+  T(g, kicker, { x: 84, y: 66, size: 19, fill: SS_COL.dim, weight: 600 });
+  T(g, titleStr, { x: 84, y: 110, size: 37, fill: SS_COL.chalk, weight: 700 });
+  tw(g, { o: 1, y: 0 }, t0, 0.42, out);
+  return g;
+};
+const chCard = (p, x, y, w, h, stroke = SS_COL.dim, t0 = 0.18) => {
+  const g = G(p, { o: 0, y: 10 });
+  mk('rect', { x, y, width: w, height: h, rx: 14, fill: SS_COL.card, stroke, 'stroke-width': 2.2, 'stroke-opacity': 0.68 }, g);
+  tw(g, { o: 1, y: 0 }, t0, 0.42, out);
+  return g;
+};
+const chFormula = (p, tex, x, y, t0, { size = 30, fill = SS_COL.chalk, anchor = 'middle' } = {}) => {
+  const e = M(p, [TX(tex)], { x, y, size, fill, anchor, o: 0 });
+  show(e, t0, 0.5);
+  return e;
+};
+
+const Q1_CARD = { x: 48, y: 170, w: 452, cls: 'side' };
+const FINAL_WELL_ROWS = [
+  {
+    parts: [TX(String.raw`E_2/E_1 = `), { box: '4' }],
+    why: 'E_n ∝ n²，所以 E₂/E₁ = 2²/1² = 4。',
+    hint: '势阱能级按 n 的平方增长。',
+  },
+  {
+    parts: [TX(String.raw`E_3 - E_2 = `), { box: '5' }, TX(String.raw`\ E_1`)],
+    why: 'E₃−E₂ = (9−4)E₁ = 5E₁，间距随 n 变大。',
+    hint: '先写 E₃ = 9E₁、E₂ = 4E₁ 再相减。',
+  },
+];
+
+/* ---------- BEATS (13 beats, matching narration.zh.json) ---------- */
+const BEATS = [
+  ['intro', '势阱与谐振子', (m, D) => {
+    const g = G(scene, { o: 0, y: 18 });
+    T(g, 'UNIT 1 · 第 4 章', { x: 800, y: 160, size: 26, fill: SS_COL.beam, weight: 700, anchor: 'middle' });
+    T(g, '势阱与谐振子', { x: 800, y: 252, size: 72, fill: SS_COL.chalk, weight: 700, anchor: 'middle' });
+    T(g, '两种量子化：n² 梯与等间距梯', { x: 800, y: 322, size: 30, fill: SS_COL.dim, anchor: 'middle' });
+    tw(g, { o: 1, y: 0 }, 0.12, 0.85, out);
+    // Hero: two ladders side by side — widening gaps vs equal gaps.
+    const hero = G(scene, { o: 0 });
+    show(hero, m('a'), 0.5);
+    T(hero, '势阱 E ∝ n²', { x: 470, y: 410, size: 24, fill: SS_COL.beam, weight: 700, anchor: 'middle' });
+    T(hero, '谐振子 E = (n+½)ħω', { x: 1130, y: 410, size: 24, fill: SS_COL.warm, weight: 700, anchor: 'middle' });
+    for (let n = 1; n <= 4; n++) {
+      const yWell = 700 - n * n * 17;
+      const ln1 = mk('line', { x1: 330, y1: yWell, x2: 610, y2: yWell, stroke: SS_COL.beam, 'stroke-width': 5, opacity: 0 }, hero);
+      tw(ln1, { o: 1 }, m('a') + n * 0.3, 0.4, out);
+      const yOsc = 700 - (n - 0.5) * 62;
+      const ln2 = mk('line', { x1: 990, y1: yOsc, x2: 1270, y2: yOsc, stroke: SS_COL.warm, 'stroke-width': 5, opacity: 0 }, hero);
+      tw(ln2, { o: 1 }, m('b') + n * 0.3, 0.4, out);
+    }
+    T(hero, '间距越往上越大', { x: 470, y: 758, size: 21, fill: SS_COL.dim, anchor: 'middle' });
+    T(hero, '间距处处相等', { x: 1130, y: 758, size: 21, fill: SS_COL.dim, anchor: 'middle' });
+    tw(g, { o: 0, y: -16 }, D - 0.75, 0.6);
+    hide(hero, D - 0.75, 0.6);
+  }],
+
+  ['well', '无限深势阱模型', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '01 · 势阱模型', '关进宽度为 a 的盒子');
+    const stage = G(p, { o: 0 });
+    show(stage, 0.25, 0.5);
+    mk('path', { d: 'M220 260 H480 V640 H1120 V260 H1380', stroke: SS_COL.beam, 'stroke-width': 5, fill: 'none' }, stage);
+    T(stage, 'U = ∞', { x: 350, y: 232, size: 24, fill: SS_COL.bad, weight: 700, anchor: 'middle' });
+    T(stage, 'U = ∞', { x: 1250, y: 232, size: 24, fill: SS_COL.bad, weight: 700, anchor: 'middle' });
+    T(stage, 'U = 0', { x: 800, y: 612, size: 24, fill: SS_COL.good, weight: 700, anchor: 'middle' });
+    mk('path', { d: 'M480 682 V696 H1120 V682', stroke: SS_COL.light, 'stroke-width': 2.6, fill: 'none' }, stage);
+    T(stage, '阱宽 a（0 ≤ x ≤ a）', { x: 800, y: 736, size: 23, fill: SS_COL.light, weight: 600, anchor: 'middle' });
+    T(stage, 'x = 0', { x: 480, y: 736, size: 20, fill: SS_COL.dim, anchor: 'middle' });
+    T(stage, 'x = a', { x: 1120, y: 736, size: 20, fill: SS_COL.dim, anchor: 'middle' });
+    const eDot = mk('circle', { cx: 800, cy: 520, r: 17, fill: SS_COL.beam, stroke: SS_COL.board, 'stroke-width': 3 }, stage);
+    prog(q => {
+      eDot.setAttribute('cx', String(800 + Math.sin(q * Math.PI * 4) * 260));
+    }, m('a'), ssDur(m('a'), 6, D), lin);
+    chText(p, '约定声明：课件另一处用阱宽 2a，公式差四倍；本课统一阱宽 a。', 800, 812, m('b'),
+      { size: 23, fill: SS_COL.warm, weight: 600, anchor: 'middle' });
+  }],
+
+  ['quantize', '驻波量子化', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '02 · 驻波条件', '阱宽装下整数个半波长');
+    const rows = [1, 2, 3];
+    rows.forEach((n, i) => {
+      const y = 300 + i * 150;
+      const g = G(p, { o: 0 });
+      show(g, m('a') + i * 0.7, 0.5);
+      mk('line', { x1: 420, y1: y - 62, x2: 420, y2: y + 62, stroke: SS_COL.beam, 'stroke-width': 4 }, g);
+      mk('line', { x1: 1080, y1: y - 62, x2: 1080, y2: y + 62, stroke: SS_COL.beam, 'stroke-width': 4 }, g);
+      const pts = [];
+      for (let sIdx = 0; sIdx <= 120; sIdx++) {
+        const u = sIdx / 120;
+        pts.push([420 + u * 660, y - Math.sin(n * Math.PI * u) * 54]);
+      }
+      const curve = path(g, ssPtsToD(pts, a => a, b => b), { stroke: SS_COL.good, 'stroke-width': 4, fill: 'none' }, { d: 0 });
+      draw(curve, m('a') + 0.3 + i * 0.7, 1.0);
+      T(g, `n = ${n}`, { x: 330, y: y + 8, size: 26, fill: SS_COL.chalk, weight: 700, anchor: 'middle' });
+      T(g, `${n} 个半波长`, { x: 1180, y: y + 8, size: 21, fill: SS_COL.dim });
+    });
+    chFormula(p, String.raw`a = n\frac{\lambda_n}{2}, \qquad k_n = \frac{n\pi}{a}`, 800, 800, m('b'), { size: 34, fill: SS_COL.light });
+  }],
+
+  ['ladder', '势阱能级梯', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '03 · 能级', 'E ∝ n²，基态不为零');
+    const fig = ssWaveCanvas(p, { x: 300, y: 160, w: 1000, h: 580, init: { mode: 'well', n: 1 } });
+    prog(q => {
+      const n = 1 + Math.floor(q * 3.99);
+      fig.to({ mode: 'well', n, phase: q * Math.PI * 6 });
+    }, m('a'), ssDur(m('a'), 10, D), lin);
+    chFormula(p, String.raw`E_n = \frac{n^2\pi^2\hbar^2}{2ma^2}`, 800, 812, m('b'), { size: 32, fill: SS_COL.beam });
+    chText(p, '关得越窄', 110, 330, m('b') + 0.6, { size: 23, fill: SS_COL.light, weight: 600 });
+    chText(p, '基态越高', 110, 370, m('b') + 0.6, { size: 23, fill: SS_COL.chalk });
+    chText(p, '量子阱调能级', 110, 470, m('b') + 1.2, { size: 21, fill: SS_COL.dim });
+    chText(p, '原理在此', 110, 508, m('b') + 1.2, { size: 21, fill: SS_COL.dim });
+  }],
+
+  ['prob', '节点与概率峰', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '04 · 概率结构', '节点 n−1 个，概率峰 n 个');
+    const fig = ssWaveCanvas(p, { x: 300, y: 160, w: 1000, h: 580, init: { mode: 'well', n: 3 } });
+    prog(q => fig.to({ mode: 'well', n: 3, phase: q * Math.PI * 6 }), m('a'), ssDur(m('a'), 10, D), lin);
+    chText(p, '基态峰在中央', 110, 330, m('a') + 0.6, { size: 22, fill: SS_COL.good, weight: 600 });
+    chText(p, '激发态峰谷分明', 110, 430, m('b'), { size: 22, fill: SS_COL.beam, weight: 600 });
+    chText(p, '经典：处处均匀', 110, 530, m('b') + 0.8, { size: 21, fill: SS_COL.dim });
+    chText(p, '量子：峰谷结构', 110, 568, m('b') + 0.8, { size: 21, fill: SS_COL.chalk });
+  }],
+
+  ['q1', '随堂测验 1', () => {
+    const p = panel(0);
+    chHeader(p, '随堂测验 1 · 交互实验', '数节点，辨两种量子化');
+    const fig = ssWaveCanvas(p, { x: 540, y: 160, w: 990, h: 580, init: { mode: 'well', n: 1 } });
+    S.q1Fig = fig;
+    prog(q => fig.to({ phase: q * 30 }), 0.4, 12, lin);
+  }, {
+    ask: done => quiz(Q1_CARD, [
+      {
+        id: 'c-well-drag',
+        prompt: ['拖动右侧「量子数 n」滑杆（或聚焦后按 ← / →），把势阱量子数调到 ', $tex('n = 4'), '，数一数节点。'],
+        build: ssSliderTask(
+          { live: (on, cb) => S.q1Fig.live(on, cb), to: v => S.q1Fig.to({ n: Math.max(1, v) }) },
+          {
+            getVal: () => S.q1Fig.getN(),
+            step: 1, min: 0, max: 12,
+            format: v => `当前 n = ${Math.round(v)}，节点 ${Math.max(0, Math.round(v) - 1)} 个，E/E₁ = ${Math.round(v) * Math.round(v)}`,
+            predicate: v => Math.round(v) === 4,
+            why: '正确！n = 4 时波函数有 3 个节点、4 个概率峰，能量是基态的 16 倍。',
+            hintMsg: '还不对：目标是 n = 4。拖动量子数滑杆对准 4。',
+            answerVal: 4,
+            hint: '拖动量子数滑杆或按 ← / → 调整，按 Enter 检查',
+          }),
+      },
+      {
+        id: 'c-well-ground',
+        prompt: ['无限深势阱基态能量不为零，根本原因是：'],
+        build: choice(
+          [
+            ['测不准关系：位置被限制，动量必有涨落'],
+            ['阱壁会给电子加热'],
+            ['零点能是人为规定的常数'],
+          ],
+          0,
+          '正确！Δx ~ a 有限，Δp ≥ ħ/(2Δx) 不为零，动能下限即基态能量。',
+          [
+            null,
+            '理想势阱无热交换；基态能量来自量子涨落。',
+            '零点能由方程与边界条件解出，不是规定。',
+          ]),
+      },
+    ], done, '随堂测验 1'),
+  }],
+
+  ['osc', '谐振子模型', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '05 · 谐振子', '平衡点附近，一切势能都是抛物线');
+    // Arbitrary potential with parabolic approximation near minimum.
+    const stage = G(p, { o: 0 });
+    show(stage, 0.25, 0.5);
+    const truePts = [], parabPts = [];
+    for (let i = 0; i <= 140; i++) {
+      const u = i / 140, px = 260 + u * 1080;
+      const dx = (u - 0.5) * 2;
+      truePts.push([px, 640 - (dx * dx * 260 + Math.pow(dx, 4) * 90)]);
+      parabPts.push([px, 640 - dx * dx * 260]);
+    }
+    const trueCurve = path(stage, ssPtsToD(truePts, a => a, b => b), { stroke: SS_COL.dim, 'stroke-width': 4, fill: 'none' }, { d: 0 });
+    draw(trueCurve, m('a'), 1.3);
+    T(stage, '真实势能 U(x)', { x: 1080, y: 300, size: 22, fill: SS_COL.dim, weight: 600 });
+    const parab = path(stage, ssPtsToD(parabPts, a => a, b => b), { stroke: SS_COL.warm, 'stroke-width': 4, fill: 'none', 'stroke-dasharray': '9 7' }, { d: 0 });
+    draw(parab, m('a') + 0.9, 1.3);
+    T(stage, '抛物线近似 ½mω²x²', { x: 800, y: 252, size: 24, fill: SS_COL.warm, weight: 700, anchor: 'middle' });
+    mk('circle', { cx: 800, cy: 640, r: 15, fill: SS_COL.warm, stroke: SS_COL.board, 'stroke-width': 2.5 }, stage);
+    T(stage, '平衡点', { x: 800, y: 692, size: 20, fill: SS_COL.dim, anchor: 'middle' });
+    chText(p, '晶格振动、分子振动，底层都是谐振子。', 800, 782, m('b'),
+      { size: 27, fill: SS_COL.light, weight: 600, anchor: 'middle' });
+  }],
+
+  ['osclevels', '谐振子能级', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '06 · 等间距能级', 'E = (n+½)ħω 与零点能');
+    const fig = ssWaveCanvas(p, { x: 300, y: 160, w: 1000, h: 580, init: { mode: 'osc', n: 0 } });
+    prog(q => {
+      const n = Math.floor(q * 4.99);
+      fig.to({ mode: 'osc', n, phase: q * Math.PI * 6 });
+    }, m('a'), ssDur(m('a'), 10, D), lin);
+    chText(p, '等间距 ħω', 110, 330, m('a') + 0.6, { size: 23, fill: SS_COL.warm, weight: 600 });
+    chText(p, '基态零点能', 110, 430, m('b'), { size: 23, fill: SS_COL.light, weight: 600 });
+    chText(p, '½ħω 不停振', 110, 470, m('b'), { size: 21, fill: SS_COL.chalk });
+    chText(p, '声子量子', 110, 570, m('b') + 0.9, { size: 21, fill: SS_COL.dim });
+    chText(p, '源头在此', 110, 608, m('b') + 0.9, { size: 21, fill: SS_COL.dim });
+  }],
+
+  ['osctails', '转折点外尾巴', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '07 · 波函数形状', '经典禁区里也有概率');
+    const fig = ssWaveCanvas(p, { x: 300, y: 160, w: 1000, h: 580, init: { mode: 'osc', n: 2 } });
+    prog(q => {
+      const n = q < 0.55 ? 2 : 10;
+      fig.to({ mode: 'osc', n, phase: q * Math.PI * 6 });
+    }, m('a'), ssDur(m('a'), 11, D), lin);
+    chText(p, '转折点外', 110, 330, m('a') + 0.6, { size: 23, fill: SS_COL.bad, weight: 600 });
+    chText(p, '尾巴不为零', 110, 370, m('a') + 0.6, { size: 21, fill: SS_COL.chalk });
+    chText(p, '大 n 时包络', 110, 480, m('b'), { size: 23, fill: SS_COL.good, weight: 600 });
+    chText(p, '贴合经典分布', 110, 520, m('b'), { size: 21, fill: SS_COL.chalk });
+    chText(p, '对应原理', 110, 620, m('b') + 0.9, { size: 21, fill: SS_COL.dim });
+  }],
+
+  ['compare', '两种量子化对照', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '08 · 对照与伏笔', '势阱成带，振子成声子');
+    const rows = [
+      ['能级', 'E ∝ n²，间距变大', 'E = (n+½)ħω，等间距'],
+      ['基态', 'π²ħ²/(2ma²) > 0', '½ħω 零点能'],
+      ['节点', 'n−1 个', 'n 个'],
+      ['推广', '周期排列 → 能带', '耦合振子 → 声子'],
+    ];
+    const head = G(p, { o: 0 });
+    show(head, 0.25, 0.5);
+    T(head, '', { x: 300, y: 262, size: 22, fill: SS_COL.dim });
+    T(head, '无限深势阱', { x: 680, y: 262, size: 26, fill: SS_COL.beam, weight: 700, anchor: 'middle' });
+    T(head, '谐振子', { x: 1160, y: 262, size: 26, fill: SS_COL.warm, weight: 700, anchor: 'middle' });
+    rows.forEach(([label, well, osc], i) => {
+      const y = 340 + i * 108;
+      const row = G(p, { x: -16, o: 0 });
+      mk('rect', { x: 140, y: y - 42, width: 1320, height: 88, rx: 13, fill: SS_COL.card, stroke: SS_COL.dim, 'stroke-width': 1.8, 'stroke-opacity': 0.5 }, row);
+      T(row, label, { x: 300, y: y + 9, size: 24, fill: SS_COL.light, weight: 700, anchor: 'middle' });
+      T(row, well, { x: 680, y: y + 9, size: 23, fill: SS_COL.chalk, anchor: 'middle' });
+      T(row, osc, { x: 1160, y: y + 9, size: 23, fill: SS_COL.chalk, anchor: 'middle' });
+      tw(row, { o: 1, x: 0 }, m('a') + i * 0.55, 0.5, out);
+    });
+    chText(p, '共同点：基态不为零、节点随 n 增加、正交归一。', 800, 812, m('b'),
+      { size: 25, fill: SS_COL.dim, anchor: 'middle' });
+  }],
+
+  ['wrap', '本章小结', (m) => {
+    const p = panel(0);
+    chHeader(p, '本章核心回顾', '两种量子化四要点');
+    const items = [
+      ['势阱驻波条件：E_n = n²π²ħ²/(2ma²)，间距随 n 变大。', 'w1', SS_COL.beam],
+      ['谐振子等间距：E_n = (n+½)ħω，基态零点能 ½ħω。', 'w2', SS_COL.warm],
+      ['节点、概率峰、转折点外尾巴：束缚态通用图像。', 'w3', SS_COL.good],
+      ['势阱周期排列成能带，耦合振子量子化成声子。', 'w4', SS_COL.light],
+    ];
+    items.forEach(([str, mark, col], i) => {
+      const y = 225 + i * 128;
+      const g = G(p, { x: -18, y, o: 0 });
+      mk('rect', { x: 110, y: -44, width: 1380, height: 96, rx: 14, fill: SS_COL.card, stroke: col, 'stroke-width': 2, 'stroke-opacity': 0.55 }, g);
+      mk('circle', { cx: 168, cy: 4, r: 25, fill: col }, g);
+      T(g, String(i + 1), { x: 168, y: 14, size: 27, fill: SS_COL.board, weight: 700, anchor: 'middle' });
+      T(g, str, { x: 224, y: 14, size: 26, fill: SS_COL.chalk, weight: 600 });
+      tw(g, { o: 1, x: 0 }, m(mark), 0.55, out);
+    });
+  }],
+
+  ['final', '章节综合练习', () => {
+    panel(0);
+  }, {
+    ask: done => quiz(SCREEN, [
+      {
+        id: 'p-well-ratios',
+        prompt: ['无限深势阱能级比值（E₁ 为基态能量）：'],
+        build: blanks(FINAL_WELL_ROWS),
+      },
+      {
+        id: 'p-osc-spacing',
+        prompt: ['谐振子相邻能级间距是：'],
+        build: choice(
+          [
+            ['恒为 ħω，与 n 无关'],
+            ['随 n 线性增大'],
+            ['随 n 减小趋于零'],
+          ],
+          0,
+          '正确！E_n = (n+½)ħω，间距恒为 ħω，这是谐振子最鲜明的指纹。',
+          [
+            null,
+            '那是势阱 E ∝ n² 的间距规律。',
+            '间距不随 n 变，更不趋于零。',
+          ]),
+      },
+      {
+        id: 'p-nodes',
+        prompt: ['势阱 n = 3 态与谐振子 n = 3 态的节点数分别是：'],
+        build: choice(
+          [
+            ['2 个与 3 个'],
+            ['3 个与 3 个'],
+            ['2 个与 2 个'],
+          ],
+          0,
+          '正确！势阱节点 n−1 = 2，谐振子节点 n = 3，计数约定不同。',
+          [
+            null,
+            '势阱 n = 3 只有 2 个内部节点。',
+            '谐振子 n = 3 有 3 个节点。',
+          ]),
+      },
+    ], done, '章节综合练习'),
+  }],
+
+  ['finish', '完成成绩单', () => { panel(0); }, { ask: finishCard }],
+].map(([id, title, run, extra]) => ({ id, title, run, ...extra }));
+
+boot();
+</script>
+</body>
+</html>

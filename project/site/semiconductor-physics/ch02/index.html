@@ -1,0 +1,322 @@
+<!doctype html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>第 2 章：从原子能级到能带与有效质量</title>
+<link rel="icon" href="../../assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../lib/engine.css">
+<link rel="expect" href="#bar" blocking="render">
+</head>
+<body>
+<script src="../lib/engine.js"></script>
+<script src="../lib/mathjax.js"></script>
+<script src="../lib/semi.js"></script>
+<script src="audio/zh/timings.js"></script>
+<script>
+'use strict';
+const CHAPTER = { number: 2, title: '从原子能级到能带与有效质量', minutes: 6, language: 'zh', next: '../ch03/' };
+const chDur = (t0, want, D) => Math.max(0.35, Math.min(want, (D || 10) - t0 - 0.15));
+const chHeader = (p, kicker, titleStr, t0 = 0.08) => {
+  const g = G(p, { o: 0, y: -8 });
+  T(g, kicker, { x: 84, y: 64, size: 19, fill: SP_COL.dim, weight: 600 });
+  T(g, titleStr, { x: 84, y: 106, size: 35, fill: SP_COL.chalk, weight: 700 });
+  tw(g, { o: 1, y: 0 }, t0, 0.42, out);
+  return g;
+};
+const chCard = (p, x, y, w, h, stroke, t0 = 0.18) => {
+  const g = G(p, { o: 0, y: 10 });
+  mk('rect', { x, y, width: w, height: h, rx: 14, fill: SP_COL.card, stroke: stroke || SP_COL.dim, 'stroke-width': 2.2, 'stroke-opacity': 0.62 }, g);
+  tw(g, { o: 1, y: 0 }, t0, 0.42, out);
+  return g;
+};
+const chText = (p, str, x, y, t0, { size = 23, fill = SP_COL.chalk, anchor = 'start', weight = 550 } = {}) => {
+  const e = T(p, str, { x, y, size, fill, anchor, weight, o: 0 });
+  show(e, t0, 0.45);
+  return e;
+};
+const chTex = (p, tex, x, y, t0, { size = 30, fill = SP_COL.light, anchor = 'start' } = {}) => {
+  const e = M(p, [TX(tex)], { x, y, size, fill, anchor, o: 0 });
+  show(e, t0, 0.45);
+  return e;
+};
+const chWrap = (p, m, cells) => {
+  cells.forEach(([head, sub, col, mark], i) => {
+    const x = 110 + (i % 2) * 710, y = 190 + Math.floor(i / 2) * 240;
+    const g = G(p, { o: 0, y: 14 });
+    mk('rect', { x, y, width: 670, height: 200, rx: 16, fill: SP_COL.card, stroke: col, 'stroke-width': 2.4, 'stroke-opacity': 0.65 }, g);
+    mk('circle', { cx: x + 62, cy: y + 62, r: 27, fill: col }, g);
+    T(g, String(i + 1), { x: x + 62, y: y + 73, size: 29, fill: COL.board, weight: 700, anchor: 'middle' });
+    T(g, head, { x: x + 116, y: y + 76, size: 31, fill: SP_COL.chalk, weight: 700 });
+    T(g, sub, { x: x + 116, y: y + 130, size: 23, fill: SP_COL.dim, weight: 550 });
+    tw(g, { o: 1, y: 0 }, m(mark), 0.55, out);
+  });
+};
+
+const BEATS = [
+  ['intro', '开场', (m, D) => {
+    const p = panel(0);
+    const g = G(p, { o: 0, y: 16 });
+    T(g, 'UNIT 1 · 第 2 章', { x: 800, y: 158, size: 25, fill: SP_COL.good, weight: 700, anchor: 'middle' });
+    T(g, '从原子能级到能带与有效质量', { x: 800, y: 232, size: 52, fill: SP_COL.chalk, weight: 700, anchor: 'middle' });
+    tw(g, { o: 1, y: 0 }, 0.1, 0.55, out);
+    const left = chCard(p, 260, 330, 480, 250, SP_COL.beam, m('a'));
+    T(left, '坐标空间', { x: 500, y: 392, size: 28, fill: SP_COL.beam, weight: 700, anchor: 'middle' });
+    T(left, '电子住在哪栋楼', { x: 500, y: 442, size: 23, fill: SP_COL.chalk, weight: 600, anchor: 'middle' });
+    T(left, '晶格中的位置', { x: 500, y: 492, size: 21, fill: SP_COL.dim, anchor: 'middle' });
+    const right = chCard(p, 860, 330, 480, 250, SP_COL.warm, m('b'));
+    T(right, '能量空间', { x: 1100, y: 392, size: 28, fill: SP_COL.warm, weight: 700, anchor: 'middle' });
+    T(right, '电子住在几层', { x: 1100, y: 442, size: 23, fill: SP_COL.chalk, weight: 600, anchor: 'middle' });
+    T(right, '一条条能带', { x: 1100, y: 492, size: 21, fill: SP_COL.dim, anchor: 'middle' });
+    chText(p, '两个空间都答清，电子分布才算完整', 800, 668, Math.min(D - 4, m('b') + 6),
+      { size: 24, fill: SP_COL.light, anchor: 'middle', weight: 700 });
+  }],
+
+  ['twospace', '两个空间', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '01 · 两个空间', '坐标看晶格，能量看能带');
+    // Left: diamond lattice fragment, bonds draw at 'a'
+    const lat = G(p, { o: 0 });
+    show(lat, 0.12, 0.45);
+    T(lat, '坐标空间：金刚石晶格', { x: 430, y: 182, size: 23, fill: SP_COL.beam, weight: 700, anchor: 'middle' });
+    const nodes = [[430, 400], [300, 300], [560, 300], [300, 510], [560, 510], [430, 215], [185, 405], [675, 405]];
+    const bonds = [[0, 1], [0, 2], [0, 3], [0, 4], [1, 5], [2, 5], [1, 6], [3, 6], [2, 7], [4, 7]];
+    bonds.forEach(([a, b], i) => {
+      const ln = path(lat, `M${nodes[a][0]} ${nodes[a][1]} L${nodes[b][0]} ${nodes[b][1]}`,
+        { stroke: SP_COL.dim, 'stroke-width': 3.4 }, { d: 0 });
+      draw(ln, m('a') + i * 0.16, 0.5);
+    });
+    nodes.forEach(([x, y], i) => {
+      mk('circle', { cx: x, cy: y, r: i === 0 ? 27 : 22, fill: SP_COL.beam, stroke: COL.board, 'stroke-width': 2.5 }, lat);
+      T(lat, 'Si', { x, y: y + 7, size: 17, fill: COL.board, weight: 700, anchor: 'middle' });
+    });
+    T(lat, '每个原子四条共价键', { x: 430, y: 592, size: 21, fill: SP_COL.dim, weight: 600, anchor: 'middle' });
+    // Right: energy bands at 'b'
+    const en = G(p, { o: 0 });
+    show(en, m('b') - 0.3, 0.5);
+    T(en, '能量空间：允许范围', { x: 1170, y: 182, size: 23, fill: SP_COL.warm, weight: 700, anchor: 'middle' });
+    mk('path', { d: 'M920 560 V220', stroke: SP_COL.dim, 'stroke-width': 2.4 }, en);
+    T(en, 'E', { x: 920, y: 205, size: 21, fill: SP_COL.chalk, weight: 700, anchor: 'middle' });
+    [[250, 330, SP_COL.beam, '导带（允带）'], [420, 520, SP_COL.warm, '价带（允带）']].forEach(([y1, y2, col, lab], i) => {
+      const r = mk('rect', { x: 960, y: y1, width: 420, height: y2 - y1, fill: col, 'fill-opacity': 0.30, stroke: col, 'stroke-width': 2.4 }, en);
+      put(r, { o: 0 });
+      show(r, m('b') + i * 0.6, 0.5);
+      T(en, lab, { x: 1170, y: (y1 + y2) / 2 + 8, size: 23, fill: SP_COL.chalk, weight: 700, anchor: 'middle' });
+    });
+    T(en, '禁带：无状态', { x: 1170, y: 382, size: 21, fill: SP_COL.light, weight: 700, anchor: 'middle' });
+    const shell = chCard(p, 360, 632, 880, 72, SP_COL.good, m('c'));
+    chTex(shell, String.raw`\mathrm{Si}:\ 1s^2\,2s^2\,2p^6\,3s^2\,3p^2`, 800, 680, m('c'), { size: 30, anchor: 'middle' });
+    chText(p, '最外层 4 个价电子：参与成键，也决定导电', 800, 736, m('c') + 1.4,
+      { size: 21, fill: SP_COL.dim, anchor: 'middle', weight: 600 });
+  }],
+
+  ['split', '能级分裂成带', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '02 · 能级分裂', '原子靠近，能级展宽成允带');
+    // Stage 1: isolated atoms with discrete levels
+    const iso = G(p, { o: 0 });
+    show(iso, 0.12, 0.45);
+    T(iso, '孤立原子', { x: 300, y: 196, size: 24, fill: SP_COL.dim, weight: 700, anchor: 'middle' });
+    [210, 300, 390].forEach(cx => {
+      mk('circle', { cx, cy: 470, r: 34, fill: SP_COL.beam, 'fill-opacity': 0.25, stroke: SP_COL.beam, 'stroke-width': 2.6 }, iso);
+      T(iso, 'Si', { x: cx, y: 478, size: 19, fill: SP_COL.chalk, weight: 700, anchor: 'middle' });
+      [300, 380, 460].forEach(y => mk('line', { x1: cx - 44, y1: y - 120, x2: cx + 44, y2: y - 120, stroke: SP_COL.light, 'stroke-width': 3.4 }, iso));
+    });
+    T(iso, '分立能级', { x: 300, y: 560, size: 21, fill: SP_COL.dim, weight: 600, anchor: 'middle' });
+    // Atoms approach at 'a': arrows squeeze
+    const squeeze = G(p, { o: 0 });
+    spArrow(squeeze, 500, 400, 590, 400, { color: SP_COL.good, width: 4, head: 14 });
+    T(squeeze, '靠近成晶体', { x: 545, y: 372, size: 20, fill: SP_COL.good, weight: 700, anchor: 'middle' });
+    T(squeeze, '波函数交叠', { x: 545, y: 440, size: 20, fill: SP_COL.good, weight: 600, anchor: 'middle' });
+    show(squeeze, m('a'), 0.45);
+    // Stage 2: split levels fan out into bands at 'b'
+    const fan = G(p, { o: 0 });
+    show(fan, m('b') - 0.3, 0.5);
+    T(fan, '晶体：能级分裂成带', { x: 1070, y: 196, size: 24, fill: SP_COL.good, weight: 700, anchor: 'middle' });
+    [240, 360, 480].forEach((cy, bi) => {
+      for (let i = 0; i < 9; i++) {
+        const y = cy - 36 + i * 9;
+        const ln = path(fan, `M700 ${cy} L900 ${y} H1440`, { stroke: bi === 1 ? SP_COL.warm : SP_COL.beam, 'stroke-width': 2.2, 'stroke-opacity': 0.8, fill: 'none' }, { d: 0 });
+        draw(ln, m('b') + bi * 0.35 + i * 0.07, 0.7);
+      }
+      mk('rect', { x: 900, y: cy - 42, width: 540, height: 84, fill: bi === 1 ? SP_COL.warm : SP_COL.beam, 'fill-opacity': 0.16, stroke: bi === 1 ? SP_COL.warm : SP_COL.beam, 'stroke-width': 2.2 }, fan);
+    });
+    T(fan, '允带', { x: 1170, y: 248, size: 22, fill: SP_COL.chalk, weight: 700, anchor: 'middle' });
+    T(fan, '允带', { x: 1170, y: 368, size: 22, fill: SP_COL.chalk, weight: 700, anchor: 'middle' });
+    const gap = G(fan, { o: 0 });
+    T(gap, '禁带：空白，无电子状态', { x: 1170, y: 308, size: 21, fill: SP_COL.light, weight: 700, anchor: 'middle' });
+    T(gap, '禁带', { x: 1170, y: 428, size: 21, fill: SP_COL.light, weight: 700, anchor: 'middle' });
+    show(gap, m('c'), 0.5);
+    chText(p, '原子越多，分裂能级越密，最后连成一片——这就是「能带」', 800, 668,
+      Math.min(D - 6, m('c') + 9), { size: 22, fill: SP_COL.dim, anchor: 'middle', weight: 600 });
+  }],
+
+  ['bragg', '布喇格条件', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '03 · 布喇格条件', '区边界打开禁带');
+    chTex(p, String.raw`k=\pm\frac{n\pi}{a}`, 1516, 104, 0.3, { size: 30, fill: SP_COL.good, anchor: 'end' });
+    // Axes + free-electron parabola at 'a'
+    const plot = G(p, { o: 0 });
+    show(plot, 0.12, 0.45);
+    const px = u => 800 + u * 430, py = e => 640 - e * 400;
+    mk('path', { d: 'M330 640 H1270 M800 640 V190', stroke: SP_COL.dim, 'stroke-width': 2.4, fill: 'none' }, plot);
+    T(plot, 'E', { x: 800, y: 175, size: 22, fill: SP_COL.chalk, weight: 700, anchor: 'middle' });
+    T(plot, 'k', { x: 1285, y: 648, size: 21, fill: SP_COL.chalk, weight: 700 });
+    const free = path(plot, spSample(u => u, -1.05, 1.05, 80).map(([u], i) =>
+      `${i ? 'L' : 'M'}${px(u).toFixed(1)} ${py(u * u).toFixed(1)}`).join(' '),
+      { stroke: SP_COL.dim, 'stroke-width': 3, 'stroke-dasharray': '8 7', fill: 'none' }, { d: 0 });
+    draw(free, m('a'), 1.1);
+    T(plot, '自由电子抛物线', { x: px(0.78), y: py(0.72), size: 20, fill: SP_COL.dim, weight: 600 });
+    // Periodic potential bends it at 'b': two branches with gap at boundaries
+    const lower = path(plot, spSample(u => u, -1, 1, 90).map(([u], i) =>
+      `${i ? 'L' : 'M'}${px(u).toFixed(1)} ${py(0.62 * (1 - Math.cos(Math.PI * u)) / 2 + 0.04).toFixed(1)}`).join(' '),
+      { stroke: SP_COL.beam, 'stroke-width': 4.4, fill: 'none', 'stroke-linecap': 'round' }, { d: 0 });
+    const upper = path(plot, spSample(u => u, -1, 1, 90).map(([u], i) =>
+      `${i ? 'L' : 'M'}${px(u).toFixed(1)} ${py(0.86 + 0.16 * (1 - Math.cos(Math.PI * u)) / 2).toFixed(1)}`).join(' '),
+      { stroke: SP_COL.warm, 'stroke-width': 4.4, fill: 'none', 'stroke-linecap': 'round' }, { d: 0 });
+    draw(lower, m('b'), 1.2); draw(upper, m('b') + 0.3, 1.2);
+    T(plot, '周期势场改造后', { x: px(-0.62), y: py(0.30), size: 20, fill: SP_COL.beam, weight: 700, anchor: 'middle' });
+    // Bragg markers + gap brackets at 'c'
+    [-1, 1].forEach(s => {
+      const g = G(plot, { o: 0 });
+      mk('line', { x1: px(s), y1: 640, x2: px(s), y2: 210, stroke: SP_COL.light, 'stroke-width': 2, 'stroke-dasharray': '6 6' }, g);
+      mk('line', { x1: px(s), y1: py(0.66), x2: px(s), y2: py(1.02), stroke: SP_COL.good, 'stroke-width': 5 }, g);
+      T(g, s < 0 ? '−π/a' : '+π/a', { x: px(s), y: 676, size: 20, fill: SP_COL.light, weight: 700, anchor: 'middle' });
+      T(g, '禁带', { x: px(s) + (s < 0 ? -16 : 16), y: py(0.84), size: 20, fill: SP_COL.good, weight: 700, anchor: s < 0 ? 'end' : 'start' });
+      show(g, m('c'), 0.5);
+    });
+    T(plot, '第一布里渊区', { x: 800, y: 676, size: 20, fill: SP_COL.dim, weight: 600, anchor: 'middle' });
+    chText(p, '区边界处电子波强反射，曲线断开——上下两支之间正是禁带', 800, 724,
+      Math.min(D - 5, m('c') + 8), { size: 22, fill: SP_COL.light, anchor: 'middle', weight: 600 });
+  }],
+
+  ['bandedge', '带边简化图景', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '04 · 带边图景', '导电只关心带边附近');
+    // Simplified band diagram centre
+    const dia = G(p, { o: 0 });
+    show(dia, 0.12, 0.45);
+    mk('rect', { x: 480, y: 230, width: 640, height: 110, fill: SP_COL.beam, 'fill-opacity': 0.28, stroke: SP_COL.beam, 'stroke-width': 2.6 }, dia);
+    mk('rect', { x: 480, y: 470, width: 640, height: 110, fill: SP_COL.warm, 'fill-opacity': 0.28, stroke: SP_COL.warm, 'stroke-width': 2.6 }, dia);
+    T(dia, '导带', { x: 800, y: 292, size: 27, fill: SP_COL.chalk, weight: 700, anchor: 'middle' });
+    T(dia, '价带', { x: 800, y: 532, size: 27, fill: SP_COL.chalk, weight: 700, anchor: 'middle' });
+    T(dia, 'Ec 导带底', { x: 1150, y: 348, size: 21, fill: SP_COL.beam, weight: 700 });
+    T(dia, 'Ev 价带顶', { x: 1150, y: 478, size: 21, fill: SP_COL.warm, weight: 700 });
+    // Electrons cluster at Ec at 'a', holes at Ev at 'b'
+    const eles = G(dia, { o: 0 });
+    for (let i = 0; i < 9; i++) mk('circle', { cx: 560 + spRand(i * 3) * 480, cy: 318 + spRand(i + 8) * 14, r: 9, fill: SP_COL.beam }, eles);
+    T(eles, '热激发电子聚在导带底', { x: 800, y: 205, size: 21, fill: SP_COL.beam, weight: 700, anchor: 'middle' });
+    show(eles, m('a'), 0.5);
+    const holes = G(dia, { o: 0 });
+    for (let i = 0; i < 9; i++) mk('circle', { cx: 560 + spRand(i * 7 + 2) * 480, cy: 478 + spRand(i + 20) * 14, r: 10, fill: 'none', stroke: SP_COL.warm, 'stroke-width': 3 }, holes);
+    T(holes, '空位留在价带顶', { x: 800, y: 622, size: 21, fill: SP_COL.warm, weight: 700, anchor: 'middle' });
+    show(holes, m('b'), 0.5);
+    // Excitation arrow + Eg bracket at 'c'
+    const exc = G(dia, { o: 0 });
+    spArrow(exc, 620, 470, 620, 348, { color: SP_COL.good, width: 3.6, head: 13 });
+    T(exc, '热激发', { x: 600, y: 415, size: 20, fill: SP_COL.good, weight: 700, anchor: 'end' });
+    mk('line', { x1: 1010, y1: 340, x2: 1010, y2: 470, stroke: SP_COL.light, 'stroke-width': 3 }, exc);
+    show(exc, m('c') - 2, 0.5);
+    chTex(dia, String.raw`E_g = E_c - E_v`, 800, 415, m('c'), { size: 36, anchor: 'middle' });
+    chText(p, '导带底、价带顶、禁带宽度——三个要素搭起大多数器件的能带图景', 800, 692,
+      Math.min(D - 6, m('c') + 9), { size: 22, fill: SP_COL.dim, anchor: 'middle', weight: 600 });
+  }],
+
+  ['velocity', '群速度', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '05 · 群速度', '斜率给出速度');
+    chTex(p, String.raw`v_g=\frac{1}{\hbar}\frac{dE}{dk}`, 1516, 104, 0.3, { size: 30, fill: SP_COL.good, anchor: 'end' });
+    const fig = spEkLab(p, { x: 180, y: 158, w: 1240, h: 500, title: 'E–k 曲线与切线斜率（拖动 k）' });
+    S.fig = fig;
+    prog(q => fig.to(q * 0.85), m('a'), chDur(m('a'), 5, D), io);
+    prog(q => fig.to(0.85 - q * 0.85), m('b'), chDur(m('b'), 4.5, D), io);
+    prog(q => fig.to(-q * 0.85), m('c'), chDur(m('c'), 5, D), io);
+    prog(q => fig.to(-0.85 + q * 0.85), Math.min(D - 10, m('c') + 11), 5, io);
+    chText(p, '斜率越陡跑得越快；带边极值处斜率为零；正负 k 速度方向相反', 800, 712,
+      Math.min(D - 5, m('c') + 8), { size: 22, fill: SP_COL.dim, anchor: 'middle', weight: 600 });
+  }],
+
+  ['mass', '有效质量', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '06 · 有效质量', '曲率给出有效质量');
+    // Two parabolas: steep (small m*) vs flat (large m*)
+    const drawPar = (cx, steep, col, head, sub, t0) => {
+      const g = G(p, { o: 0 });
+      mk('path', { d: `M${cx - 260} 560 H${cx + 260} M${cx} 560 V210`, stroke: SP_COL.dim, 'stroke-width': 2.2, fill: 'none' }, g);
+      const pts = spSample(u => u, -1, 1, 70).map(([u], i) =>
+        `${i ? 'L' : 'M'}${(cx + u * 240).toFixed(1)} ${(540 - steep * u * u * 300).toFixed(1)}`).join(' ');
+      const curve = path(g, pts, { stroke: col, 'stroke-width': 4.4, fill: 'none', 'stroke-linecap': 'round' }, { d: 0 });
+      mk('circle', { cx, cy: 540, r: 10, fill: col }, g);
+      T(g, head, { x: cx, y: 185, size: 25, fill: col, weight: 700, anchor: 'middle' });
+      T(g, sub, { x: cx, y: 606, size: 21, fill: SP_COL.dim, weight: 600, anchor: 'middle' });
+      show(g, t0, 0.45);
+      draw(curve, t0 + 0.2, 1.0);
+      return g;
+    };
+    drawPar(430, 1.0, SP_COL.good, '能带陡：曲率大', 'm* 小，易加速', m('a'));
+    drawPar(1170, 0.32, SP_COL.warm, '能带平：曲率小', 'm* 大，难加速', m('b'));
+    chTex(p, String.raw`m_n^*=\left(\frac{1}{\hbar^2}\frac{d^2E}{dk^2}\right)^{-1}`, 800, 668, m('a') + 1,
+      { size: 32, anchor: 'middle' });
+    chTex(p, String.raw`-q\mathcal{E}=m_n^*a`, 800, 724, m('c'), { size: 30, fill: SP_COL.good, anchor: 'middle' });
+    chText(p, '周期势场的作用，全被装进了有效质量；价带顶 m* 为负，伏笔是空穴', 800, 160,
+      Math.min(D - 6, m('c') + 10), { size: 21, fill: SP_COL.dim, anchor: 'middle', weight: 600 });
+  }],
+
+  ['q1', '随堂测验', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '随堂测验', '区边界与曲率');
+    const fig = spEkLab(p, { x: 724, y: 158, w: 792, h: 512, title: 'E–k 曲线（参考图）' });
+    S.fig = fig;
+    chText(p, '曲线在区边界断开，上下两支之间是禁带', 360, 700, m('a'), { size: 20, fill: SP_COL.dim, anchor: 'middle', weight: 600 });
+  }, {
+    ask: done => quiz({ x: 48, y: 155, w: 635, cls: 'side' }, [
+      { id: 'c-ch02-1', prompt: ['把 k/(π/a) 调到第一布里渊区边界'],
+        build: spSliderTask(S.fig, { getVal: () => S.fig.getVal(), step: 0.05, min: -1, max: 1,
+          format: v => '当前 k/(π/a) = ' + v.toFixed(2), predicate: v => Math.abs(Math.abs(v) - 1) <= 0.1,
+          why: '第一布里渊区边界在 k=±π/a，归一化后为 ±1。',
+          hintMsg: '布喇格条件取 n=1。', answerVal: 1 }) },
+      { id: 'c-ch02-2', prompt: ['能带越陡，有效质量如何？'],
+        build: choice([['越小'], ['越大'], ['不变']], 0,
+          '有效质量与曲率成反比，带越陡曲率越大，m* 越小。',
+          [null, '陡意味着曲率大，m* 应更小。', '曲率变了，m* 必然变。']) },
+    ], done, '随堂测验'),
+  }],
+
+  ['wrap', '本章小结', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '本章核心回顾', '从原子能级到能带与有效质量');
+    chWrap(p, m, [
+      ['能级分裂成带', '允带与禁带交替出现', SP_COL.beam, 'w1'],
+      ['区边界开禁带', '布喇格条件 k = ±nπ/a', SP_COL.good, 'w2'],
+      ['斜率即速度', '群速度由 dE/dk 决定', SP_COL.warm, 'w3'],
+      ['曲率即有效质量', '外场响应如自由粒子', SP_COL.light, 'w4'],
+    ]);
+  }],
+
+  ['final', '章节综合练习', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '章节综合练习', '从原子能级到能带与有效质量');
+  }, {
+    ask: done => quiz(SCREEN, [
+      { id: 'p-ch02-1', prompt: ['禁带中能否存在电子状态？'],
+        build: choice([['不能'], ['能，只是很少'], ['温度高时能']], 0,
+          '禁带内没有允许的量子态，电子只能占据允带中的状态。',
+          [null, '禁带是状态的空白区，不是稀少区。', '升温改变占据概率，不会在禁带里造出状态。']) },
+      { id: 'p-ch02-2', prompt: ['有效质量概括了什么？'],
+        build: choice([['晶体周期势场的作用'], ['电子真实质量的变化'], ['原子核的质量']], 0,
+          'm* 把内部周期势场的影响等效进来，使外场响应写成 F=m*a。',
+          [null, '电子真实质量没变，变的是等效参数。', '与原子核质量无关。']) },
+      { id: 'p-ch02-3', prompt: ['价带顶处电子有效质量的符号是？'],
+        build: choice([['负'], ['正'], ['零']], 0,
+          '价带顶 E–k 曲线向下弯，曲率为负，电子 m* 为负，这正是引入空穴的伏笔。',
+          [null, '导带底曲率为正才是正 m*。', '极值处斜率为零，曲率不为零。']) },
+    ], done, '章节综合练习'),
+  }],
+
+  ['finish', '完成成绩单', (m, D) => { panel(0); }, { ask: finishCard }],
+].map(([id, title, run, extra]) => ({ id, title, run, ...extra }));
+
+boot();
+</script>
+</body>
+</html>

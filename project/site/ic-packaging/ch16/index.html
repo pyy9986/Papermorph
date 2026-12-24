@@ -1,0 +1,472 @@
+<!doctype html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>第 16 章：MEMS 封装——给会动的芯片造一间房</title>
+<link rel="icon" href="../../assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../lib/engine.css">
+<link rel="expect" href="#bar" blocking="render">
+</head>
+<body>
+<script src="../lib/engine.js"></script>
+<script src="../lib/mathjax.js"></script>
+<script src="../lib/icpkg.js"></script>
+<script src="audio/zh/timings.js"></script>
+<script>
+'use strict';
+const CHAPTER = { number: 16, title: 'MEMS 封装：给会动的芯片造一间房', minutes: 6, language: 'zh' };
+
+/* ---------- chapter helpers (hand-tuned for this chapter) ---------- */
+const chText = (p, str, x, y, t0, { size = 24, fill = ICPKG_COL.chalk, anchor = 'start', weight = 500 } = {}) => {
+  const e = T(p, str, { x, y, size, fill, anchor, weight, o: 0 });
+  show(e, t0, 0.45);
+  return e;
+};
+const chHeader = (p, kicker, titleStr, t0 = 0.08) => {
+  const g = G(p, { o: 0, y: -8 });
+  T(g, kicker, { x: 84, y: 66, size: 19, fill: ICPKG_COL.dim, weight: 600 });
+  T(g, titleStr, { x: 84, y: 110, size: 37, fill: ICPKG_COL.chalk, weight: 700 });
+  tw(g, { o: 1, y: 0 }, t0, 0.42, out);
+  return g;
+};
+const chCard = (p, x, y, w, h, stroke = ICPKG_COL.dim, t0 = 0.18) => {
+  const g = G(p, { o: 0, y: 10 });
+  mk('rect', { x, y, width: w, height: h, rx: 14, fill: ICPKG_COL.card, stroke, 'stroke-width': 2.2, 'stroke-opacity': 0.68 }, g);
+  tw(g, { o: 1, y: 0 }, t0, 0.42, out);
+  return g;
+};
+
+const Q1_CARD = { x: 48, y: 170, w: 452, cls: 'side' };
+const FINAL_ROWS = [
+  {
+    parts: [TX(String.raw`\text{玻璃粉封帽密封温度上限 } `), { box: '500' }, TX(String.raw`\ ^{\circ}\mathrm{C}\quad(\text{小于此值})`)],
+    why: '玻璃粉膏焊接在小于 500 ℃ 提供良好密封（L13 p77）。',
+    hint: '六步工艺封帽那一步。',
+  },
+  {
+    parts: [TX(String.raw`\text{金属 TO 封装引线数上限 } `), { box: '10' }, TX(String.raw`\ \text{个（小于此值）}`)],
+    why: 'TO 型金属封装容纳小于 10 个引线，多用可伐 + 玻璃绝缘馈通（L13 p82）。',
+    hint: '三类材料中间那张卡。',
+  },
+  {
+    parts: [TX(String.raw`\text{可伐/玻璃 CTE 匹配值约 } `), { box: '5' }, TX(String.raw`\ \mathrm{ppm/^{\circ}C}`)],
+    why: '玻璃热膨胀系数须与可伐匹配 ~5 ppm/℃（L13 p82 原记 ppm/K，本课统一 ppm/℃，等价）。',
+    hint: '金属封装那一页的匹配值。',
+  },
+];
+
+/* ---------- BEATS (15 beats, matching narration.zh.json) ---------- */
+const BEATS = [
+  ['intro', '给芯片造一间房', (m, D) => {
+    const g = G(scene, { o: 0, y: 18 });
+    T(g, 'UNIT 4 · 第 16 章 · 射频、光电与 MEMS 封装', { x: 800, y: 120, size: 26, fill: ICPKG_COL.si, weight: 700, anchor: 'middle' });
+    T(g, 'MEMS 封装', { x: 800, y: 198, size: 64, fill: ICPKG_COL.chalk, weight: 700, anchor: 'middle' });
+    T(g, '给会动的芯片造一间房：留空间、留光道、留活路', { x: 800, y: 256, size: 29, fill: ICPKG_COL.dim, weight: 500, anchor: 'middle' });
+    tw(g, { o: 1, y: 0 }, 0.12, 0.85, out);
+    // Hero: cap dome over a moving comb structure on a substrate.
+    const hero = G(scene, { o: 0 });
+    show(hero, m('a'), 0.4);
+    mk('rect', { x: 380, y: 640, width: 840, height: 44, rx: 9, fill: ICPKG_COL.substrate, opacity: 0.88 }, hero);
+    T(hero, '基板', { x: 800, y: 669, size: 19, fill: ICPKG_COL.chalk, weight: 700, anchor: 'middle' });
+    const cap = G(hero, { o: 0 });
+    show(cap, m('a') + 0.7, 0.6);
+    mk('path', { d: 'M480 640 L480 470 Q800 350 1120 470 L1120 640', fill: ICPKG_COL.si, opacity: 0.16, stroke: ICPKG_COL.si, 'stroke-width': 4 }, cap);
+    T(cap, '封帽：罩出自由空间', { x: 800, y: 402, size: 23, fill: ICPKG_COL.si, weight: 700, anchor: 'middle' });
+    const mass = G(hero);
+    mk('rect', { x: -170, y: -26, width: 340, height: 52, rx: 10, fill: ICPKG_COL.bump, opacity: 0.9, stroke: ICPKG_COL.board, 'stroke-width': 2.2 }, mass);
+    T(mass, '活动结构', { x: 0, y: 8, size: 20, fill: ICPKG_COL.board, weight: 700, anchor: 'middle' });
+    for (let i = 0; i < 5; i++) mk('rect', { x: -140 + i * 62, y: -92, width: 20, height: 66, fill: ICPKG_COL.bump, opacity: 0.85 }, mass);
+    prog(q => put(mass, { x: 800 + Math.sin(q * Math.PI * 4) * 48, y: 580 }), m('a') + 0.5, icpkgDur(m('a') + 0.5, 8, D), lin);
+    T(hero, '腔体封装 · 六步工艺 · 三类材料（L13 p64–p87）', { x: 800, y: 782, size: 24, fill: ICPKG_COL.dim, anchor: 'middle' });
+    tw(g, { o: 0, y: -16 }, D - 0.75, 0.6);
+    hide(hero, D - 0.75, 0.6);
+  }],
+
+  ['special', '为何特殊', (m) => {
+    const p = panel(0);
+    chHeader(p, '01 · 为何特殊（L13 p64）', '活动部件 + 光通道：不能埋严实');
+    const left = chCard(p, 84, 196, 700, 500, ICPKG_COL.bump, m('a'));
+    T(left, '有可动部件', { x: 434, y: 262, size: 29, fill: ICPKG_COL.bump, weight: 700, anchor: 'middle' });
+    const ls = G(left, { o: 0 });
+    show(ls, m('a') + 0.4, 0.5);
+    mk('rect', { x: 224, y: 340, width: 420, height: 190, rx: 16, fill: 'none', stroke: ICPKG_COL.bump, 'stroke-width': 3.4 }, ls);
+    mk('rect', { x: 344, y: 410, width: 180, height: 52, rx: 10, fill: ICPKG_COL.si, opacity: 0.6 }, ls);
+    T(ls, '活动结构', { x: 434, y: 444, size: 20, fill: ICPKG_COL.chalk, weight: 700, anchor: 'middle' });
+    icpkgArrow(ls, 360, 386, 300, 386, { color: ICPKG_COL.bump, width: 4, head: 13 });
+    icpkgArrow(ls, 508, 386, 568, 386, { color: ICPKG_COL.bump, width: 4, head: 13 });
+    T(ls, '自由空间', { x: 434, y: 372, size: 18, fill: ICPKG_COL.bump, weight: 700, anchor: 'middle' });
+    T(left, '设计须适应机械运动（p64）', { x: 434, y: 596, size: 22, fill: ICPKG_COL.chalk, anchor: 'middle' });
+    T(left, '或产生动作 / 引发物质运动', { x: 434, y: 644, size: 21, fill: ICPKG_COL.dim, anchor: 'middle' });
+    const right = chCard(p, 816, 196, 700, 500, ICPKG_COL.si, m('b'));
+    T(right, 'MOEMS 留光通道', { x: 1166, y: 262, size: 29, fill: ICPKG_COL.si, weight: 700, anchor: 'middle' });
+    const rs = G(right, { o: 0 });
+    show(rs, m('b') + 0.4, 0.5);
+    mk('path', { d: 'M956 530 L956 400 Q1166 310 1376 400 L1376 530', fill: ICPKG_COL.si, opacity: 0.16, stroke: ICPKG_COL.si, 'stroke-width': 3.6 }, rs);
+    icpkgArrow(rs, 1166, 300, 1166, 452, { color: ICPKG_COL.bump, width: 5, head: 15 });
+    T(rs, '光', { x: 1206, y: 360, size: 22, fill: ICPKG_COL.bump, weight: 700 });
+    mk('rect', { x: 1076, y: 462, width: 180, height: 44, rx: 9, fill: ICPKG_COL.bump, opacity: 0.85 }, rs);
+    T(rs, '微镜', { x: 1166, y: 491, size: 19, fill: ICPKG_COL.board, weight: 700, anchor: 'middle' });
+    T(right, '留光传输自由通道 / 光波导（p64）', { x: 1166, y: 596, size: 22, fill: ICPKG_COL.chalk, anchor: 'middle' });
+    T(right, '房要留门、留窗、留活动空间', { x: 1166, y: 644, size: 21, fill: ICPKG_COL.dim, anchor: 'middle' });
+  }],
+
+  ['cavity', '腔体封装总剖面', (m) => {
+    const p = panel(0);
+    chHeader(p, '02 · 腔体封装（L13 p65、p68）', '封帽、吸气剂、活动结构、馈通');
+    const stage = G(p, { o: 0 });
+    show(stage, m('a'), 0.5);
+    mk('rect', { x: 300, y: 620, width: 1000, height: 46, rx: 9, fill: ICPKG_COL.substrate, opacity: 0.88 }, stage);
+    T(stage, '基板 / 引脚框架', { x: 800, y: 650, size: 19, fill: ICPKG_COL.chalk, weight: 700, anchor: 'middle' });
+    const cap = G(p, { o: 0 });
+    show(cap, m('a') + 0.6, 0.55);
+    mk('path', { d: 'M420 620 L420 400 Q800 270 1180 400 L1180 620', fill: ICPKG_COL.si, opacity: 0.15, stroke: ICPKG_COL.si, 'stroke-width': 4.4 }, cap);
+    T(cap, '封帽（自由空间：气体 / 真空 / 流体）', { x: 800, y: 330, size: 23, fill: ICPKG_COL.si, weight: 700, anchor: 'middle' });
+    const die = G(p, { o: 0 });
+    show(die, m('a') + 1.2, 0.55);
+    mk('rect', { x: 620, y: 520, width: 360, height: 64, rx: 11, fill: ICPKG_COL.bump, opacity: 0.9, stroke: ICPKG_COL.board, 'stroke-width': 2.2 }, die);
+    T(die, '活动结构（MEMS 芯片）', { x: 800, y: 560, size: 21, fill: ICPKG_COL.board, weight: 700, anchor: 'middle' });
+    for (let i = 0; i < 5; i++) mk('rect', { x: 660 + i * 62, y: 452, width: 20, height: 68, fill: ICPKG_COL.bump, opacity: 0.85 }, die);
+    const getter = G(p, { o: 0 });
+    show(getter, m('b'), 0.55);
+    mk('rect', { x: 470, y: 540, width: 104, height: 44, rx: 9, fill: ICPKG_COL.emc, opacity: 0.75 }, getter);
+    T(getter, '吸气剂', { x: 522, y: 569, size: 18, fill: ICPKG_COL.board, weight: 700, anchor: 'middle' });
+    T(getter, '控腔内气体（p68）', { x: 522, y: 516, size: 17, fill: ICPKG_COL.emc, weight: 700, anchor: 'middle' });
+    mk('rect', { x: 1026, y: 540, width: 104, height: 44, rx: 9, fill: ICPKG_COL.cu, opacity: 0.75 }, getter);
+    T(getter, '颗粒吸附', { x: 1078, y: 569, size: 18, fill: ICPKG_COL.board, weight: 700, anchor: 'middle' });
+    T(getter, '粘脱落微粒', { x: 1078, y: 516, size: 17, fill: ICPKG_COL.cu, weight: 700, anchor: 'middle' });
+    const feed = G(p, { o: 0 });
+    show(feed, m('b') + 0.9, 0.55);
+    [0, 1, 2, 3].forEach(k => {
+      mk('line', { x1: 500 + k * 200, y1: 666, x2: 500 + k * 200, y2: 716, stroke: ICPKG_COL.cu, 'stroke-width': 8, 'stroke-linecap': 'round' }, feed);
+    });
+    T(feed, '馈通：电源与信号引出房外', { x: 800, y: 752, size: 20, fill: ICPKG_COL.cu, weight: 700, anchor: 'middle' });
+    chText(p, '自由空间 + 全密封真空被认为最佳；首个腔体为玻璃，后多金属/陶瓷（p65）。', 800, 262, m('c'),
+      { size: 22, fill: ICPKG_COL.dim, weight: 600, anchor: 'middle' });
+  }],
+
+  ['reqs', '十项要求精选', (m) => {
+    const p = panel(0);
+    chHeader(p, '03 · 十项特殊要求精选（L13 p65–p73）', '六条最要命的');
+    const items = [
+      ['① 自由空间', '气体/真空/流体供活动', ICPKG_COL.si, m('a')],
+      ['② 低沾污', '颗粒钻入 · 材料放气', ICPKG_COL.bad, m('a') + 0.9],
+      ['③ 减少应力', '腔体优于灌封', ICPKG_COL.emc, m('a') + 1.8],
+      ['④ 温度限制', '不耐高温 → 免焊互连', ICPKG_COL.cu, m('b')],
+      ['⑤ 环境控制', '气密靠吸气剂', ICPKG_COL.bump, m('b') + 0.9],
+      ['⑧ 粘连', '一次接触就粘住不动', ICPKG_COL.bad, m('b') + 1.8],
+    ];
+    items.forEach(([title, note, col, t0], i) => {
+      const x = 84 + (i % 3) * 492, y = 216 + Math.floor(i / 3) * 250;
+      const card = chCard(p, x, y, 460, 220, col, t0);
+      T(card, title, { x: x + 230, y: y + 78, size: 30, fill: col, weight: 700, anchor: 'middle' });
+      T(card, note, { x: x + 230, y: y + 138, size: 22, fill: ICPKG_COL.chalk, anchor: 'middle' });
+      if (i === 5) T(card, '「百万倍」无出处，只作定性', { x: x + 230, y: y + 182, size: 18, fill: ICPKG_COL.bad, weight: 600, anchor: 'middle' });
+    });
+    chText(p, '余下四项：外部通道 · 冲击限制 · 器件自身作封装 · 封装成本（p69–p73）。', 800, 756, m('c'),
+      { size: 22, fill: ICPKG_COL.dim, weight: 600, anchor: 'middle' });
+  }],
+
+  ['cost', '气密级别与成本', (m) => {
+    const p = panel(0);
+    chHeader(p, '04 · 成本策略（L13 p73–p74）', '气密级别决定材料与成本');
+    const steps = [
+      ['金属帽', '气密最高 · 成本最高', ICPKG_COL.cu, 420, m('a')],
+      ['陶瓷气密', '成本次之', ICPKG_COL.bump, 300, m('a') + 0.9],
+      ['塑封', '成本最低 · 注模可复杂', ICPKG_COL.emc, 190, m('a') + 1.8],
+    ];
+    steps.forEach(([title, note, col, bh, t0], i) => {
+      const x = 180 + i * 440;
+      const g = G(p, { o: 0, y: 16 });
+      mk('rect', { x, y: 620 - bh, width: 360, height: bh, rx: 14, fill: col, opacity: 0.4, stroke: col, 'stroke-width': 2.6 }, g);
+      T(g, title, { x: x + 180, y: 620 - bh + 56, size: 29, fill: col, weight: 700, anchor: 'middle' });
+      T(g, note, { x: x + 180, y: 620 - bh + 102, size: 20, fill: ICPKG_COL.chalk, anchor: 'middle' });
+      tw(g, { o: 1, y: 0 }, t0, 0.55, out);
+    });
+    const route = G(p, { o: 0 });
+    show(route, m('b'), 0.55);
+    mk('rect', { x: 300, y: 660, width: 440, height: 62, rx: 14, fill: ICPKG_COL.card, stroke: ICPKG_COL.si, 'stroke-width': 2.6 }, route);
+    T(route, '先封帽保护活动部分', { x: 520, y: 700, size: 23, fill: ICPKG_COL.si, weight: 700, anchor: 'middle' });
+    icpkgArrow(route, 756, 691, 836, 691, { color: ICPKG_COL.bump, width: 4.4, head: 14 });
+    mk('rect', { x: 852, y: 660, width: 440, height: 62, rx: 14, fill: ICPKG_COL.card, stroke: ICPKG_COL.emc, 'stroke-width': 2.6 }, route);
+    T(route, '环氧模塑料后模塑（p74）', { x: 1072, y: 700, size: 23, fill: ICPKG_COL.emc, weight: 700, anchor: 'middle' });
+    chText(p, '尽量用成熟结构工艺；塑料腔体 + 简易盖板密封降本（p74）。', 800, 782, m('c'),
+      { size: 22, fill: ICPKG_COL.dim, weight: 600, anchor: 'middle' });
+  }],
+
+  ['release', '牺牲层释放', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '05 · 释放（L13 p75）', '刻掉牺牲层，结构悬空能动');
+    // Sacrificial layer shrinks away under a beam; anchors stay.
+    const stage = G(p, { o: 0 });
+    show(stage, m('a'), 0.5);
+    mk('rect', { x: 300, y: 560, width: 1000, height: 52, rx: 9, fill: ICPKG_COL.si, opacity: 0.4, stroke: ICPKG_COL.si, 'stroke-width': 2.6 }, stage);
+    T(stage, '硅衬底', { x: 800, y: 594, size: 20, fill: ICPKG_COL.chalk, weight: 700, anchor: 'middle' });
+    const sac = mk('rect', { x: 460, y: 470, width: 680, height: 90, fill: ICPKG_COL.bad, opacity: 0.55 }, stage);
+    const sacTxt = T(stage, '牺牲层（待刻蚀）', { x: 800, y: 524, size: 21, fill: ICPKG_COL.chalk, weight: 700, anchor: 'middle' });
+    [0, 1].forEach(k => mk('rect', { x: 380 + k * 760, y: 430, width: 80, height: 130, fill: ICPKG_COL.si, opacity: 0.65, stroke: ICPKG_COL.si, 'stroke-width': 2.2 }, stage));
+    T(stage, '锚点', { x: 420, y: 406, size: 18, fill: ICPKG_COL.si, weight: 700, anchor: 'middle' });
+    T(stage, '锚点', { x: 1180, y: 406, size: 18, fill: ICPKG_COL.si, weight: 700, anchor: 'middle' });
+    const beam = mk('rect', { x: 380, y: 392, width: 840, height: 38, rx: 9, fill: ICPKG_COL.bump, opacity: 0.92, stroke: ICPKG_COL.board, 'stroke-width': 2.2 }, stage);
+    T(stage, '活动梁 / 膜片', { x: 800, y: 362, size: 21, fill: ICPKG_COL.bump, weight: 700, anchor: 'middle' });
+    prog(q => {
+      const remain = Math.max(0, 1 - q * 1.15);
+      sac.setAttribute('width', (680 * remain).toFixed(1));
+      sac.setAttribute('x', (800 - 340 * remain).toFixed(1));
+      put(sacTxt, { x: 800, y: 524, o: remain > 0.25 ? 1 : 0 });
+      const flex = q > 0.85 ? Math.sin((q - 0.85) * 40) * 7 : 0;
+      beam.setAttribute('y', (392 + flex).toFixed(1));
+    }, m('a') + 0.8, icpkgDur(m('a') + 0.8, 11, D), io);
+    const side = G(p);
+    chText(side, '晶圆级最后一步', 800, 250, m('a'), { size: 23, fill: ICPKG_COL.chalk, weight: 700, anchor: 'middle' });
+    chText(p, '湿 / 干法刻蚀牺牲层，去除量通常几微米以内（p75）', 800, 700, m('b'),
+      { size: 23, fill: ICPKG_COL.chalk, anchor: 'middle' });
+    chText(p, '释放后立即原地封帽，防振动污染——拆完脚手架立刻盖房顶。', 800, 756, m('c'),
+      { size: 23, fill: ICPKG_COL.bump, weight: 700, anchor: 'middle' });
+  }],
+
+  ['steps', '封帽后模塑六步', (m) => {
+    const p = panel(0);
+    chHeader(p, '06 · 工艺六步（L13 p75–p80）', '释放 → 划片 → 封帽 → 贴装 → 倒装 → COB');
+    const steps = [
+      ['1 释放', '刻牺牲层', '立即封帽', ICPKG_COL.bad, m('a')],
+      ['2 划片', '金刚石刀', '护活动面', ICPKG_COL.si, m('b')],
+      ['3 封帽', '硅帽阵列', '<500 ℃ 密封', ICPKG_COL.bump, m('b') + 1.0],
+      ['4 低应力贴装', '硅树脂粘结剂', '应力勿误读', ICPKG_COL.emc, m('c')],
+      ['5 倒装', '焊点隔离高度', '凸点+下填料', ICPKG_COL.cu, m('c') + 1.0],
+      ['6 板上芯片 COB', '黏接 PCB', '键合或倒装', ICPKG_COL.si, m('c') + 2.0],
+    ];
+    steps.forEach(([title, l1, l2, col, t0], i) => {
+      const x = 64 + i * 252;
+      const card = chCard(p, x, 320, 228, 280, col, t0);
+      T(card, title, { x: x + 114, y: 392, size: 23, fill: col, weight: 700, anchor: 'middle' });
+      T(card, l1, { x: x + 114, y: 470, size: 20, fill: ICPKG_COL.chalk, anchor: 'middle' });
+      T(card, l2, { x: x + 114, y: 514, size: 20, fill: ICPKG_COL.dim, anchor: 'middle' });
+      const stage = G(card, { o: 0 });
+      show(stage, t0 + 0.35, 0.5);
+      if (i === 0) mk('path', { d: `M${x + 44} 560 h140 M${x + 64} 560 v-34 M${x + 164} 560 v-34`, stroke: col, 'stroke-width': 5, fill: 'none' }, stage);
+      else if (i === 1) mk('circle', { cx: x + 114, cy: 556, r: 26, fill: 'none', stroke: col, 'stroke-width': 5 }, stage);
+      else if (i === 2) mk('path', { d: `M${x + 54} 580 L${x + 54} 540 Q${x + 114} 506 ${x + 174} 540 L${x + 174} 580`, fill: 'none', stroke: col, 'stroke-width': 5 }, stage);
+      else if (i === 3) mk('rect', { x: x + 54, y: 536, width: 120, height: 34, rx: 8, fill: col, opacity: 0.6 }, stage);
+      else if (i === 4) [0, 1, 2].forEach(k => mk('circle', { cx: x + 74 + k * 40, cy: 556, r: 13, fill: ICPKG_COL.bump }, stage));
+      else mk('rect', { x: x + 44, y: 546, width: 140, height: 26, rx: 6, fill: ICPKG_COL.emc, opacity: 0.6 }, stage);
+      if (i < 5) {
+        const ar = G(p, { o: 0 });
+        show(ar, t0 + 0.6, 0.4);
+        icpkgArrow(ar, x + 232, 460, x + 250, 460, { color: ICPKG_COL.bump, width: 4, head: 11 });
+      }
+    });
+    chText(p, '封帽硅帽保热膨胀匹配（p77）；COB 黏接材料看应力、可靠性、电阻、热阻（p80）。', 800, 700, m('c') + 2.6,
+      { size: 22, fill: ICPKG_COL.dim, weight: 600, anchor: 'middle' });
+  }],
+
+  ['q1', '随堂测验 1', () => {
+    const p = panel(0);
+    chHeader(p, '随堂测验 1 · 交互实验', '缓冲软硬调到适中');
+    const fig = icpkgShockExplorer(p, { x: 540, y: 170, w: 990, h: 570, init: { soft: 0.95 } });
+    S.q1Fig = fig;
+  }, {
+    ask: done => quiz(Q1_CARD, [
+      {
+        id: 'p-shock-balance',
+        prompt: ['拖动右侧缓冲软硬滑杆（或聚焦后按 ← / →），把软硬调进适中区：既吸振，又保留力传递。'],
+        build: icpkgSliderTask(
+          { live: (on, cb) => S.q1Fig.live(on, cb), to: v => S.q1Fig.to(v) },
+          {
+            getVal: () => S.q1Fig.getSoft(),
+            step: 0.02, min: 0, max: 1,
+            format: v => `当前软硬：${v > 0.75 ? '很软（过度吸收）' : v > 0.3 ? '适中（已平衡）' : '很硬（冲击直达）'}`,
+            predicate: v => icpkgShockIndex(v).verdict === 'balanced',
+            why: '正确！塑封吸振耗能最佳，但惯性测量器件需良好力传递、不能过度吸收（L13 p70）。',
+            hintMsg: '还没平衡：太软传感器没感觉，太硬冲击直达芯片，往中间调。',
+            answerVal: 0.55,
+            hint: '拖动软硬滑杆或按 ← / → 调整，按 Enter 检查',
+          }),
+      },
+      {
+        id: 'p-release-why',
+        prompt: ['释放后为什么要立即原地封帽？'],
+        build: choice(
+          [
+            ['防振动与污染，保护刚悬空的活动结构'],
+            ['封帽能提高芯片算力'],
+            ['不封帽牺牲层会重新长回来'],
+          ],
+          0,
+          '正确！释放后立即原地封帽防振动污染（L13 p75）。',
+          [
+            null,
+            '封帽保护结构，与算力无关。',
+            '牺牲层刻掉不会再生，风险是振动与沾污（p75）。',
+          ]),
+      },
+    ], done, '随堂测验 1'),
+  }],
+
+  ['materials', '玻璃金属塑料三剖面', (m) => {
+    const p = panel(0);
+    chHeader(p, '07 · 三类封装材料（L13 p81–p84）', '玻璃透光、金属气密、塑料便宜');
+    const cols = [
+      ['玻璃封装', '气密 · 透明 · 惰性', '光学/生物 MEMS', '介电常数低 → 射频更好', ICPKG_COL.si, m('a')],
+      ['金属 TO 封装', '抗环境 · 散热 · 屏蔽', '<10 引线 · 可伐+玻璃馈通', 'CTE 匹配 ~5 ppm/℃', ICPKG_COL.cu, m('b')],
+      ['塑料封装', '不完全密封 · 成本低', '后模塑广泛 · 预模塑露端口', '麦克风/压力传感器', ICPKG_COL.emc, m('c')],
+    ];
+    cols.forEach(([title, l1, l2, l3, col, t0], i) => {
+      const x = 84 + i * 492;
+      const card = chCard(p, x, 196, 460, 500, col, t0);
+      T(card, title, { x: x + 230, y: 262, size: 28, fill: col, weight: 700, anchor: 'middle' });
+      const stage = G(card, { o: 0 });
+      show(stage, t0 + 0.35, 0.5);
+      mk('path', { d: `M${x + 90} 470 L${x + 90} 380 Q${x + 230} 300 ${x + 370} 380 L${x + 370} 470`, fill: col, opacity: 0.18, stroke: col, 'stroke-width': 4 }, stage);
+      mk('rect', { x: x + 160, y: 420, width: 140, height: 40, rx: 8, fill: ICPKG_COL.bump, opacity: 0.9 }, stage);
+      T(stage, 'MEMS', { x: x + 230, y: 447, size: 17, fill: ICPKG_COL.board, weight: 700, anchor: 'middle' });
+      mk('line', { x1: x + 70, y1: 470, x2: x + 390, y2: 470, stroke: ICPKG_COL.substrate, 'stroke-width': 9, 'stroke-linecap': 'round' }, stage);
+      if (i === 0) icpkgArrow(stage, x + 230, 292, x + 230, 404, { color: ICPKG_COL.bump, width: 4.4, head: 14 });
+      if (i === 1) [0, 1, 2, 3].forEach(k => mk('line', { x1: x + 130 + k * 66, y1: 470, x2: x + 130 + k * 66, y2: 510, stroke: ICPKG_COL.cu, 'stroke-width': 6, 'stroke-linecap': 'round' }, stage));
+      if (i === 2) mk('circle', { cx: x + 230, cy: 352, r: 17, fill: 'none', stroke: ICPKG_COL.emc, 'stroke-width': 4 }, stage);
+      [l1, l2, l3].forEach((s, k) => {
+        T(card, s, { x: x + 230, y: 560 + k * 44, size: 20, fill: k === 0 ? col : ICPKG_COL.chalk, weight: k === 0 ? 700 : 500, anchor: 'middle' });
+      });
+    });
+    chText(p, 'CTE 本课统一 ppm/℃，与课件 ppm/K 等价（p82）；塑料选材含环氧、LCP、派瑞林等（p84）。', 800, 756, m('c') + 1.2,
+      { size: 21, fill: ICPKG_COL.dim, weight: 600, anchor: 'middle' });
+  }],
+
+  ['pick', '选型决策器', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '08 · 选型决策（L13 p73、p81–p84）', '先问三件事：透光？气密？预算？');
+    const fig = icpkgMemsPickExplorer(p, { x: 84, y: 170, w: 1010, h: 570, init: { herm: 0.3, light: 0.1, cost: 0.9 } });
+    prog(q => {
+      if (q < 0.38) fig.to({ herm: 0.3, light: 0.1 + q * 2.2, cost: 0.9 });
+      else if (q < 0.72) fig.to({ herm: 0.95, light: 0.1, cost: 0.2 });
+      else fig.to({ herm: 0.3, light: 0.1, cost: 0.9 });
+    }, m('a') + 0.6, icpkgDur(m('a') + 0.6, 13, D), io);
+    const side = G(p);
+    chText(side, '透光需求高 → 玻璃', 1130, 250, m('a'), { size: 23, fill: ICPKG_COL.si, weight: 700 });
+    chText(side, '气密高 · 不差钱 → 金属', 1130, 306, m('b'), { size: 22, fill: ICPKG_COL.cu, weight: 700 });
+    chText(side, '成本敏感 → 塑料', 1130, 362, m('b') + 1.2, { size: 22, fill: ICPKG_COL.emc, weight: 700 });
+    chText(side, '定性规则，非课件公式', 1130, 456, m('c'), { size: 20, fill: ICPKG_COL.bad, weight: 600 });
+    chText(side, '源：气密成本阶梯 p73', 1130, 502, m('c') + 0.4, { size: 19, fill: ICPKG_COL.dim });
+    chText(side, '三类材料特性 p81–p84', 1130, 546, m('c') + 0.8, { size: 19, fill: ICPKG_COL.dim });
+  }],
+
+  ['shock', '冲击吸收矛盾', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '09 · 冲击限制（L13 p70）', '气囊加速度计：不能太软');
+    const fig = icpkgShockExplorer(p, { x: 84, y: 170, w: 1010, h: 570, init: { soft: 0.95, phase: 0 } });
+    prog(q => fig.to({ soft: 0.95 - q * 0.85, phase: q * 5 }), m('b'), icpkgDur(m('b'), 13, D), io);
+    const side = G(p);
+    chText(side, '塑封吸振耗能最佳', 1130, 250, m('a'), { size: 22, fill: ICPKG_COL.emc, weight: 700 });
+    chText(side, '但惯性测量要力传递', 1130, 300, m('a') + 0.5, { size: 22, fill: ICPKG_COL.bad, weight: 700 });
+    chText(side, '太软：该弹时没感觉', 1130, 392, m('b'), { size: 22, fill: ICPKG_COL.chalk });
+    chText(side, '太硬：冲击直达芯片', 1130, 442, m('b') + 2.5, { size: 22, fill: ICPKG_COL.chalk });
+    chText(side, '适中：吸伤器件的', 1130, 534, m('c'), { size: 22, fill: ICPKG_COL.bump, weight: 700 });
+    chText(side, '留住要测的（p70）', 1130, 582, m('c') + 0.4, { size: 21, fill: ICPKG_COL.chalk });
+  }],
+
+  ['innov', '挑战与创新', (m) => {
+    const p = panel(0);
+    chHeader(p, '10 · 挑战与创新（L13 p85–p87）', '小型化、隔离、应力；3D、WLP、真空');
+    const challenges = [
+      ['尺寸小型化', ICPKG_COL.bad, m('a')],
+      ['环境隔离', ICPKG_COL.bad, m('a') + 0.8],
+      ['机械应力（CTE 差）', ICPKG_COL.bad, m('a') + 1.6],
+    ];
+    challenges.forEach(([s, col, t0], i) => {
+      const x = 84 + i * 492;
+      const card = chCard(p, x, 216, 460, 150, col, t0);
+      T(card, '挑战 · ' + s, { x: x + 230, y: 306, size: 26, fill: col, weight: 700, anchor: 'middle' });
+    });
+    const innovs = [
+      ['3D 封装', '集成多功能 · 减延迟', ICPKG_COL.si, m('b')],
+      ['晶圆级封装 WLP', '晶圆上完成 · 降本提密度', ICPKG_COL.emc, m('b') + 0.9],
+      ['真空封装', '陀螺/加速度计延寿提精度', ICPKG_COL.bump, m('b') + 1.8],
+    ];
+    innovs.forEach(([title, note, col, t0], i) => {
+      const x = 84 + i * 492;
+      const card = chCard(p, x, 420, 460, 220, col, t0);
+      T(card, title, { x: x + 230, y: 500, size: 28, fill: col, weight: 700, anchor: 'middle' });
+      T(card, note, { x: x + 230, y: 560, size: 21, fill: ICPKG_COL.chalk, anchor: 'middle' });
+      const stage = G(card, { o: 0 });
+      show(stage, t0 + 0.35, 0.5);
+      if (i === 0) [0, 1, 2].forEach(k => mk('rect', { x: x + 160 + k * 14, y: 618 - k * 22, width: 140, height: 18, rx: 5, fill: col, opacity: 0.45 + k * 0.22 }, stage));
+      if (i === 1) mk('circle', { cx: x + 230, cy: 592, r: 30, fill: col, opacity: 0.3, stroke: col, 'stroke-width': 3 }, stage);
+      if (i === 2) mk('path', { d: `M${x + 160} 618 L${x + 160} 592 Q${x + 230} 560 ${x + 300} 592 L${x + 300} 618`, fill: 'none', stroke: col, 'stroke-width': 4 }, stage);
+    });
+    chText(p, '再加：新型低膨胀高强度材料 · 自我封装 · 封装前测试提良率（p87）。', 800, 726, m('c'),
+      { size: 22, fill: ICPKG_COL.dim, weight: 600, anchor: 'middle' });
+  }],
+
+  ['wrap', '本章小结', (m) => {
+    const p = panel(0);
+    chHeader(p, '本章核心回顾 · 全书收官', '造一间房，四句话');
+    const items = [
+      ['特殊：活动部件要自由空间，MOEMS 要光通道，腔体封装是它的房（p64–p68）。', 'a', ICPKG_COL.si],
+      ['六步：释放 → 划片 → 封帽 <500 ℃ → 低应力贴装 → 倒装 → COB（p75–p80）。', 'b', ICPKG_COL.bump],
+      ['选型：玻璃透光、金属气密、塑料便宜；冲击吸收不能太软（p70、p81–p84）。', 'c', ICPKG_COL.emc],
+      ['全书：从无源集成到射频/光电/MEMS，封装始终平衡性能、成本与可靠性。', 'd', ICPKG_COL.cu],
+    ];
+    items.forEach(([str, mark, col], i) => {
+      const y = 235 + i * 128;
+      const g = G(p, { x: -18, y, o: 0 });
+      mk('rect', { x: 110, y: -44, width: 1380, height: 96, rx: 14, fill: ICPKG_COL.card, stroke: col, 'stroke-width': 2, 'stroke-opacity': 0.55 }, g);
+      mk('circle', { cx: 168, cy: 4, r: 25, fill: col }, g);
+      T(g, String(i + 1), { x: 168, y: 14, size: 27, fill: ICPKG_COL.board, weight: 700, anchor: 'middle' });
+      T(g, str, { x: 224, y: 14, size: 23, fill: ICPKG_COL.chalk, weight: 600 });
+      tw(g, { o: 1, x: 0 }, m(mark), 0.55, out);
+    });
+  }],
+
+  ['final', '章节综合练习', () => {
+    panel(0);
+  }, {
+    ask: done => quiz(SCREEN, [
+      {
+        id: 'p-numbers',
+        prompt: ['填三个关键数值（课件定值）：'],
+        build: blanks(FINAL_ROWS),
+      },
+      {
+        id: 'p-hot-pressure',
+        prompt: ['（课件作业题 4 改写）400 ℃ 腐蚀性气体涡轮机压力传感器，封装要点是：'],
+        build: choice(
+          [
+            ['压力入口 + 膜片、耐高温金属封装、保护涂层/介质隔离、密封、热膨胀匹配'],
+            ['塑料后模塑即可，成本最低'],
+            ['裸芯片直接暴露，测得最准'],
+          ],
+          0,
+          '正确！作业答案要点（p91）：压力入口与膜片、耐高温金属封装、保护涂层/介质隔离、密封、热膨胀匹配。',
+          [
+            null,
+            '塑封不完全密封（p83），扛不住 400 ℃ 腐蚀性气体。',
+            '裸用只适合微喷嘴等少数器件（p72），腐蚀环境必须封装保护。',
+          ]),
+      },
+      {
+        id: 'p-glass-optical',
+        prompt: ['（课件作业题 5 改写）血氧/压力光学传感器为什么选玻璃封装？'],
+        build: choice(
+          [
+            ['玻璃透明、惰性、高强度耐压、绝缘，透光又气密'],
+            ['玻璃导电性好，能当电极用'],
+            ['玻璃最便宜，量产首选'],
+          ],
+          0,
+          '正确！玻璃气密、透明、惰性，强度高耐压（p81；作业答案 p91），适合光学/生物 MEMS。',
+          [
+            null,
+            '玻璃是绝缘体，介电常数低于硅（p81）。',
+            '成本最低的是塑封（p73），玻璃胜在透光与气密。',
+          ]),
+      },
+    ], done, '章节综合练习'),
+  }],
+
+  ['finish', '完成成绩单', () => { panel(0); }, { ask: finishCard }],
+].map(([id, title, run, extra]) => ({ id, title, run, ...extra }));
+
+boot();
+</script>
+</body>
+</html>

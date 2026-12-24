@@ -1,0 +1,275 @@
+<!doctype html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>第 8 章：非平衡载流子：小注入、准费米与寿命</title>
+<link rel="icon" href="../../assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../lib/engine.css">
+<link rel="expect" href="#bar" blocking="render">
+</head>
+<body>
+<script src="../lib/engine.js"></script>
+<script src="../lib/mathjax.js"></script>
+<script src="../lib/semi.js"></script>
+<script src="audio/zh/timings.js"></script>
+<script>
+'use strict';
+const CHAPTER = { number: 8, title: '非平衡载流子：小注入、准费米与寿命', minutes: 7, language: 'zh', next: '../ch09/' };
+const chDur = (t0, want, D) => Math.max(0.35, Math.min(want, (D || 10) - t0 - 0.15));
+const chHeader = (p, kicker, titleStr, t0 = 0.08) => {
+  const g = G(p, { o: 0, y: -8 });
+  T(g, kicker, { x: 84, y: 64, size: 19, fill: SP_COL.dim, weight: 600 });
+  T(g, titleStr, { x: 84, y: 106, size: 35, fill: SP_COL.chalk, weight: 700 });
+  tw(g, { o: 1, y: 0 }, t0, 0.42, out);
+  return g;
+};
+const chCard = (p, x, y, w, h, stroke, t0 = 0.18) => {
+  const g = G(p, { o: 0, y: 10 });
+  mk('rect', { x, y, width: w, height: h, rx: 14, fill: SP_COL.card, stroke: stroke || SP_COL.dim, 'stroke-width': 2.2, 'stroke-opacity': 0.62 }, g);
+  tw(g, { o: 1, y: 0 }, t0, 0.42, out);
+  return g;
+};
+const chText = (p, str, x, y, t0, { size = 23, fill = SP_COL.chalk, anchor = 'start', weight = 550 } = {}) => {
+  const e = T(p, str, { x, y, size, fill, anchor, weight, o: 0 });
+  show(e, t0, 0.45);
+  return e;
+};
+const chTex = (p, tex, x, y, t0, { size = 30, fill = SP_COL.light, anchor = 'start' } = {}) => {
+  const e = M(p, [TX(tex)], { x, y, size, fill, anchor, o: 0 });
+  show(e, t0, 0.45);
+  return e;
+};
+const chWrap = (p, m, cells) => {
+  cells.forEach(([head, sub, col, mark], i) => {
+    const x = 110 + (i % 2) * 710, y = 190 + Math.floor(i / 2) * 240;
+    const g = G(p, { o: 0, y: 14 });
+    mk('rect', { x, y, width: 670, height: 200, rx: 16, fill: SP_COL.card, stroke: col, 'stroke-width': 2.4, 'stroke-opacity': 0.65 }, g);
+    mk('circle', { cx: x + 62, cy: y + 62, r: 27, fill: col }, g);
+    T(g, String(i + 1), { x: x + 62, y: y + 73, size: 29, fill: COL.board, weight: 700, anchor: 'middle' });
+    T(g, head, { x: x + 116, y: y + 76, size: 31, fill: SP_COL.chalk, weight: 700 });
+    T(g, sub, { x: x + 116, y: y + 130, size: 23, fill: SP_COL.dim, weight: 550 });
+    tw(g, { o: 1, y: 0 }, m(mark), 0.55, out);
+  });
+};
+// Band frame with Ec/Ev blocks; returns geometry.
+function chBands(p, x, y, w, gapH = 150) {
+  const g = G(p);
+  mk('rect', { x, y, width: w, height: 92, fill: SP_COL.beam, 'fill-opacity': 0.26, stroke: SP_COL.beam, 'stroke-width': 2.4 }, g);
+  T(g, '导带 Ec', { x: x + w / 2, y: y + 58, size: 24, fill: SP_COL.chalk, weight: 700, anchor: 'middle' });
+  mk('rect', { x, y: y + 92 + gapH, width: w, height: 92, fill: SP_COL.warm, 'fill-opacity': 0.26, stroke: SP_COL.warm, 'stroke-width': 2.4 }, g);
+  T(g, '价带 Ev', { x: x + w / 2, y: y + 92 + gapH + 58, size: 24, fill: SP_COL.chalk, weight: 700, anchor: 'middle' });
+  return { g, ecY: y + 92, evY: y + 92 + gapH };
+}
+
+const BEATS = [
+  ['intro', '开场', (m, D) => {
+    const p = panel(0);
+    const g = G(p, { o: 0, y: 16 });
+    T(g, 'UNIT 2 · 第 8 章', { x: 800, y: 158, size: 25, fill: SP_COL.good, weight: 700, anchor: 'middle' });
+    T(g, '非平衡载流子：小注入、准费米与寿命', { x: 800, y: 232, size: 46, fill: SP_COL.chalk, weight: 700, anchor: 'middle' });
+    tw(g, { o: 1, y: 0 }, 0.1, 0.55, out);
+    const sun = G(p, { o: 0 });
+    show(sun, m('a'), 0.5);
+    mk('circle', { cx: 800, cy: 400, r: 54, fill: SP_COL.light, 'fill-opacity': 0.85 }, sun);
+    for (let i = 0; i < 8; i++) {
+      const a = i / 8 * Math.PI * 2;
+      mk('line', { x1: 800 + Math.cos(a) * 72, y1: 400 + Math.sin(a) * 72, x2: 800 + Math.cos(a) * 104, y2: 400 + Math.sin(a) * 104, stroke: SP_COL.light, 'stroke-width': 5, 'stroke-linecap': 'round' }, sun);
+    }
+    T(sun, '光照注入', { x: 800, y: 556, size: 25, fill: SP_COL.light, weight: 700, anchor: 'middle' });
+    chText(p, '小注入 · 准费米能级 · 寿命', 800, 648, m('b'), { size: 26, fill: SP_COL.good, anchor: 'middle', weight: 700 });
+  }],
+
+  ['balance', '产生与复合', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '01 · 产生与复合', '平衡是流动的平衡：R = G ≠ 0');
+    // Water tank analogy: inflow = outflow, level constant
+    const tank = G(p, { o: 0 });
+    show(tank, 0.12, 0.45);
+    mk('rect', { x: 560, y: 280, width: 480, height: 320, fill: 'none', stroke: SP_COL.dim, 'stroke-width': 3 }, tank);
+    const water = mk('rect', { x: 564, y: 420, width: 472, height: 176, fill: SP_COL.beam, 'fill-opacity': 0.4 }, tank);
+    T(tank, '载流子浓度（水位）', { x: 800, y: 520, size: 22, fill: SP_COL.chalk, weight: 700, anchor: 'middle' });
+    const inflow = G(tank, { o: 0 });
+    spArrow(inflow, 660, 200, 660, 300, { color: SP_COL.good, width: 4.4, head: 15 });
+    T(inflow, '产生 G', { x: 660, y: 184, size: 23, fill: SP_COL.good, weight: 700, anchor: 'middle' });
+    show(inflow, m('a'), 0.45);
+    const outflow = G(tank, { o: 0 });
+    spArrow(outflow, 940, 560, 940, 660, { color: SP_COL.warm, width: 4.4, head: 15 });
+    T(outflow, '复合 R', { x: 940, y: 700, size: 23, fill: SP_COL.warm, weight: 700, anchor: 'middle' });
+    show(outflow, m('a') + 0.8, 0.45);
+    prog(q => {
+      const level = 420 + Math.sin(q * Math.PI * 4) * 5;
+      water.setAttribute('y', level.toFixed(1));
+      water.setAttribute('height', (596 - level).toFixed(1));
+    }, m('b'), chDur(m('b'), D - m('b') - 2, D), lin);
+    chText(p, '热平衡：进水 = 排水，水位不变但水在流动', 800, 240, m('b'),
+      { size: 23, fill: SP_COL.light, anchor: 'middle', weight: 700 });
+    const net = chCard(p, 1120, 330, 400, 200, SP_COL.good, m('c') - 0.3);
+    T(net, '净复合率 U', { x: 1320, y: 396, size: 26, fill: SP_COL.good, weight: 700, anchor: 'middle' });
+    T(net, '复合超出产生的部分', { x: 1320, y: 448, size: 21, fill: SP_COL.dim, weight: 600, anchor: 'middle' });
+    T(net, '∝ np − ni²', { x: 1320, y: 496, size: 23, fill: SP_COL.chalk, weight: 700, anchor: 'middle' });
+  }],
+
+  ['injection', '非平衡注入', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '02 · 光照注入', '成对产生，爬升到光照稳态');
+    const dia = G(p, { o: 0 });
+    show(dia, 0.12, 0.45);
+    const { ecY, evY } = chBands(dia, 380, 250, 840, 180);
+    // Photons rain down, pairs appear
+    for (let i = 0; i < 5; i++) {
+      const x = 520 + i * 140;
+      const ph = G(dia, { o: 0 });
+      spArrow(ph, x, 180, x, 300, { color: SP_COL.light, width: 3.4, head: 12 });
+      T(ph, 'hν', { x, y: 168, size: 19, fill: SP_COL.light, weight: 700, anchor: 'middle' });
+      show(ph, m('a') + i * 0.5, 0.4);
+      const eDot = mk('circle', { cx: x, cy: ecY + 46, r: 13, fill: SP_COL.beam }, dia);
+      const hDot = mk('circle', { cx: x, cy: evY + 46, r: 14, fill: 'none', stroke: SP_COL.warm, 'stroke-width': 3.2 }, dia);
+      put(eDot, { o: 0 }); put(hDot, { o: 0 });
+      show(eDot, m('a') + i * 0.5 + 0.7, 0.4);
+      show(hDot, m('a') + i * 0.5 + 0.7, 0.4);
+    }
+    chTex(p, String.raw`n=n_0+\Delta n,\quad p=p_0+\Delta p,\quad \Delta n=\Delta p`, 800, 668, m('c'),
+      { size: 30, anchor: 'middle' });
+    chText(p, '光照稳态 ≠ 热平衡：产生 = 复合，但浓度高于平衡', 800, 724, m('b') + 2,
+      { size: 22, fill: SP_COL.light, anchor: 'middle', weight: 600 });
+  }],
+
+  ['small', '小注入', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '03 · 小注入', '多子几乎不动，少子暴涨六个数量级');
+    // Log bars before/after injection
+    const bars = [
+      ['电子 n₀', 15.74, SP_COL.beam, '5.5×10¹⁵'],
+      ['电子 n₀+Δn', 15.74, SP_COL.beam, '几乎不变'],
+      ['空穴 p₀', 4.49, SP_COL.warm, '3.1×10⁴'],
+      ['空穴 p₀+Δp', 10.0, SP_COL.warm, '暴涨至 10¹⁰'],
+    ];
+    bars.forEach(([name, logV, col, val], i) => {
+      const x = 230 + i * 330;
+      const g = G(p, { o: 0, y: 14 });
+      const barH = logV / 17 * 330;
+      mk('rect', { x, y: 590 - barH, width: 200, height: barH, fill: col, 'fill-opacity': i % 2 ? 0.75 : 0.4, stroke: col, 'stroke-width': 2.4 }, g);
+      T(g, name, { x: x + 100, y: 636, size: 21, fill: SP_COL.chalk, weight: 700, anchor: 'middle' });
+      T(g, val, { x: x + 100, y: 590 - barH - 18, size: 20, fill: col, weight: 700, anchor: 'middle' });
+      tw(g, { o: 1, y: 0 }, i < 2 ? m('a') + i * 0.6 : m('b') + (i - 2) * 0.6, 0.55, out);
+    });
+    T(p, '对数浓度 (cm⁻³)', { x: 800, y: 196, size: 20, fill: SP_COL.dim, weight: 600, anchor: 'middle' });
+    chTex(p, String.raw`p_0\ll\Delta p\ll n_0`, 800, 712, m('c'), { size: 32, fill: SP_COL.good, anchor: 'middle' });
+  }],
+
+  ['quasi', '准费米能级', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '04 · 准费米能级', '分裂不对称：少子那条动得多');
+    const dia = G(p, { o: 0 });
+    show(dia, 0.12, 0.45);
+    const { ecY, evY } = chBands(dia, 380, 210, 840, 230);
+    const midY = (ecY + evY) / 2;
+    const efn = mk('line', { x1: 380, y1: ecY + 62, x2: 1220, y2: ecY + 62, stroke: SP_COL.beam, 'stroke-width': 3.4, 'stroke-dasharray': '10 7' }, dia);
+    T(dia, 'EFn（几乎不动）', { x: 1240, y: ecY + 44, size: 21, fill: SP_COL.beam, weight: 700 });
+    const efp = mk('line', { x1: 380, y1: ecY + 62, x2: 1220, y2: ecY + 62, stroke: SP_COL.warm, 'stroke-width': 3.4, 'stroke-dasharray': '10 7' }, dia);
+    const efpLab = T(dia, 'EFp', { x: 1240, y: ecY + 70, size: 21, fill: SP_COL.warm, weight: 700 });
+    prog(q => {
+      const y = ecY + 62 + q * (evY - ecY - 96);
+      efp.setAttribute('y1', y.toFixed(1));
+      efp.setAttribute('y2', y.toFixed(1));
+      efpLab.setAttribute('y', (y + 8).toFixed(1));
+      if (q > 0.7) efpLab.textContent = 'EFp（大幅下移）';
+    }, m('b'), chDur(m('b'), 6, D), io);
+    T(dia, '平衡 EF', { x: 360, y: ecY + 70, size: 19, fill: SP_COL.dim, anchor: 'end', weight: 600 });
+    chTex(p, String.raw`np=n_i^2e^{(E_{Fn}-E_{Fp})/k_BT}`, 800, 700, m('c'), { size: 31, anchor: 'middle' });
+    chText(p, '分裂量度量偏离平衡；pn 结偏压时分离量 ≈ qV', 800, 748, Math.min(D - 6, m('c') + 10),
+      { size: 20, fill: SP_COL.dim, anchor: 'middle', weight: 600 });
+  }],
+
+  ['lifetime', '寿命', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '05 · 寿命', '撤光后指数衰减，τ 是平均生存时间');
+    const fig = spDecayLab(p, { x: 240, y: 158, w: 1120, h: 500, title: '非平衡少子衰减 Δp(t)（拖动时间）' });
+    S.fig = fig;
+    prog(q => fig.to(q * 3), m('a'), chDur(m('a'), 8, D), io);
+    chTex(p, String.raw`\Delta p(t)=(\Delta p)_0e^{-t/\tau}`, 800, 716, m('a') + 1, { size: 31, anchor: 'middle' });
+  }],
+
+  ['direct', '直接复合', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '06 · 直接复合', '电子直落价带；硅中很弱，GaAs 中发光');
+    const dia = G(p, { o: 0 });
+    show(dia, 0.12, 0.45);
+    const { ecY, evY } = chBands(dia, 300, 230, 640, 190);
+    for (let i = 0; i < 4; i++) {
+      const x = 430 + i * 130;
+      const eDot = mk('circle', { cx: x, cy: ecY + 46, r: 14, fill: SP_COL.beam }, dia);
+      mk('circle', { cx: x, cy: evY + 46, r: 15, fill: 'none', stroke: SP_COL.warm, 'stroke-width': 3.2 }, dia);
+      prog(q => eDot.setAttribute('cy', (ecY + 46 + q * (evY - ecY)).toFixed(1)),
+        m('a') + i * 0.8, 1.5, io);
+      const photon = G(dia, { o: 0 });
+      spArrow(photon, x + 30, evY - 30, x + 96, evY - 96, { color: SP_COL.light, width: 3, head: 11 });
+      T(photon, 'hν', { x: x + 104, y: evY - 100, size: 18, fill: SP_COL.light, weight: 700 });
+      show(photon, m('a') + i * 0.8 + 1.5, 0.4);
+    }
+    const board = chCard(p, 1020, 230, 500, 380, SP_COL.beam, m('b') - 0.3);
+    chTex(board, String.raw`U_d=r(np-n_i^2)`, 1070, 322, m('b'), { size: 32 });
+    chTex(board, String.raw`\tau\approx\frac{1}{rn_0}`, 1070, 412, m('c'), { size: 32 });
+    chText(board, 'n 型小注入：寿命近似常数', 1070, 478, m('c') + 1, { size: 21, fill: SP_COL.dim, weight: 600 });
+    chText(p, 'Si 间接带隙直接复合弱；GaAs 直接复合强且发光——材料分工', 800, 700,
+      Math.min(D - 7, m('c') + 9), { size: 22, fill: SP_COL.light, anchor: 'middle', weight: 600 });
+  }],
+
+  ['q1', '随堂测验', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '随堂测验', '找到一个寿命');
+    const fig = spDecayLab(p, { x: 724, y: 158, w: 792, h: 512, title: '衰减曲线（参考图）' });
+    S.fig = fig;
+  }, {
+    ask: done => quiz({ x: 48, y: 155, w: 635, cls: 'side' }, [
+      { id: 'c-ch08-1', prompt: ['把时间调到 t = τ（剩余约 37%）'],
+        build: spSliderTask(S.fig, { getVal: () => S.fig.getVal(), step: 0.1, min: 0, max: 4,
+          format: v => '当前 t/τ = ' + v.toFixed(1), predicate: v => v >= 0.75 && v <= 1.25,
+          why: '指数衰减在 t=τ 时剩余 1/e，约 37%。',
+          hintMsg: '滑杆以 τ 为单位，目标读数是 1。', answerVal: 1 }) },
+      { id: 'c-ch08-2', prompt: ['n0=10¹⁵、p0=10⁵、Δp=10¹⁰ cm⁻³，属于？'],
+        build: choice([['小注入'], ['大注入'], ['热平衡']], 0,
+          'Δp 远小于多子 n0、远大于少子 p0，是典型小注入。',
+          [null, '大注入要求增量超过多子浓度。', '有注入增量，不是热平衡。']) },
+    ], done, '随堂测验'),
+  }],
+
+  ['wrap', '本章小结', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '本章核心回顾', '非平衡载流子：小注入、准费米与寿命');
+    chWrap(p, m, [
+      ['净复合量超出部分', '产生 = 复合是平衡', SP_COL.beam, 'w1'],
+      ['小注入少子唱主角', '多子不动，少子暴涨', SP_COL.good, 'w2'],
+      ['准费米分裂不对称', '度量偏离平衡程度', SP_COL.warm, 'w3'],
+      ['寿命是平均生存时间', '一个 τ 后剩 37%', SP_COL.light, 'w4'],
+    ]);
+  }],
+
+  ['final', '章节综合练习', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '章节综合练习', '非平衡载流子：小注入、准费米与寿命');
+  }, {
+    ask: done => quiz(SCREEN, [
+      { id: 'p-ch08-1', prompt: ['光照稳态与热平衡的区别是？'],
+        build: choice([['稳态 np≠ni²、准费米分裂'], ['稳态产生率大于复合率'], ['稳态浓度仍在爬升']], 0,
+          '光照稳态产生等于复合，但浓度高于平衡、np 大于 ni²。',
+          [null, '稳态时两者相等，否则浓度还在变。', '爬升是到达稳态之前的过程。']) },
+      { id: 'p-ch08-2', prompt: ['小注入 n 型时，哪条准费米线几乎不动？'],
+        build: choice([['电子准费米 EFn'], ['空穴准费米 EFp'], ['两条都不动']], 0,
+          '多子浓度几乎不变，EFn≈EF；少子暴涨使 EFp 大幅移动。',
+          [null, '动得多的正是少子那条。', '少子浓度变了几个数量级。']) },
+      { id: 'p-ch08-3', prompt: ['t=2τ 时非平衡少子剩余约？'],
+        build: choice([['13.5%'], ['50%'], ['0']], 0,
+          '指数衰减剩余 e⁻²，约 13.5%。',
+          [null, '那是线性衰减的误算。', '指数衰减不会有限时间归零。']) },
+    ], done, '章节综合练习'),
+  }],
+
+  ['finish', '完成成绩单', (m, D) => { panel(0); }, { ask: finishCard }],
+].map(([id, title, run, extra]) => ({ id, title, run, ...extra }));
+
+boot();
+</script>
+</body>
+</html>

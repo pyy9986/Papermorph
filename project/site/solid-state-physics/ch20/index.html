@@ -1,0 +1,207 @@
+<!doctype html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>第 20 章：波包与准动量</title>
+<link rel="icon" href="../../assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../lib/engine.css">
+<link rel="expect" href="#bar" blocking="render">
+</head>
+<body>
+<script src="../lib/engine.js"></script>
+<script src="../lib/mathjax.js"></script>
+<script src="../lib/solid.js"></script>
+<script src="audio/zh/timings.js"></script>
+<script>
+'use strict';
+const CHAPTER = { number: 20, title: '波包与准动量', minutes: 5, language: 'zh', next: '../ch21/' };
+
+const chText = (p, str, x, y, t0, { size = 24, fill = SS_COL.chalk, anchor = 'start', weight = 500 } = {}) => {
+  const e = T(p, str, { x, y, size, fill, anchor, weight, o: 0 });
+  show(e, t0, 0.45);
+  return e;
+};
+const chHeader = (p, kicker, titleStr, t0 = 0.08) => {
+  const g = G(p, { o: 0, y: -8 });
+  T(g, kicker, { x: 84, y: 66, size: 19, fill: SS_COL.dim, weight: 600 });
+  T(g, titleStr, { x: 84, y: 110, size: 37, fill: SS_COL.chalk, weight: 700 });
+  tw(g, { o: 1, y: 0 }, t0, 0.42, out);
+  return g;
+};
+const chCard = (p, x, y, w, h, stroke = SS_COL.dim, t0 = 0.18) => {
+  const g = G(p, { o: 0, y: 10 });
+  mk('rect', { x, y, width: w, height: h, rx: 14, fill: SS_COL.card, stroke, 'stroke-width': 2.2, 'stroke-opacity': 0.68 }, g);
+  tw(g, { o: 1, y: 0 }, t0, 0.42, out);
+  return g;
+};
+const chFormula = (p, tex, x, y, t0, { size = 30, fill = SS_COL.chalk, anchor = 'middle' } = {}) => {
+  const e = M(p, [TX(tex)], { x, y, size, fill, anchor, o: 0 });
+  show(e, t0, 0.5);
+  return e;
+};
+const Q1_CARD = { x: 48, y: 170, w: 452, cls: 'side' };
+
+const BEATS = [
+  ['intro', '波包与准动量', (m, D) => {
+    const g = G(scene, { o: 0, y: 18 });
+    T(g, 'UNIT 6 · 第 20 章', { x: 800, y: 150, size: 26, fill: SS_COL.beam, weight: 700, anchor: 'middle' });
+    T(g, '波包与准动量', { x: 800, y: 240, size: 62, fill: SS_COL.chalk, weight: 700, anchor: 'middle' });
+    T(g, '电子如何像粒子一样跑', { x: 800, y: 312, size: 30, fill: SS_COL.dim, anchor: 'middle' });
+    tw(g, { o: 1, y: 0 }, 0.12, 0.85, out);
+    const hero = G(scene, { o: 0 });
+    show(hero, m('a'), 0.5);
+    const pts = [];
+    for (let i = 0; i <= 160; i++) {
+      const u = i / 160;
+      pts.push([380 + u * 840, 600 - Math.exp(-Math.pow((u - 0.5) / 0.16, 2)) * Math.abs(Math.cos(u * 60)) * 190]);
+    }
+    const wave = path(hero, ssPtsToD(pts, a => a, b => b), { stroke: SS_COL.beam, 'stroke-width': 4, fill: 'none' }, { d: 0 });
+    draw(wave, m('b'), 1.5);
+    T(hero, '布洛赫波叠成波包', { x: 800, y: 760, size: 25, fill: SS_COL.light, weight: 600, anchor: 'middle' });
+    tw(g, { o: 0, y: -16 }, D - 0.75, 0.6);
+    hide(hero, D - 0.75, 0.6);
+  }],
+
+  ['packet', '波包叠加', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '01 · 波包', 'Δk 窄则包络宽');
+    const fig = ssBandProbe(p, { x: 300, y: 160, w: 1000, h: 580, init: { k: 0.5, B: 0 } });
+    prog(q => fig.to({ k: -1.8 + q * 3.6, B: 0 }), m('a'), ssDur(m('a'), 10, D), lin);
+    chText(p, '准经典条件', 110, 320, m('a') + 0.6, { size: 21, fill: SS_COL.light, weight: 600 });
+    chText(p, 'Δk≪2π/a', 110, 420, m('b'), { size: 21, fill: SS_COL.chalk, weight: 600 });
+    chText(p, 'Δx≫a', 110, 500, m('b') + 0.7, { size: 21, fill: SS_COL.dim, weight: 600 });
+  }],
+
+  ['velocity', '群速度', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '02 · 速度', '斜率决定速度');
+    const fig = ssBandProbe(p, { x: 300, y: 160, w: 1000, h: 580, init: { k: -2.6, B: 0 } });
+    prog(q => fig.to({ k: -2.6 + q * 5.2, B: 0 }), m('a'), ssDur(m('a'), 11, D), lin);
+    chText(p, '带底顶速零', 110, 320, m('a') + 0.6, { size: 21, fill: SS_COL.dim, weight: 600 });
+    chText(p, '拐点速最大', 110, 430, m('b'), { size: 21, fill: SS_COL.good, weight: 600 });
+    chFormula(p, String.raw`\mathbf{v} = \frac{1}{\hbar}\nabla_{\mathbf{k}}E(\mathbf{k})`, 800, 812, m('b'), { size: 30, fill: SS_COL.good });
+  }],
+
+  ['slide', '波包滑动', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '03 · 滑动', 'k 点在布区内移动');
+    const fig = ssBandProbe(p, { x: 300, y: 160, w: 1000, h: 580, init: { k: 0.2, B: 0 } });
+    prog(q => fig.to({ k: 0.2 + Math.sin(q * Math.PI * 2) * 2.2, B: 0 }), m('a'), ssDur(m('a'), 10, D), lin);
+    chText(p, '越界折回', 110, 330, m('a') + 0.6, { size: 21, fill: SS_COL.beam, weight: 600 });
+    chText(p, '速度周期重复', 110, 430, m('b'), { size: 21, fill: SS_COL.light, weight: 600 });
+  }],
+
+  ['q1', '随堂测验 1', () => {
+    const p = panel(0);
+    chHeader(p, '随堂测验 1 · 交互实验', '拖动中心波矢');
+    const fig = ssBandProbe(p, { x: 540, y: 160, w: 990, h: 580, init: { k: 0.2, B: 0 } });
+    S.q1Fig = fig;
+    
+  }, {
+    ask: done => quiz(Q1_CARD, [
+      {
+        id: 'c-packet-drag',
+        prompt: ['拖动右侧「波矢 k」滑杆（或聚焦后按 ← / →），把 k 调到拐点 π/2 附近，看速度最大。'],
+        build: ssSliderTask(
+          { live: (on, cb) => S.q1Fig.live(on, cb), to: v => S.q1Fig.to({ k: v }) },
+          {
+            getVal: () => S.q1Fig.getK(),
+            step: 0.05, min: -3.14, max: 3.14,
+            format: v => `当前 k = ${(v / Math.PI).toFixed(2)}π，v ∝ ${Math.sin(v).toFixed(2)}`,
+            predicate: v => Math.abs(Math.abs(v) - Math.PI / 2) < 0.35,
+            why: '正确！拐点斜率最大，群速度最大；带底带顶速度为零。',
+            hintMsg: '还不对：k 需接近 ±π/2。',
+            answerVal: 1.57,
+            hint: '拖动波矢滑杆或按 ← / → 调整，按 Enter 检查',
+          }),
+      },
+      {
+        id: 'c-velocity',
+        prompt: ['波包中心速度公式是：'],
+        build: choice(
+          [['v = (1/ħ)dE/dk'],['v = ħk/m（恒成立）'],['v = E/(ħk)']],
+          0,
+          '正确！三维 v = (1/ħ)∇kE。',
+          [null,'那是自由电子特例。','那是相速度量级。']),
+      },
+    ], done, '随堂测验 1'),
+  }],
+
+  ['quasimomentum', '准动量', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '04 · 准动量', '外力驱动 ħk');
+      const card0 = chCard(p, 130, 280, 420, 320, SS_COL.beam, m('a') + 0.0);
+      T(card0, '外力方程', { x: 340, y: 400, size: 27, fill: SS_COL.beam, weight: 700, anchor: 'middle' });
+      T(card0, 'F外 = d(ħk)/dt', { x: 340, y: 478, size: 22, fill: SS_COL.chalk, weight: 600, anchor: 'middle' });
+      T(card0, '晶格力已打包', { x: 340, y: 536, size: 20, fill: SS_COL.dim, anchor: 'middle' });
+      const card1 = chCard(p, 600, 280, 420, 320, SS_COL.warm, m('a') + 0.5);
+      T(card1, '准动量', { x: 810, y: 400, size: 27, fill: SS_COL.warm, weight: 700, anchor: 'middle' });
+      T(card1, 'ħk 非真动量本征值', { x: 810, y: 478, size: 22, fill: SS_COL.chalk, weight: 600, anchor: 'middle' });
+      T(card1, '只是准动量', { x: 810, y: 536, size: 20, fill: SS_COL.dim, anchor: 'middle' });
+      const card2 = chCard(p, 1070, 280, 420, 320, SS_COL.good, m('a') + 1.0);
+      T(card2, '方向', { x: 1280, y: 400, size: 27, fill: SS_COL.good, weight: 700, anchor: 'middle' });
+      T(card2, 'v 与 ħk 未必同向', { x: 1280, y: 478, size: 22, fill: SS_COL.chalk, weight: 600, anchor: 'middle' });
+      T(card2, '等能面决定', { x: 1280, y: 536, size: 20, fill: SS_COL.dim, anchor: 'middle' });
+
+  }],
+  ['wrap', '本章小结', (m) => {
+    const p = panel(0);
+    chHeader(p, '本章核心回顾', '四要点回顾');
+    const items = [
+      ['布洛赫波叠成波包。', 'w1', SS_COL.beam],
+      ['速度由能带斜率决定。', 'w2', SS_COL.good],
+      ['外力驱动准动量 ħk。', 'w3', SS_COL.warm],
+      ['下一章曲率给有效质量。', 'w4', SS_COL.light],
+    ];
+    items.forEach(([str, mark, col], i) => {
+      const y = 225 + i * 128;
+      const g = G(p, { x: -18, y, o: 0 });
+      mk('rect', { x: 110, y: -44, width: 1380, height: 96, rx: 14, fill: SS_COL.card, stroke: col, 'stroke-width': 2, 'stroke-opacity': 0.55 }, g);
+      mk('circle', { cx: 168, cy: 4, r: 25, fill: col }, g);
+      T(g, String(i + 1), { x: 168, y: 14, size: 27, fill: SS_COL.board, weight: 700, anchor: 'middle' });
+      T(g, str, { x: 224, y: 14, size: 26, fill: SS_COL.chalk, weight: 600 });
+      tw(g, { o: 1, x: 0 }, m(mark), 0.55, out);
+    });
+  }],
+
+  ['final', '章节综合练习', () => {
+    panel(0);
+  }, {
+    ask: done => quiz(SCREEN, [
+      {
+        id: 'p-quasi',
+        prompt: ['准动量 ħk 的含义是：'],
+        build: choice(
+          [['外力方程中的动量-like 量，非真动量本征值'],['电子真实动量'],['晶格动量']],
+          0,
+          '正确！p̂ψ_k ≠ ħkψ_k。',
+          [null,'不是本征值。','晶格作用已打包。']),
+      },
+      {
+        id: 'p-packet-cond',
+        prompt: ['准经典波包条件是：'],
+        build: choice(
+          [['Δk ≪ 2π/a 且 Δx ≫ a'],['Δk 越大越好'],['Δx < a']],
+          0,
+          '正确！包须跨许多原胞。',
+          [null,'Δk 须小。','包宽须远大于 a。']),
+      },
+      {
+        id: 'p-v-zero',
+        prompt: ['电子速度为零处在：'],
+        build: choice(
+          [['带底与带顶'],['拐点'],['布区中心外']],
+          0,
+          '正确！斜率为零处速度为零。',
+          [null,'拐点速度最大。','看斜率。']),
+      },
+    ], done, '章节综合练习'),
+  }],
+  ['finish', '完成成绩单', () => { panel(0); }, { ask: finishCard }],
+].map(([id, title, run, extra]) => ({ id, title, run, ...extra }));
+
+boot();
+</script>
+</body>
+</html>

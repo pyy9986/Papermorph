@@ -1,0 +1,576 @@
+<!doctype html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>第 12 章：玻璃基板与底部填充——材料决定上限</title>
+<link rel="icon" href="../../assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../lib/engine.css">
+<link rel="expect" href="#bar" blocking="render">
+</head>
+<body>
+<script src="../lib/engine.js"></script>
+<script src="../lib/mathjax.js"></script>
+<script src="../lib/icpkg.js"></script>
+<script src="audio/zh/timings.js"></script>
+<script>
+'use strict';
+const CHAPTER = { number: 12, title: '玻璃基板与底部填充：材料决定上限', minutes: 6, language: 'zh', next: '../ch13/' };
+
+/* ---------- chapter helpers (hand-tuned for this chapter) ---------- */
+const chText = (p, str, x, y, t0, { size = 24, fill = ICPKG_COL.chalk, anchor = 'start', weight = 500 } = {}) => {
+  const e = T(p, str, { x, y, size, fill, anchor, weight, o: 0 });
+  show(e, t0, 0.45);
+  return e;
+};
+const chHeader = (p, kicker, titleStr, t0 = 0.08) => {
+  const g = G(p, { o: 0, y: -8 });
+  T(g, kicker, { x: 84, y: 66, size: 19, fill: ICPKG_COL.dim, weight: 600 });
+  T(g, titleStr, { x: 84, y: 110, size: 37, fill: ICPKG_COL.chalk, weight: 700 });
+  tw(g, { o: 1, y: 0 }, t0, 0.42, out);
+  return g;
+};
+const chCard = (p, x, y, w, h, stroke = ICPKG_COL.dim, t0 = 0.18) => {
+  const g = G(p, { o: 0, y: 10 });
+  mk('rect', { x, y, width: w, height: h, rx: 14, fill: ICPKG_COL.card, stroke, 'stroke-width': 2.2, 'stroke-opacity': 0.68 }, g);
+  tw(g, { o: 1, y: 0 }, t0, 0.42, out);
+  return g;
+};
+// One glass interposer slab in cross-section: translucent slab, copper TGV pillars
+// through it, solder bumps below. Drawn around its own top-left; place with x/y.
+function chGlassSlab(p, { x, y, w = 620, h = 44, tgv = 6, label = '' } = {}) {
+  const g = G(p, { x, y });
+  mk('rect', { x: 0, y: 0, width: w, height: h, rx: 8, fill: ICPKG_COL.si, opacity: 0.2, stroke: ICPKG_COL.si, 'stroke-width': 2.4 }, g);
+  for (let i = 0; i < tgv; i++) {
+    const px = 52 + i * ((w - 104) / Math.max(1, tgv - 1));
+    mk('rect', { x: px - 7, y: -4, width: 14, height: h + 8, fill: ICPKG_COL.cu, stroke: ICPKG_COL.board, 'stroke-width': 1.4 }, g);
+    mk('circle', { cx: px, cy: h + 14, r: 10, fill: ICPKG_COL.bump, stroke: ICPKG_COL.board, 'stroke-width': 1.6 }, g);
+  }
+  if (label) T(g, label, { x: w / 2, y: h / 2 + 7, size: 18, fill: ICPKG_COL.chalk, weight: 700, anchor: 'middle' });
+  return g;
+}
+// One logic die sitting on bumps above a slab; underfill fillets at both edges.
+function chDieOnSlab(p, { x, y, w = 420, h = 58, label = '芯片' } = {}) {
+  const g = G(p, { x, y });
+  mk('rect', { x: 0, y: 0, width: w, height: h, rx: 8, fill: ICPKG_COL.si, opacity: 0.45, stroke: ICPKG_COL.si, 'stroke-width': 2.2 }, g);
+  for (let i = 0; i < 3; i++) {
+    mk('line', { x1: 16, y1: 10 + i * 8, x2: w - 16, y2: 10 + i * 8, stroke: ICPKG_COL.cu, 'stroke-width': 2.4, 'stroke-opacity': 0.75 }, g);
+  }
+  T(g, label, { x: w / 2, y: h / 2 + 18, size: 19, fill: ICPKG_COL.chalk, weight: 700, anchor: 'middle' });
+  for (let i = 0; i < 7; i++) {
+    mk('circle', { cx: 40 + i * ((w - 80) / 6), cy: h + 16, r: 11, fill: ICPKG_COL.bump, stroke: ICPKG_COL.board, 'stroke-width': 1.6 }, g);
+  }
+  mk('path', { d: `M-24 ${h + 30} q24 -38 48 0 Z M${w - 24} ${h + 30} q24 -38 48 0 Z`, fill: ICPKG_COL.emc, opacity: 0.8 }, g);
+  return g;
+}
+
+const Q1_CARD = { x: 48, y: 170, w: 452, cls: 'side' };
+const FINAL_ROWS = [
+  {
+    parts: [TX(String.raw`\text{玻璃中介层}\ \varepsilon_r = `), { box: '5.3' }, TX(String.raw`\quad(\text{硅为 } 11.7)`)],
+    why: '玻璃 εᵣ 约 5.3、硅约 11.7（L12 p78），介电常数低是玻璃电气性能优越的第一条。',
+    hint: '想想眼图那一页：玻璃的参数条。',
+  },
+  {
+    parts: [TX(String.raw`\text{玻璃通孔 TGV 加工速度约 } `), { box: '1000' }, TX(String.raw`\ \text{孔/秒}`)],
+    why: 'TGV 已发展到约 1000 孔/秒（L12 p79），且仅需种子层加孔内填铜。',
+    hint: '面板那一页的四位数。',
+  },
+  {
+    parts: [TX(String.raw`\text{大型 BGA 最优 CTE 区间下限 } `), { box: '7' }, TX(String.raw`\ \mathrm{ppm/^{\circ}C}\ (\text{区间 } 7\text{–}10)`)],
+    why: '最优 CTE 在 7–10 ppm/℃ 之间（L12 p81，本课统一 ppm/℃，与 ×10⁻⁶/℃ 等价）。',
+    hint: '随堂测里滑杆要落进的绿色带。',
+  },
+];
+
+/* ---------- BEATS (14 beats, matching narration.zh.json) ---------- */
+const BEATS = [
+  ['intro', '材料决定上限', (m, D) => {
+    const g = G(scene, { o: 0, y: 18 });
+    T(g, 'UNIT 3 · 第 12 章 · 三维封装', { x: 800, y: 120, size: 26, fill: ICPKG_COL.emc, weight: 700, anchor: 'middle' });
+    T(g, '玻璃基板与底部填充', { x: 800, y: 198, size: 64, fill: ICPKG_COL.chalk, weight: 700, anchor: 'middle' });
+    T(g, '材料决定上限：信号多快、封装多大、焊点活多久', { x: 800, y: 256, size: 29, fill: ICPKG_COL.dim, weight: 500, anchor: 'middle' });
+    tw(g, { o: 1, y: 0 }, 0.12, 0.85, out);
+
+    // Hero: die on bumps, underfill fillets, glass slab with TGV pillars, board below.
+    const hero = G(scene, { o: 0 });
+    show(hero, m('a'), 0.4);
+    mk('rect', { x: 400, y: 688, width: 800, height: 34, rx: 8, fill: ICPKG_COL.substrate, opacity: 0.85 }, hero);
+    T(hero, '电路板', { x: 800, y: 711, size: 17, fill: ICPKG_COL.chalk, weight: 700, anchor: 'middle' });
+    const slab = chGlassSlab(hero, { x: 470, y: 612, w: 660, h: 44, tgv: 7, label: '玻璃基板 · TGV 铜柱' });
+    put(slab, { o: 0, y: 652 });
+    tw(slab, { o: 1, y: 612 }, m('a') + 0.4, 0.8, out);
+    const die = chDieOnSlab(hero, { x: 590, y: 420, w: 420, h: 58, label: '芯片' });
+    put(die, { o: 0, y: 330 });
+    tw(die, { o: 1, y: 524 }, m('a') + 1.3, 0.9, out);
+    // Signal pulse dropping through a TGV once the stack has landed.
+    const pulse = mk('circle', { cx: 574, cy: 606, r: 11, fill: ICPKG_COL.bump, stroke: ICPKG_COL.board, 'stroke-width': 3, opacity: 0 }, hero);
+    prog(q => {
+      const cyc = (q * 3) % 1;
+      pulse.setAttribute('cy', (606 + cyc * 76).toFixed(1));
+      pulse.setAttribute('opacity', String(Math.sin(cyc * Math.PI) * 0.95));
+    }, m('b'), icpkgDur(m('b'), 6, D), lin);
+    const tags = G(scene, { o: 0 });
+    show(tags, m('b') + 0.4, 0.5);
+    T(tags, '底部填充胶包住焊球', { x: 300, y: 560, size: 25, fill: ICPKG_COL.emc, weight: 700, anchor: 'middle' });
+    T(tags, '玻璃替硅做中介层', { x: 1310, y: 560, size: 25, fill: ICPKG_COL.si, weight: 700, anchor: 'middle' });
+    T(tags, '两位主角：玻璃基板 · 底部填充（L12 p77–p85）', { x: 800, y: 782, size: 24, fill: ICPKG_COL.dim, anchor: 'middle' });
+    tw(g, { o: 0, y: -16 }, D - 0.75, 0.6);
+    hide(hero, D - 0.75, 0.6);
+    hide(tags, D - 0.75, 0.6);
+  }],
+
+  ['four', '玻璃兴起四因', (m) => {
+    const p = panel(0);
+    chHeader(p, '01 · 玻璃封装（L12 p77）', '玻璃为什么兴起：四个理由');
+    // Four bespoke columns, each with its own little scene (not a parameter table).
+    const cols = [
+      ['① 电气性能优越', '低介电常数 · 低损耗', '超高绝缘电阻', ICPKG_COL.si, m('a')],
+      ['② 面积大、成本低', '面板级加工', '单件成本显著降低', ICPKG_COL.emc, m('a') + 1.4],
+      ['③ RDL 电阻较低', '大封装也能低阻', '线做高、截面变厚', ICPKG_COL.cu, m('b')],
+      ['④ CTE 可优化', '无需另外 BGA 封装', '芯片与板两边兼顾', ICPKG_COL.bump, m('b') + 1.4],
+    ];
+    cols.forEach(([title, l1, l2, col, t0], i) => {
+      const x = 84 + i * 368;
+      const card = chCard(p, x, 196, 340, 460, col, t0);
+      T(card, title, { x: x + 170, y: 262, size: 26, fill: col, weight: 700, anchor: 'middle' });
+      const stage = G(card, { o: 0 });
+      show(stage, t0 + 0.35, 0.5);
+      if (i === 0) {
+        // Clean fast wave crossing a glass slab.
+        mk('rect', { x: x + 40, y: 420, width: 260, height: 40, rx: 8, fill: ICPKG_COL.si, opacity: 0.2, stroke: ICPKG_COL.si, 'stroke-width': 2.2 }, stage);
+        const wave = path(stage, `M${x + 48} 372 q32 -52 65 0 t65 0 t65 0 t49 0`, { stroke: ICPKG_COL.emc, 'stroke-width': 4, fill: 'none' }, { d: 0 });
+        draw(wave, t0 + 0.7, 1.3);
+        T(stage, '信号跑得快、漏得少', { x: x + 170, y: 330, size: 19, fill: ICPKG_COL.dim, anchor: 'middle' });
+      } else if (i === 1) {
+        // Big square panel tiled with package outlines.
+        mk('rect', { x: x + 55, y: 310, width: 230, height: 170, rx: 10, fill: ICPKG_COL.si, opacity: 0.16, stroke: ICPKG_COL.si, 'stroke-width': 2.4 }, stage);
+        for (let r = 0; r < 3; r++) for (let c = 0; c < 4; c++) {
+          mk('rect', { x: x + 72 + c * 52, y: 326 + r * 50, width: 40, height: 38, rx: 5, fill: 'none', stroke: ICPKG_COL.emc, 'stroke-width': 2 }, stage);
+        }
+        T(stage, '一整块面板批量做', { x: x + 170, y: 330 - 34, size: 19, fill: ICPKG_COL.dim, anchor: 'middle' });
+      } else if (i === 2) {
+        // Tall thick RDL trace vs flat thin one.
+        mk('rect', { x: x + 45, y: 440, width: 250, height: 26, fill: ICPKG_COL.emc, opacity: 0.4 }, stage);
+        mk('rect', { x: x + 80, y: 414, width: 180, height: 26, fill: ICPKG_COL.dim, opacity: 0.55 }, stage);
+        T(stage, '扁线：电阻高', { x: x + 170, y: 402, size: 18, fill: ICPKG_COL.dim, anchor: 'middle' });
+        mk('rect', { x: x + 130, y: 300, width: 80, height: 96, fill: ICPKG_COL.cu, stroke: ICPKG_COL.board, 'stroke-width': 2 }, stage);
+        T(stage, '高线：电阻低', { x: x + 170, y: 288, size: 18, fill: ICPKG_COL.cu, weight: 700, anchor: 'middle' });
+      } else {
+        // CTE scale: silicon on the left, board on the right, glass marker between.
+        mk('line', { x1: x + 45, y1: 400, x2: x + 295, y2: 400, stroke: ICPKG_COL.dim, 'stroke-width': 3 }, stage);
+        mk('rect', { x: x + 140, y: 388, width: 80, height: 24, rx: 12, fill: ICPKG_COL.emc, opacity: 0.85 }, stage);
+        mk('circle', { cx: x + 180, cy: 400, r: 13, fill: ICPKG_COL.bump, stroke: ICPKG_COL.board, 'stroke-width': 3 }, stage);
+        T(stage, '硅', { x: x + 52, y: 362, size: 20, fill: ICPKG_COL.si, weight: 700, anchor: 'middle' });
+        T(stage, '电路板', { x: x + 272, y: 362, size: 20, fill: ICPKG_COL.substrate, weight: 700, anchor: 'middle' });
+        T(stage, '玻璃 CTE 任选', { x: x + 170, y: 452, size: 19, fill: ICPKG_COL.emc, weight: 700, anchor: 'middle' });
+        T(stage, '在两端之间找最优', { x: x + 170, y: 330, size: 19, fill: ICPKG_COL.dim, anchor: 'middle' });
+      }
+      T(card, l1, { x: x + 170, y: 548, size: 21, fill: ICPKG_COL.chalk, weight: 600, anchor: 'middle' });
+      T(card, l2, { x: x + 170, y: 588, size: 21, fill: ICPKG_COL.chalk, weight: 600, anchor: 'middle' });
+    });
+    chText(p, '四条理由对应后面四幕：电气 → 面积 → 电阻 → 热膨胀。', 800, 756, m('c'),
+      { size: 25, fill: ICPKG_COL.bump, weight: 600, anchor: 'middle' });
+  }],
+
+  ['glass', '玻璃 vs 硅电气性能', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '02 · 电气性能（L12 p78）', '换成玻璃，眼图张开');
+    const fig = icpkgGlassExplorer(p, { x: 84, y: 170, w: 1010, h: 570, init: { material: 'si', phase: 0 } });
+    // Silicon first (eye squashed), flip to glass at mark b; phase keeps traces alive.
+    prog(q => fig.to({ material: 'si', phase: q * 5 }), m('a'), icpkgDur(m('a'), 7, D), lin);
+    prog(q => fig.to({ material: 'glass', phase: 5 + q * 7 }), m('b'), icpkgDur(m('b'), 16, D), lin);
+    const side = G(p);
+    chText(side, '课件定值对照', 1130, 240, m('a'), { size: 22, fill: ICPKG_COL.dim, weight: 700 });
+    chText(side, 'εᵣ：玻璃 5.3 / 硅 11.7', 1130, 292, m('a') + 0.3, { size: 23, fill: ICPKG_COL.si, weight: 700 });
+    chText(side, '电损耗：0.005 / 0.015', 1130, 338, m('a') + 0.6, { size: 23, fill: ICPKG_COL.emc, weight: 700 });
+    chText(side, '电阻率：10¹² / 0.1 Ω·m', 1130, 384, m('a') + 0.9, { size: 23, fill: ICPKG_COL.bump, weight: 700 });
+    chText(side, '损耗只有硅的三分之一', 1130, 462, m('b'), { size: 22, fill: ICPKG_COL.chalk });
+    chText(side, '绝缘电阻超高、表面光洁', 1130, 506, m('b') + 0.4, { size: 22, fill: ICPKG_COL.chalk });
+    chText(side, '信号路径更远、积层损耗更低', 1130, 550, m('c'), { size: 21, fill: ICPKG_COL.emc, weight: 600 });
+    chText(side, '眼图为示意（非实测拟合）', 1130, 624, m('c') + 0.5, { size: 20, fill: ICPKG_COL.bad, weight: 700 });
+    chText(side, '课件眼图为 Gbps 高速传输实测图', 1130, 668, m('c') + 0.9, { size: 19, fill: ICPKG_COL.dim });
+  }],
+
+  ['panel', '510 mm 面板与 TGV', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '03 · 大面积低成本（L12 p79）', '从晶圆到 510 mm 玻璃面板');
+    // Left: round silicon wafer vs square glass panel that grows to dominate the frame.
+    const left = chCard(p, 84, 196, 720, 500, ICPKG_COL.si, m('a'));
+    T(left, '硅晶圆（圆形）', { x: 264, y: 262, size: 22, fill: ICPKG_COL.dim, weight: 700, anchor: 'middle' });
+    const wafer = G(left, { o: 0 });
+    show(wafer, m('a') + 0.3, 0.5);
+    mk('circle', { cx: 264, cy: 452, r: 132, fill: ICPKG_COL.si, opacity: 0.3, stroke: ICPKG_COL.si, 'stroke-width': 2.6 }, wafer);
+    mk('path', { d: 'M196 340 h136 M164 400 h200 M152 452 h224 M164 504 h200 M196 564 h136', stroke: ICPKG_COL.dim, 'stroke-width': 1.8, 'stroke-opacity': 0.6 }, wafer);
+    T(left, '玻璃面板 510 mm', { x: 612, y: 262, size: 22, fill: ICPKG_COL.emc, weight: 700, anchor: 'middle' });
+    const panelRect = mk('rect', { x: 612, y: 452, width: 0, height: 0, rx: 10, fill: ICPKG_COL.si, opacity: 0.16, stroke: ICPKG_COL.emc, 'stroke-width': 3 }, left);
+    const panelGrid = G(left, { o: 0 });
+    for (let r = 0; r < 4; r++) for (let c = 0; c < 4; c++) {
+      mk('rect', { x: 492 + c * 62, y: 332 + r * 62, width: 50, height: 50, rx: 6, fill: 'none', stroke: ICPKG_COL.emc, 'stroke-width': 2, 'stroke-opacity': 0.75 }, panelGrid);
+    }
+    // Panel grows from wafer-sized to full frame (size contrast is schematic).
+    prog(q => {
+      const s = 120 + 150 * q;
+      panelRect.setAttribute('x', (612 - s / 2).toFixed(1));
+      panelRect.setAttribute('y', (452 - s / 2).toFixed(1));
+      panelRect.setAttribute('width', s.toFixed(1));
+      panelRect.setAttribute('height', s.toFixed(1));
+    }, m('a') + 1.2, icpkgDur(m('a') + 1.2, 4.5, D), io);
+    show(panelGrid, m('a') + 4.2, 0.6);
+    T(left, '2019 年短期可量产尺寸，远期更大（尺寸对比为示意）', { x: 444, y: 656, size: 19, fill: ICPKG_COL.dim, anchor: 'middle' });
+
+    // Right: TGV speed + layer stack comparison (seed only vs three layers).
+    const right = chCard(p, 836, 196, 680, 500, ICPKG_COL.cu, m('b'));
+    T(right, '玻璃通孔 TGV：约 1000 孔/秒', { x: 1176, y: 262, size: 25, fill: ICPKG_COL.cu, weight: 700, anchor: 'middle' });
+    const holes = G(right, { o: 0 });
+    show(holes, m('b') + 0.3, 0.5);
+    for (let r = 0; r < 3; r++) for (let c = 0; c < 10; c++) {
+      mk('circle', { cx: 916 + c * 58, cy: 318 + r * 44, r: 13, fill: ICPKG_COL.cu, opacity: 0.85, stroke: ICPKG_COL.board, 'stroke-width': 1.6 }, holes);
+    }
+    // Two hole cross-sections: TSV needs three liners, TGV only the seed layer.
+    const tsvStage = G(right, { o: 0 });
+    show(tsvStage, m('b') + 1.6, 0.5);
+    mk('rect', { x: 920, y: 486, width: 200, height: 120, fill: ICPKG_COL.si, opacity: 0.35, stroke: ICPKG_COL.si, 'stroke-width': 2.2 }, tsvStage);
+    mk('rect', { x: 992, y: 486, width: 56, height: 120, fill: ICPKG_COL.emc, opacity: 0.8 }, tsvStage);
+    mk('rect', { x: 1004, y: 486, width: 32, height: 120, fill: ICPKG_COL.dim, opacity: 0.9 }, tsvStage);
+    mk('rect', { x: 1014, y: 486, width: 12, height: 120, fill: ICPKG_COL.cu }, tsvStage);
+    T(tsvStage, 'TSV：绝缘层+阻挡层+种子层', { x: 1020, y: 466, size: 18, fill: ICPKG_COL.dim, weight: 700, anchor: 'middle' });
+    const tgvStage = G(right, { o: 0 });
+    show(tgvStage, m('b') + 2.6, 0.5);
+    mk('rect', { x: 1232, y: 486, width: 200, height: 120, fill: ICPKG_COL.si, opacity: 0.16, stroke: ICPKG_COL.emc, 'stroke-width': 2.2 }, tgvStage);
+    mk('rect', { x: 1304, y: 486, width: 56, height: 120, fill: ICPKG_COL.dim, opacity: 0.9 }, tgvStage);
+    mk('rect', { x: 1314, y: 486, width: 36, height: 120, fill: ICPKG_COL.cu }, tgvStage);
+    T(tgvStage, 'TGV：仅种子层+填铜', { x: 1332, y: 466, size: 18, fill: ICPKG_COL.emc, weight: 700, anchor: 'middle' });
+    chText(right, '面板级 BGA 组装 + RDL 双面制造', 1176, 644, m('b') + 3.2, { size: 19, fill: ICPKG_COL.chalk, anchor: 'middle' });
+    chText(right, '进一步降本 · 提性能 · 小型化（p79）', 1176, 678, m('b') + 3.5, { size: 19, fill: ICPKG_COL.dim, anchor: 'middle' });
+    chText(p, '面板越大单件越便宜——但前提是 RDL 成品率足够高；成本降幅课件有两说，本课只作定性「显著降本」。',
+      800, 756, m('b') + 3.8, { size: 22, fill: ICPKG_COL.bump, weight: 600, anchor: 'middle' });
+  }],
+
+  ['rdl', 'RDL 高宽比与线电阻', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '04 · 大封装低电阻（L12 p80）', '线做高一点，电阻降下来');
+    const fig = icpkgRdlExplorer(p, { x: 84, y: 170, w: 1010, h: 570, init: { ar: 1.5 } });
+    prog(q => fig.to({ ar: 1.5 + 1.9 * q }), m('b'), icpkgDur(m('b'), 12, D), io);
+    const side = G(p);
+    chText(side, '高宽比 = 线高 ∶ 线宽', 1130, 250, m('a'), { size: 22, fill: ICPKG_COL.dim, weight: 700 });
+    chText(side, '硅 BEOL：高宽比 1–2', 1130, 306, m('a') + 0.3, { size: 23, fill: ICPKG_COL.si, weight: 700 });
+    chText(side, '线电阻约 170 Ω/mm', 1130, 350, m('a') + 0.6, { size: 23, fill: ICPKG_COL.bad, weight: 700 });
+    chText(side, '玻璃：开发高宽比 3 以上', 1130, 430, m('b'), { size: 23, fill: ICPKG_COL.emc, weight: 700 });
+    chText(side, '线电阻 <60 Ω/mm', 1130, 474, m('b') + 0.4, { size: 23, fill: ICPKG_COL.emc, weight: 700 });
+    chText(side, '双面 BGA + 下一代工艺', 1130, 554, m('c'), { size: 21, fill: ICPKG_COL.chalk });
+    chText(side, '大尺寸·高 I/O·低阻·高密度', 1130, 598, m('c') + 0.4, { size: 21, fill: ICPKG_COL.chalk });
+    chText(side, '玻璃成大封装首选（p80）', 1130, 642, m('c') + 0.8, { size: 21, fill: ICPKG_COL.bump, weight: 700 });
+    chText(side, '锚点间插值为示意', 1130, 706, m('c') + 1.2, { size: 19, fill: ICPKG_COL.bad, weight: 600 });
+  }],
+
+  ['cte', 'CTE 最优区间', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '05 · CTE 优化（L12 p81）', '在硅与电路板之间选最优');
+    const fig = icpkgCteExplorer(p, { x: 84, y: 170, w: 1010, h: 570, init: { cte: 3 } });
+    // 3 (match silicon) -> 8.5 (optimum) -> 13 (match board) -> back to 8.5.
+    prog(q => {
+      const stops = [3, 8.5, 13, 8.5];
+      const seg = Math.min(2.999, q * 3), i = Math.floor(seg), f = seg - i;
+      fig.to({ cte: stops[i] + (stops[i + 1] - stops[i]) * f });
+    }, m('b'), icpkgDur(m('b'), 15, D), io);
+    const side = G(p);
+    chText(side, '硅中介层 CTE 与硅芯片', 1130, 250, m('a'), { size: 22, fill: ICPKG_COL.si, weight: 700 });
+    chText(side, '完美匹配，但离电路板远', 1130, 292, m('a') + 0.3, { size: 22, fill: ICPKG_COL.chalk });
+    chText(side, '还需有机 BGA 封装过渡', 1130, 336, m('a') + 0.6, { size: 22, fill: ICPKG_COL.bad, weight: 600 });
+    chText(side, '玻璃 CTE 可在两者间任选', 1130, 420, m('b'), { size: 22, fill: ICPKG_COL.emc, weight: 700 });
+    chText(side, '大型 BGA 最优：7–10 ppm/℃', 1130, 464, m('b') + 0.4, { size: 22, fill: ICPKG_COL.emc, weight: 700 });
+    chText(side, '本课统一 ppm/℃', 1130, 544, m('c'), { size: 20, fill: ICPKG_COL.dim });
+    chText(side, '= 7–10×10⁻⁶/℃，与 ppm/K 等价', 1130, 586, m('c') + 0.3, { size: 20, fill: ICPKG_COL.dim });
+    chText(side, '翘曲方向与幅度为示意', 1130, 656, m('c') + 0.8, { size: 19, fill: ICPKG_COL.bad, weight: 600 });
+  }],
+
+  ['q1', '随堂测验 1', () => {
+    const p = panel(0);
+    chHeader(p, '随堂测验 1 · 交互实验', '把玻璃 CTE 调进最优区间');
+    const fig = icpkgCteExplorer(p, { x: 540, y: 170, w: 990, h: 570, init: { cte: 3 } });
+    S.q1Fig = fig;
+  }, {
+    ask: done => quiz(Q1_CARD, [
+      {
+        id: 'c-cte-band',
+        prompt: ['拖动右侧玻璃 CTE 滑杆（或聚焦后按 ← / →），把 CTE 调进大型 BGA 的最优区间。'],
+        build: icpkgSliderTask(
+          { live: (on, cb) => S.q1Fig.live(on, cb), to: v => S.q1Fig.to(v) },
+          {
+            getVal: () => S.q1Fig.getCte(),
+            step: 0.1, min: 3, max: 15,
+            format: v => `当前玻璃 CTE = ${v.toFixed(1)} ppm/℃` + (icpkgCteOptimal(v) ? '（已在最优区间）' : ''),
+            predicate: v => icpkgCteOptimal(v),
+            why: '正确！7–10 ppm/℃ 是大型 BGA 的最优区间（L12 p81），与硅、与电路板两边的失配都被摊薄。',
+            hintMsg: '还没进绿色带：最优区间在硅（3）与电路板之间，往中间调。',
+            answerVal: 8.5,
+            hint: '拖动 CTE 滑杆或按 ← / → 调整，按 Enter 检查',
+          }),
+      },
+      {
+        id: 'c-cte-why',
+        prompt: ['为什么不干脆把玻璃 CTE 做得和硅芯片完全一样（3 ppm/℃）？'],
+        build: choice(
+          [
+            ['贴芯片合了、贴电路板失配大，还需有机 BGA 过渡'],
+            ['玻璃做不到 3 ppm/℃'],
+            ['CTE 越小翘曲必然越大'],
+          ],
+          0,
+          '正确！硅中介层正是这个困境（L12 p81）；玻璃的可调性就是要在两端之间找平衡，省去额外过渡封装。',
+          [
+            null,
+            '玻璃 CTE 可在硅与板之间任选，3 只是不划算。',
+            '翘曲取决于两边失配，不由单个 CTE 大小决定。',
+          ]),
+      },
+    ], done, '随堂测验 1'),
+  }],
+
+  ['underfill', '底部填充三作用', (m) => {
+    const p = panel(0);
+    chHeader(p, '06 · 底部填充（L12 p82）', '缝隙里的胶：支撑、防湿、散热');
+    // Centre cross-section: die, bumps wrapped in underfill, glass slab, board.
+    const stage = G(p, { o: 0 });
+    show(stage, m('a'), 0.5);
+    mk('rect', { x: 470, y: 640, width: 660, height: 34, rx: 8, fill: ICPKG_COL.substrate, opacity: 0.85 }, stage);
+    T(stage, '电路板', { x: 800, y: 663, size: 17, fill: ICPKG_COL.chalk, weight: 700, anchor: 'middle' });
+    chGlassSlab(stage, { x: 530, y: 566, w: 540, h: 42, tgv: 6, label: '玻璃基板' });
+    // Underfill body filling the whole gap, bumps embedded inside it.
+    const fillBody = G(stage, { o: 0 });
+    show(fillBody, m('a') + 1.0, 0.7);
+    mk('rect', { x: 566, y: 486, width: 468, height: 80, rx: 10, fill: ICPKG_COL.emc, opacity: 0.4, stroke: ICPKG_COL.emc, 'stroke-width': 2.2 }, fillBody);
+    const die = chDieOnSlab(stage, { x: 590, y: 420, w: 420, h: 58, label: '芯片' });
+    T(stage, '环氧基聚合物复合材料：高温流动，冷却凝固', { x: 800, y: 724, size: 21, fill: ICPKG_COL.dim, anchor: 'middle' });
+    // Three callouts with bespoke icons, tied to the filled gap.
+    const calls = [
+      ['① 结构支撑', '强结合给刚性，保护焊点', '免受机械应力', 84, 300, 590, 510, m('b')],
+      ['② 防湿气进入', '封住缝隙，湿气', '进不到焊点身边', 1130, 300, 1010, 510, m('b') + 1.2],
+      ['③ 助芯片间散热', '帮高功率芯片的', '热量逸出堆叠', 1130, 520, 1010, 560, m('c')],
+    ];
+    calls.forEach(([title, l1, l2, x, y, tx, ty, t0], i) => {
+      const g = G(p, { o: 0 });
+      show(g, t0, 0.5);
+      T(g, title, { x, y, size: 26, fill: ICPKG_COL.emc, weight: 700 });
+      T(g, l1, { x, y: y + 40, size: 20, fill: ICPKG_COL.chalk });
+      T(g, l2, { x, y: y + 76, size: 20, fill: ICPKG_COL.chalk });
+      const sx = x < 800 ? x + 330 : x - 24;
+      mk('path', { d: `M${sx} ${y + 30} L${tx} ${ty}`, stroke: ICPKG_COL.emc, 'stroke-width': 2, 'stroke-dasharray': '5 5', 'stroke-opacity': 0.75, fill: 'none' }, g);
+      mk('circle', { cx: tx, cy: ty, r: 6, fill: ICPKG_COL.emc }, g);
+      if (i === 0) {
+        // Brace icon under the title block.
+        mk('path', { d: `M${x + 20} ${y + 118} h120 M${x + 80} ${y + 118} v44 M${x + 34} ${y + 162} h92`, stroke: ICPKG_COL.emc, 'stroke-width': 5, fill: 'none', 'stroke-linecap': 'round' }, g);
+      } else if (i === 1) {
+        // Droplet with a slash: moisture kept out.
+        mk('path', { d: `M${x + 60} ${y + 104} q34 44 0 66 q-34 -22 0 -66 Z`, fill: ICPKG_COL.si, opacity: 0.75 }, g);
+        mk('line', { x1: x + 24, y1: y + 176, x2: x + 96, y2: y + 100, stroke: ICPKG_COL.bad, 'stroke-width': 5, 'stroke-linecap': 'round' }, g);
+      } else {
+        // Heat arrows rising out of the stack.
+        [0, 1, 2].forEach(k => icpkgArrow(g, x + 30 + k * 52, y + 168, x + 30 + k * 52, y + 112, { color: ICPKG_COL.cu, width: 4, head: 13 }));
+      }
+    });
+    chText(p, '填充对象：芯片之间，', 84, 596, m('c') + 1.2, { size: 20, fill: ICPKG_COL.dim });
+    chText(p, '或芯片与基板之间（p82）', 84, 634, m('c') + 1.5, { size: 20, fill: ICPKG_COL.dim });
+  }],
+
+  ['capillary', '毛细点胶五步', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '07 · 毛细工艺（L12 p83–p84）', '胶自己爬：毛细作用是发动机');
+    const fig = icpkgUnderfillExplorer(p, { x: 84, y: 170, w: 1010, h: 570, init: { progress: 0 } });
+    prog(q => fig.to({ progress: q }), m('b'), icpkgDur(m('b'), 13, D), io);
+    const side = G(p);
+    chText(side, '五步工艺（p84）', 1130, 240, m('a'), { size: 22, fill: ICPKG_COL.dim, weight: 700 });
+    const steps = ['① 预热至加工温度', '② 视觉校准', '③ 找到分配表面', '④ 分配，毛细扩散', '⑤ 等待，按需补分配'];
+    steps.forEach((s, i) => {
+      chText(side, s, 1130, 296 + i * 52, m('a') + 0.3 + i * 0.55,
+        { size: 22, fill: i === 3 ? ICPKG_COL.emc : ICPKG_COL.chalk, weight: i === 3 ? 700 : 500 });
+    });
+    chText(side, '低黏度 + 毛细作用', 1130, 596, m('c'), { size: 22, fill: ICPKG_COL.emc, weight: 700 });
+    chText(side, '完全包围焊球（p83）', 1130, 640, m('c') + 0.4, { size: 22, fill: ICPKG_COL.chalk });
+    chText(side, '没有外力往里推', 1130, 696, m('c') + 0.9, { size: 21, fill: ICPKG_COL.bump, weight: 700 });
+  }],
+
+  ['variants', '变体与 CoWoS', (m) => {
+    const p = panel(0);
+    chHeader(p, '08 · 变体与 CoWoS（L12 p85）', '真空、预施加膜，与芯片先上晶圆');
+    // Top row: three underfill variants, each with its own mechanism sketch.
+    const cards = [
+      ['真空底部填充', '气压增强胶的流动', '加热也能增流动性', ICPKG_COL.si, m('a')],
+      ['NCF 不导电膜', '热压结合前预施加', '结合中固化', ICPKG_COL.emc, m('a') + 1.2],
+      ['NCP 不导电膏', '同为预施加、结合中固化', '吸湿是共同风险 ↓', ICPKG_COL.cu, m('a') + 2.4],
+    ];
+    cards.forEach(([title, l1, l2, col, t0], i) => {
+      const x = 84 + i * 492;
+      const card = chCard(p, x, 196, 460, 218, col, t0);
+      T(card, title, { x: x + 230, y: 254, size: 25, fill: col, weight: 700, anchor: 'middle' });
+      T(card, l1, { x: x + 230, y: 344, size: 20, fill: ICPKG_COL.chalk, anchor: 'middle' });
+      T(card, l2, { x: x + 230, y: 382, size: 20, fill: ICPKG_COL.chalk, anchor: 'middle' });
+      const stage = G(card, { o: 0 });
+      show(stage, t0 + 0.35, 0.5);
+      if (i === 0) {
+        // Pressure arrows pushing the glue front along the gap.
+        mk('rect', { x: x + 90, y: 292, width: 280, height: 16, fill: ICPKG_COL.emc, opacity: 0.55 }, stage);
+        [0, 1, 2].forEach(k => icpkgArrow(stage, x + 130 + k * 90, 272, x + 130 + k * 90, 290, { color: ICPKG_COL.si, width: 3.4, head: 10 }));
+      } else if (i === 1) {
+        // Film sheet laid over the bumps before bonding.
+        mk('rect', { x: x + 90, y: 284, width: 280, height: 14, fill: ICPKG_COL.emc, opacity: 0.8 }, stage);
+        for (let k = 0; k < 5; k++) mk('circle', { cx: x + 130 + k * 50, cy: 312, r: 9, fill: ICPKG_COL.bump }, stage);
+      } else {
+        // Paste blob with moisture droplets escaping during bonding.
+        mk('path', { d: `M${x + 120} 312 q110 -34 220 0 Z`, fill: ICPKG_COL.cu, opacity: 0.7 }, stage);
+        [0, 1, 2].forEach(k => {
+          mk('path', { d: `M${x + 170 + k * 60} 268 q12 16 0 24 q-12 -8 0 -24 Z`, fill: ICPKG_COL.si, opacity: 0.85 }, stage);
+        });
+      }
+    });
+    chText(p, 'NCF / NCP 风险：预施加聚合物吸湿，结合中释放湿气，可能妨碍有效接合（p85）。',
+      800, 456, m('a') + 3.6, { size: 22, fill: ICPKG_COL.bad, weight: 600, anchor: 'middle' });
+
+    // Bottom: CoWoS cross-section, redrawn to the industry-standard stack
+    // (Chip-on-Wafer-on-Substrate). Courseware p85 wording is doubtful (summary
+    // §5 item 21); the dummy-die account is not adopted here.
+    const cowos = chCard(p, 84, 492, 1432, 262, ICPKG_COL.bump, m('b'));
+    T(cowos, 'CoWoS（读作「科沃斯」）= Chip-on-Wafer-on-Substrate', { x: 124, y: 544, size: 23, fill: ICPKG_COL.bump, weight: 700 });
+    const stage = G(cowos, { o: 0 });
+    show(stage, m('b') + 0.35, 0.5);
+    mk('rect', { x: 300, y: 700, width: 1000, height: 32, rx: 8, fill: ICPKG_COL.substrate, opacity: 0.85 }, stage);
+    T(stage, '封装基板（Substrate）', { x: 800, y: 722, size: 17, fill: ICPKG_COL.chalk, weight: 700, anchor: 'middle' });
+    for (let i = 0; i < 9; i++) mk('circle', { cx: 380 + i * 105, cy: 688, r: 11, fill: ICPKG_COL.bump, stroke: ICPKG_COL.board, 'stroke-width': 1.6 }, stage);
+    chGlassSlab(stage, { x: 380, y: 630, w: 840, h: 38, tgv: 8, label: '晶圆级中介层（Wafer）' });
+    const logic = chDieOnSlab(stage, { x: 470, y: 548, w: 320, h: 50, label: '逻辑芯片' });
+    // Memory stack: three thin dies beside the logic die.
+    for (let k = 0; k < 3; k++) {
+      mk('rect', { x: 880, y: 574 - k * 26, width: 240, height: 22, rx: 5, fill: ICPKG_COL.si, opacity: 0.45 + k * 0.12, stroke: ICPKG_COL.si, 'stroke-width': 2 }, stage);
+    }
+    T(stage, '存储堆叠', { x: 1000, y: 566, size: 17, fill: ICPKG_COL.chalk, weight: 700, anchor: 'middle' });
+    for (let i = 0; i < 5; i++) mk('circle', { cx: 916 + i * 42, cy: 612, r: 9, fill: ICPKG_COL.bump, stroke: ICPKG_COL.board, 'stroke-width': 1.4 }, stage);
+    T(stage, '芯片先上晶圆级中介层，再整体上基板 · 按行业标准剖面自绘（课件 p85 表述存疑，未采用假管芯说法）',
+      { x: 800, y: 750, size: 17, fill: ICPKG_COL.dim, anchor: 'middle' });
+  }],
+
+  ['future', '总结与未来：阶梯与两约束', (m) => {
+    const p = panel(0);
+    chHeader(p, '09 · 总结与未来（L12 p87–p88）', '互连密度阶梯，与两道约束');
+    // Left: interconnect-density staircase (chip -> cell -> macro -> circuit, p87).
+    const steps = [
+      ['芯片互连', '片内最密', ICPKG_COL.si, m('a')],
+      ['单元互连', '功能块之间', ICPKG_COL.emc, m('a') + 1.1],
+      ['宏互连', '大模块之间', ICPKG_COL.cu, m('a') + 2.2],
+      ['电路互连', '系统级连接', ICPKG_COL.bump, m('a') + 3.3],
+    ];
+    steps.forEach(([title, note, col, t0], i) => {
+      const x = 150 + i * 212, topY = 600 - i * 104;
+      const g = G(p, { o: 0, y: 14 });
+      mk('rect', { x, y: topY, width: 196, height: 660 - topY, rx: 10, fill: col, opacity: 0.32, stroke: col, 'stroke-width': 2.4 }, g);
+      T(g, title, { x: x + 98, y: topY + 44, size: 23, fill: col, weight: 700, anchor: 'middle' });
+      T(g, note, { x: x + 98, y: topY + 82, size: 18, fill: ICPKG_COL.chalk, anchor: 'middle' });
+      tw(g, { o: 1, y: 0 }, t0, 0.55, out);
+    });
+    const axes = G(p, { o: 0 });
+    show(axes, m('a') + 4.2, 0.5);
+    icpkgArrow(axes, 150, 700, 1006, 700, { color: ICPKG_COL.dim, width: 3, head: 13 });
+    T(axes, '互连密度与电路集成层级 →', { x: 578, y: 736, size: 20, fill: ICPKG_COL.dim, weight: 600, anchor: 'middle' });
+    T(axes, '3D 封装与 3D 集成连接半导体区与封装区：最小损耗 · 最佳空间利用 · 快速传输（p87）',
+      { x: 578, y: 252, size: 20, fill: ICPKG_COL.bump, weight: 600, anchor: 'middle' });
+
+    // Right: the two standing constraints (p88), each with its own sketch.
+    const heat = chCard(p, 1060, 196, 456, 240, ICPKG_COL.bad, m('b'));
+    T(heat, '约束一：堆栈散热', { x: 1096, y: 254, size: 25, fill: ICPKG_COL.bad, weight: 700 });
+    const heatStage = G(heat, { o: 0 });
+    show(heatStage, m('b') + 0.35, 0.5);
+    for (let k = 0; k < 3; k++) {
+      mk('rect', { x: 1130, y: 366 - k * 30, width: 220, height: 24, rx: 5, fill: ICPKG_COL.si, opacity: 0.4 + k * 0.15, stroke: ICPKG_COL.si, 'stroke-width': 2 }, heatStage);
+    }
+    [0, 1, 2].forEach(k => icpkgArrow(heatStage, 1170 + k * 70, 300, 1170 + k * 70, 278, { color: ICPKG_COL.cu, width: 3.6, head: 11 }));
+    T(heat, '热量层层相叠，出不去', { x: 1288, y: 420, size: 20, fill: ICPKG_COL.chalk, anchor: 'middle' });
+
+    const area = chCard(p, 1060, 470, 456, 240, ICPKG_COL.cu, m('b') + 1.4);
+    T(area, '约束二：TSV 占面积', { x: 1096, y: 528, size: 25, fill: ICPKG_COL.cu, weight: 700 });
+    const areaStage = G(area, { o: 0 });
+    show(areaStage, m('b') + 1.75, 0.5);
+    mk('rect', { x: 1130, y: 560, width: 320, height: 84, rx: 8, fill: ICPKG_COL.si, opacity: 0.3, stroke: ICPKG_COL.si, 'stroke-width': 2.2 }, areaStage);
+    [1180, 1280, 1380].forEach(x => {
+      mk('rect', { x: x - 16, y: 560, width: 32, height: 84, fill: ICPKG_COL.cu, stroke: ICPKG_COL.board, 'stroke-width': 1.6 }, areaStage);
+      mk('rect', { x: x - 30, y: 560, width: 60, height: 84, fill: 'none', stroke: ICPKG_COL.bad, 'stroke-width': 2, 'stroke-dasharray': '5 5' }, areaStage);
+    });
+    T(area, '通孔挤占晶体管面积', { x: 1288, y: 690, size: 20, fill: ICPKG_COL.chalk, anchor: 'middle' });
+    chText(p, '未来：最大功率传输 · 更多 I/O · 一切集成进 3D 架构（p88）。', 800, 782, m('c'),
+      { size: 23, fill: ICPKG_COL.emc, weight: 600, anchor: 'middle' });
+  }],
+
+  ['wrap', '本章小结', (m) => {
+    const p = panel(0);
+    chHeader(p, '本章核心回顾', '材料决定上限，四句话');
+    const items = [
+      ['电气：玻璃 εᵣ 5.3 对硅 11.7，电损耗 0.005 对 0.015，电阻率 10¹² 对 0.1 Ω·m。', 'a', ICPKG_COL.si],
+      ['面积：510 mm 面板 + TGV 约 1000 孔/秒、仅需种子层，大面积显著降本。', 'b', ICPKG_COL.emc],
+      ['热膨胀：玻璃 CTE 可调，大型 BGA 最优 7–10 ppm/℃，省去额外过渡封装。', 'c', ICPKG_COL.bump],
+      ['底填：毛细五步爬满缝隙，结构支撑、防湿、助散热一并完成。', 'd', ICPKG_COL.cu],
+    ];
+    items.forEach(([str, mark, col], i) => {
+      const y = 235 + i * 128;
+      const g = G(p, { x: -18, y, o: 0 });
+      mk('rect', { x: 110, y: -44, width: 1380, height: 96, rx: 14, fill: ICPKG_COL.card, stroke: col, 'stroke-width': 2, 'stroke-opacity': 0.55 }, g);
+      mk('circle', { cx: 168, cy: 4, r: 25, fill: col }, g);
+      T(g, String(i + 1), { x: 168, y: 14, size: 27, fill: ICPKG_COL.board, weight: 700, anchor: 'middle' });
+      T(g, str, { x: 224, y: 14, size: 25, fill: ICPKG_COL.chalk, weight: 600 });
+      tw(g, { o: 1, x: 0 }, m(mark), 0.55, out);
+    });
+  }],
+
+  ['final', '章节综合练习', () => {
+    panel(0);
+  }, {
+    ask: done => quiz(SCREEN, [
+      {
+        id: 'p-glass-numbers',
+        prompt: ['填三个关键数值（课件定值）：'],
+        build: blanks(FINAL_ROWS),
+      },
+      {
+        id: 'p-glass-advantage',
+        prompt: ['（课件练习题 4 改写）下列哪一项不是玻璃封装的优势？'],
+        build: choice(
+          [
+            ['玻璃本身导电性好，可以替代铜做互连'],
+            ['介电常数与电损耗低，信号传得更远'],
+            ['面板面积大、加工成本低'],
+            ['CTE 可调，可优化芯片与板级可靠性'],
+          ],
+          0,
+          '正确！玻璃电阻率高达 10¹² Ω·m，是绝缘体，互连仍靠 TGV 里的铜；其余三项正是 p77 的兴起四因。',
+          [
+            null,
+            '这是优势：εᵣ 5.3、损耗 0.005（p78）。',
+            '这是优势：510 mm 面板（p79）。',
+            '这是优势：最优 7–10 ppm/℃（p81）。',
+          ]),
+      },
+      {
+        id: 'p-underfill-why',
+        prompt: ['（课件练习题 5 改写）底部填充的原因与原理是：'],
+        build: choice(
+          [
+            ['结构支撑、防湿、助散热；点胶后靠毛细作用爬满缝隙包围焊球'],
+            ['导电连接芯片与基板；靠重力从上往下灌满'],
+            ['只是装饰填缝；靠注射压力强行压入'],
+          ],
+          0,
+          '正确！三作用见 p82，毛细五步见 p83–p84：预热、校准、找分配面、分配扩散、等待补分配。',
+          [
+            null,
+            '底填是绝缘的环氧基聚合物，不承担导电；流动靠毛细而非重力。',
+            '它承担支撑、防湿、散热三件实事，且不用外力压入。',
+          ]),
+      },
+    ], done, '章节综合练习'),
+  }],
+
+  ['finish', '完成成绩单', () => { panel(0); }, { ask: finishCard }],
+].map(([id, title, run, extra]) => ({ id, title, run, ...extra }));
+
+boot();
+</script>
+</body>
+</html>

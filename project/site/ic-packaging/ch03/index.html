@@ -1,0 +1,452 @@
+<!doctype html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>第 3 章：电感与集成之路——从贴装到埋入基板</title>
+<link rel="icon" href="../../assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../lib/engine.css">
+<link rel="expect" href="#bar" blocking="render">
+</head>
+<body>
+<script src="../lib/engine.js"></script>
+<script src="../lib/mathjax.js"></script>
+<script src="../lib/icpkg.js"></script>
+<script src="audio/zh/timings.js"></script>
+<script>
+'use strict';
+const CHAPTER = { number: 3, title: '电感与集成之路：从贴装到埋入基板', minutes: 6, language: 'zh', next: '../ch04/' };
+
+/* ---------- chapter helpers (hand-tuned for this chapter) ---------- */
+const chText = (p, str, x, y, t0, { size = 24, fill = ICPKG_COL.chalk, anchor = 'start', weight = 500 } = {}) => {
+  const e = T(p, str, { x, y, size, fill, anchor, weight, o: 0 });
+  show(e, t0, 0.45);
+  return e;
+};
+const chHeader = (p, kicker, titleStr, t0 = 0.08) => {
+  const g = G(p, { o: 0, y: -8 });
+  T(g, kicker, { x: 84, y: 66, size: 19, fill: ICPKG_COL.dim, weight: 600 });
+  T(g, titleStr, { x: 84, y: 110, size: 37, fill: ICPKG_COL.chalk, weight: 700 });
+  tw(g, { o: 1, y: 0 }, t0, 0.42, out);
+  return g;
+};
+const chCard = (p, x, y, w, h, stroke = ICPKG_COL.dim, t0 = 0.18) => {
+  const g = G(p, { o: 0, y: 10 });
+  mk('rect', { x, y, width: w, height: h, rx: 14, fill: ICPKG_COL.card, stroke, 'stroke-width': 2.2, 'stroke-opacity': 0.68 }, g);
+  tw(g, { o: 1, y: 0 }, t0, 0.42, out);
+  return g;
+};
+// Spiral (race-track) inductor top view centred at (cx, cy).
+function chSpiral(p, cx, cy, rMax, col) {
+  let d = '';
+  for (let i = 0; i <= 200; i++) {
+    const t = i / 200, ang = t * Math.PI * 8.5, r = 14 + t * rMax;
+    d += `${i ? 'L' : 'M'}${(cx + r * Math.cos(ang)).toFixed(1)} ${(cy + r * Math.sin(ang) * 0.74).toFixed(1)} `;
+  }
+  return mk('path', { d, stroke: col, 'stroke-width': 7, fill: 'none', 'stroke-linecap': 'round' }, p);
+}
+
+const Q1_CARD = { x: 48, y: 170, w: 452, cls: 'side' };
+const FINAL_ROWS = [
+  {
+    parts: [TX(String.raw`\text{软磁铁氧体居里温度 } 300\text{–}`), { box: '600' }, TX(String.raw`\ ^{\circ}\mathrm{C}`)],
+    why: '铁氧体 Tc 300–600℃（L10 p42）；铁约 770℃、钴约 1131℃（p43）。',
+    hint: '余量计里铁氧体那一档的上限。',
+  },
+  {
+    parts: [TX(String.raw`\text{非磁心螺旋电感集成门槛 } >`), { box: '100' }, TX(String.raw`\ \mathrm{MHz}`)],
+    why: '>100 MHz 且电感与 Q 满足要求时可集成进封装或功率 IC（L10 p45）。',
+    hint: '频率滑杆翻面到空心的那一端。',
+  },
+  {
+    parts: [TX(String.raw`\text{LTCC 滤波器层数多达 } `), { box: '15' }, TX(String.raw`\ \text{层（εᵣ 5–50）}`)],
+    why: '介电常数 5–50 的 LTCC 基板中滤波器有时多达 15 层（L10 p55）。',
+    hint: '陶瓷小楼逐层点亮的层数。',
+  },
+];
+
+/* ---------- BEATS (14 beats, matching narration.zh.json) ---------- */
+const BEATS = [
+  ['intro', '最难集成的配角', (m, D) => {
+    const g = G(scene, { o: 0, y: 18 });
+    T(g, 'UNIT 1 · 第 3 章 · 电感与集成', { x: 800, y: 112, size: 26, fill: ICPKG_COL.emc, weight: 700, anchor: 'middle' });
+    T(g, '电感与集成之路', { x: 800, y: 192, size: 64, fill: ICPKG_COL.chalk, weight: 700, anchor: 'middle' });
+    T(g, '从贴装到埋入基板', { x: 800, y: 252, size: 34, fill: ICPKG_COL.dim, weight: 600, anchor: 'middle' });
+    tw(g, { o: 1, y: 0 }, 0.12, 0.85, out);
+    const hero = G(scene, { o: 0 });
+    show(hero, m('a'), 0.4);
+    const spiral = chSpiral(hero, 560, 520, 150, ICPKG_COL.cu);
+    put(spiral, { o: 0 });
+    show(spiral, m('a') + 0.3, 0.7);
+    [90, 136, 182].forEach(r => mk('ellipse', { cx: 560, cy: 520, rx: r + 40, ry: r * 0.74 + 26, fill: 'none', stroke: ICPKG_COL.bad, 'stroke-width': 2.2, 'stroke-dasharray': '6 6', 'stroke-opacity': 0.7 }, hero));
+    // Three-step staircase to the right: board -> IPD -> embedded.
+    const steps = [['分立贴装', 330], ['IPD 集成', 450], ['埋入基板', 570]];
+    steps.forEach(([label, y], i) => {
+      const sg = G(hero, { o: 0, x: 24 });
+      mk('rect', { x: 900 + i * 90, y, width: 330, height: 62, rx: 12, fill: [ICPKG_COL.si, ICPKG_COL.emc, ICPKG_COL.bump][i], opacity: 0.32, stroke: [ICPKG_COL.si, ICPKG_COL.emc, ICPKG_COL.bump][i], 'stroke-width': 2.4 }, sg);
+      T(sg, label, { x: 1065 + i * 90, y: y + 41, size: 24, fill: ICPKG_COL.chalk, weight: 700, anchor: 'middle' });
+      tw(sg, { o: 1, x: 0 }, m('b') + i * 0.55, 0.55, out);
+    });
+    T(hero, '电感要磁场，磁场占地方（L10 p41）', { x: 560, y: 752, size: 23, fill: ICPKG_COL.cu, weight: 700, anchor: 'middle' });
+    T(hero, '密度 ↑ · 互连 ↓（p50）', { x: 1150, y: 700, size: 23, fill: ICPKG_COL.bump, weight: 700, anchor: 'middle' });
+    tw(g, { o: 0, y: -16 }, D - 0.75, 0.6);
+    hide(hero, D - 0.75, 0.6);
+  }],
+
+  ['topo', '螺旋 vs 环形拓扑', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '01 · 平面电感拓扑（L10 p44–p45）', '磁力线散开，还是关在环里');
+    const fig = icpkgInductorExplorer(p, { x: 84, y: 170, w: 1010, h: 570, init: { topo: 'spiral', logF: 5.5 } });
+    prog(q => fig.to({ topo: q < 0.5 ? 'spiral' : 'toroid' }), m('b'), icpkgDur(m('b'), 6, D), lin);
+    const side = G(p);
+    chText(side, '螺旋式（赛道式）', 1130, 260, m('a'), { size: 24, fill: ICPKG_COL.cu, weight: 700 });
+    chText(side, '线圈与磁介质盘绕', 1130, 306, m('a') + 0.4, { size: 21, fill: ICPKG_COL.chalk });
+    chText(side, '环形式（磁环+铜绕组）', 1130, 390, m('b'), { size: 24, fill: ICPKG_COL.si, weight: 700 });
+    chText(side, '磁力线被关在环里，泄漏小', 1130, 436, m('b') + 0.4, { size: 21, fill: ICPKG_COL.chalk });
+    chText(side, '非磁心空心螺旋', 1130, 530, m('c'), { size: 24, fill: ICPKG_COL.emc, weight: 700 });
+    chText(side, '结构简单 · 易集成 · 射频常用', 1130, 576, m('c') + 0.4, { size: 21, fill: ICPKG_COL.chalk });
+    chText(side, '高频下 nH 级即够 DC-DC', 1130, 620, m('c') + 0.8, { size: 21, fill: ICPKG_COL.chalk });
+  }],
+
+  ['ferrite', '频率选型', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '02 · 软磁铁氧体（L10 p42 / p45–p46）', '先看工作频率再选磁心');
+    const fig = icpkgInductorExplorer(p, { x: 84, y: 170, w: 1010, h: 570, init: { topo: 'toroid', logF: 5 } });
+    prog(q => fig.to({ logF: 5 + q * 3.3 }), m('b'), icpkgDur(m('b'), 12, D), io);
+    const side = G(p);
+    chText(side, '软磁铁氧体', 1130, 260, m('a'), { size: 25, fill: ICPKG_COL.si, weight: 700 });
+    chText(side, 'Fe₂O₃ + Mn/Zn/Ni 氧化物', 1130, 308, m('a') + 0.3, { size: 21, fill: ICPKG_COL.chalk });
+    chText(side, '电阻率极高 → 抑涡流损耗', 1130, 352, m('a') + 0.6, { size: 21, fill: ICPKG_COL.chalk });
+    chText(side, '100 kHz~1 MHz 功率转换', 1130, 440, m('b'), { size: 23, fill: ICPKG_COL.bump, weight: 700 });
+    chText(side, 'NiZn / MnZn 最常用（p46）', 1130, 486, m('b') + 0.4, { size: 21, fill: ICPKG_COL.chalk });
+    chText(side, '>100 MHz 非磁心螺旋', 1130, 570, m('c'), { size: 23, fill: ICPKG_COL.emc, weight: 700 });
+    chText(side, '可集成进封装 / 功率 IC', 1130, 616, m('c') + 0.4, { size: 21, fill: ICPKG_COL.chalk });
+    chText(side, '中间地带为定性过渡', 1130, 680, m('c') + 0.9, { size: 19, fill: ICPKG_COL.bad, weight: 600 });
+  }],
+
+  ['curie', '居里温度', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '03 · 居里温度（L10 p42–p43）', '磁心的温度天花板');
+    const fig = icpkgCurieExplorer(p, { x: 84, y: 170, w: 1010, h: 570, init: { mat: 'ferrite', temp: 80 } });
+    prog(q => fig.to({ temp: 80 + q * 520 }), m('a'), icpkgDur(m('a'), 11, D), io);
+    prog(q => fig.to({ mat: q < 0.5 ? 'iron' : 'cobalt', temp: 600 }), m('b'), icpkgDur(m('b'), 6, D), lin);
+    const side = G(p);
+    chText(side, 'Tc：自发磁化降到零', 1130, 260, m('a'), { size: 23, fill: ICPKG_COL.bad, weight: 700 });
+    chText(side, '铁磁/亚铁磁 → 顺磁', 1130, 306, m('a') + 0.4, { size: 21, fill: ICPKG_COL.chalk });
+    chText(side, '决定器件工作上限温度', 1130, 350, m('a') + 0.8, { size: 21, fill: ICPKG_COL.chalk });
+    chText(side, '铁氧体 300~600℃', 1130, 440, m('b'), { size: 23, fill: ICPKG_COL.bump, weight: 700 });
+    chText(side, '铁约 770℃ · 钴约 1131℃', 1130, 486, m('b') + 0.4, { size: 22, fill: ICPKG_COL.chalk, weight: 600 });
+    chText(side, '由成分与晶体结构决定', 1130, 570, m('c'), { size: 22, fill: ICPKG_COL.emc, weight: 700 });
+    chText(side, 'Tc 越高，温度稳定性越好', 1130, 616, m('c') + 0.4, { size: 21, fill: ICPKG_COL.chalk });
+  }],
+
+  ['q1', '随堂测验 1', () => {
+    const p = panel(0);
+    chHeader(p, '随堂测验 1 · 交互实验', '给磁心留出温度余量');
+    const fig = icpkgCurieExplorer(p, { x: 540, y: 170, w: 990, h: 570, init: { mat: 'ferrite', temp: 900 } });
+    S.q1Fig = fig;
+  }, {
+    ask: done => quiz(Q1_CARD, [
+      {
+        id: 'c-curie-slider',
+        prompt: ['右侧余量计已越过铁氧体 Tc。拖动温度滑杆（或聚焦后按 ← / →），把距 Tc 余量调到至少 100℃。'],
+        build: icpkgSliderTask(
+          { live: (on, cb) => S.q1Fig.live(on, cb), to: v => S.q1Fig.to(v) },
+          {
+            getVal: () => S.q1Fig.getMargin(),
+            step: 5, min: -800, max: 1200,
+            format: v => `当前距 Tc 余量 = ${Math.round(v)}℃`,
+            predicate: v => v >= 100,
+            why: '正确！工作温度须留余量低于 Tc，否则自发磁化消失、磁心失效（p43）。',
+            hintMsg: '余量还不够：把工作温度降到 Tc 以下至少 100℃。',
+            answerVal: { mat: 'ferrite', temp: 300 },
+            hint: '拖动温度滑杆或按 ← / → 调整，按 Enter 检查',
+          }),
+      },
+      {
+        id: 'c-homework3',
+        prompt: ['（作业题 3，p77）软磁铁氧体为什么适合高频功率转换器电感磁心？'],
+        build: choice(
+          [
+            ['电阻率极高抑涡流、Tc 高、磁化适中、各向异性低'],
+            ['导电性极好，电流损耗小'],
+            ['居里温度低，容易磁化'],
+          ],
+          0,
+          '正确！高电阻率抑制高频涡流损耗，Tc 300~600℃，磁化强度适中、晶体各向异性低（p42、答案 p79）。',
+          [
+            null,
+            '恰恰相反：靠的是极高电阻率（p42）。',
+            'Tc 低意味着工作上限低，是缺点不是优点（p43）。',
+          ]),
+      },
+    ], done, '随堂测验 1'),
+  }],
+
+  ['magnetics', '低温磁性集成三路线', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '04 · 磁性材料集成（L10 p46–p48）', '不能高温烧，就低温做');
+    // Left: screen-printed composite sandwich being built layer by layer.
+    const left = chCard(p, 84, 196, 700, 500, ICPKG_COL.emc, m('a'));
+    T(left, '丝网印刷复合磁心（三明治）', { x: 124, y: 262, size: 25, fill: ICPKG_COL.emc, weight: 700 });
+    const layers = [
+      ['复合材料（下）', 520, ICPKG_COL.substrate], ['电镀铜绕组', 452, ICPKG_COL.cu], ['复合材料（上）', 384, ICPKG_COL.substrate],
+    ];
+    layers.forEach(([label, y, col], i) => {
+      const g = G(left, { o: 0, y: -26 });
+      if (i === 1) {
+        for (let k = 0; k < 6; k++) mk('rect', { x: 190 + k * 92, y, width: 62, height: 44, rx: 8, fill: col, opacity: 0.9 }, g);
+      } else {
+        mk('rect', { x: 164, y, width: 540, height: 48, rx: 10, fill: col, opacity: 0.8 }, g);
+        for (let k = 0; k < 16; k++) mk('circle', { cx: 196 + k * 33, cy: y + 24, r: 6, fill: ICPKG_COL.bump, opacity: 0.85 }, g);
+      }
+      T(g, label, { x: 434, y: y - 14, size: 17, fill: ICPKG_COL.chalk, weight: 700, anchor: 'middle' });
+      tw(g, { o: 1, y: 0 }, m('a') + 0.4 + i * 1.1, 0.6, out);
+    });
+    T(left, '印磁层 → 光刻胶塑模电镀 → 去胶 → 再印磁层（p47）', { x: 434, y: 626, size: 19, fill: ICPKG_COL.chalk, weight: 600, anchor: 'middle' });
+    T(left, '工艺简单，但复合磁导率低、电感密度较低', { x: 434, y: 664, size: 18, fill: ICPKG_COL.dim, weight: 600, anchor: 'middle' });
+    const right = G(p);
+    chText(right, '铁氧体聚合物复合（FPC）', 840, 270, m('a'), { size: 23, fill: ICPKG_COL.emc, weight: 700 });
+    chText(right, '电阻率 >1 Ω·m · 易加工折中', 840, 316, m('a') + 0.5, { size: 21, fill: ICPKG_COL.chalk });
+    chText(right, '电感密度 25~35（课件无单位）', 840, 376, m('a') + 1.4, { size: 21, fill: ICPKG_COL.bad, weight: 700 });
+    chText(right, '本课不替它编造单位（p47）', 840, 418, m('a') + 1.8, { size: 20, fill: ICPKG_COL.chalk });
+    chText(right, '电镀 CoNiFe / NiFe 合金', 840, 500, m('b'), { size: 23, fill: ICPKG_COL.cu, weight: 700 });
+    chText(right, '溅射磁性薄膜厚达 5 μm', 840, 584, m('c'), { size: 25, fill: ICPKG_COL.si, weight: 700 });
+    chText(right, '饱和磁通高 · 与低温 CMOS 兼容', 840, 632, m('c') + 0.4, { size: 21, fill: ICPKG_COL.chalk });
+    chText(right, '130 nm CMOS 上集成电感（p48）', 840, 676, m('c') + 0.8, { size: 20, fill: ICPKG_COL.dim });
+    // Sputter target sketch (p49 video frame is off-topic; redrawn here).
+    const sput = G(p, { o: 0 });
+    show(sput, m('c') + 1.2, 0.5);
+    mk('rect', { x: 840, y: 706, width: 300, height: 20, fill: ICPKG_COL.cu, opacity: 0.85 }, sput);
+    T(sput, '磁性靶材 CoZrNb / FeCoBC 等', { x: 990, y: 700, size: 16, fill: ICPKG_COL.cu, weight: 700, anchor: 'middle' });
+    [0, 1, 2, 3, 4].forEach(k => {
+      icpkgArrow(sput, 880 + k * 56, 730, 880 + k * 56, 762, { color: ICPKG_COL.si, width: 2.6, head: 9 });
+    });
+    T(sput, '溅射原子 ↓ 基片成膜（自绘，p48–p49）', { x: 1230, y: 752, size: 16, fill: ICPKG_COL.si, weight: 600 });
+  }],
+
+  ['evolve', '集成演进推进器', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '05 · 集成演进（L10 p50–p52）', '密度升、互连缩');
+    const fig = icpkgIntegrateExplorer(p, { x: 84, y: 170, w: 1010, h: 570, init: { stage: 0 } });
+    prog(q => fig.to({ stage: q * 2 }), m('a'), icpkgDur(m('a'), 13, D), io);
+    const side = G(p);
+    chText(side, '分立：单独制造、贴装', 1130, 260, m('a'), { size: 23, fill: ICPKG_COL.si, weight: 700 });
+    chText(side, '数量占主导 → 成本影响大', 1130, 306, m('a') + 0.4, { size: 21, fill: ICPKG_COL.chalk });
+    chText(side, 'IPD：同基板制作互连', 1130, 390, m('b'), { size: 23, fill: ICPKG_COL.emc, weight: 700 });
+    chText(side, '免取放与布线障碍', 1130, 436, m('b') + 0.4, { size: 21, fill: ICPKG_COL.chalk });
+    chText(side, '比 SMD 小、离 IC 更近', 1130, 480, m('b') + 0.8, { size: 21, fill: ICPKG_COL.chalk });
+    chText(side, '嵌入：埋进层压板/积层', 1130, 564, m('c'), { size: 23, fill: ICPKG_COL.bump, weight: 700 });
+    chText(side, '横轴密度 ↑ 纵轴互连 ↓', 1130, 640, m('c') + 0.5, { size: 21, fill: ICPKG_COL.chalk, weight: 600 });
+  }],
+
+  ['ipd', '3D IPD 与玻璃基板', (m) => {
+    const p = panel(0);
+    chHeader(p, '06 · 3D IPD（L10 p53 / p55）', '基板双面都做元件');
+    // Glass substrate cross-section: passives on both faces, vias through.
+    const stage = G(p, { o: 0 });
+    show(stage, m('a'), 0.5);
+    mk('rect', { x: 240, y: 420, width: 820, height: 64, rx: 10, fill: ICPKG_COL.si, opacity: 0.2, stroke: ICPKG_COL.si, 'stroke-width': 2.6 }, stage);
+    T(stage, '玻璃基板（低损耗 · 尺寸稳定 · CTE 匹配）', { x: 650, y: 460, size: 20, fill: ICPKG_COL.si, weight: 700, anchor: 'middle' });
+    const top = G(stage, { o: 0, y: -20 });
+    chSpiral(top, 440, 340, 86, ICPKG_COL.cu);
+    mk('rect', { x: 640, y: 310, width: 180, height: 70, rx: 10, fill: ICPKG_COL.emc, opacity: 0.5, stroke: ICPKG_COL.emc, 'stroke-width': 2.2 }, top);
+    T(top, '薄膜电容', { x: 730, y: 353, size: 19, fill: ICPKG_COL.chalk, weight: 700, anchor: 'middle' });
+    mk('rect', { x: 880, y: 330, width: 150, height: 50, rx: 8, fill: ICPKG_COL.bump, opacity: 0.55, stroke: ICPKG_COL.bump, 'stroke-width': 2.2 }, top);
+    T(top, '薄膜电阻', { x: 955, y: 363, size: 19, fill: ICPKG_COL.chalk, weight: 700, anchor: 'middle' });
+    tw(top, { o: 1, y: 0 }, m('a') + 0.4, 0.6, out);
+    const bot = G(stage, { o: 0, y: 20 });
+    chSpiral(bot, 860, 580, 80, ICPKG_COL.cu);
+    mk('rect', { x: 330, y: 540, width: 190, height: 70, rx: 10, fill: ICPKG_COL.emc, opacity: 0.5, stroke: ICPKG_COL.emc, 'stroke-width': 2.2 }, bot);
+    T(bot, '双工器滤波网络', { x: 425, y: 583, size: 19, fill: ICPKG_COL.chalk, weight: 700, anchor: 'middle' });
+    tw(bot, { o: 1, y: 0 }, m('a') + 1.1, 0.6, out);
+    [440, 650, 860].forEach(x => {
+      mk('rect', { x: x - 9, y: 380, width: 18, height: 150, fill: ICPKG_COL.cu, stroke: ICPKG_COL.board, 'stroke-width': 1.4 }, stage);
+    });
+    T(stage, '基板通孔互连双面', { x: 650, y: 700, size: 20, fill: ICPKG_COL.cu, weight: 700, anchor: 'middle' });
+    const side = G(p);
+    chText(side, '下一个重大突破（p53）', 1120, 290, m('a'), { size: 23, fill: ICPKG_COL.bump, weight: 700 });
+    chText(side, 'RTI：硅基双面 TSV IPD', 1120, 360, m('a') + 0.6, { size: 21, fill: ICPKG_COL.chalk });
+    chText(side, '佐治亚理工：玻璃基双工器', 1120, 404, m('a') + 1.0, { size: 21, fill: ICPKG_COL.chalk });
+    chText(side, '下一章细看其 S 参数', 1120, 448, m('a') + 1.4, { size: 20, fill: ICPKG_COL.dim });
+    chText(side, '片上无源已广泛用于射频前端', 1120, 540, m('b'), { size: 22, fill: ICPKG_COL.emc, weight: 700 });
+    chText(side, 'VCO / LNA 薄膜无源（p55）', 1120, 586, m('b') + 0.4, { size: 21, fill: ICPKG_COL.chalk });
+    chText(side, '晶圆级封装提供嵌入机会', 1120, 656, m('b') + 0.9, { size: 21, fill: ICPKG_COL.chalk });
+    chText(side, '片上电容：串阻低、并容高', 1120, 700, m('b') + 1.3, { size: 20, fill: ICPKG_COL.dim });
+    chText(side, '谐振频率高、损耗低（p55）', 1120, 740, m('b') + 1.7, { size: 20, fill: ICPKG_COL.dim });
+  }],
+
+  ['embed', '嵌入方法与局限', (m) => {
+    const p = panel(0);
+    chHeader(p, '07 · 嵌入式无源（L10 p54）', '埋得进去，也要付代价');
+    const methods = [
+      ['方法一：开腔嵌入', ICPKG_COL.si, m('a'), ['基板开腔', '装入预制元件', '整平化并互连']],
+      ['方法二：模压嵌入', ICPKG_COL.emc, m('a') + 1.0, ['先预装配', '聚合物介质模压成型', '再互连']],
+    ];
+    methods.forEach(([title, col, t0, steps], i) => {
+      const x = 84 + i * 492;
+      const card = chCard(p, x, 196, 460, 340, col, t0);
+      T(card, title, { x: x + 230, y: 258, size: 25, fill: col, weight: 700, anchor: 'middle' });
+      const stage = G(card, { o: 0 });
+      show(stage, t0 + 0.3, 0.5);
+      mk('rect', { x: x + 60, y: 400, width: 340, height: 70, rx: 10, fill: ICPKG_COL.substrate, opacity: 0.75 }, stage);
+      if (i === 0) {
+        mk('rect', { x: x + 170, y: 400, width: 120, height: 70, fill: ICPKG_COL.board }, stage);
+        mk('rect', { x: x + 182, y: 412, width: 96, height: 46, rx: 8, fill: ICPKG_COL.bump, opacity: 0.9 }, stage);
+        T(stage, '元件', { x: x + 230, y: 442, size: 17, fill: ICPKG_COL.board, weight: 700, anchor: 'middle' });
+      } else {
+        mk('path', { d: `M${x + 60} 400 q170 -70 340 0 Z`, fill: ICPKG_COL.emc, opacity: 0.45 }, stage);
+        mk('rect', { x: x + 182, y: 368, width: 96, height: 40, rx: 8, fill: ICPKG_COL.bump, opacity: 0.9 }, stage);
+        T(stage, '元件', { x: x + 230, y: 394, size: 17, fill: ICPKG_COL.board, weight: 700, anchor: 'middle' });
+      }
+      T(card, steps.join(' → '), { x: x + 230, y: 512, size: 18, fill: ICPKG_COL.chalk, weight: 600, anchor: 'middle' });
+    });
+    const right = chCard(p, 1068, 196, 448, 340, ICPKG_COL.bump, m('b'));
+    T(right, '好处', { x: 1108, y: 258, size: 25, fill: ICPKG_COL.bump, weight: 700 });
+    ['微型化', '短互连提升电性能', '降成本 / 功耗 / 体积 / 重量', '薄膜元件可做进积层/RDL'].forEach((s, i) => {
+      chText(right, '· ' + s, 1108, 322 + i * 52, m('b') + 0.3 + i * 0.4, { size: 21, fill: ICPKG_COL.chalk });
+    });
+    const limit = G(p, { o: 0 });
+    show(limit, m('c'), 0.5);
+    mk('rect', { x: 84, y: 580, width: 1432, height: 150, rx: 14, fill: ICPKG_COL.card, stroke: ICPKG_COL.bad, 'stroke-width': 2.2 }, limit);
+    T(limit, '局限：成品率与容差 · 可返工性极有限 · 制造顺序必须兼容 · 电容与电阻/电感同衬底集成有兼容问题',
+      { x: 800, y: 646, size: 23, fill: ICPKG_COL.bad, weight: 700, anchor: 'middle' });
+    T(limit, '所以嵌入式只取得有限突破（p54）', { x: 800, y: 696, size: 22, fill: ICPKG_COL.chalk, weight: 600, anchor: 'middle' });
+  }],
+
+  ['ltcc', 'LTCC 十五层', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '08 · LTCC 与介质（L10 p55）', '一座陶瓷小楼，十五层');
+    // LTCC stack lighting up layer by layer (15 layers).
+    const stage = G(p, { o: 0 });
+    show(stage, m('a'), 0.5);
+    const layers = [];
+    for (let i = 0; i < 15; i++) {
+      const y = 660 - i * 30;
+      const g = G(stage, { o: 0.16 });
+      mk('rect', { x: 300, y, width: 560, height: 24, rx: 5, fill: i % 3 === 0 ? ICPKG_COL.emc : ICPKG_COL.substrate, opacity: 0.75, stroke: ICPKG_COL.board, 'stroke-width': 1.2 }, g);
+      if (i % 3 === 0) {
+        for (let k = 0; k < 5; k++) mk('rect', { x: 340 + k * 104, y: y + 6, width: 64, height: 12, fill: ICPKG_COL.cu, opacity: 0.9 }, g);
+      }
+      layers.push(g);
+    }
+    prog(q => {
+      const n = Math.round(q * 15);
+      layers.forEach((g, i) => put(g, { o: i < n ? 1 : 0.16 }));
+    }, m('b'), icpkgDur(m('b'), 9, D), lin);
+    T(stage, 'LTCC 多层陶瓷剖面（滤波器多达 15 层）', { x: 580, y: 196, size: 21, fill: ICPKG_COL.emc, weight: 700, anchor: 'middle' });
+    T(stage, '无源元件以薄层嵌入基板', { x: 580, y: 736, size: 20, fill: ICPKG_COL.dim, weight: 600, anchor: 'middle' });
+    T(stage, '层间通孔互连（示意）', { x: 580, y: 772, size: 17, fill: ICPKG_COL.cu, weight: 600, anchor: 'middle' });
+    [380, 580, 780].forEach(x => {
+      mk('rect', { x: x - 7, y: 240, width: 14, height: 444, fill: ICPKG_COL.cu, opacity: 0.55 }, stage);
+    });
+    const side = G(p);
+    chText(side, '低温共烧陶瓷 LTCC', 950, 280, m('a'), { size: 25, fill: ICPKG_COL.emc, weight: 700 });
+    chText(side, '损耗低 · 气密性好 · CTE 低', 950, 328, m('a') + 0.4, { size: 21, fill: ICPKG_COL.chalk });
+    chText(side, '可靠性高 · 铜制程易加工', 950, 372, m('a') + 0.8, { size: 21, fill: ICPKG_COL.chalk });
+    chText(side, 'εᵣ 5~50 · 滤波器多达 15 层', 950, 460, m('b'), { size: 23, fill: ICPKG_COL.bump, weight: 700 });
+    chText(side, '高 εᵣ 陶瓷 vs 有机基板', 950, 550, m('c'), { size: 22, fill: ICPKG_COL.bad, weight: 700 });
+    chText(side, '工艺温度矛盾', 950, 594, m('c') + 0.4, { size: 21, fill: ICPKG_COL.chalk });
+    chText(side, '纳米复合折中：εᵣ 约 10–100', 950, 668, m('c') + 0.8, { size: 21, fill: ICPKG_COL.si, weight: 700 });
+    chText(side, '电容密度 40–1000 pF/mm²', 950, 712, m('c') + 1.2, { size: 20, fill: ICPKG_COL.chalk });
+  }],
+
+  ['q2', '随堂测验 2', () => {
+    const p = panel(0);
+    chHeader(p, '随堂测验 2 · 交互实验', '把集成度推到埋入基板');
+    const fig = icpkgIntegrateExplorer(p, { x: 540, y: 170, w: 990, h: 570, init: { stage: 0 } });
+    S.q2Fig = fig;
+  }, {
+    ask: done => quiz(Q1_CARD, [
+      {
+        id: 'c-integrate-slider',
+        prompt: ['拖动右侧集成度滑杆（或聚焦后按 ← / →）到「埋入基板」一档。'],
+        build: icpkgSliderTask(
+          { live: (on, cb) => S.q2Fig.live(on, cb), to: v => S.q2Fig.to(v) },
+          {
+            getVal: () => S.q2Fig.getStage(),
+            step: 0.02, min: 0, max: 2,
+            format: v => `当前集成档位 = ${v.toFixed(2)}（0 分立 / 1 IPD / 2 埋入）`,
+            predicate: v => v >= 1.9,
+            why: '正确！埋入基板时互连最短、密度最高（p50–p54），代价是返工性极有限。',
+            hintMsg: '还没推到底：把集成度滑杆推到最右端。',
+            answerVal: 2,
+            hint: '拖动集成度滑杆或按 ← / → 调整，按 Enter 检查',
+          }),
+      },
+      {
+        id: 'c-embed-limit',
+        prompt: ['嵌入式无源为什么只取得有限突破？'],
+        build: choice(
+          [
+            ['成品率/容差、返工性极有限、制造顺序与兼容问题'],
+            ['因为互连反而变长了'],
+            ['因为无源元件数量太少'],
+          ],
+          0,
+          '正确！四条局限见 p54：成品率与容差、可返工性、制造顺序兼容、电容与电阻/电感同衬底兼容。',
+          [
+            null,
+            '嵌入恰恰缩短互连（p50、p54）。',
+            '无源数量约 1000 个占主导（p13），不是太少。',
+          ]),
+      },
+    ], done, '随堂测验 2'),
+  }],
+
+  ['wrap', '本章小结', (m) => {
+    const p = panel(0);
+    chHeader(p, '本章核心回顾', '电感与集成四句话');
+    const items = [
+      ['拓扑：螺旋磁力线散开，环形关在环里泄漏小（p44）。', 'a', ICPKG_COL.cu],
+      ['选型：铁氧体管 100 kHz~1 MHz，非磁心螺旋管 >100 MHz（p42、p45）。', 'b', ICPKG_COL.si],
+      ['天花板：居里温度决定上限，铁氧体 300~600℃（p42–p43）。', 'c', ICPKG_COL.bad],
+      ['集成：分立 → IPD → 嵌入，密度升、互连缩；LTCC 多达 15 层（p50、p55）。', 'd', ICPKG_COL.emc],
+    ];
+    items.forEach(([str, mark, col], i) => {
+      const y = 235 + i * 128;
+      const g = G(p, { x: -18, y, o: 0 });
+      mk('rect', { x: 110, y: -44, width: 1380, height: 96, rx: 14, fill: ICPKG_COL.card, stroke: col, 'stroke-width': 2, 'stroke-opacity': 0.55 }, g);
+      mk('circle', { cx: 168, cy: 4, r: 25, fill: col }, g);
+      T(g, String(i + 1), { x: 168, y: 14, size: 27, fill: ICPKG_COL.board, weight: 700, anchor: 'middle' });
+      T(g, str, { x: 224, y: 14, size: 25, fill: ICPKG_COL.chalk, weight: 600 });
+      tw(g, { o: 1, x: 0 }, m(mark), 0.55, out);
+    });
+  }],
+
+  ['final', '章节综合练习', () => {
+    panel(0);
+  }, {
+    ask: done => quiz(SCREEN, [
+      {
+        id: 'p-inductor-numbers',
+        prompt: ['填三个关键数值（课件定值）：'],
+        build: blanks(FINAL_ROWS),
+      },
+      {
+        id: 'p-ipd-why',
+        prompt: ['IPD（集成无源元件）比表面贴装分立元件好在哪？'],
+        build: choice(
+          [
+            ['同基板制作互连、体积小、能装得离 IC 更近'],
+            ['可以提供功率增益'],
+            ['不需要任何基板'],
+          ],
+          0,
+          '正确！多个无源集成在一个器件中，避免取放与布线障碍，比 SMD 小、可离 IC 更近（p52）。',
+          [
+            null,
+            'IPD 仍是无源，无增益（p4、p52）。',
+            'IPD 正是在基板上同基板制作（p52）。',
+          ]),
+      },
+    ], done, '章节综合练习'),
+  }],
+
+  ['finish', '完成成绩单', () => { panel(0); }, { ask: finishCard }],
+].map(([id, title, run, extra]) => ({ id, title, run, ...extra }));
+
+boot();
+</script>
+</body>
+</html>

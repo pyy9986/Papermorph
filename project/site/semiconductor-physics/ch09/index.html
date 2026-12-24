@@ -1,0 +1,274 @@
+<!doctype html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>第 9 章：复合中心与 SRH：陷阱、表面、俄歇</title>
+<link rel="icon" href="../../assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../lib/engine.css">
+<link rel="expect" href="#bar" blocking="render">
+</head>
+<body>
+<script src="../lib/engine.js"></script>
+<script src="../lib/mathjax.js"></script>
+<script src="../lib/semi.js"></script>
+<script src="audio/zh/timings.js"></script>
+<script>
+'use strict';
+const CHAPTER = { number: 9, title: '复合中心与 SRH：陷阱、表面、俄歇', minutes: 7, language: 'zh', next: '../ch10/' };
+const chDur = (t0, want, D) => Math.max(0.35, Math.min(want, (D || 10) - t0 - 0.15));
+const chHeader = (p, kicker, titleStr, t0 = 0.08) => {
+  const g = G(p, { o: 0, y: -8 });
+  T(g, kicker, { x: 84, y: 64, size: 19, fill: SP_COL.dim, weight: 600 });
+  T(g, titleStr, { x: 84, y: 106, size: 35, fill: SP_COL.chalk, weight: 700 });
+  tw(g, { o: 1, y: 0 }, t0, 0.42, out);
+  return g;
+};
+const chCard = (p, x, y, w, h, stroke, t0 = 0.18) => {
+  const g = G(p, { o: 0, y: 10 });
+  mk('rect', { x, y, width: w, height: h, rx: 14, fill: SP_COL.card, stroke: stroke || SP_COL.dim, 'stroke-width': 2.2, 'stroke-opacity': 0.62 }, g);
+  tw(g, { o: 1, y: 0 }, t0, 0.42, out);
+  return g;
+};
+const chText = (p, str, x, y, t0, { size = 23, fill = SP_COL.chalk, anchor = 'start', weight = 550 } = {}) => {
+  const e = T(p, str, { x, y, size, fill, anchor, weight, o: 0 });
+  show(e, t0, 0.45);
+  return e;
+};
+const chTex = (p, tex, x, y, t0, { size = 30, fill = SP_COL.light, anchor = 'start' } = {}) => {
+  const e = M(p, [TX(tex)], { x, y, size, fill, anchor, o: 0 });
+  show(e, t0, 0.45);
+  return e;
+};
+const chWrap = (p, m, cells) => {
+  cells.forEach(([head, sub, col, mark], i) => {
+    const x = 110 + (i % 2) * 710, y = 190 + Math.floor(i / 2) * 240;
+    const g = G(p, { o: 0, y: 14 });
+    mk('rect', { x, y, width: 670, height: 200, rx: 16, fill: SP_COL.card, stroke: col, 'stroke-width': 2.4, 'stroke-opacity': 0.65 }, g);
+    mk('circle', { cx: x + 62, cy: y + 62, r: 27, fill: col }, g);
+    T(g, String(i + 1), { x: x + 62, y: y + 73, size: 29, fill: COL.board, weight: 700, anchor: 'middle' });
+    T(g, head, { x: x + 116, y: y + 76, size: 31, fill: SP_COL.chalk, weight: 700 });
+    T(g, sub, { x: x + 116, y: y + 130, size: 23, fill: SP_COL.dim, weight: 550 });
+    tw(g, { o: 1, y: 0 }, m(mark), 0.55, out);
+  });
+};
+// Band frame with Ec/Ev blocks; returns geometry.
+function chBands(p, x, y, w, gapH = 150) {
+  const g = G(p);
+  mk('rect', { x, y, width: w, height: 92, fill: SP_COL.beam, 'fill-opacity': 0.26, stroke: SP_COL.beam, 'stroke-width': 2.4 }, g);
+  T(g, '导带 Ec', { x: x + w / 2, y: y + 58, size: 24, fill: SP_COL.chalk, weight: 700, anchor: 'middle' });
+  mk('rect', { x, y: y + 92 + gapH, width: w, height: 92, fill: SP_COL.warm, 'fill-opacity': 0.26, stroke: SP_COL.warm, 'stroke-width': 2.4 }, g);
+  T(g, '价带 Ev', { x: x + w / 2, y: y + 92 + gapH + 58, size: 24, fill: SP_COL.chalk, weight: 700, anchor: 'middle' });
+  return { g, ecY: y + 92, evY: y + 92 + gapH };
+}
+
+const BEATS = [
+  ['intro', '开场', (m, D) => {
+    const p = panel(0);
+    const g = G(p, { o: 0, y: 16 });
+    T(g, 'UNIT 2 · 第 9 章', { x: 800, y: 158, size: 25, fill: SP_COL.good, weight: 700, anchor: 'middle' });
+    T(g, '复合中心与 SRH：陷阱、表面、俄歇', { x: 800, y: 232, size: 46, fill: SP_COL.chalk, weight: 700, anchor: 'middle' });
+    tw(g, { o: 1, y: 0 }, 0.1, 0.55, out);
+    const dia = G(p, { o: 0 });
+    show(dia, m('a'), 0.5);
+    const { ecY, evY } = chBands(dia, 480, 320, 640, 150);
+    const midY = (ecY + evY) / 2;
+    mk('line', { x1: 620, y1: midY, x2: 980, y2: midY, stroke: SP_COL.bad, 'stroke-width': 4.4 }, dia);
+    T(dia, 'Et 复合中心', { x: 800, y: midY - 20, size: 22, fill: SP_COL.bad, weight: 700, anchor: 'middle' });
+    chText(p, '核心结论：越靠近禁带中央的深能级，复合越有效', 800, 688, m('b'),
+      { size: 24, fill: SP_COL.light, anchor: 'middle', weight: 700 });
+  }],
+
+  ['center', '四过程', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '01 · 四过程', '俘获与发射：短板决定速率');
+    const dia = G(p, { o: 0 });
+    show(dia, 0.12, 0.45);
+    const { ecY, evY } = chBands(dia, 380, 210, 840, 240);
+    const midY = (ecY + evY) / 2;
+    mk('line', { x1: 620, y1: midY, x2: 980, y2: midY, stroke: SP_COL.bad, 'stroke-width': 4.4 }, dia);
+    T(dia, 'Et（浓度 Nt）', { x: 800, y: midY - 18, size: 22, fill: SP_COL.bad, weight: 700, anchor: 'middle' });
+    const proc = (x, y1, y2, col, label, mark, up) => {
+      const g = G(dia, { o: 0 });
+      spArrow(g, x, y1, x, y2, { color: col, width: 3.8, head: 13 });
+      T(g, label, { x: x + (up ? 18 : -18), y: (y1 + y2) / 2 + 7, size: 20, fill: col, weight: 700, anchor: up ? 'start' : 'end' });
+      show(g, mark, 0.45);
+    };
+    proc(680, ecY + 50, midY - 14, SP_COL.beam, '① 俘获电子', m('a'), false);
+    proc(920, midY - 14, ecY + 50, SP_COL.dim, '② 发射电子', m('a') + 1.2, true);
+    proc(680, evY + 42, midY + 14, SP_COL.warm, '③ 俘获空穴', m('b'), false);
+    proc(920, midY + 14, evY + 42, SP_COL.dim, '④ 发射空穴', m('b') + 1.2, true);
+    chTex(p, String.raw`(1)-(2)=(3)-(4)=U`, 800, 700, m('c'), { size: 32, fill: SP_COL.good, anchor: 'middle' });
+    chText(p, '中心上不能堆积电荷；电子空穴先后都被俘获才完成复合', 800, 748,
+      Math.min(D - 6, m('c') + 9), { size: 20, fill: SP_COL.dim, anchor: 'middle', weight: 600 });
+  }],
+
+  ['srh', 'SRH公式', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '02 · SRH 公式', '一个公式管注入与耗尽两头');
+    const board = chCard(p, 180, 200, 1240, 330, SP_COL.bad, 0.15);
+    chTex(board, String.raw`U=\frac{np-n_i^2}{\tau_p(n+n_1)+\tau_n(p+p_1)}`, 800, 330, m('a'),
+      { size: 40, anchor: 'middle' });
+    chText(board, '分子：乘积超出 ni² 的部分（与直接复合一脉相承）', 800, 410, m('a') + 1,
+      { size: 22, fill: SP_COL.dim, anchor: 'middle', weight: 600 });
+    chText(board, 'n₁、p₁：Et 的等效参量，n₁p₁ = ni²', 800, 462, m('b'),
+      { size: 22, fill: SP_COL.chalk, anchor: 'middle', weight: 600 });
+    const two = [
+      ['正偏注入 np > ni²', '净复合 → 复合电流', SP_COL.good, 300],
+      ['反偏耗尽 np < ni²', '净产生 → 反向漏电流', SP_COL.warm, 860],
+    ];
+    two.forEach(([head, sub, col, x], i) => {
+      const g = chCard(p, x, 580, 440, 110, col, Math.min(D - 14, m('c') + 4 + i * 2));
+      T(g, head, { x: x + 220, y: 628, size: 23, fill: col, weight: 700, anchor: 'middle' });
+      T(g, sub, { x: x + 220, y: 668, size: 20, fill: SP_COL.dim, weight: 600, anchor: 'middle' });
+    });
+  }],
+
+  ['et', 'Et位置', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '03 · Et 位置', '禁带中央复合峰：深能级最有效');
+    const fig = spSrhLab(p, { x: 240, y: 158, w: 1120, h: 500, title: '净复合率 U 随 Et 位置（拖动 Et）' });
+    S.fig = fig;
+    prog(q => fig.to(-8 + q * 8), m('a'), chDur(m('a'), 6, D), io);
+    prog(q => fig.to(q * 8), m('b') + 4, chDur(m('b') + 4, 5.5, D), io);
+    prog(q => fig.to(8 - q * 8), Math.min(D - 12, m('c') + 9), 5.5, io);
+    chTex(p, String.raw`U\propto\left[n+p+2n_i\cosh\frac{E_t-E_i}{k_BT}\right]^{-1}`, 800, 716, m('a') + 1,
+      { size: 27, anchor: 'middle' });
+  }],
+
+  ['fourzone', '寿命四区', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '04 · 寿命四区', '寿命不是材料常数，随掺杂而变');
+    const zones = [
+      ['强 p 型', 'τ ≈ τn', '俘获少子电子', SP_COL.warm, 'a'],
+      ['弱掺杂高阻', '表观寿命变长', '中心易等到配对', SP_COL.light, 'b'],
+      ['强 n 型', 'τ ≈ τp', '俘获少子空穴', SP_COL.beam, 'a'],
+      ['大注入', 'τ → τn + τp', '两参量之和', SP_COL.good, 'c'],
+    ];
+    zones.forEach(([head, main, sub, col, mark], i) => {
+      const x = 110 + (i % 2) * 710, y = 200 + Math.floor(i / 2) * 235;
+      const g = G(p, { o: 0, y: 14 });
+      mk('rect', { x, y, width: 670, height: 200, rx: 16, fill: SP_COL.card, stroke: col, 'stroke-width': 2.4, 'stroke-opacity': 0.65 }, g);
+      T(g, head, { x: x + 50, y: y + 66, size: 27, fill: col, weight: 700 });
+      T(g, main, { x: x + 50, y: y + 128, size: 30, fill: SP_COL.chalk, weight: 700 });
+      T(g, sub, { x: x + 50, y: y + 168, size: 20, fill: SP_COL.dim, weight: 600 });
+      tw(g, { o: 1, y: 0 }, m(mark) + (i % 2) * 0.7, 0.55, out);
+    });
+    chText(p, '报寿命必须同时报掺杂、注入与复合中心条件', 800, 712, Math.min(D - 6, m('c') + 9),
+      { size: 22, fill: SP_COL.light, anchor: 'middle', weight: 600 });
+  }],
+
+  ['trap', '陷阱效应', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '05 · 陷阱效应', '扣留而非消灭：Δn ≠ Δp');
+    const dia = G(p, { o: 0 });
+    show(dia, 0.12, 0.45);
+    const { ecY, evY } = chBands(dia, 380, 220, 840, 210);
+    const midY = (ecY + evY) / 2;
+    mk('line', { x1: 620, y1: midY, x2: 980, y2: midY, stroke: SP_COL.bad, 'stroke-width': 4.4 }, dia);
+    T(dia, '陷阱能级（俘获电子 ≫ 俘获空穴）', { x: 800, y: midY - 20, size: 21, fill: SP_COL.bad, weight: 700, anchor: 'middle' });
+    const trapped = mk('circle', { cx: 800, cy: ecY + 46, r: 15, fill: SP_COL.beam }, dia);
+    prog(q => trapped.setAttribute('cy', (ecY + 46 + q * (midY - ecY - 60)).toFixed(1)), m('a'), 2, io);
+    const held = chText(dia, '电子被长时间扣留…再释放', 800, midY + 52, m('a') + 2.4,
+      { size: 22, fill: SP_COL.light, anchor: 'middle', weight: 700 });
+    prog(q => { if (q > 0.5) trapped.setAttribute('cy', (midY - 14 - (q - 0.5) * 2 * (midY - ecY - 60)).toFixed(1)); },
+      Math.min(D - 16, m('b') + 8), 3, io);
+    chTex(p, String.raw`\Delta p=\Delta n+\Delta n_t`, 800, 688, m('b'), { size: 34, fill: SP_COL.good, anchor: 'middle' });
+    chText(p, '口诀：复合中心成对消灭，陷阱扣留再释放；响应拖尾常是陷阱在说话', 800, 740,
+      Math.min(D - 5, m('c') + 9), { size: 20, fill: SP_COL.dim, anchor: 'middle', weight: 600 });
+  }],
+
+  ['surface', '表面与俄歇', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '06 · 表面与俄歇', '表面吞没与俄歇传能');
+    // Left: surface recombination at wafer edge
+    const left = G(p, { o: 0 });
+    show(left, m('a') - 0.3, 0.5);
+    T(left, '表面复合', { x: 430, y: 196, size: 26, fill: SP_COL.warm, weight: 700, anchor: 'middle' });
+    mk('rect', { x: 220, y: 260, width: 420, height: 300, fill: SP_COL.beam, 'fill-opacity': 0.14, stroke: SP_COL.beam, 'stroke-width': 2.4 }, left);
+    mk('rect', { x: 220, y: 260, width: 420, height: 34, fill: SP_COL.warm, 'fill-opacity': 0.6, stroke: SP_COL.warm, 'stroke-width': 2.2 }, left);
+    T(left, '表面态 / 氧化层 / 损伤', { x: 430, y: 284, size: 19, fill: SP_COL.chalk, weight: 700, anchor: 'middle' });
+    for (let i = 0; i < 5; i++) {
+      const x = 290 + i * 72;
+      const dot = mk('circle', { cx: x, cy: 500, r: 12, fill: SP_COL.warm }, left);
+      prog(q => dot.setAttribute('cy', (500 - q * 190).toFixed(1)), m('a') + i * 0.6, 1.8, io);
+    }
+    T(left, '少子被表面吞没', { x: 430, y: 606, size: 21, fill: SP_COL.dim, weight: 600, anchor: 'middle' });
+    chTex(left, String.raw`U_s=s(\Delta p)_s`, 430, 662, m('b'), { size: 29, anchor: 'middle' });
+    // Right: Auger three-carrier process
+    const right = G(p, { o: 0 });
+    show(right, m('c') - 0.3, 0.5);
+    T(right, '俄歇复合', { x: 1170, y: 196, size: 26, fill: SP_COL.good, weight: 700, anchor: 'middle' });
+    const b2 = chBands(right, 920, 250, 500, 170);
+    const e1 = mk('circle', { cx: 1060, cy: b2.ecY + 46, r: 15, fill: SP_COL.beam }, right);
+    mk('circle', { cx: 1060, cy: b2.evY + 46, r: 16, fill: 'none', stroke: SP_COL.warm, 'stroke-width': 3.2 }, right);
+    const e2 = mk('circle', { cx: 1260, cy: b2.ecY + 46, r: 15, fill: SP_COL.good }, right);
+    T(right, '第三个载流子', { x: 1260, y: b2.ecY + 96, size: 19, fill: SP_COL.good, weight: 700, anchor: 'middle' });
+    prog(q => {
+      e1.setAttribute('cy', (b2.ecY + 46 + q * (b2.evY - b2.ecY)).toFixed(1));
+      e2.setAttribute('cy', (b2.ecY + 46 - q * 40).toFixed(1));
+      e2.setAttribute('cx', (1260 + q * 90).toFixed(1));
+    }, m('c') + 0.6, 2.2, io);
+    T(right, '复合能量交给它', { x: 1170, y: 606, size: 21, fill: SP_COL.dim, weight: 600, anchor: 'middle' });
+    T(right, '重掺杂 / 大注入时重要', { x: 1170, y: 650, size: 21, fill: SP_COL.good, weight: 700, anchor: 'middle' });
+    chText(p, '钝化 = 减少表面态、压低表面复合速度 s（等效吞没速度）', 800, 724,
+      Math.min(D - 7, m('b') + 8), { size: 21, fill: SP_COL.light, anchor: 'middle', weight: 600 });
+  }],
+
+  ['q1', '随堂测验', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '随堂测验', '把 Et 放到最有效处');
+    const fig = spSrhLab(p, { x: 724, y: 158, w: 792, h: 512, title: 'SRH 复合峰（参考图）' });
+    S.fig = fig;
+  }, {
+    ask: done => quiz({ x: 48, y: 155, w: 635, cls: 'side' }, [
+      { id: 'c-ch09-1', prompt: ['把 Et 调到禁带中央（Et−Ei = 0）使复合最强'],
+        build: spSliderTask(S.fig, { getVal: () => S.fig.getVal(), step: 0.5, min: -10, max: 10,
+          format: v => '当前 (Et−Ei)/kBT = ' + v, predicate: v => v >= -1 && v <= 1,
+          why: 'Et=Ei 时 cosh 项最小、分母最小，净复合率最大。',
+          hintMsg: '峰值在滑杆零点。', answerVal: 0 }) },
+      { id: 'c-ch09-2', prompt: ['陷阱与复合中心的区别是？'],
+        build: choice([['陷阱扣留再释放、中心成对消灭'], ['陷阱在表面、中心在体内'], ['陷阱只俘获空穴']], 0,
+          '俘获能力均衡是复合中心，悬殊则成陷阱扣留一种载流子。',
+          [null, '位置不是判据，表面也有复合中心。', '电子陷阱与空穴陷阱都存在。']) },
+    ], done, '随堂测验'),
+  }],
+
+  ['wrap', '本章小结', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '本章核心回顾', '复合中心与 SRH：陷阱、表面、俄歇');
+    chWrap(p, m, [
+      ['四过程短板决定速率', '俘获与发射各两条', SP_COL.beam, 'w1'],
+      ['SRH 公式管两头', '注入复合、耗尽产生', SP_COL.good, 'w2'],
+      ['中央深能级最有效', '寿命随掺杂注入而变', SP_COL.bad, 'w3'],
+      ['陷阱 / 表面 / 俄歇', '扣留、吞没、传能', SP_COL.light, 'w4'],
+    ]);
+  }],
+
+  ['final', '章节综合练习', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '章节综合练习', '复合中心与 SRH：陷阱、表面、俄歇');
+  }, {
+    ask: done => quiz(SCREEN, [
+      { id: 'p-ch09-1', prompt: ['强 n 型小注入时，SRH 寿命近似由什么决定？'],
+        build: choice([['俘获少子空穴的参量 τp'], ['俘获多子电子的参量 τn'], ['本征浓度 ni']], 0,
+          '强 n 型 τ≈τp=1/(Nt cp)，由俘获少子空穴决定。',
+          [null, '多子俘获不是短板。', 'ni 出现在分子，不决定该区寿命。']) },
+      { id: 'p-ch09-2', prompt: ['表面钝化减小的是哪个量？'],
+        build: choice([['表面复合速度 s'], ['少子扩散系数'], ['禁带宽度']], 0,
+          '钝化减少表面态，降低等效吞没速度 s。',
+          [null, '扩散系数由材料与温度决定。', '钝化不改变体禁带。']) },
+      { id: 'p-ch09-3', prompt: ['俄歇复合何时重要？'],
+        build: choice([['重掺杂或大注入时'], ['低温弱电离时'], ['本征材料小注入时']], 0,
+          '俄歇速率含浓度高次幂，高浓度时才显著。',
+          [null, '低温浓度低，俄歇可忽略。', '低浓度下 SRH 通常主导。']) },
+    ], done, '章节综合练习'),
+  }],
+
+  ['finish', '完成成绩单', (m, D) => { panel(0); }, { ask: finishCard }],
+].map(([id, title, run, extra]) => ({ id, title, run, ...extra }));
+
+boot();
+</script>
+</body>
+</html>

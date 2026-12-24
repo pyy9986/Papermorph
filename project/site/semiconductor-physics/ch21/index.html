@@ -1,0 +1,259 @@
+<!doctype html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>第 21 章：电容、击穿与隧道二极管</title>
+<link rel="icon" href="../../assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../lib/engine.css">
+<link rel="expect" href="#bar" blocking="render">
+</head>
+<body>
+<script src="../lib/engine.js"></script>
+<script src="../lib/mathjax.js"></script>
+<script src="../lib/semi.js"></script>
+<script src="audio/zh/timings.js"></script>
+<script>
+'use strict';
+const CHAPTER = { number: 21, title: '电容、击穿与隧道二极管', minutes: 7, language: 'zh', next: '../ch22/' };
+const chDur = (t0, want, D) => Math.max(0.35, Math.min(want, (D || 10) - t0 - 0.15));
+const chHeader = (p, kicker, titleStr, t0 = 0.08) => {
+  const g = G(p, { o: 0, y: -8 });
+  T(g, kicker, { x: 84, y: 64, size: 19, fill: SP_COL.dim, weight: 600 });
+  T(g, titleStr, { x: 84, y: 106, size: 35, fill: SP_COL.chalk, weight: 700 });
+  tw(g, { o: 1, y: 0 }, t0, 0.42, out);
+  return g;
+};
+const chCard = (p, x, y, w, h, stroke, t0 = 0.18) => {
+  const g = G(p, { o: 0, y: 10 });
+  mk('rect', { x, y, width: w, height: h, rx: 14, fill: SP_COL.card, stroke: stroke || SP_COL.dim, 'stroke-width': 2.2, 'stroke-opacity': 0.62 }, g);
+  tw(g, { o: 1, y: 0 }, t0, 0.42, out);
+  return g;
+};
+const chText = (p, str, x, y, t0, { size = 23, fill = SP_COL.chalk, anchor = 'start', weight = 550 } = {}) => {
+  const e = T(p, str, { x, y, size, fill, anchor, weight, o: 0 });
+  show(e, t0, 0.45);
+  return e;
+};
+const chTex = (p, tex, x, y, t0, { size = 30, fill = SP_COL.light, anchor = 'start' } = {}) => {
+  const e = M(p, [TX(tex)], { x, y, size, fill, anchor, o: 0 });
+  show(e, t0, 0.45);
+  return e;
+};
+const chWrap = (p, m, cells) => {
+  cells.forEach(([head, sub, col, mark], i) => {
+    const x = 110 + (i % 2) * 710, y = 190 + Math.floor(i / 2) * 240;
+    const g = G(p, { o: 0, y: 14 });
+    mk('rect', { x, y, width: 670, height: 200, rx: 16, fill: SP_COL.card, stroke: col, 'stroke-width': 2.4, 'stroke-opacity': 0.65 }, g);
+    mk('circle', { cx: x + 62, cy: y + 62, r: 27, fill: col }, g);
+    T(g, String(i + 1), { x: x + 62, y: y + 73, size: 29, fill: COL.board, weight: 700, anchor: 'middle' });
+    T(g, head, { x: x + 116, y: y + 76, size: 31, fill: SP_COL.chalk, weight: 700 });
+    T(g, sub, { x: x + 116, y: y + 130, size: 23, fill: SP_COL.dim, weight: 550 });
+    tw(g, { o: 1, y: 0 }, m(mark), 0.55, out);
+  });
+};
+// Band frame with Ec/Ev blocks; returns geometry.
+function chBands(p, x, y, w, gapH = 150) {
+  const g = G(p);
+  mk('rect', { x, y, width: w, height: 92, fill: SP_COL.beam, 'fill-opacity': 0.26, stroke: SP_COL.beam, 'stroke-width': 2.4 }, g);
+  T(g, '导带 Ec', { x: x + w / 2, y: y + 58, size: 24, fill: SP_COL.chalk, weight: 700, anchor: 'middle' });
+  mk('rect', { x, y: y + 92 + gapH, width: w, height: 92, fill: SP_COL.warm, 'fill-opacity': 0.26, stroke: SP_COL.warm, 'stroke-width': 2.4 }, g);
+  T(g, '价带 Ev', { x: x + w / 2, y: y + 92 + gapH + 58, size: 24, fill: SP_COL.chalk, weight: 700, anchor: 'middle' });
+  return { g, ecY: y + 92, evY: y + 92 + gapH };
+}
+
+const BEATS = [
+  ['intro', '开场', (m, D) => {
+    const p = panel(0);
+    const g = G(p, { o: 0, y: 16 });
+    T(g, 'UNIT 5 · 第 21 章', { x: 800, y: 158, size: 25, fill: SP_COL.good, weight: 700, anchor: 'middle' });
+    T(g, '电容、击穿与隧道二极管', { x: 800, y: 232, size: 52, fill: SP_COL.chalk, weight: 700, anchor: 'middle' });
+    tw(g, { o: 1, y: 0 }, 0.1, 0.55, out);
+    const items = [['两种电容', SP_COL.beam], ['三种击穿', SP_COL.bad], ['隧道负阻', SP_COL.good]];
+    items.forEach(([name, col], i) => {
+      const x = 250 + i * 390;
+      const c = chCard(p, x, 360, 340, 170, col, m('a') + i * 0.7);
+      T(c, name, { x: x + 170, y: 458, size: 28, fill: col, weight: 700, anchor: 'middle' });
+    });
+    chText(p, '每一块只抓一个判据；反偏电压记作 Vr', 800, 640, m('b'),
+      { size: 23, fill: SP_COL.light, anchor: 'middle', weight: 600 });
+  }],
+
+  ['ct', '势垒电容', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '01 · 势垒电容 CT', '压控可变电容：变容二极管');
+    const fig = spCapLab(p, { x: 640, y: 158, w: 876, h: 512, title: 'CT 随反偏下降（拖动 Vr）' });
+    S.fig = fig;
+    prog(q => fig.to(q * 9), m('c'), chDur(m('c'), 7, D), io);
+    const board = chCard(p, 84, 220, 500, 380, SP_COL.beam, 0.15);
+    chTex(board, String.raw`C_T=\frac{A\varepsilon_s}{X_D}`, 130, 340, m('a'), { size: 34 });
+    chText(board, '极板电荷 = 固定电离杂质', 130, 428, m('b'), { size: 22, fill: SP_COL.chalk, weight: 600 });
+    chText(board, '反偏越大，电容越小', 130, 490, m('c'), { size: 23, fill: SP_COL.good, weight: 700 });
+    chText(board, '调谐回路改反偏改频率', 130, 546, Math.min(D - 9, m('c') + 11), { size: 20, fill: SP_COL.dim });
+  }],
+
+  ['cvmeasure', 'C–V 测掺杂', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '02 · C–V 测掺杂', '1/CT²–V 直线读斜率与截距');
+    const dia = G(p, { o: 0 });
+    show(dia, 0.12, 0.45);
+    mk('path', { d: 'M340 620 V280 H1320', stroke: SP_COL.dim, 'stroke-width': 2.4, fill: 'none' }, dia);
+    T(dia, '1/CT²', { x: 340, y: 258, size: 22, fill: SP_COL.chalk, weight: 700 });
+    T(dia, '外加电压 V →（正偏为正）', { x: 1320, y: 662, size: 20, fill: SP_COL.dim, anchor: 'end' });
+    const line = path(dia, 'M420 340 L1240 600', { stroke: SP_COL.beam, 'stroke-width': 4.4, fill: 'none' }, { d: 0 });
+    draw(line, m('a'), 1.6);
+    const ext = path(dia, 'M1240 600 L1330 628', { stroke: SP_COL.beam, 'stroke-width': 2.6, 'stroke-dasharray': '7 6', fill: 'none' }, { d: 0 });
+    draw(ext, m('b'), 0.8);
+    T(dia, '截距 → VD', { x: 1180, y: 560, size: 22, fill: SP_COL.good, weight: 700, anchor: 'middle' });
+    T(dia, '斜率 → 轻掺杂侧浓度', { x: 700, y: 420, size: 22, fill: SP_COL.warm, weight: 700, anchor: 'middle' });
+    chTex(p, String.raw`\frac{1}{C_T^2}\propto (V_D-V)`, 800, 716, m('a') + 1, { size: 30, anchor: 'middle' });
+  }],
+
+  ['cd', '扩散电容', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '03 · 扩散电容 CD', '正偏存储少子，关断拖尾');
+    const dia = G(p, { o: 0 });
+    show(dia, 0.12, 0.45);
+    mk('rect', { x: 360, y: 300, width: 240, height: 280, fill: SP_COL.warm, 'fill-opacity': 0.3, stroke: SP_COL.warm, 'stroke-width': 2.4 }, dia);
+    mk('rect', { x: 600, y: 300, width: 640, height: 280, fill: SP_COL.beam, 'fill-opacity': 0.16, stroke: SP_COL.beam, 'stroke-width': 2.4 }, dia);
+    T(dia, 'p', { x: 480, y: 452, size: 30, fill: SP_COL.warm, weight: 700, anchor: 'middle' });
+    T(dia, 'n 区存储的过剩少子', { x: 920, y: 348, size: 22, fill: SP_COL.beam, weight: 700, anchor: 'middle' });
+    for (let i = 0; i < 26; i++) {
+      const u = (i % 13) / 13;
+      mk('circle', { cx: 640 + u * 560, cy: 410 + Math.floor(i / 13) * 90 + (i % 3) * 18, r: 11,
+        fill: 'none', stroke: SP_COL.warm, 'stroke-width': 3, 'stroke-opacity': 1 - u * 0.75 }, dia);
+    }
+    chTex(p, String.raw`C_D\propto e^{qV/k_BT}`, 800, 680, m('b'), { size: 32, anchor: 'middle' });
+    chText(p, '反偏看 CT，正偏大电流看 CD；快恢复靠缩短寿命', 800, 736,
+      Math.min(D - 8, m('c') + 11), { size: 21, fill: SP_COL.light, anchor: 'middle', weight: 600 });
+  }],
+
+  ['avalanche', '雪崩击穿', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '04 · 雪崩击穿', '链式碰撞倍增，温度系数为正');
+    const dia = G(p, { o: 0 });
+    show(dia, 0.12, 0.45);
+    // Branching multiplication tree
+    const nodes = [[420, 460], [640, 380], [640, 540], [880, 320], [880, 440], [880, 560], [1120, 280], [1120, 380], [1120, 480], [1120, 600]];
+    const edges = [[0, 1], [0, 2], [1, 3], [1, 4], [2, 5], [3, 6], [3, 7], [4, 8], [5, 9]];
+    edges.forEach(([a, b], i) => {
+      const ln = path(dia, `M${nodes[a][0]} ${nodes[a][1]} L${nodes[b][0]} ${nodes[b][1]}`,
+        { stroke: SP_COL.bad, 'stroke-width': 3 }, { d: 0 });
+      draw(ln, m('a') + i * 0.45, 0.6);
+    });
+    nodes.forEach(([x, y], i) => {
+      const c = G(dia, { o: 0 });
+      mk('circle', { cx: x, cy: y, r: 16, fill: SP_COL.bad }, c);
+      show(c, m('a') + i * 0.4, 0.4);
+    });
+    T(dia, '加速 → 碰撞电离 → 再加速', { x: 800, y: 680, size: 23, fill: SP_COL.bad, weight: 700, anchor: 'middle' });
+    chText(p, '升温散射增强，需更高电压：VBR 温度系数为正', 800, 736,
+      Math.min(D - 8, m('c') + 10), { size: 21, fill: SP_COL.light, anchor: 'middle', weight: 600 });
+  }],
+
+  ['zener', '齐纳隧道击穿', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '05 · 齐纳击穿', '强场隧穿，温度系数为负');
+    const dia = G(p, { o: 0 });
+    show(dia, 0.12, 0.45);
+    // Steeply tilted bands, tunneling arrow
+    const ec = path(dia, 'M300 300 H700 L900 520 H1300', { stroke: SP_COL.beam, 'stroke-width': 4.4, fill: 'none' }, { d: 0 });
+    draw(ec, 0.3, 1.2);
+    T(dia, 'n 区 Ec', { x: 1120, y: 492, size: 21, fill: SP_COL.beam, weight: 700, anchor: 'middle' });
+    const ev = path(dia, 'M300 520 H700 L900 740 H1300', { stroke: SP_COL.warm, 'stroke-width': 4.4, fill: 'none' }, { d: 0 });
+    draw(ev, 0.6, 1.2);
+    T(dia, 'p 区 Ev', { x: 480, y: 492, size: 21, fill: SP_COL.warm, weight: 700, anchor: 'middle' });
+    const tun = G(dia, { o: 0 });
+    spArrow(tun, 680, 520, 920, 520, { color: SP_COL.good, width: 4.4, head: 15 });
+    T(tun, '电子直接隧穿', { x: 800, y: 486, size: 22, fill: SP_COL.good, weight: 700, anchor: 'middle' });
+    show(tun, m('a'), 0.5);
+    chText(p, '重掺杂耗尽极窄；升温带隙变窄，VBR 下降（系数为负）', 800, 300,
+      Math.min(D - 8, m('c') + 10), { size: 21, fill: SP_COL.light, anchor: 'middle', weight: 600 });
+  }],
+
+  ['thermal', '热击穿与判别', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '06 · 热击穿与判别', '正反馈失控；看温度系数符号');
+    const loop = [
+      ['反偏电流发热', SP_COL.bad], ['温度升高 ni 暴涨', SP_COL.warm],
+      ['Js 指数增大', SP_COL.beam], ['电流再增', SP_COL.good],
+    ];
+    loop.forEach(([name, col], i) => {
+      const x = 230 + i * 340;
+      const g = chCard(p, x, 300, 300, 150, col, m('a') + i * 0.9);
+      T(g, name, { x: x + 150, y: 386, size: 24, fill: col, weight: 700, anchor: 'middle' });
+      if (i < 3) spArrow(p, x + 306, 375, x + 334, 375, { color: SP_COL.dim, width: 3.6, head: 12 });
+    });
+    chText(p, '正反馈失控，常破坏性——散热与限流是基本保护', 800, 540, m('b'),
+      { size: 22, fill: SP_COL.bad, anchor: 'middle', weight: 700 });
+    chText(p, '判别：雪崩系数为正、齐纳为负，再结合掺杂高低', 800, 616, m('c'),
+      { size: 23, fill: SP_COL.light, anchor: 'middle', weight: 700 });
+  }],
+
+  ['tunnel', '隧道二极管负阻', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '07 · 隧道二极管', '能带窗口对齐/错开与峰谷联动');
+    const fig = spTunnelDiode(p, { x: 240, y: 158, w: 1120, h: 500, title: '简并 pn 结隧穿（拖动正偏）' });
+    S.fig = fig;
+    prog(q => fig.to(q * 0.55), m('a'), chDur(m('a'), 10, D), io);
+    chText(p, '负阻补偿损耗：高频振荡与高速开关；峰谷比是核心指标', 800, 716,
+      Math.min(D - 8, m('c') + 11), { size: 21, fill: SP_COL.light, anchor: 'middle', weight: 600 });
+  }],
+
+  ['q1', '随堂测验', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '随堂测验', '变容二极管');
+    const fig = spCapLab(p, { x: 724, y: 158, w: 792, h: 512, title: 'CT–Vr（参考图）' });
+    S.fig = fig;
+  }, {
+    ask: done => quiz({ x: 48, y: 155, w: 635, cls: 'side' }, [
+      { id: 'c-ch21-1', prompt: ['把反偏电压调到 5 V'],
+        build: spSliderTask(S.fig, { getVal: () => S.fig.getVal(), step: 0.5, min: 0, max: 10,
+          format: v => '当前 Vr = ' + v + ' V', predicate: v => v >= 4.5 && v <= 5.5,
+          why: '反偏增大使耗尽区变宽，势垒电容减小，这就是压控变容。',
+          hintMsg: '滑杆单位是伏，目标在量程中点。', answerVal: 5 }) },
+      { id: 'c-ch21-2', prompt: ['击穿电压随温度升高而升高，是哪种击穿？'],
+        build: choice([['雪崩击穿'], ['齐纳击穿'], ['热击穿']], 0,
+          '雪崩温度系数为正，齐纳为负。',
+          [null, '齐纳隧穿随温度升高更容易，击穿电压下降。', '热击穿是正反馈失控，不是稳定的温度系数判据。']) },
+    ], done, '随堂测验'),
+  }],
+
+  ['wrap', '本章小结', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '本章核心回顾', '电容、击穿与隧道二极管');
+    chWrap(p, m, [
+      ['势垒电容压控', '变容 + C–V 测掺杂', SP_COL.beam, 'w1'],
+      ['扩散电容存储', '正偏少子拖慢开关', SP_COL.warm, 'w2'],
+      ['击穿看温度系数', '雪崩正、齐纳负、热失控', SP_COL.bad, 'w3'],
+      ['隧道负阻', '能带对齐错开峰谷', SP_COL.good, 'w4'],
+    ]);
+  }],
+
+  ['final', '章节综合练习', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '章节综合练习', '电容、击穿与隧道二极管');
+  }, {
+    ask: done => quiz(SCREEN, [
+      { id: 'p-ch21-1', prompt: ['变容二极管应工作在？'],
+        build: choice([['正偏大电流'], ['反偏'], ['击穿区']], 1,
+          '反偏时势垒电容主导且随电压可调。',
+          ['正偏扩散电容主导且电流大。', null, '击穿区电流陡增不可作变容工作点。']) },
+      { id: 'p-ch21-2', prompt: ['低掺杂、高击穿电压的结，击穿多为？'],
+        build: choice([['齐纳'], ['雪崩'], ['隧道']], 1,
+          '低掺杂耗尽宽，载流子有加速距离，雪崩主导。',
+          ['齐纳需要重掺杂薄势垒。', null, '隧道负阻需要两边简并。']) },
+      { id: 'p-ch21-3', prompt: ['隧道二极管负阻区电流下降的原因是？'],
+        build: choice([['电阻变负'], ['能带错开可用态减少'], ['体电阻增大']], 1,
+          '正偏增大使两侧能带错开，隧穿可用状态减少。',
+          ['负阻是微分特性，不是欧姆电阻变负。', null, '体电阻只会让曲线弯折，不产生峰谷。']) },
+    ], done, '章节综合练习'),
+  }],
+
+  ['finish', '完成成绩单', (m, D) => { panel(0); }, { ask: finishCard }],
+].map(([id, title, run, extra]) => ({ id, title, run, ...extra }));
+
+boot();
+</script>
+</body>
+</html>

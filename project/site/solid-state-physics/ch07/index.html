@@ -1,0 +1,306 @@
+<!doctype html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>第 7 章：三种统计分布</title>
+<link rel="icon" href="../../assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../lib/engine.css">
+<link rel="expect" href="#bar" blocking="render">
+</head>
+<body>
+<script src="../lib/engine.js"></script>
+<script src="../lib/mathjax.js"></script>
+<script src="../lib/solid.js"></script>
+<script src="audio/zh/timings.js"></script>
+<script>
+'use strict';
+const CHAPTER = { number: 7, title: '三种统计分布：数微观态', minutes: 5, language: 'zh', next: '../ch08/' };
+
+const chText = (p, str, x, y, t0, { size = 24, fill = SS_COL.chalk, anchor = 'start', weight = 500 } = {}) => {
+  const e = T(p, str, { x, y, size, fill, anchor, weight, o: 0 });
+  show(e, t0, 0.45);
+  return e;
+};
+const chHeader = (p, kicker, titleStr, t0 = 0.08) => {
+  const g = G(p, { o: 0, y: -8 });
+  T(g, kicker, { x: 84, y: 66, size: 19, fill: SS_COL.dim, weight: 600 });
+  T(g, titleStr, { x: 84, y: 110, size: 37, fill: SS_COL.chalk, weight: 700 });
+  tw(g, { o: 1, y: 0 }, t0, 0.42, out);
+  return g;
+};
+const chCard = (p, x, y, w, h, stroke = SS_COL.dim, t0 = 0.18) => {
+  const g = G(p, { o: 0, y: 10 });
+  mk('rect', { x, y, width: w, height: h, rx: 14, fill: SS_COL.card, stroke, 'stroke-width': 2.2, 'stroke-opacity': 0.68 }, g);
+  tw(g, { o: 1, y: 0 }, t0, 0.42, out);
+  return g;
+};
+const chFormula = (p, tex, x, y, t0, { size = 30, fill = SS_COL.chalk, anchor = 'middle' } = {}) => {
+  const e = M(p, [TX(tex)], { x, y, size, fill, anchor, o: 0 });
+  show(e, t0, 0.5);
+  return e;
+};
+
+const Q1_CARD = { x: 48, y: 170, w: 452, cls: 'side' };
+const FINAL_W_ROWS = [
+  {
+    parts: [TX(String.raw`W_{F\text{-}D}\{1,2,1\} = \binom{2}{1}\binom{3}{2}\binom{1}{1} = `), { box: '6' }],
+    why: '2×3×1 = 6，与计数台读数一致。',
+    hint: '每组用组合数 C(g_i, n_i) 再相乘。',
+  },
+];
+
+const BEATS = [
+  ['intro', '三种统计分布', (m, D) => {
+    const g = G(scene, { o: 0, y: 18 });
+    T(g, 'UNIT 2 · 第 7 章', { x: 800, y: 160, size: 26, fill: SS_COL.beam, weight: 700, anchor: 'middle' });
+    T(g, '三种统计分布：数微观态', { x: 800, y: 252, size: 64, fill: SS_COL.chalk, weight: 700, anchor: 'middle' });
+    T(g, '三种粒子，三种数法', { x: 800, y: 322, size: 30, fill: SS_COL.dim, anchor: 'middle' });
+    tw(g, { o: 1, y: 0 }, 0.12, 0.85, out);
+    const hero = G(scene, { o: 0 });
+    show(hero, m('a'), 0.5);
+    // Three rows of boxes with balls: distinguishable / Pauli / unlimited.
+    const rows = [
+      ['M-B 彩球可区分', [SS_COL.bad, SS_COL.light, SS_COL.purp, SS_COL.good], SS_COL.warm],
+      ['F-D 每态至多一个', [SS_COL.beam, SS_COL.beam, SS_COL.beam, SS_COL.beam], SS_COL.beam],
+      ['B-E 每态不限', [SS_COL.good, SS_COL.good, SS_COL.good, SS_COL.good], SS_COL.good],
+    ];
+    rows.forEach(([label, ballCols, col], rIdx) => {
+      const y = 470 + rIdx * 118;
+      T(hero, label, { x: 300, y: y + 10, size: 23, fill: col, weight: 700, anchor: 'middle' });
+      for (let b = 0; b < 4; b++) {
+        const bx = 520 + b * 150;
+        mk('rect', { x: bx, y: y - 42, width: 118, height: 84, rx: 12, fill: SS_COL.card, stroke: col, 'stroke-width': 2.2 }, hero);
+        const ball = mk('circle', { cx: bx + 59, cy: y, r: 24, fill: ballCols[b], stroke: SS_COL.board, 'stroke-width': 2.5, opacity: 0 }, hero);
+        tw(ball, { o: 1 }, m('a') + 0.3 + rIdx * 0.4 + b * 0.18, 0.4, out);
+      }
+    });
+    tw(g, { o: 0, y: -16 }, D - 0.75, 0.6);
+    hide(hero, D - 0.75, 0.6);
+  }],
+
+  ['question', '最可几分布问题', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '01 · 问题', '微观态最多的分配胜出');
+    const cons = chCard(p, 140, 240, 620, 300, SS_COL.light, 0.25);
+    T(cons, '两个约束', { x: 450, y: 312, size: 25, fill: SS_COL.light, weight: 700, anchor: 'middle' });
+    chFormula(cons, String.raw`\sum_i n_i = N, \qquad \sum_i n_i E_i = E`, 450, 420, m('a'), { size: 31 });
+    T(cons, '总粒子数与总能量固定', { x: 450, y: 492, size: 21, fill: SS_COL.dim, anchor: 'middle' });
+    const prob = chCard(p, 840, 240, 620, 300, SS_COL.good, m('a') + 0.6);
+    T(prob, '等概率假设', { x: 1150, y: 312, size: 25, fill: SS_COL.good, weight: 700, anchor: 'middle' });
+    T(prob, '每个微观态机会均等', { x: 1150, y: 396, size: 25, fill: SS_COL.chalk, weight: 600, anchor: 'middle' });
+    T(prob, 'W 最大的 {n_i} 即最可几分布', { x: 1150, y: 452, size: 23, fill: SS_COL.chalk, anchor: 'middle' });
+    // ln W peak sketch
+    const pts = [];
+    for (let i = 0; i <= 100; i++) {
+      const u = i / 100;
+      pts.push([420 + u * 760, 774 - Math.exp(-Math.pow((u - 0.52) / 0.2, 2)) * 130]);
+    }
+    const peak = path(p, ssPtsToD(pts, a => a, b => b), { stroke: SS_COL.good, 'stroke-width': 4, fill: 'none' }, { d: 0 });
+    draw(peak, m('b'), 1.3);
+    T(p, 'ln W', { x: 380, y: 674, size: 22, fill: SS_COL.good, weight: 700, anchor: 'end' });
+    T(p, '分配 {n_i} →', { x: 1180, y: 812, size: 20, fill: SS_COL.dim, anchor: 'end' });
+    T(p, '峰值 = 最可几分布', { x: 815, y: 614, size: 22, fill: SS_COL.light, weight: 700, anchor: 'middle' });
+  }],
+
+  ['three', '三种粒子对照', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '02 · 三种粒子', '可区分性与泡利限制定数法');
+    const cards = [
+      ['M-B 经典', '可区分', '不受泡利限制', '气体分子（近似）', SS_COL.warm],
+      ['F-D 费米子', '不可区分', '受泡利限制', '电子、质子、中子', SS_COL.beam],
+      ['B-E 玻色子', '不可区分', '不受泡利限制', '光子、声子', SS_COL.good],
+    ];
+    cards.forEach(([title, a, b, ex, col], i) => {
+      const x = 110 + i * 480;
+      const card = chCard(p, x, 250, 440, 380, col, m('a') + i * 0.55);
+      T(card, title, { x: x + 220, y: 332, size: 29, fill: col, weight: 700, anchor: 'middle' });
+      T(card, a, { x: x + 220, y: 420, size: 25, fill: SS_COL.chalk, weight: 600, anchor: 'middle' });
+      T(card, b, { x: x + 220, y: 478, size: 25, fill: SS_COL.chalk, weight: 600, anchor: 'middle' });
+      T(card, ex, { x: x + 220, y: 562, size: 21, fill: SS_COL.dim, anchor: 'middle' });
+    });
+    chText(p, '数法不同，最后的分布就不同。', 800, 730, m('b') + 1.0,
+      { size: 27, fill: SS_COL.light, weight: 600, anchor: 'middle' });
+  }],
+
+  ['counting', '计数例同台', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '03 · 计数例', '4 个粒子，g = (2, 3, 1)');
+    const fig = ssCountingLab(p, { x: 300, y: 160, w: 1000, h: 580, init: { mode: 1, dist: 3 } });
+    prog(q => {
+      const mode = Math.min(2, Math.floor(q * 3.2));
+      fig.to({ mode, dist: 3 });
+    }, m('a'), ssDur(m('a'), 10, D), lin);
+    chText(p, '同一分配 {1,2,1}', 110, 330, m('a') + 0.6, { size: 22, fill: SS_COL.light, weight: 600 });
+    chText(p, 'W 依次变多', 110, 430, m('b'), { size: 22, fill: SS_COL.good, weight: 600 });
+    chText(p, '6 → 12 → 216', 110, 530, m('b') + 0.8, { size: 21, fill: SS_COL.dim });
+  }],
+
+  ['q1', '随堂测验 1', () => {
+    const p = panel(0);
+    chHeader(p, '随堂测验 1 · 交互实验', '切换统计，对账 W');
+    const fig = ssCountingLab(p, { x: 540, y: 160, w: 990, h: 580, init: { mode: 1, dist: 3 } });
+    S.q1Fig = fig;
+  }, {
+    ask: done => quiz(Q1_CARD, [
+      {
+        id: 'c-count-drag',
+        prompt: ['拖动右侧「统计类型」滑杆（或聚焦后按 ← / →），切换到 ', $tex('\\mathrm{B\\text{-}E}'), ' 玻色子统计，观察 W 的变化。'],
+        build: ssSliderTask(
+          { live: (on, cb) => S.q1Fig.live(on, cb), to: v => S.q1Fig.to({ mode: v }) },
+          {
+            getVal: () => S.q1Fig.getMode(),
+            step: 1, min: 0, max: 2,
+            format: v => `当前统计：${['M-B', 'F-D', 'B-E'][Math.round(v)]}`,
+            predicate: v => Math.round(v) === 2,
+            why: '正确！同一分布 {1,2,1}：F-D 的 W = 6，B-E 的 W = 12，M-B 的 W = 216。',
+            hintMsg: '还不对：目标是 B-E（滑杆最右）。',
+            answerVal: 2,
+            hint: '拖动统计类型滑杆或按 ← / → 调整，按 Enter 检查',
+          }),
+      },
+      {
+        id: 'c-count-why',
+        prompt: ['同一分配下 M-B 的 W 远大于 F-D，原因是：'],
+        build: choice(
+          [
+            ['经典粒子可区分，交换粒子算新微观态'],
+            ['经典粒子能量更高'],
+            ['费米子数目更少'],
+          ],
+          0,
+          '正确！可区分带来 N!/∏n_i! 的排列因子，且不受泡利限制。',
+          [
+            null,
+            '能量约束相同，差别在计数规则。',
+            '粒子数相同，都是 4 个。',
+          ]),
+      },
+    ], done, '随堂测验 1'),
+  }],
+
+  ['formulas', '三种 W 公式', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '04 · 微观态数公式', '差别全在组合计数');
+    const rows = [
+      [String.raw`W_{M\text{-}B} = \frac{N!}{\prod_i n_i!}\prod_i g_i^{n_i}`, '阶乘：可区分排列', SS_COL.warm],
+      [String.raw`W_{F\text{-}D} = \prod_i \frac{g_i!}{n_i!(g_i-n_i)!}`, '组合数：每态至多一个', SS_COL.beam],
+      [String.raw`W_{B\text{-}E} = \prod_i \frac{(g_i+n_i-1)!}{n_i!(g_i-1)!}`, '隔板法：每态不限', SS_COL.good],
+    ];
+    rows.forEach(([tex, note, col], i) => {
+      const y = 300 + i * 160;
+      const card = chCard(p, 200, y - 62, 1200, 132, col, m('a') + i * 0.55);
+      chFormula(card, tex, 680, y + 12, m('a') + 0.3 + i * 0.55, { size: 30, fill: col });
+      T(card, note, { x: 1180, y: y + 8, size: 20, fill: SS_COL.dim, anchor: 'middle' });
+    });
+  }],
+
+  ['extremum', '拉格朗日极值法', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '05 · 极值法', '对 ln W 求条件极值');
+    const steps = [
+      ['① 取对数', 'ln W，斯特林近似 ln n! ≈ n(ln n − 1)'],
+      ['② 加约束', 'F = ln W + α(N − Σn_i) + β(E − Σn_iE_i)'],
+      ['③ 求极值', '∂F/∂n_i = 0，解出 n_i（补全课件跳步）'],
+    ];
+    steps.forEach(([title, body], i) => {
+      const y = 290 + i * 138;
+      const card = chCard(p, 220, y - 54, 1160, 116, [SS_COL.beam, SS_COL.light, SS_COL.good][i], m('a') + i * 0.55);
+      T(card, title, { x: 290, y: y + 10, size: 26, fill: [SS_COL.beam, SS_COL.light, SS_COL.good][i], weight: 700 });
+      T(card, body, { x: 560, y: y + 10, size: 23, fill: SS_COL.chalk, weight: 600 });
+    });
+    chText(p, 'α、β 由约束定，不是任意常数；β 后面认作 1/(kBT)。', 800, 780, m('b') + 0.9,
+      { size: 24, fill: SS_COL.dim, anchor: 'middle' });
+  }],
+
+  ['occupancy', '三种占据函数', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '06 · 占据函数', '分母差一个 ±1');
+    const rows = [
+      [String.raw`f_{M\text{-}B} = e^{-\alpha-\beta E}`, '指数衰减', SS_COL.warm],
+      [String.raw`f_{F\text{-}D} = \frac{1}{e^{\alpha+\beta E}+1}`, '占据 ≤ 1', SS_COL.beam],
+      [String.raw`f_{B\text{-}E} = \frac{1}{e^{\alpha+\beta E}-1}`, '占据可 ≫ 1', SS_COL.good],
+    ];
+    rows.forEach(([tex, note, col], i) => {
+      const y = 300 + i * 160;
+      const card = chCard(p, 200, y - 62, 1200, 132, col, m('a') + i * 0.55);
+      chFormula(card, tex, 680, y + 12, m('a') + 0.3 + i * 0.55, { size: 32, fill: col });
+      T(card, note, { x: 1180, y: y + 8, size: 21, fill: SS_COL.dim, anchor: 'middle' });
+    });
+    chText(p, '补充条件：f ≪ 1 时两种量子分布都退化为经典分布。', 800, 810, m('b') + 0.9,
+      { size: 23, fill: SS_COL.dim, anchor: 'middle' });
+  }],
+
+  ['wrap', '本章小结', (m) => {
+    const p = panel(0);
+    chHeader(p, '本章核心回顾', '数微观态四要点');
+    const items = [
+      ['等概率 + 最可几：W 最大的分配胜出。', 'w1', SS_COL.light],
+      ['可区分性与泡利限制决定三种数法。', 'w2', SS_COL.beam],
+      ['极值法把计数变成分布，分母差一个 ±1。', 'w3', SS_COL.good],
+      ['f ≪ 1 时量子分布退化为经典分布。', 'w4', SS_COL.warm],
+    ];
+    items.forEach(([str, mark, col], i) => {
+      const y = 225 + i * 128;
+      const g = G(p, { x: -18, y, o: 0 });
+      mk('rect', { x: 110, y: -44, width: 1380, height: 96, rx: 14, fill: SS_COL.card, stroke: col, 'stroke-width': 2, 'stroke-opacity': 0.55 }, g);
+      mk('circle', { cx: 168, cy: 4, r: 25, fill: col }, g);
+      T(g, String(i + 1), { x: 168, y: 14, size: 27, fill: SS_COL.board, weight: 700, anchor: 'middle' });
+      T(g, str, { x: 224, y: 14, size: 26, fill: SS_COL.chalk, weight: 600 });
+      tw(g, { o: 1, x: 0 }, m(mark), 0.55, out);
+    });
+  }],
+
+  ['final', '章节综合练习', () => {
+    panel(0);
+  }, {
+    ask: done => quiz(SCREEN, [
+      {
+        id: 'p-count-w',
+        prompt: ['计数对账（g = (2,3,1)）：'],
+        build: blanks(FINAL_W_ROWS),
+      },
+      {
+        id: 'p-which-stat',
+        prompt: ['声子服从哪种统计？'],
+        build: choice(
+          [
+            ['B-E：不可区分、不受泡利限制'],
+            ['F-D：受泡利限制'],
+            ['M-B：可区分'],
+          ],
+          0,
+          '正确！声子是玻色子，同一模式可占据任意多个声子。',
+          [
+            null,
+            '受泡利限制的是费米子如电子。',
+            '量子粒子不可区分。',
+          ]),
+      },
+      {
+        id: 'p-classical-limit',
+        prompt: ['量子分布近似为经典 M-B 分布的条件是：'],
+        build: choice(
+          [
+            ['占据数 f ≪ 1'],
+            ['温度趋于零'],
+            ['粒子数趋于无穷'],
+          ],
+          0,
+          '正确！f ≪ 1 时分母的 ±1 可忽略，F-D/B-E 都退化为指数分布。',
+          [
+            null,
+            '零温时费米分布是台阶，最不经典。',
+            '粒子多不保证占据小。',
+          ]),
+      },
+    ], done, '章节综合练习'),
+  }],
+
+  ['finish', '完成成绩单', () => { panel(0); }, { ask: finishCard }],
+].map(([id, title, run, extra]) => ({ id, title, run, ...extra }));
+
+boot();
+</script>
+</body>
+</html>

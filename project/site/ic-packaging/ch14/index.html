@@ -1,0 +1,505 @@
+<!doctype html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>第 14 章：光电封装与 CPO——把光引擎搬到芯片身边</title>
+<link rel="icon" href="../../assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../lib/engine.css">
+<link rel="expect" href="#bar" blocking="render">
+</head>
+<body>
+<script src="../lib/engine.js"></script>
+<script src="../lib/mathjax.js"></script>
+<script src="../lib/icpkg.js"></script>
+<script src="audio/zh/timings.js"></script>
+<script>
+'use strict';
+const CHAPTER = { number: 14, title: '光电封装与 CPO：把光引擎搬到芯片身边', minutes: 6, language: 'zh', next: '../ch15/' };
+
+/* ---------- chapter helpers (hand-tuned for this chapter) ---------- */
+const chText = (p, str, x, y, t0, { size = 24, fill = ICPKG_COL.chalk, anchor = 'start', weight = 500 } = {}) => {
+  const e = T(p, str, { x, y, size, fill, anchor, weight, o: 0 });
+  show(e, t0, 0.45);
+  return e;
+};
+const chHeader = (p, kicker, titleStr, t0 = 0.08) => {
+  const g = G(p, { o: 0, y: -8 });
+  T(g, kicker, { x: 84, y: 66, size: 19, fill: ICPKG_COL.dim, weight: 600 });
+  T(g, titleStr, { x: 84, y: 110, size: 37, fill: ICPKG_COL.chalk, weight: 700 });
+  tw(g, { o: 1, y: 0 }, t0, 0.42, out);
+  return g;
+};
+const chCard = (p, x, y, w, h, stroke = ICPKG_COL.dim, t0 = 0.18) => {
+  const g = G(p, { o: 0, y: 10 });
+  mk('rect', { x, y, width: w, height: h, rx: 14, fill: ICPKG_COL.card, stroke, 'stroke-width': 2.2, 'stroke-opacity': 0.68 }, g);
+  tw(g, { o: 1, y: 0 }, t0, 0.42, out);
+  return g;
+};
+
+const Q1_CARD = { x: 48, y: 170, w: 452, cls: 'side' };
+const FINAL_ROWS = [
+  {
+    parts: [TX(String.raw`\text{板边可插拔光模块能耗 } `), { box: '8' }, TX(String.raw`\ \mathrm{pJ/bit}`)],
+    why: '能耗阶梯起点：板边可插拔 8 pJ/bit（L13 p27 图内值）。',
+    hint: '能耗阶梯最左边最高那级。',
+  },
+  {
+    parts: [TX(String.raw`\text{CPO 能耗上限 } `), { box: '3' }, TX(String.raw`\ \mathrm{pJ/bit}\quad(\text{即 }<3)` )],
+    why: 'CPO 光电共封装能耗 <3 pJ/bit（L13 p27 图内值），靠缩短高速电互连实现。',
+    hint: '阶梯最右边最低那级。',
+  },
+  {
+    parts: [TX(String.raw`\text{Intel OCI 双向速率 } `), { box: '4' }, TX(String.raw`\ \mathrm{Tbit/s}`)],
+    why: 'Intel OCI（2024）PIC 与 EIC 垂直互连，最高 4 Tbit/s 双向，兼容 PCIe Gen4（L13 p37）。',
+    hint: '厂商路线图第一张卡。',
+  },
+];
+
+/* ---------- BEATS (15 beats, matching narration.zh.json) ---------- */
+const BEATS = [
+  ['intro', '光引擎搬家', (m, D) => {
+    const g = G(scene, { o: 0, y: 18 });
+    T(g, 'UNIT 4 · 第 14 章 · 射频、光电与 MEMS 封装', { x: 800, y: 120, size: 26, fill: ICPKG_COL.si, weight: 700, anchor: 'middle' });
+    T(g, '光电封装与 CPO', { x: 800, y: 198, size: 64, fill: ICPKG_COL.chalk, weight: 700, anchor: 'middle' });
+    T(g, '把光引擎搬到芯片身边：电互连越短，能耗越低', { x: 800, y: 256, size: 29, fill: ICPKG_COL.dim, weight: 500, anchor: 'middle' });
+    tw(g, { o: 1, y: 0 }, 0.12, 0.85, out);
+    // Hero: ASIC left, optical engine slides in from board edge, light exits right.
+    const hero = G(scene, { o: 0 });
+    show(hero, m('a'), 0.4);
+    mk('rect', { x: 300, y: 430, width: 1000, height: 190, rx: 16, fill: ICPKG_COL.emc, opacity: 0.13, stroke: ICPKG_COL.emc, 'stroke-width': 2.4 }, hero);
+    T(hero, '封装基板 / PCB（俯视）', { x: 340, y: 468, size: 19, fill: ICPKG_COL.emc, weight: 700 });
+    mk('rect', { x: 380, y: 480, width: 280, height: 110, rx: 12, fill: ICPKG_COL.si, opacity: 0.55, stroke: ICPKG_COL.si, 'stroke-width': 2.6 }, hero);
+    T(hero, '交换 ASIC', { x: 520, y: 545, size: 27, fill: ICPKG_COL.chalk, weight: 700, anchor: 'middle' });
+    const oe = G(hero, { o: 0 });
+    mk('rect', { x: -95, y: -52, width: 190, height: 104, rx: 12, fill: ICPKG_COL.bump, opacity: 0.92, stroke: ICPKG_COL.board, 'stroke-width': 2.2 }, oe);
+    T(oe, '光引擎 OE', { x: 0, y: -6, size: 23, fill: ICPKG_COL.board, weight: 700, anchor: 'middle' });
+    T(oe, '激光器·调制器·探测器', { x: 0, y: 28, size: 15, fill: ICPKG_COL.board, weight: 600, anchor: 'middle' });
+    prog(q => {
+      put(oe, { x: 1180 - q * 380, y: 535, o: Math.min(1, q * 4) });
+    }, m('a') + 0.5, icpkgDur(m('a') + 0.5, 7, D), io);
+    const beam = path(hero, 'M905 535 L1260 535', { stroke: ICPKG_COL.si, 'stroke-width': 6, 'stroke-linecap': 'round' }, { d: 0 });
+    draw(beam, m('b'), 1.4);
+    T(hero, '光纤出板 →', { x: 1140, y: 500, size: 20, fill: ICPKG_COL.si, weight: 700, anchor: 'middle' });
+    T(hero, '8 → 6 → 3–4 → <3 pJ/bit（L13 p27）', { x: 800, y: 706, size: 26, fill: ICPKG_COL.bump, weight: 700, anchor: 'middle' });
+    T(hero, '五段链路 · 同轴九步 · 三代演进（L13 p21–p39）', { x: 800, y: 782, size: 24, fill: ICPKG_COL.dim, anchor: 'middle' });
+    tw(g, { o: 0, y: -16 }, D - 0.75, 0.6);
+    hide(hero, D - 0.75, 0.6);
+  }],
+
+  ['chain', '光电五段链路', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '01 · 光电系统组成（L13 p33–p35）', '电波形进、光束走、电波形出');
+    const stages = [
+      ['电驱动器', '调制器 + 驱动器', ICPKG_COL.cu, m('a')],
+      ['电光转换 E-O', '激光器 / LED', ICPKG_COL.bad, m('a') + 1.1],
+      ['光互联', '光纤 · 透镜 · 波导', ICPKG_COL.si, m('b')],
+      ['光电转换 O-E', '探测器 · p-i-n 二极管', ICPKG_COL.bump, m('b') + 1.1],
+      ['电接收机', '放大器 + 解调器', ICPKG_COL.emc, m('c')],
+    ];
+    stages.forEach(([title, note, col, t0], i) => {
+      const x = 84 + i * 292;
+      const card = chCard(p, x, 300, 262, 240, col, t0);
+      T(card, title, { x: x + 131, y: 368, size: 24, fill: col, weight: 700, anchor: 'middle' });
+      T(card, note, { x: x + 131, y: 412, size: 18, fill: ICPKG_COL.dim, anchor: 'middle' });
+      const stage = G(card, { o: 0 });
+      show(stage, t0 + 0.35, 0.5);
+      if (i === 0 || i === 4) {
+        mk('path', { d: `M${x + 36} 478 q24 -42 48 0 t48 0 t48 0 t46 0`, stroke: col, 'stroke-width': 4, fill: 'none' }, stage);
+      } else if (i === 2) {
+        mk('path', { d: `M${x + 30} 478 L${x + 232} 478`, stroke: ICPKG_COL.si, 'stroke-width': 7, 'stroke-linecap': 'round' }, stage);
+        [0, 1, 2].forEach(k => mk('circle', { cx: x + 70 + k * 60, cy: 478, r: 9, fill: ICPKG_COL.bump }, stage));
+      } else {
+        mk('path', { d: `M${x + 80} 440 L${x + 182} 478 L${x + 80} 516 Z`, fill: col, opacity: 0.55 }, stage);
+        T(stage, i === 1 ? '电→光' : '光→电', { x: x + 118, y: 486, size: 18, fill: ICPKG_COL.board, weight: 700, anchor: 'middle' });
+      }
+      if (i < 4) {
+        const ar = G(p, { o: 0 });
+        show(ar, t0 + 0.7, 0.4);
+        icpkgArrow(ar, x + 266, 420, x + 290, 420, { color: ICPKG_COL.bump, width: 4, head: 12 });
+      }
+    });
+    // Travelling particle morphs colour along the chain.
+    const dot = mk('circle', { cy: 262, r: 13, fill: ICPKG_COL.cu, stroke: ICPKG_COL.board, 'stroke-width': 3, opacity: 0 }, p);
+    prog(q => {
+      dot.setAttribute('cx', (215 + q * 1170).toFixed(1));
+      dot.setAttribute('fill', q < 0.3 ? ICPKG_COL.cu : q < 0.72 ? ICPKG_COL.si : ICPKG_COL.emc);
+      dot.setAttribute('opacity', String(Math.sin(q * Math.PI) * 0.95));
+    }, m('a') + 0.6, icpkgDur(m('a') + 0.6, 11, D), lin);
+    chText(p, '调制器常用马赫-曾德尔干涉仪 MZI（p34）；封装护住每一次形态变换。', 800, 640, m('c') + 1.0,
+      { size: 23, fill: ICPKG_COL.dim, weight: 600, anchor: 'middle' });
+    chText(p, '通常为红外或可见光（p33）', 800, 700, m('c') + 1.5,
+      { size: 21, fill: ICPKG_COL.si, anchor: 'middle' });
+  }],
+
+  ['define', '定义与五要素', (m) => {
+    const p = panel(0);
+    chHeader(p, '02 · 定义与重要性（L13 p22、p32）', '一个封装体，五件事同时做');
+    // Centre package with laser/detector/modulator inside; five callouts around.
+    const centre = G(p, { o: 0 });
+    show(centre, m('a'), 0.5);
+    mk('rect', { x: 560, y: 330, width: 480, height: 220, rx: 18, fill: ICPKG_COL.card, stroke: ICPKG_COL.si, 'stroke-width': 3 }, centre);
+    [['激光器', ICPKG_COL.bad], ['调制器', ICPKG_COL.bump], ['探测器', ICPKG_COL.emc]].forEach(([s, col], i) => {
+      mk('rect', { x: 610 + i * 140, y: 400, width: 116, height: 76, rx: 10, fill: col, opacity: 0.55, stroke: col, 'stroke-width': 2.2 }, centre);
+      T(centre, s, { x: 668 + i * 140, y: 446, size: 20, fill: ICPKG_COL.chalk, weight: 700, anchor: 'middle' });
+    });
+    T(centre, '光电子器件 + 电子器件 + 光学组件', { x: 800, y: 382, size: 20, fill: ICPKG_COL.dim, weight: 600, anchor: 'middle' });
+    T(centre, '物理装配 · 电气连接 · 光学对准 · 热管理 · 机械保护（p22）', { x: 800, y: 522, size: 18, fill: ICPKG_COL.dim, anchor: 'middle' });
+    const items = [
+      ['① 器件保护', '挡尘埃湿度化学机械', ICPKG_COL.si, 84, 216, m('a') + 0.8],
+      ['② 电气连接', '电通路可靠连通', ICPKG_COL.cu, 1056, 216, m('a') + 1.5],
+      ['③ 光学对准', '光进得去出得来', ICPKG_COL.bump, 84, 470, m('b')],
+      ['④ 热管理', '发热器件控温', ICPKG_COL.bad, 1056, 470, m('b') + 0.7],
+      ['⑤ 机械稳定性', '振动冲击下不移位', ICPKG_COL.emc, 570, 640, m('b') + 1.4],
+    ];
+    items.forEach(([title, note, col, x, y, t0]) => {
+      const card = chCard(p, x, y, 460, 130, col, t0);
+      T(card, title, { x: x + 230, y: y + 56, size: 26, fill: col, weight: 700, anchor: 'middle' });
+      T(card, note, { x: x + 230, y: y + 98, size: 19, fill: ICPKG_COL.dim, anchor: 'middle' });
+    });
+  }],
+
+  ['types', '三类光电封装', (m) => {
+    const p = panel(0);
+    chHeader(p, '03 · 按封装类型（L13 p23）', '同轴、蝶形、垂直腔面：按距离与密度选');
+    const cols = [
+      ['同轴封装', '体积小 · 通常不带制冷器', '工艺简单 · 成本低', '短距离传输', ICPKG_COL.si, m('a')],
+      ['蝶形封装', '结构复杂 · 可内置制冷器', '散热好', '长距离通信', ICPKG_COL.cu, m('b')],
+      ['垂直腔面封装', 'VCSEL 小型化轻型化', '高可靠 · 低成本', '高密度集成', ICPKG_COL.emc, m('c')],
+    ];
+    cols.forEach(([title, l1, l2, l3, col, t0], i) => {
+      const x = 84 + i * 492;
+      const card = chCard(p, x, 196, 460, 500, col, t0);
+      T(card, title, { x: x + 230, y: 262, size: 28, fill: col, weight: 700, anchor: 'middle' });
+      const stage = G(card, { o: 0 });
+      show(stage, t0 + 0.35, 0.5);
+      if (i === 0) { // coaxial can + tail fiber
+        mk('rect', { x: x + 90, y: 330, width: 180, height: 110, rx: 16, fill: 'none', stroke: col, 'stroke-width': 4 }, stage);
+        mk('rect', { x: x + 120, y: 364, width: 52, height: 42, rx: 6, fill: ICPKG_COL.bad, opacity: 0.9 }, stage);
+        mk('path', { d: `M${x + 270} 385 L${x + 392} 385`, stroke: ICPKG_COL.si, 'stroke-width': 8, 'stroke-linecap': 'round' }, stage);
+        T(stage, '管壳 + 尾纤', { x: x + 230, y: 478, size: 17, fill: ICPKG_COL.dim, anchor: 'middle' });
+      } else if (i === 1) { // butterfly: wide body, pins both sides, cooler
+        mk('rect', { x: x + 110, y: 322, width: 240, height: 124, rx: 12, fill: 'none', stroke: col, 'stroke-width': 4 }, stage);
+        mk('rect', { x: x + 150, y: 384, width: 160, height: 34, rx: 6, fill: ICPKG_COL.si, opacity: 0.55 }, stage);
+        T(stage, '制冷器', { x: x + 230, y: 407, size: 16, fill: ICPKG_COL.board, weight: 700, anchor: 'middle' });
+        [0, 1, 2, 3].forEach(k => {
+          mk('line', { x1: x + 110, y1: 340 + k * 30, x2: x + 56, y2: 340 + k * 30, stroke: ICPKG_COL.cu, 'stroke-width': 5, 'stroke-linecap': 'round' }, stage);
+          mk('line', { x1: x + 350, y1: 340 + k * 30, x2: x + 404, y2: 340 + k * 30, stroke: ICPKG_COL.cu, 'stroke-width': 5, 'stroke-linecap': 'round' }, stage);
+        });
+        T(stage, '双侧引脚如蝶翼', { x: x + 230, y: 478, size: 17, fill: ICPKG_COL.dim, anchor: 'middle' });
+      } else { // VCSEL array emitting upward
+        [0, 1, 2, 3].forEach(k => {
+          mk('rect', { x: x + 96 + k * 72, y: 396, width: 52, height: 44, rx: 7, fill: ICPKG_COL.emc, opacity: 0.6, stroke: col, 'stroke-width': 2.2 }, stage);
+          icpkgArrow(stage, x + 122 + k * 72, 388, x + 122 + k * 72, 326, { color: ICPKG_COL.bump, width: 3.6, head: 11 });
+        });
+        T(stage, '面发射阵列 ↑', { x: x + 230, y: 478, size: 17, fill: ICPKG_COL.dim, anchor: 'middle' });
+      }
+      [l1, l2, l3].forEach((s, k) => {
+        T(card, s, { x: x + 230, y: 548 + k * 46, size: 21, fill: k === 2 ? col : ICPKG_COL.chalk, weight: k === 2 ? 700 : 500, anchor: 'middle' });
+      });
+    });
+  }],
+
+  ['couple', '边耦合与面耦合', (m) => {
+    const p = panel(0);
+    chHeader(p, '04 · 按封装技术（L13 p24）', '光进芯片：从侧面，还是从表面');
+    const left = chCard(p, 84, 196, 700, 500, ICPKG_COL.si, m('a'));
+    T(left, '边耦合', { x: 434, y: 262, size: 29, fill: ICPKG_COL.si, weight: 700, anchor: 'middle' });
+    const ls = G(left, { o: 0 });
+    show(ls, m('a') + 0.4, 0.5);
+    mk('rect', { x: 300, y: 350, width: 340, height: 120, rx: 10, fill: ICPKG_COL.si, opacity: 0.35, stroke: ICPKG_COL.si, 'stroke-width': 2.6 }, ls);
+    T(ls, '光子芯片', { x: 470, y: 420, size: 21, fill: ICPKG_COL.chalk, weight: 700, anchor: 'middle' });
+    mk('path', { d: 'M150 410 L300 410', stroke: ICPKG_COL.bump, 'stroke-width': 9, 'stroke-linecap': 'round' }, ls);
+    icpkgArrow(ls, 250, 410, 296, 410, { color: ICPKG_COL.bump, width: 5, head: 14 });
+    T(ls, '光纤从侧面进光', { x: 220, y: 366, size: 18, fill: ICPKG_COL.bump, weight: 700, anchor: 'middle' });
+    T(left, '宽光谱操作（p24）', { x: 434, y: 548, size: 23, fill: ICPKG_COL.si, weight: 700, anchor: 'middle' });
+    T(left, '带宽优先时选它', { x: 434, y: 596, size: 21, fill: ICPKG_COL.chalk, anchor: 'middle' });
+    const right = chCard(p, 816, 196, 700, 500, ICPKG_COL.emc, m('b'));
+    T(right, '面耦合', { x: 1166, y: 262, size: 29, fill: ICPKG_COL.emc, weight: 700, anchor: 'middle' });
+    const rs = G(right, { o: 0 });
+    show(rs, m('b') + 0.4, 0.5);
+    mk('rect', { x: 986, y: 410, width: 360, height: 90, rx: 10, fill: ICPKG_COL.si, opacity: 0.35, stroke: ICPKG_COL.si, 'stroke-width': 2.6 }, rs);
+    T(rs, '光子芯片', { x: 1166, y: 464, size: 21, fill: ICPKG_COL.chalk, weight: 700, anchor: 'middle' });
+    mk('path', { d: 'M1166 300 L1166 404', stroke: ICPKG_COL.bump, 'stroke-width': 9, 'stroke-linecap': 'round' }, rs);
+    icpkgArrow(rs, 1166, 356, 1166, 402, { color: ICPKG_COL.bump, width: 5, head: 14 });
+    T(rs, '光纤从表面进光', { x: 1166, y: 282, size: 18, fill: ICPKG_COL.bump, weight: 700, anchor: 'middle' });
+    T(right, '易制造 · 光谱带宽受限（p24）', { x: 1166, y: 548, size: 23, fill: ICPKG_COL.emc, weight: 700, anchor: 'middle' });
+    T(right, '制造优先时选它', { x: 1166, y: 596, size: 21, fill: ICPKG_COL.chalk, anchor: 'middle' });
+    chText(p, '第三条路 CPO 光电共封装：光引擎与电芯片共封，后面专门讲（p24–p27）。', 800, 756, m('c'),
+      { size: 23, fill: ICPKG_COL.bump, weight: 600, anchor: 'middle' });
+  }],
+
+  ['process', '同轴封装九步', (m) => {
+    const p = panel(0);
+    chHeader(p, '05 · 光电封装工艺（L13 p28–p31）', '同轴九步：第四步耦合对准最吃精度');
+    // Coaxial can cross-section left, nine steps right.
+    const stage = G(p, { o: 0 });
+    show(stage, m('a'), 0.5);
+    mk('rect', { x: 110, y: 270, width: 500, height: 280, rx: 22, fill: 'none', stroke: ICPKG_COL.dim, 'stroke-width': 3.4 }, stage);
+    T(stage, '同轴管壳剖面', { x: 360, y: 240, size: 21, fill: ICPKG_COL.dim, weight: 700, anchor: 'middle' });
+    mk('rect', { x: 160, y: 350, width: 110, height: 130, rx: 9, fill: ICPKG_COL.cu, opacity: 0.8 }, stage);
+    T(stage, '热沉', { x: 215, y: 424, size: 19, fill: ICPKG_COL.board, weight: 700, anchor: 'middle' });
+    mk('rect', { x: 270, y: 382, width: 66, height: 66, rx: 7, fill: ICPKG_COL.bad, opacity: 0.92 }, stage);
+    T(stage, '激光器', { x: 303, y: 362, size: 17, fill: ICPKG_COL.bad, weight: 700, anchor: 'middle' });
+    mk('path', { d: 'M420 340 Q456 415 420 490 Q384 415 420 340 Z', fill: ICPKG_COL.si, opacity: 0.55, stroke: ICPKG_COL.si, 'stroke-width': 2.4 }, stage);
+    T(stage, '透镜', { x: 420, y: 526, size: 17, fill: ICPKG_COL.si, weight: 700, anchor: 'middle' });
+    mk('path', { d: 'M336 415 L420 388 L610 400 L610 430 L420 442 Z', fill: ICPKG_COL.bump, opacity: 0.45 }, stage);
+    mk('rect', { x: 610, y: 398, width: 150, height: 34, rx: 15, fill: ICPKG_COL.si, opacity: 0.35, stroke: ICPKG_COL.si, 'stroke-width': 2.4 }, stage);
+    T(stage, '尾纤', { x: 685, y: 382, size: 17, fill: ICPKG_COL.si, weight: 700, anchor: 'middle' });
+    [0, 1, 2].forEach(k => mk('line', { x1: 200 + k * 70, y1: 550, x2: 200 + k * 70, y2: 606, stroke: ICPKG_COL.cu, 'stroke-width': 6, 'stroke-linecap': 'round' }, stage));
+    T(stage, '引脚', { x: 270, y: 640, size: 17, fill: ICPKG_COL.cu, weight: 700, anchor: 'middle' });
+    const steps = [
+      '① 准备器件', '② 共晶贴装', '③ 金丝键合', '④ 耦合与对准 ★', '⑤ 入管壳密闭',
+      '⑥ 引线连接', '⑦ 散热设计', '⑧ 测试检验', '⑨ 最终封装',
+    ];
+    steps.forEach((s, i) => {
+      const col = i === 3 ? ICPKG_COL.bump : ICPKG_COL.chalk;
+      const t0 = i < 3 ? m('a') + 0.5 + i * 0.8 : i === 3 ? m('b') : m('c') + (i - 4) * 0.7;
+      chText(p, s, 860, 262 + i * 56, t0, { size: 25, fill: col, weight: i === 3 ? 700 : 500 });
+      if (i === 3) chText(p, '高精度贴片 + 机器视觉（p30）', 1160, 262 + i * 56, t0 + 0.5, { size: 19, fill: ICPKG_COL.dim });
+    });
+    chText(p, '测试：光功率、消光比（p31）· 大发热可内置热电制冷器（p31）', 800, 782, m('c') + 3.2,
+      { size: 21, fill: ICPKG_COL.dim, weight: 600, anchor: 'middle' });
+  }],
+
+  ['align', '耦合偏移与效率', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '06 · 耦合对准放大（L13 p30）', '偏一点，光就漏一点');
+    const fig = icpkgCoupleExplorer(p, { x: 84, y: 170, w: 1010, h: 570, init: { offset: 8 } });
+    prog(q => fig.to({ offset: 8 - q * 8 }), m('b'), icpkgDur(m('b'), 11, D), io);
+    const side = G(p);
+    chText(side, '激光器 → 透镜 → 尾纤', 1130, 250, m('a'), { size: 22, fill: ICPKG_COL.chalk, weight: 700 });
+    chText(side, '光束要正好落进纤芯', 1130, 298, m('a') + 0.4, { size: 21, fill: ICPKG_COL.chalk });
+    chText(side, '偏移越大，漏光越多', 1130, 390, m('b'), { size: 22, fill: ICPKG_COL.bad, weight: 700 });
+    chText(side, '效率曲线为定性示意', 1130, 438, m('b') + 0.4, { size: 20, fill: ICPKG_COL.dim });
+    chText(side, '高精度贴片 + 机器视觉', 1130, 530, m('c'), { size: 22, fill: ICPKG_COL.emc, weight: 700 });
+    chText(side, '提高耦合效率（p30）', 1130, 578, m('c') + 0.4, { size: 21, fill: ICPKG_COL.chalk });
+  }],
+
+  ['q1', '随堂测验 1', () => {
+    const p = panel(0);
+    chHeader(p, '随堂测验 1 · 交互实验', '把尾纤对准到效率最高');
+    const fig = icpkgCoupleExplorer(p, { x: 540, y: 170, w: 990, h: 570, init: { offset: 8 } });
+    S.q1Fig = fig;
+  }, {
+    ask: done => quiz(Q1_CARD, [
+      {
+        id: 'o-couple-align',
+        prompt: ['拖动右侧耦合偏移滑杆（或聚焦后按 ← / →），把偏移调到接近零，让相对耦合效率升到 85% 以上。'],
+        build: icpkgSliderTask(
+          { live: (on, cb) => S.q1Fig.live(on, cb), to: v => S.q1Fig.to(v) },
+          {
+            getVal: () => S.q1Fig.getOffset(),
+            step: 0.5, min: -10, max: 10,
+            format: v => `当前偏移 ${v > 0 ? '+' : ''}${v.toFixed(1)} μm，相对效率 ≈ ${Math.round(icpkgCoupleEff(v) * 100)}%（示意）`,
+            predicate: v => icpkgCoupleEff(v) > 0.85,
+            why: '正确！耦合与对准靠高精度贴片 + 机器视觉把激光器与光纤对齐，提高耦合效率（L13 p30）。',
+            hintMsg: '还偏着：往零偏移方向调，盯着效率曲线顶点。',
+            answerVal: 0,
+            hint: '拖动偏移滑杆或按 ← / → 调整，按 Enter 检查',
+          }),
+      },
+      {
+        id: 'o-type-pick',
+        prompt: ['长距离通信、需要内置制冷器控温，应选哪类光电封装？'],
+        build: choice(
+          [
+            ['蝶形封装：结构复杂、可内置制冷器、散热好'],
+            ['同轴封装：通常不带制冷器、成本低'],
+            ['垂直腔面封装：主打高密度集成'],
+          ],
+          0,
+          '正确！蝶形封装可内置制冷器、散热好，适合长距离通信（L13 p23）。',
+          [
+            null,
+            '同轴通常不带制冷器，适合短距离（p23）。',
+            '垂直腔面主打小型化与高密度集成（p23）。',
+          ]),
+      },
+    ], done, '随堂测验 1'),
+  }],
+
+  ['evolve', '三代演进', (m) => {
+    const p = panel(0);
+    chHeader(p, '07 · 演进三代（L13 p25）', '可插拔 → 板载 → CPO：光引擎搬家史');
+    const gens = [
+      ['可插拔光模块', '1990s · 独立封装', 'PCB 电互连路径最长', ICPKG_COL.bad, 1180, m('a')],
+      ['板载光学', '2018+ · 光引擎上 PCB', '靠近 ASIC', ICPKG_COL.bump, 920, m('b')],
+      ['CPO 光电共封装', '~2023 · 共封同一基板', '电互连最短', ICPKG_COL.emc, 680, m('c')],
+    ];
+    // Board with ASIC fixed left; three OE ghosts at decreasing distances.
+    const board = G(p, { o: 0 });
+    show(board, m('a') - 0.2, 0.5);
+    mk('rect', { x: 110, y: 330, width: 1380, height: 230, rx: 16, fill: ICPKG_COL.emc, opacity: 0.12, stroke: ICPKG_COL.emc, 'stroke-width': 2.4 }, board);
+    T(board, 'PCB / 封装基板（剖面示意）', { x: 150, y: 372, size: 19, fill: ICPKG_COL.emc, weight: 700 });
+    mk('rect', { x: 190, y: 400, width: 260, height: 110, rx: 12, fill: ICPKG_COL.si, opacity: 0.55, stroke: ICPKG_COL.si, 'stroke-width': 2.6 }, board);
+    T(board, '交换 ASIC', { x: 320, y: 464, size: 25, fill: ICPKG_COL.chalk, weight: 700, anchor: 'middle' });
+    gens.forEach(([title, era, note, col, oeX, t0], i) => {
+      const g = G(p, { o: 0 });
+      show(g, t0, 0.55);
+      mk('line', { x1: 450, y1: 455, x2: oeX - 85, y2: 455, stroke: col, 'stroke-width': 5, 'stroke-dasharray': i === 2 ? '' : '10 8' }, g);
+      mk('rect', { x: oeX - 85, y: 405, width: 170, height: 100, rx: 12, fill: col, opacity: 0.75, stroke: ICPKG_COL.board, 'stroke-width': 2 }, g);
+      T(g, '光引擎', { x: oeX, y: 462, size: 21, fill: ICPKG_COL.board, weight: 700, anchor: 'middle' });
+      T(g, title, { x: oeX, y: 272, size: 24, fill: col, weight: 700, anchor: 'middle' });
+      T(g, era, { x: oeX, y: 310, size: 18, fill: ICPKG_COL.dim, anchor: 'middle' });
+      T(g, note, { x: oeX, y: 548, size: 18, fill: col, weight: 600, anchor: 'middle' });
+    });
+    chText(p, '长距串行收发器 → 超短距串行收发器 → 3D 集成（p25 图内）', 800, 660, m('c') + 1.2,
+      { size: 22, fill: ICPKG_COL.dim, weight: 600, anchor: 'middle' });
+  }],
+
+  ['energy', '能耗阶梯', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '08 · 能耗锚点（L13 p27）', '搬一次家，省一级电');
+    const fig = icpkgCpoExplorer(p, { x: 84, y: 170, w: 1010, h: 570, init: { pos: 0 } });
+    prog(q => fig.to({ pos: q }), m('b'), icpkgDur(m('b'), 13, D), io);
+    const side = G(p);
+    chText(side, '板边可插拔 8 pJ/bit', 1130, 250, m('a'), { size: 22, fill: ICPKG_COL.bad, weight: 700 });
+    chText(side, '板载 6 pJ/bit', 1130, 302, m('a') + 0.5, { size: 22, fill: ICPKG_COL.bump, weight: 700 });
+    chText(side, '近封装 3–4 pJ/bit', 1130, 354, m('a') + 1.0, { size: 22, fill: ICPKG_COL.si, weight: 700 });
+    chText(side, 'CPO <3 pJ/bit', 1130, 406, m('a') + 1.5, { size: 23, fill: ICPKG_COL.emc, weight: 700 });
+    chText(side, '缩短高速电互连 →', 1130, 500, m('c'), { size: 21, fill: ICPKG_COL.chalk });
+    chText(side, '降功耗 · 降延迟失真', 1130, 548, m('c') + 0.4, { size: 21, fill: ICPKG_COL.chalk });
+    chText(side, '减小尺寸 · 减少连接器（p27）', 1130, 596, m('c') + 0.8, { size: 20, fill: ICPKG_COL.dim });
+  }],
+
+  ['cpo', 'CPO 俯视共封', (m) => {
+    const p = panel(0);
+    chHeader(p, '09 · CPO 构成（L13 p26–p27）', '俯视：电芯片居中，光引擎列阵');
+    const stage = G(p, { o: 0 });
+    show(stage, m('a'), 0.5);
+    mk('rect', { x: 260, y: 200, width: 1080, height: 480, rx: 20, fill: ICPKG_COL.emc, opacity: 0.12, stroke: ICPKG_COL.emc, 'stroke-width': 2.6 }, stage);
+    T(stage, '同一基板 / 中介层', { x: 310, y: 244, size: 20, fill: ICPKG_COL.emc, weight: 700 });
+    mk('rect', { x: 600, y: 330, width: 400, height: 220, rx: 16, fill: ICPKG_COL.si, opacity: 0.55, stroke: ICPKG_COL.si, 'stroke-width': 3 }, stage);
+    T(stage, '电芯片', { x: 800, y: 416, size: 32, fill: ICPKG_COL.chalk, weight: 700, anchor: 'middle' });
+    T(stage, '交换 ASIC / GPU / 算力处理器', { x: 800, y: 466, size: 20, fill: ICPKG_COL.dim, anchor: 'middle' });
+    const spots = [[400, 330], [400, 500], [1200, 330], [1200, 500]];
+    spots.forEach(([cx, cy], i) => {
+      const g = G(p, { o: 0 });
+      show(g, m('a') + 0.6 + i * 0.7, 0.5);
+      mk('rect', { x: cx - 105, y: cy - 62, width: 210, height: 124, rx: 14, fill: ICPKG_COL.bump, opacity: 0.88, stroke: ICPKG_COL.board, 'stroke-width': 2.2 }, g);
+      T(g, '光引擎 OE', { x: cx, y: cy - 8, size: 22, fill: ICPKG_COL.board, weight: 700, anchor: 'middle' });
+      T(g, '激光器·调制器·探测器·波导', { x: cx, y: cy + 28, size: 14, fill: ICPKG_COL.board, weight: 600, anchor: 'middle' });
+      mk('line', { x1: cx + (cx < 800 ? 105 : -105), y1: cy, x2: cx < 800 ? 600 : 1000, y2: cy, stroke: ICPKG_COL.bad, 'stroke-width': 4, 'stroke-linecap': 'round' }, g);
+      mk('path', { d: `M${cx + (cx < 800 ? -105 : 105)} ${cy} L${cx < 800 ? 270 : 1330} ${cy}`, stroke: ICPKG_COL.si, 'stroke-width': 6, 'stroke-linecap': 'round' }, g);
+    });
+    chText(p, '红线 = 封装内短电互连；蓝线 = 光纤出板。尺寸更小、连接器更少（p27）。', 800, 756, m('c'),
+      { size: 23, fill: ICPKG_COL.dim, weight: 600, anchor: 'middle' });
+  }],
+
+  ['vendors', '厂商路线图', (m) => {
+    const p = panel(0);
+    chHeader(p, '10 · 光学互连应用（L13 p37–p39）', '三家路线图，同一个方向');
+    const cols = [
+      ['Intel OCI（2024）', 'PIC 与 EIC 垂直互连', '最高 4 Tbit/s 双向', '兼容 PCIe Gen4', ICPKG_COL.si, m('a')],
+      ['TSMC COUPE', '紧凑型通用光子引擎', '1.6T → 6.4T → 12.8T', '光引擎靠近交换芯片/XPU', ICPKG_COL.bump, m('b')],
+      ['三星 CPO 路线图', '2026–2030（图内）', '100G → 400G / lane', '~10 → ~5 → ~2 pJ/bit', ICPKG_COL.emc, m('c')],
+    ];
+    cols.forEach(([title, l1, l2, l3, col, t0], i) => {
+      const x = 84 + i * 492;
+      const card = chCard(p, x, 196, 460, 500, col, t0);
+      T(card, title, { x: x + 230, y: 262, size: 26, fill: col, weight: 700, anchor: 'middle' });
+      const stage = G(card, { o: 0 });
+      show(stage, t0 + 0.35, 0.5);
+      if (i === 0) { // PIC over EIC stack
+        mk('rect', { x: x + 110, y: 330, width: 240, height: 52, rx: 9, fill: ICPKG_COL.bump, opacity: 0.85 }, stage);
+        T(stage, 'PIC 光子芯片', { x: x + 230, y: 364, size: 18, fill: ICPKG_COL.board, weight: 700, anchor: 'middle' });
+        mk('rect', { x: x + 110, y: 402, width: 240, height: 52, rx: 9, fill: ICPKG_COL.si, opacity: 0.6 }, stage);
+        T(stage, 'EIC 电子芯片', { x: x + 230, y: 436, size: 18, fill: ICPKG_COL.board, weight: 700, anchor: 'middle' });
+        [0, 1, 2, 3].forEach(k => mk('line', { x1: x + 150 + k * 54, y1: 382, x2: x + 150 + k * 54, y2: 402, stroke: ICPKG_COL.cu, 'stroke-width': 5 }, stage));
+      } else if (i === 1) { // rate staircase
+        [['1.6T', 0], ['6.4T', 1], ['12.8T', 2]].forEach(([s, k]) => {
+          const bh = 44 + k * 42;
+          mk('rect', { x: x + 84 + k * 104, y: 454 - bh, width: 84, height: bh, rx: 8, fill: col, opacity: 0.45 + k * 0.22 }, stage);
+          T(stage, s, { x: x + 126 + k * 104, y: 446 - bh, size: 19, fill: ICPKG_COL.chalk, weight: 700, anchor: 'middle' });
+        });
+      } else { // roadmap timeline
+        mk('line', { x1: x + 70, y1: 410, x2: x + 390, y2: 410, stroke: ICPKG_COL.dim, 'stroke-width': 3.4 }, stage);
+        [['2026', 0], ['2028', 1], ['2030', 2]].forEach(([s, k]) => {
+          mk('circle', { cx: x + 100 + k * 130, cy: 410, r: 13, fill: col, stroke: ICPKG_COL.board, 'stroke-width': 2.4 }, stage);
+          T(stage, s, { x: x + 100 + k * 130, y: 458, size: 18, fill: ICPKG_COL.dim, weight: 700, anchor: 'middle' });
+        });
+        T(stage, 'GC → Edge Coupler', { x: x + 230, y: 348, size: 18, fill: ICPKG_COL.chalk, weight: 600, anchor: 'middle' });
+        T(stage, 'TCB 25 μm → HCB 10 μm pitch', { x: x + 230, y: 382, size: 17, fill: ICPKG_COL.dim, anchor: 'middle' });
+      }
+      [l1, l2, l3].forEach((s, k) => {
+        T(card, s, { x: x + 230, y: 548 + k * 46, size: 21, fill: k === 1 ? col : ICPKG_COL.chalk, weight: k === 1 ? 700 : 500, anchor: 'middle' });
+      });
+    });
+    chText(p, '应用谱从 LED 外壳到硅光子收发机（p36）；三星数值为 p39 图内值。', 800, 756, m('c') + 1.2,
+      { size: 22, fill: ICPKG_COL.dim, weight: 600, anchor: 'middle' });
+  }],
+
+  ['wrap', '本章小结', (m) => {
+    const p = panel(0);
+    chHeader(p, '本章核心回顾', '光引擎搬家，四句话');
+    const items = [
+      ['链路：电驱动 → E-O → 光互联 → O-E → 电接收，封装护住两次变换（p33–p35）。', 'a', ICPKG_COL.si],
+      ['五要素：保护、电气、光学对准、热管理、机械稳定，耦合对准最吃精度（p30、p32）。', 'b', ICPKG_COL.bump],
+      ['类型：同轴短距、蝶形长距带制冷、垂直腔面高密度；边耦合宽谱、面耦合易造（p23–p24）。', 'c', ICPKG_COL.emc],
+      ['CPO：光引擎搬进封装，能耗 8 → <3 pJ/bit，厂商路线图同向（p25–p27、p37–p39）。', 'd', ICPKG_COL.cu],
+    ];
+    items.forEach(([str, mark, col], i) => {
+      const y = 235 + i * 128;
+      const g = G(p, { x: -18, y, o: 0 });
+      mk('rect', { x: 110, y: -44, width: 1380, height: 96, rx: 14, fill: ICPKG_COL.card, stroke: col, 'stroke-width': 2, 'stroke-opacity': 0.55 }, g);
+      mk('circle', { cx: 168, cy: 4, r: 25, fill: col }, g);
+      T(g, String(i + 1), { x: 168, y: 14, size: 27, fill: ICPKG_COL.board, weight: 700, anchor: 'middle' });
+      T(g, str, { x: 224, y: 14, size: 23, fill: ICPKG_COL.chalk, weight: 600 });
+      tw(g, { o: 1, x: 0 }, m(mark), 0.55, out);
+    });
+  }],
+
+  ['final', '章节综合练习', () => {
+    panel(0);
+  }, {
+    ask: done => quiz(SCREEN, [
+      {
+        id: 'o-numbers',
+        prompt: ['填三个关键数值（课件定值）：'],
+        build: blanks(FINAL_ROWS),
+      },
+      {
+        id: 'o-cpo-why',
+        prompt: ['（课件作业题 3 改写）CPO 光电共封装为什么能降功耗？'],
+        build: choice(
+          [
+            ['光引擎与电芯片共封，高速电互连大幅缩短，能耗从 8 降到 <3 pJ/bit'],
+            ['光纤本身发电，抵消了芯片功耗'],
+            ['共封后不需要激光器，省了光源的电'],
+          ],
+          0,
+          '正确！缩短高速电互连降功耗、降延迟失真（p27）；集成方式有 2.5D 横向与 3D 垂直堆叠（作业答案 p90）。',
+          [
+            null,
+            '光纤只传光不发电，省电来自电互连缩短。',
+            '光引擎仍含激光器（p26），省的是电互连的功耗。',
+          ]),
+      },
+      {
+        id: 'o-five',
+        prompt: ['光电封装五要素中，哪一项决定光能不能高效进出器件？'],
+        build: choice(
+          [
+            ['光学对准'],
+            ['器件保护'],
+            ['机械稳定性'],
+          ],
+          0,
+          '正确！光学对准（耦合与对准）直接决定耦合效率（p30、p32）。',
+          [
+            null,
+            '保护挡尘埃湿度（p32），不决定耦合效率。',
+            '机械稳定防移位（p32），效率由对准精度决定。',
+          ]),
+      },
+    ], done, '章节综合练习'),
+  }],
+
+  ['finish', '完成成绩单', () => { panel(0); }, { ask: finishCard }],
+].map(([id, title, run, extra]) => ({ id, title, run, ...extra }));
+
+boot();
+</script>
+</body>
+</html>

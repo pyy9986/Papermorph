@@ -1,0 +1,264 @@
+<!doctype html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>第 8 章：费米分布与费米能级</title>
+<link rel="icon" href="../../assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../lib/engine.css">
+<link rel="expect" href="#bar" blocking="render">
+</head>
+<body>
+<script src="../lib/engine.js"></script>
+<script src="../lib/mathjax.js"></script>
+<script src="../lib/solid.js"></script>
+<script src="audio/zh/timings.js"></script>
+<script>
+'use strict';
+const CHAPTER = { number: 8, title: '费米分布与费米能级', minutes: 5, language: 'zh', next: '../ch09/' };
+
+const chText = (p, str, x, y, t0, { size = 24, fill = SS_COL.chalk, anchor = 'start', weight = 500 } = {}) => {
+  const e = T(p, str, { x, y, size, fill, anchor, weight, o: 0 });
+  show(e, t0, 0.45);
+  return e;
+};
+const chHeader = (p, kicker, titleStr, t0 = 0.08) => {
+  const g = G(p, { o: 0, y: -8 });
+  T(g, kicker, { x: 84, y: 66, size: 19, fill: SS_COL.dim, weight: 600 });
+  T(g, titleStr, { x: 84, y: 110, size: 37, fill: SS_COL.chalk, weight: 700 });
+  tw(g, { o: 1, y: 0 }, t0, 0.42, out);
+  return g;
+};
+const chCard = (p, x, y, w, h, stroke = SS_COL.dim, t0 = 0.18) => {
+  const g = G(p, { o: 0, y: 10 });
+  mk('rect', { x, y, width: w, height: h, rx: 14, fill: SS_COL.card, stroke, 'stroke-width': 2.2, 'stroke-opacity': 0.68 }, g);
+  tw(g, { o: 1, y: 0 }, t0, 0.42, out);
+  return g;
+};
+const chFormula = (p, tex, x, y, t0, { size = 30, fill = SS_COL.chalk, anchor = 'middle' } = {}) => {
+  const e = M(p, [TX(tex)], { x, y, size, fill, anchor, o: 0 });
+  show(e, t0, 0.5);
+  return e;
+};
+
+const Q1_CARD = { x: 48, y: 170, w: 452, cls: 'side' };
+const FINAL_F_ROWS = [
+  {
+    parts: [TX(String.raw`f(E_F) = `), { box: '1/2' }],
+    why: '指数项 e⁰ = 1，f = 1/(1+1) = 1/2，与温度无关。',
+    hint: '把 E = EF 代入费米函数。',
+  },
+];
+
+const BEATS = [
+  ['intro', '费米分布与费米能级', (m, D) => {
+    const g = G(scene, { o: 0, y: 18 });
+    T(g, 'UNIT 2 · 第 8 章', { x: 800, y: 160, size: 26, fill: SS_COL.beam, weight: 700, anchor: 'middle' });
+    T(g, '费米分布与费米能级', { x: 800, y: 252, size: 66, fill: SS_COL.chalk, weight: 700, anchor: 'middle' });
+    T(g, '电子如何填满费米海', { x: 800, y: 322, size: 30, fill: SS_COL.dim, anchor: 'middle' });
+    tw(g, { o: 1, y: 0 }, 0.12, 0.85, out);
+    const hero = G(scene, { o: 0 });
+    show(hero, m('a'), 0.5);
+    // Fermi sea: filled levels up to EF, empty above.
+    for (let i = 0; i < 7; i++) {
+      const y = 720 - i * 46;
+      const filled = i < 5;
+      mk('line', { x1: 520, y1: y, x2: 1080, y2: y, stroke: filled ? SS_COL.beam : SS_COL.dim, 'stroke-width': 5, opacity: filled ? 1 : 0.5 }, hero);
+      if (filled) {
+        for (let b = 0; b < 6; b++) {
+          const dot = mk('circle', { cx: 580 + b * 88, cy: y - 16, r: 11, fill: SS_COL.beam, opacity: 0 }, hero);
+          tw(dot, { o: 1 }, m('a') + 0.2 + i * 0.22 + b * 0.05, 0.35, out);
+        }
+      }
+    }
+    T(hero, 'EF（费米面）', { x: 1120, y: 548, size: 23, fill: SS_COL.light, weight: 700 });
+    mk('line', { x1: 520, y1: 540, x2: 1080, y2: 540, stroke: SS_COL.light, 'stroke-width': 3, 'stroke-dasharray': '8 6' }, hero);
+    tw(g, { o: 0, y: -16 }, D - 0.75, 0.6);
+    hide(hero, D - 0.75, 0.6);
+  }],
+
+  ['fermi', '费米函数', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '01 · 费米函数', 'EF 是填充水平的标尺');
+    const card = chCard(p, 260, 250, 1080, 300, SS_COL.beam, 0.25);
+    chFormula(card, String.raw`f(E) = \frac{1}{e^{(E-E_F)/(k_BT)} + 1}`, 800, 400, m('a'), { size: 42, fill: SS_COL.beam });
+    T(card, '每个量子态的平均占据数（0 ≤ f ≤ 1）', { x: 800, y: 492, size: 22, fill: SS_COL.dim, anchor: 'middle' });
+    chText(p, '符号统一：课件玻尔兹曼常数作 k₀、能量作 ε，本课改 kB 与 E。', 800, 660, m('b'),
+      { size: 24, fill: SS_COL.warm, weight: 600, anchor: 'middle' });
+    chText(p, 'α = −EF/(kBT)、β = 1/(kBT)：乘子有了物理身份。', 800, 724, m('b') + 0.8,
+      { size: 24, fill: SS_COL.chalk, anchor: 'middle' });
+  }],
+
+  ['zero', '零温台阶', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '02 · T = 0', '陡直台阶：以下全满，以上全空');
+    const fig = ssFermiExplorer(p, { x: 300, y: 160, w: 1000, h: 580, init: { temp: 0, compare: 0 } });
+    chText(p, '泡利限制', 110, 330, m('a') + 0.6, { size: 23, fill: SS_COL.beam, weight: 600 });
+    chText(p, '逐层填上去', 110, 430, m('b'), { size: 22, fill: SS_COL.chalk });
+    chText(p, '最高填充 = EF⁰', 110, 530, m('b') + 0.8, { size: 21, fill: SS_COL.light, weight: 600 });
+  }],
+
+  ['warm', '升温抹平', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '03 · T > 0', '只抹平费米面附近');
+    const fig = ssFermiExplorer(p, { x: 300, y: 160, w: 1000, h: 580, init: { temp: 0, compare: 0 } });
+    prog(q => fig.to({ temp: q * 0.85, compare: 0 }), m('a'), ssDur(m('a'), 10, D), io);
+    chText(p, '深处被泡利锁死', 110, 330, m('a') + 0.6, { size: 22, fill: SS_COL.dim, weight: 600 });
+    chText(p, '只有 EF 附近', 110, 430, m('b'), { size: 22, fill: SS_COL.light, weight: 600 });
+    chText(p, '电子能被激发', 110, 468, m('b'), { size: 21, fill: SS_COL.chalk });
+    chText(p, '比热引申已标注', 110, 568, m('b') + 0.9, { size: 20, fill: SS_COL.dim });
+  }],
+
+  ['half', 'f(EF) = 1/2 锚点', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '04 · 锚点', 'EF 处恒为二分之一');
+    const fig = ssFermiExplorer(p, { x: 300, y: 160, w: 1000, h: 580, init: { temp: 0.15, compare: 0 } });
+    prog(q => fig.to({ temp: 0.15 + Math.sin(q * Math.PI * 2) * 0.35 + q * 0.3, compare: 0 }), m('a'), ssDur(m('a'), 10, D), lin);
+    chText(p, '温度来回变', 110, 330, m('a') + 0.6, { size: 22, fill: SS_COL.light, weight: 600 });
+    chText(p, '黄点不动', 110, 430, m('b'), { size: 23, fill: SS_COL.good, weight: 700 });
+    chText(p, 'EF 随 T 略降', 110, 530, m('b') + 0.8, { size: 20, fill: SS_COL.dim });
+  }],
+
+  ['q1', '随堂测验 1', () => {
+    const p = panel(0);
+    chHeader(p, '随堂测验 1 · 交互实验', '升温抹平台阶');
+    const fig = ssFermiExplorer(p, { x: 540, y: 160, w: 990, h: 580, init: { temp: 0, compare: 0 } });
+    S.q1Fig = fig;
+  }, {
+    ask: done => quiz(Q1_CARD, [
+      {
+        id: 'c-fermi-drag',
+        prompt: ['拖动右侧「温度 kT/EF」滑杆（或聚焦后按 ← / →），把温度调到滑杆一半以上，观察台阶抹平而 f(EF) 不变。'],
+        build: ssSliderTask(
+          { live: (on, cb) => S.q1Fig.live(on, cb), to: v => S.q1Fig.to({ temp: v }) },
+          {
+            getVal: () => S.q1Fig.getTemp(),
+            step: 0.02, min: 0, max: 1,
+            format: v => `当前 kT/EF = ${(v * 0.3).toFixed(2)}，f(EF) = 1/2`,
+            predicate: v => v >= 0.5,
+            why: '正确！台阶在 EF 附近 ~kT 范围抹平，f(EF) = 1/2 恒定。',
+            hintMsg: '还不对：温度还不够高。继续向右拖温度滑杆。',
+            answerVal: 0.8,
+            hint: '拖动温度滑杆或按 ← / → 调整，按 Enter 检查',
+          }),
+      },
+      {
+        id: 'c-fermi-zero',
+        prompt: ['T = 0 时，E < EF 的量子态占据数 f 是：'],
+        build: choice(
+          [
+            ['1：全部占满'],
+            ['1/2'],
+            ['随 E 线性减小'],
+          ],
+          0,
+          '正确！零温台阶：EF 以下 f = 1，以上 f = 0。',
+          [
+            null,
+            '1/2 只在 E = EF 处（T > 0）。',
+            '零温是台阶，不是斜坡。',
+          ]),
+      },
+    ], done, '随堂测验 1'),
+  }],
+
+  ['tails', '高能尾重合', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '05 · 高能尾', '三种分布在尾部重合');
+    const fig = ssFermiExplorer(p, { x: 300, y: 160, w: 1000, h: 580, init: { temp: 0.45, compare: 1 } });
+    prog(q => fig.to({ temp: 0.45, compare: 1 }), m('a'), 1, lin);
+    chText(p, '蓝 F-D', 110, 300, m('a') + 0.6, { size: 22, fill: SS_COL.beam, weight: 700 });
+    chText(p, '橙 M-B', 110, 380, m('a') + 0.9, { size: 22, fill: SS_COL.warm, weight: 700 });
+    chText(p, '绿 B-E', 110, 460, m('a') + 1.2, { size: 22, fill: SS_COL.good, weight: 700 });
+    chText(p, '尾部 f ≪ 1', 110, 560, m('b'), { size: 21, fill: SS_COL.dim });
+    chText(p, '经典近似好用', 110, 598, m('b'), { size: 21, fill: SS_COL.chalk });
+  }],
+
+  ['degenerate', '简并系统提醒', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '06 · 简并', '金属电子不能简化为经典分布');
+    const left = chCard(p, 140, 250, 620, 360, SS_COL.beam, 0.25);
+    T(left, '金属电子（简并）', { x: 450, y: 324, size: 26, fill: SS_COL.beam, weight: 700, anchor: 'middle' });
+    T(left, 'f ≈ 1，泡利主导', { x: 450, y: 420, size: 25, fill: SS_COL.chalk, weight: 600, anchor: 'middle' });
+    T(left, '必须用 F-D 分布', { x: 450, y: 482, size: 23, fill: SS_COL.light, anchor: 'middle' });
+    const right = chCard(p, 840, 250, 620, 360, SS_COL.warm, m('a') + 0.6);
+    T(right, '半导体导带电子（非简并）', { x: 1150, y: 324, size: 26, fill: SS_COL.warm, weight: 700, anchor: 'middle' });
+    T(right, '住在高能尾，f ≪ 1', { x: 1150, y: 420, size: 25, fill: SS_COL.chalk, weight: 600, anchor: 'middle' });
+    T(right, '可用 M-B 近似', { x: 1150, y: 482, size: 23, fill: SS_COL.dim, anchor: 'middle' });
+    chText(p, '记住这句：后面自由电子气全靠它。', 800, 720, m('b'),
+      { size: 27, fill: SS_COL.light, weight: 600, anchor: 'middle' });
+  }],
+
+  ['wrap', '本章小结', (m) => {
+    const p = panel(0);
+    chHeader(p, '本章核心回顾', '费米分布四要点');
+    const items = [
+      ['零温台阶：EF 以下全满，以上全空。', 'w1', SS_COL.beam],
+      ['升温只抹平 EF 附近 ~kT，f(EF) 恒为 1/2。', 'w2', SS_COL.light],
+      ['高能尾三分布重合，经典近似在尾部好用。', 'w3', SS_COL.good],
+      ['金属电子简并，不可简化为经典分布。', 'w4', SS_COL.warm],
+    ];
+    items.forEach(([str, mark, col], i) => {
+      const y = 225 + i * 128;
+      const g = G(p, { x: -18, y, o: 0 });
+      mk('rect', { x: 110, y: -44, width: 1380, height: 96, rx: 14, fill: SS_COL.card, stroke: col, 'stroke-width': 2, 'stroke-opacity': 0.55 }, g);
+      mk('circle', { cx: 168, cy: 4, r: 25, fill: col }, g);
+      T(g, String(i + 1), { x: 168, y: 14, size: 27, fill: SS_COL.board, weight: 700, anchor: 'middle' });
+      T(g, str, { x: 224, y: 14, size: 26, fill: SS_COL.chalk, weight: 600 });
+      tw(g, { o: 1, x: 0 }, m(mark), 0.55, out);
+    });
+  }],
+
+  ['final', '章节综合练习', () => {
+    panel(0);
+  }, {
+    ask: done => quiz(SCREEN, [
+      {
+        id: 'p-fermi-half',
+        prompt: ['费米函数在 E = EF 处的值：'],
+        build: blanks(FINAL_F_ROWS),
+      },
+      {
+        id: 'p-fermi-warm',
+        prompt: ['升温时费米分布的变化主要是：'],
+        build: choice(
+          [
+            ['EF 附近 ~kT 范围抹平，深处不变'],
+            ['整体均匀下降'],
+            ['台阶整体右移'],
+          ],
+          0,
+          '正确！深处电子被泡利锁死，只有费米面附近被热激发。',
+          [
+            null,
+            '深处 f 仍 ≈ 1，不均匀下降。',
+            'EF 只略降，形状变化在抹平宽度。',
+          ]),
+      },
+      {
+        id: 'p-degenerate',
+        prompt: ['金属电子不能用 M-B 分布近似，因为：'],
+        build: choice(
+          [
+            ['占据 f ≈ 1，泡利限制主导（简并）'],
+            ['电子速度太快'],
+            ['温度太低'],
+          ],
+          0,
+          '正确！简并系统 f 不 ≪ 1，分母的 +1 不可忽略。',
+          [
+            null,
+            '判据是占据数，不是速度。',
+            '室温下金属仍高度简并。',
+          ]),
+      },
+    ], done, '章节综合练习'),
+  }],
+
+  ['finish', '完成成绩单', () => { panel(0); }, { ask: finishCard }],
+].map(([id, title, run, extra]) => ({ id, title, run, ...extra }));
+
+boot();
+</script>
+</body>
+</html>

@@ -1,0 +1,411 @@
+<!doctype html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>第 1 章：光量子与物质波</title>
+<link rel="icon" href="../../assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../lib/engine.css">
+<link rel="expect" href="#bar" blocking="render">
+</head>
+<body>
+<script src="../lib/engine.js"></script>
+<script src="../lib/mathjax.js"></script>
+<script src="../lib/solid.js"></script>
+<script src="audio/zh/timings.js"></script>
+<script>
+'use strict';
+const CHAPTER = { number: 1, title: '光量子与物质波', minutes: 6, language: 'zh', next: '../ch02/' };
+
+const chText = (p, str, x, y, t0, { size = 24, fill = SS_COL.chalk, anchor = 'start', weight = 500 } = {}) => {
+  const e = T(p, str, { x, y, size, fill, anchor, weight, o: 0 });
+  show(e, t0, 0.45);
+  return e;
+};
+const chHeader = (p, kicker, titleStr, t0 = 0.08) => {
+  const g = G(p, { o: 0, y: -8 });
+  T(g, kicker, { x: 84, y: 66, size: 19, fill: SS_COL.dim, weight: 600 });
+  T(g, titleStr, { x: 84, y: 110, size: 37, fill: SS_COL.chalk, weight: 700 });
+  tw(g, { o: 1, y: 0 }, t0, 0.42, out);
+  return g;
+};
+const chCard = (p, x, y, w, h, stroke = SS_COL.dim, t0 = 0.18) => {
+  const g = G(p, { o: 0, y: 10 });
+  mk('rect', { x, y, width: w, height: h, rx: 14, fill: SS_COL.card, stroke, 'stroke-width': 2.2, 'stroke-opacity': 0.68 }, g);
+  tw(g, { o: 1, y: 0 }, t0, 0.42, out);
+  return g;
+};
+const chFormula = (p, tex, x, y, t0, { size = 30, fill = SS_COL.chalk, anchor = 'middle' } = {}) => {
+  const e = M(p, [TX(tex)], { x, y, size, fill, anchor, o: 0 });
+  show(e, t0, 0.5);
+  return e;
+};
+function chDrive(fig, from, to, t0, dur, cycles = 4) {
+  prog(q => {
+    const s = { phase: q * cycles * Math.PI * 2 };
+    for (const key of Object.keys(to)) {
+      if (typeof to[key] === 'number') s[key] = from[key] + (to[key] - from[key]) * q;
+    }
+    fig.to(s);
+  }, t0, dur, lin);
+}
+
+const Q1_CARD = { x: 48, y: 170, w: 452, cls: 'side' };
+const FINAL_LAMBDA_ROWS = [
+  {
+    parts: [TX(String.raw`\lambda = \frac{1.227}{\sqrt{100}}\ \mathrm{nm} = `), { box: '0.12' }, ' nm'],
+    why: 'λ(nm) ≈ 1.227/√(E/eV)，E = 100 eV 时 λ ≈ 0.123 nm。',
+    hint: '把 100 开平方得 10，再用 1.227 除以 10。',
+  },
+];
+
+/* ---------- BEATS (13 beats, matching narration.zh.json) ---------- */
+const BEATS = [
+  ['intro', '光量子与物质波', (m, D) => {
+    const g = G(scene, { o: 0, y: 18 });
+    T(g, 'UNIT 1 · 第 1 章', { x: 800, y: 170, size: 26, fill: SS_COL.beam, weight: 700, anchor: 'middle' });
+    T(g, '光量子与物质波', { x: 800, y: 262, size: 72, fill: SS_COL.chalk, weight: 700, anchor: 'middle' });
+    T(g, '经典物理为什么不够用？', { x: 800, y: 332, size: 30, fill: SS_COL.dim, anchor: 'middle' });
+    tw(g, { o: 1, y: 0 }, 0.12, 0.85, out);
+    // Hero: a photon wave train morphing into discrete packets hitting a metal plate.
+    const hero = G(scene, { o: 0 });
+    show(hero, m('a'), 0.5);
+    const wavePts = [];
+    for (let i = 0; i <= 90; i++) {
+      const px = 240 + i * 8;
+      wavePts.push([px, 500 + Math.sin(i * 0.55) * 42]);
+    }
+    const wave = path(hero, ssPtsToD(wavePts, a => a, b => b), { stroke: SS_COL.light, 'stroke-width': 4, fill: 'none' }, { d: 0 });
+    draw(wave, m('a') + 0.2, 1.2);
+    for (let i = 0; i < 5; i++) {
+      const c = mk('circle', { cx: 330 + i * 150, cy: 500, r: 17, fill: SS_COL.light, stroke: SS_COL.board, 'stroke-width': 3, opacity: 0 }, hero);
+      tw(c, { o: 1 }, m('b') + i * 0.22, 0.4, out);
+      pulse(c, m('b') + 0.5 + i * 0.22, 1.35);
+    }
+    mk('rect', { x: 1120, y: 410, width: 46, height: 180, rx: 8, fill: SS_COL.si, stroke: SS_COL.chalk, 'stroke-width': 2 }, hero);
+    T(hero, '金属', { x: 1143, y: 628, size: 19, fill: SS_COL.dim, anchor: 'middle' });
+    const eDot = mk('circle', { cx: 1100, cy: 470, r: 13, fill: SS_COL.beam, stroke: SS_COL.board, 'stroke-width': 2.5, opacity: 0 }, hero);
+    tw(eDot, { o: 1, x: -190, y: -86 }, m('b') + 1.1, 0.9, out);
+    T(hero, 'e⁻', { x: 884, y: 372, size: 24, fill: SS_COL.beam, weight: 700, anchor: 'middle' });
+    tw(g, { o: 0, y: -16 }, D - 0.75, 0.6);
+    hide(hero, D - 0.75, 0.6);
+  }],
+
+  ['clouds', '两朵乌云', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '01 · 经典物理的困难', '两朵乌云，实验清单越拉越长');
+    const cloud = G(p, { o: 0 });
+    show(cloud, 0.25, 0.6);
+    for (const [cx, cy, r] of [[330, 300, 86], [440, 262, 104], [560, 302, 88], [445, 330, 96]]) {
+      mk('circle', { cx, cy, r, fill: SS_COL.si, 'fill-opacity': 0.5, stroke: SS_COL.dim, 'stroke-width': 2.4 }, cloud);
+    }
+    T(cloud, '1900 · 开尔文', { x: 445, y: 300, size: 27, fill: SS_COL.chalk, weight: 700, anchor: 'middle' });
+    T(cloud, '「两朵乌云」', { x: 445, y: 344, size: 24, fill: SS_COL.light, anchor: 'middle' });
+    const items = [
+      ['黑体辐射', '补充引子：课件只列标题', SS_COL.dim],
+      ['光电效应', '本章主角', SS_COL.light],
+      ['固体比热', '经典预言与低温实验不符', SS_COL.beam],
+      ['康普顿效应', '光子动量的直接证据', SS_COL.good],
+      ['原子结构与光谱', '分立谱线从哪来', SS_COL.purp],
+    ];
+    items.forEach(([name, note, col], i) => {
+      const y = 215 + i * 104;
+      const row = G(p, { x: 24, o: 0 });
+      mk('rect', { x: 800, y: y - 40, width: 640, height: 82, rx: 13, fill: SS_COL.card, stroke: col, 'stroke-width': 2, 'stroke-opacity': 0.6 }, row);
+      T(row, name, { x: 836, y: y + 2, size: 26, fill: col, weight: 700 });
+      T(row, note, { x: 836, y: y + 32, size: 18, fill: SS_COL.dim });
+      tw(row, { o: 1, x: 0 }, m('a') + i * 0.45, 0.5, out);
+    });
+    chText(p, '经典理论一个个解释不了——新规则必须登场。', 800, 800, m('b') + 1.4,
+      { size: 26, fill: SS_COL.light, weight: 600, anchor: 'middle' });
+  }],
+
+  ['facts', '光电效应三事实', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '02 · 实验事实', '光电效应：三条事实，经典全错');
+    const fig = ssPhotoelectric(p, { x: 520, y: 160, w: 990, h: 580, init: { nu: 0.7, inten: 1 } });
+    // Strong but low-frequency light: nothing. Then raise frequency: electrons fly.
+    chDrive(fig, { nu: 0.7, inten: 1 }, { nu: 0.85, inten: 1 }, m('a'), ssDur(m('a'), 3.2, D), 3);
+    prog(q => { if (q > 0.02) fig.to({ nu: 0.85 + q * 0.75, phase: q * 14 }); }, m('b'), ssDur(m('b'), 4.2, D), lin);
+    const notes = G(p);
+    chText(notes, '事实一', 84, 250, m('a'), { size: 24, fill: SS_COL.bad, weight: 700 });
+    chText(notes, 'ν < νt：光再强', 84, 292, m('a') + 0.3, { size: 23, fill: SS_COL.chalk });
+    chText(notes, '也没有电子', 84, 332, m('a') + 0.3, { size: 23, fill: SS_COL.chalk });
+    chText(notes, '事实二', 84, 430, m('b'), { size: 24, fill: SS_COL.good, weight: 700 });
+    chText(notes, 'Kmax 只随 ν 增大', 84, 472, m('b') + 0.3, { size: 23, fill: SS_COL.chalk });
+    chText(notes, '与光强无关', 84, 512, m('b') + 0.3, { size: 23, fill: SS_COL.chalk });
+    chText(notes, '事实三', 84, 610, m('c'), { size: 24, fill: SS_COL.warm, weight: 700 });
+    chText(notes, '光强只决定', 84, 652, m('c') + 0.3, { size: 23, fill: SS_COL.chalk });
+    chText(notes, '电子数目', 84, 692, m('c') + 0.3, { size: 23, fill: SS_COL.chalk });
+  }],
+
+  ['einstein', '爱因斯坦光量子方程', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '03 · 光量子', '一个光子，一次付清逸出功');
+    // Energy ledger: photon energy bar split into work function + kinetic energy.
+    const ledger = chCard(p, 140, 215, 900, 330, SS_COL.light, 0.25);
+    T(ledger, '能量账本（一个光子 → 一个电子）', { x: 180, y: 272, size: 24, fill: SS_COL.light, weight: 700 });
+    const barY = 350, barX = 220, barW = 740;
+    const phiW = barW * 0.42;
+    const phiBar = mk('rect', { x: barX, y: barY, width: 0, height: 74, rx: 10, fill: SS_COL.bad, opacity: 0.75 }, ledger);
+    const kBar = mk('rect', { x: barX + phiW, y: barY, width: 0, height: 74, rx: 10, fill: SS_COL.good, opacity: 0.8 }, ledger);
+    prog(q => {
+      phiBar.setAttribute('width', String(phiW * Math.min(1, q * 1.6)));
+      kBar.setAttribute('width', String((barW - phiW) * Math.max(0, q * 1.6 - 0.6)));
+    }, m('a'), 1.6, out);
+    T(ledger, '逸出功 Φ', { x: barX + phiW / 2, y: barY + 47, size: 23, fill: SS_COL.board, weight: 700, anchor: 'middle' });
+    T(ledger, '动能 Kmax', { x: barX + phiW + (barW - phiW) / 2, y: barY + 47, size: 23, fill: SS_COL.board, weight: 700, anchor: 'middle' });
+    T(ledger, '光子能量 hν', { x: barX + barW / 2, y: barY - 24, size: 22, fill: SS_COL.chalk, weight: 600, anchor: 'middle' });
+    chFormula(ledger, String.raw`\frac{1}{2}m v_{\max}^2 = h\nu - \Phi, \qquad \nu_t = \Phi/h`, 590, 500, m('a') + 1.2, { size: 33 });
+    const side = chCard(p, 1100, 215, 390, 330, SS_COL.beam, m('b'));
+    T(side, '符号说明', { x: 1136, y: 272, size: 23, fill: SS_COL.beam, weight: 700 });
+    T(side, '课件把逸出功写作 W', { x: 1136, y: 326, size: 21, fill: SS_COL.chalk });
+    T(side, '与概率 W 撞符号', { x: 1136, y: 364, size: 21, fill: SS_COL.chalk });
+    T(side, '本课统一改记 Φ', { x: 1136, y: 416, size: 23, fill: SS_COL.light, weight: 700 });
+    T(side, '概率密度记 w = |Ψ|²', { x: 1136, y: 462, size: 21, fill: SS_COL.dim });
+    chText(p, '临界频率 νt：光子能量刚好付清逸出功。', 800, 650, m('b') + 0.8,
+      { size: 27, fill: SS_COL.light, weight: 600, anchor: 'middle' });
+    chText(p, '低于 νt 不是能量不够多，而是每一份都不够——累积无效。', 800, 706, m('b') + 1.5,
+      { size: 24, fill: SS_COL.dim, anchor: 'middle' });
+  }],
+
+  ['q1', '随堂测验 1', () => {
+    const p = panel(0);
+    chHeader(p, '随堂测验 1 · 交互实验', '越过临界频率，让电子逸出');
+    const fig = ssPhotoelectric(p, { x: 540, y: 160, w: 990, h: 580, init: { nu: 0.7, inten: 0.7 } });
+    S.q1Fig = fig;
+    prog(q => fig.to({ phase: q * 40 }), 0.4, 12, lin);
+  }, {
+    ask: done => quiz(Q1_CARD, [
+      {
+        id: 'c-photo-drag',
+        prompt: ['拖动右侧「频率 ν/νt」滑杆（或聚焦后按 ← / →），把频率调到临界值以上，让电子逸出。'],
+        build: ssSliderTask(
+          { live: (on, cb) => S.q1Fig.live(on, cb), to: v => S.q1Fig.to({ nu: v }) },
+          {
+            getVal: () => S.q1Fig.getNu(),
+            step: 0.02, min: 0.4, max: 2,
+            format: v => `当前 ν/νt = ${v.toFixed(2)}，Kmax = ${ssPhotoK(v).toFixed(2)} Φ`,
+            predicate: v => v > 1,
+            why: '正确！ν 越过 νt，光子能量付清逸出功后还有剩余，电子带着动能逸出。',
+            hintMsg: '还不对：ν 仍低于临界频率 νt。再强的光也打不出电子，继续向右拖频率滑杆。',
+            answerVal: 1.45,
+            hint: '拖动频率滑杆或按 ← / → 调整，按 Enter 检查',
+          }),
+      },
+      {
+        id: 'c-photo-intensity',
+        prompt: ['保持频率不变，把光强加倍。逸出电子会怎样？'],
+        build: choice(
+          [
+            ['数目约加倍，最大动能不变'],
+            ['最大动能加倍，数目不变'],
+            ['数目和最大动能都加倍'],
+          ],
+          0,
+          '正确！光强决定光子数目、进而决定电子数目；单个光子能量只由频率决定，Kmax 不变。',
+          [
+            null,
+            'Kmax = hν − Φ，只随频率变，与光强无关。',
+            '只有数目随光强变；动能由单光子能量决定。',
+          ]),
+      },
+    ], done, '随堂测验 1'),
+  }],
+
+  ['duality', '波粒二象性关系', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '04 · 波粒二象性', '能量与动量，频率与波长');
+    const left = chCard(p, 110, 215, 660, 360, SS_COL.light, 0.25);
+    T(left, '波动的语言', { x: 440, y: 282, size: 25, fill: SS_COL.light, weight: 700, anchor: 'middle' });
+    chFormula(left, String.raw`\nu,\ \lambda,\ \mathbf{k} = \frac{2\pi}{\lambda}\mathbf{n}`, 440, 380, m('a'), { size: 34 });
+    T(left, '频率 · 波长 · 波矢', { x: 440, y: 452, size: 21, fill: SS_COL.dim, anchor: 'middle' });
+    const right = chCard(p, 830, 215, 660, 360, SS_COL.beam, 0.45);
+    T(right, '粒子的语言', { x: 1160, y: 282, size: 25, fill: SS_COL.beam, weight: 700, anchor: 'middle' });
+    chFormula(right, String.raw`E,\ \mathbf{p}`, 1160, 380, m('a') + 0.4, { size: 36 });
+    T(right, '能量 · 动量', { x: 1160, y: 452, size: 21, fill: SS_COL.dim, anchor: 'middle' });
+    // The weld: h bridges the two cards.
+    const bridge = G(p, { o: 0 });
+    show(bridge, m('a') + 0.9, 0.5);
+    ssArrow(bridge, 790, 330, 815, 330, { color: SS_COL.good, width: 5, head: 16 });
+    ssArrow(bridge, 815, 430, 790, 430, { color: SS_COL.good, width: 5, head: 16 });
+    T(bridge, 'h', { x: 802, y: 300, size: 34, fill: SS_COL.good, weight: 700, anchor: 'middle' });
+    chFormula(p, String.raw`E = h\nu = \hbar\omega, \qquad \mathbf{p} = \frac{h}{\lambda}\mathbf{n} = \hbar\mathbf{k}`, 800, 680, m('a') + 1.3, { size: 36, fill: SS_COL.good });
+    chText(p, 'h = 6.626×10⁻³⁴ J·s，极小——日常尺度量子性被藏起，原子尺度它成主角。', 800, 758, m('b'),
+      { size: 24, fill: SS_COL.dim, anchor: 'middle' });
+  }],
+
+  ['debroglie', '德布罗意物质波', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '05 · 物质波', '实物粒子也伴随波');
+    // Electron with a wave train trailing it, wavelength marked.
+    const hero = G(p, { o: 0 });
+    show(hero, 0.25, 0.5);
+    const pts = [];
+    for (let i = 0; i <= 120; i++) {
+      const px = 220 + i * 9;
+      pts.push([px, 420 + Math.sin(i * 0.42) * 66]);
+    }
+    const wave = path(hero, ssPtsToD(pts, a => a, b => b), { stroke: SS_COL.beam, 'stroke-width': 4, fill: 'none' }, { d: 0 });
+    draw(wave, m('a'), 1.6);
+    const eDot = mk('circle', { cx: 220, cy: 420, r: 22, fill: SS_COL.beam, stroke: SS_COL.board, 'stroke-width': 3 }, hero);
+    prog(q => { eDot.setAttribute('cx', String(220 + q * 1080)); }, m('a'), ssDur(m('a'), 6, D), lin);
+    T(hero, 'e⁻', { x: 220, y: 362, size: 26, fill: SS_COL.beam, weight: 700, anchor: 'middle' });
+    const lam = G(p, { o: 0 });
+    show(lam, m('a') + 1.2, 0.5);
+    mk('path', { d: 'M355 540 V556 H490 V540', stroke: SS_COL.light, 'stroke-width': 2.6, fill: 'none' }, lam);
+    T(lam, 'λ = h/p', { x: 422, y: 596, size: 24, fill: SS_COL.light, weight: 700, anchor: 'middle' });
+    chFormula(p, String.raw`\lambda = \frac{h}{p} = \frac{h}{mv}`, 800, 700, m('b'), { size: 38, fill: SS_COL.beam });
+    chText(p, '1923 年德布罗意提出：这不是类比，是可检验的预言。', 800, 778, m('b') + 0.8,
+      { size: 25, fill: SS_COL.dim, anchor: 'middle' });
+  }],
+
+  ['evidence', '电子衍射证据', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '06 · 实验证据', '粒子走路带着相位，落点是粒子');
+    const cards = [
+      ['1927 · 戴维孙–革末', '镍单晶反射', '电子衍射峰', SS_COL.beam],
+      ['1927 · 汤普孙', '多晶箔透射', '衍射环', SS_COL.good],
+      ['1961 · 约恩逊', '电子多缝', '干涉条纹', SS_COL.purp],
+      ['中子衍射', '中子束', '晶体结构探针', SS_COL.warm],
+    ];
+    cards.forEach(([title, sub, result, col], i) => {
+      const x = 110 + i * 360;
+      const card = chCard(p, x, 230, 330, 400, col, m('a') + i * 0.55);
+      T(card, title, { x: x + 165, y: 300, size: 22, fill: col, weight: 700, anchor: 'middle' });
+      T(card, sub, { x: x + 165, y: 342, size: 20, fill: SS_COL.dim, anchor: 'middle' });
+      // mini diffraction pattern: concentric rings / fringes per card
+      const cx = x + 165, cy = 460;
+      if (i === 2) {
+        for (let fIdx = -3; fIdx <= 3; fIdx++) {
+          mk('rect', { x: cx + fIdx * 34 - 7, y: cy - 62, width: 14, height: 124, rx: 6, fill: col, opacity: 0.85 - Math.abs(fIdx) * 0.18 }, card);
+        }
+      } else {
+        for (let rIdx = 1; rIdx <= 3; rIdx++) {
+          mk('circle', { cx, cy, r: rIdx * 30, fill: 'none', stroke: col, 'stroke-width': 5, opacity: 0.9 - rIdx * 0.22 }, card);
+        }
+        mk('circle', { cx, cy, r: 8, fill: col }, card);
+      }
+      T(card, result, { x: cx, y: 592, size: 21, fill: SS_COL.chalk, weight: 600, anchor: 'middle' });
+    });
+    chText(p, '衍射图样出现 = 波长公式成立；落点逐个计数 = 粒子性仍在。', 800, 730, m('b') + 1.2,
+      { size: 27, fill: SS_COL.light, weight: 600, anchor: 'middle' });
+  }],
+
+  ['scale', '波长尺度账', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '07 · 尺度', '100 eV 电子的波长 ≈ 晶格间距');
+    // Log wavelength scale with markers.
+    const axisY = 430, ax = 160, aw = 1280;
+    mk('line', { x1: ax, y1: axisY, x2: ax + aw, y2: axisY, stroke: SS_COL.chalk, 'stroke-width': 3 }, p);
+    const marks = [
+      ['可见光 500 nm', 0.94, SS_COL.light],
+      ['晶格间距 ~0.3 nm', 0.52, SS_COL.good],
+      ['100 eV 电子 0.12 nm', 0.40, SS_COL.beam],
+      ['原子核 ~10⁻⁵ nm', 0.06, SS_COL.dim],
+    ];
+    marks.forEach(([label, frac, col], i) => {
+      const x = ax + frac * aw;
+      const g = G(p, { o: 0 });
+      show(g, m('a') + i * 0.5, 0.5);
+      mk('line', { x1: x, y1: axisY - 26, x2: x, y2: axisY + 26, stroke: col, 'stroke-width': 4 }, g);
+      T(g, label, { x, y: i % 2 ? axisY + 76 : axisY - 52, size: 21, fill: col, weight: 700, anchor: 'middle' });
+    });
+    T(p, '波长（对数标尺）→', { x: ax + aw, y: axisY + 130, size: 19, fill: SS_COL.dim, anchor: 'end' });
+    chFormula(p, String.raw`\lambda\,[\mathrm{nm}] \approx \frac{1.227}{\sqrt{E\,[\mathrm{eV}]}}`, 800, 660, m('a') + 1.6, { size: 34, fill: SS_COL.beam });
+    chText(p, '电子显微镜能看清原子；晶体对电子是天然光栅——布洛赫定理时还会回来。', 800, 748, m('b'),
+      { size: 25, fill: SS_COL.dim, anchor: 'middle' });
+  }],
+
+  ['hrole', '普朗克常数的角色', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '08 · 钥匙', 'h 决定量子效应在哪个尺度登场');
+    const roles = [
+      ['切分能量', 'E = hν：能量一份一份', SS_COL.light],
+      ['连接波粒', 'p = h/λ：粒子带波长', SS_COL.beam],
+      ['定下尺度', '作用量 ~ h 时量子性显形', SS_COL.good],
+    ];
+    roles.forEach(([title, sub, col], i) => {
+      const x = 140 + i * 460;
+      const card = chCard(p, x, 260, 420, 300, col, m('a') + i * 0.55);
+      T(card, 'h', { x: x + 210, y: 392, size: 84, fill: col, weight: 700, anchor: 'middle' });
+      T(card, title, { x: x + 210, y: 472, size: 27, fill: SS_COL.chalk, weight: 700, anchor: 'middle' });
+      T(card, sub, { x: x + 210, y: 516, size: 20, fill: SS_COL.dim, anchor: 'middle' });
+    });
+    chText(p, '后面所有量子化——能级、声子、能带——源头都在这里。', 800, 680, m('b'),
+      { size: 28, fill: SS_COL.light, weight: 600, anchor: 'middle' });
+  }],
+
+  ['wrap', '本章小结', (m) => {
+    const p = panel(0);
+    chHeader(p, '本章核心回顾', '光量子与物质波四要点');
+    const items = [
+      ['光子能量由频率决定：ν < νt 时再强的光也打不出电子。', 'w1', SS_COL.light],
+      ['E = hν、p = h/λ：波动与粒子两套语言由 h 焊接。', 'w2', SS_COL.beam],
+      ['德布罗意 λ = h/p 推广到实物粒子，电子衍射证实物质波。', 'w3', SS_COL.good],
+      ['100 eV 电子 λ ≈ 0.12 nm，与晶格间距同量级。', 'w4', SS_COL.purp],
+    ];
+    items.forEach(([str, mark, col], i) => {
+      const y = 225 + i * 128;
+      const g = G(p, { x: -18, y, o: 0 });
+      mk('rect', { x: 110, y: -44, width: 1380, height: 96, rx: 14, fill: SS_COL.card, stroke: col, 'stroke-width': 2, 'stroke-opacity': 0.55 }, g);
+      mk('circle', { cx: 168, cy: 4, r: 25, fill: col }, g);
+      T(g, String(i + 1), { x: 168, y: 14, size: 27, fill: SS_COL.board, weight: 700, anchor: 'middle' });
+      T(g, str, { x: 224, y: 14, size: 26, fill: SS_COL.chalk, weight: 600 });
+      tw(g, { o: 1, x: 0 }, m(mark), 0.55, out);
+    });
+  }],
+
+  ['final', '章节综合练习', () => {
+    panel(0);
+  }, {
+    ask: done => quiz(SCREEN, [
+      {
+        id: 'p-lambda-calc',
+        prompt: ['能量 ', $tex('100\\ \\mathrm{eV}'), ' 的电子，德布罗意波长约为（保留两位小数）：'],
+        build: blanks(FINAL_LAMBDA_ROWS),
+      },
+      {
+        id: 'p-threshold',
+        prompt: ['某金属逸出功 Φ = 2.0 eV。用能量 1.5 eV 的光子照射，并把光强提高一百倍，结果是：'],
+        build: choice(
+          [
+            ['仍无电子逸出：单光子能量低于逸出功'],
+            ['电子逸出，动能 0.5 eV'],
+            ['电子逸出，动能随光强累积到可测'],
+          ],
+          0,
+          '正确！一个电子一次只吸收一个光子，1.5 eV < Φ，光强只增加光子数目，不改变单份能量。',
+          [
+            null,
+            '动能 = hν − Φ = −0.5 eV 为负，不可能逸出。',
+            '能量不累积：这正是光电效应推翻经典波动说之处。',
+          ]),
+      },
+      {
+        id: 'p-debroglie',
+        prompt: ['电子动量加倍时，德布罗意波长：'],
+        build: choice(
+          [
+            ['减半：λ = h/p'],
+            ['加倍：λ 与 p 成正比'],
+            ['不变：波长只由质量决定'],
+          ],
+          0,
+          '正确！λ = h/p 与动量成反比，动量加倍、波长减半。',
+          [
+            null,
+            'λ = h/p 是反比关系，不是正比。',
+            '波长由动量决定，同一电子加速后波长变短。',
+          ]),
+      },
+    ], done, '章节综合练习'),
+  }],
+
+  ['finish', '完成成绩单', () => { panel(0); }, { ask: finishCard }],
+].map(([id, title, run, extra]) => ({ id, title, run, ...extra }));
+
+boot();
+</script>
+</body>
+</html>

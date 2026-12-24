@@ -1,0 +1,336 @@
+<!doctype html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>第 5 章：氢原子、四量子数与泡利原理</title>
+<link rel="icon" href="../../assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../lib/engine.css">
+<link rel="expect" href="#bar" blocking="render">
+</head>
+<body>
+<script src="../lib/engine.js"></script>
+<script src="../lib/mathjax.js"></script>
+<script src="../lib/solid.js"></script>
+<script src="audio/zh/timings.js"></script>
+<script>
+'use strict';
+const CHAPTER = { number: 5, title: '氢原子、四量子数与泡利原理', minutes: 5, language: 'zh', next: '../ch06/' };
+
+const chText = (p, str, x, y, t0, { size = 24, fill = SS_COL.chalk, anchor = 'start', weight = 500 } = {}) => {
+  const e = T(p, str, { x, y, size, fill, anchor, weight, o: 0 });
+  show(e, t0, 0.45);
+  return e;
+};
+const chHeader = (p, kicker, titleStr, t0 = 0.08) => {
+  const g = G(p, { o: 0, y: -8 });
+  T(g, kicker, { x: 84, y: 66, size: 19, fill: SS_COL.dim, weight: 600 });
+  T(g, titleStr, { x: 84, y: 110, size: 37, fill: SS_COL.chalk, weight: 700 });
+  tw(g, { o: 1, y: 0 }, t0, 0.42, out);
+  return g;
+};
+const chCard = (p, x, y, w, h, stroke = SS_COL.dim, t0 = 0.18) => {
+  const g = G(p, { o: 0, y: 10 });
+  mk('rect', { x, y, width: w, height: h, rx: 14, fill: SS_COL.card, stroke, 'stroke-width': 2.2, 'stroke-opacity': 0.68 }, g);
+  tw(g, { o: 1, y: 0 }, t0, 0.42, out);
+  return g;
+};
+const chFormula = (p, tex, x, y, t0, { size = 30, fill = SS_COL.chalk, anchor = 'middle' } = {}) => {
+  const e = M(p, [TX(tex)], { x, y, size, fill, anchor, o: 0 });
+  show(e, t0, 0.5);
+  return e;
+};
+
+const Q1_CARD = { x: 48, y: 170, w: 452, cls: 'side' };
+const FINAL_DEGEN_ROWS = [
+  {
+    parts: [TX(String.raw`n=3\ \text{简并度（不计自旋）} = `), { box: '9' }],
+    why: '同一 n 的状态数 n²，n = 3 时为 9；计自旋再翻倍为 18。',
+    hint: 'l 取 0、1、2，m_l 个数 1+3+5。',
+  },
+];
+
+const BEATS = [
+  ['intro', '氢原子与四量子数', (m, D) => {
+    const g = G(scene, { o: 0, y: 18 });
+    T(g, 'UNIT 2 · 第 5 章', { x: 800, y: 150, size: 26, fill: SS_COL.beam, weight: 700, anchor: 'middle' });
+    T(g, '氢原子、四量子数与泡利原理', { x: 800, y: 240, size: 62, fill: SS_COL.chalk, weight: 700, anchor: 'middle' });
+    T(g, '电子的入座规则从哪来？', { x: 800, y: 312, size: 30, fill: SS_COL.dim, anchor: 'middle' });
+    tw(g, { o: 1, y: 0 }, 0.12, 0.85, out);
+    const hero = G(scene, { o: 0 });
+    show(hero, m('a'), 0.5);
+    // Probability cloud: seeded dots denser near nucleus, s/p/d silhouettes hinted.
+    mk('circle', { cx: 800, cy: 560, r: 20, fill: SS_COL.warm, stroke: SS_COL.board, 'stroke-width': 3 }, hero);
+    T(hero, 'p⁺', { x: 800, y: 569, size: 20, fill: SS_COL.board, weight: 700, anchor: 'middle' });
+    let seed = 777;
+    const rnd = () => { seed = (seed * 1103515245 + 12345) % 2147483648; return seed / 2147483648; };
+    for (let i = 0; i < 220; i++) {
+      const ang = rnd() * Math.PI * 2;
+      const rr = Math.pow(rnd(), 1.7) * 190;
+      const d = mk('circle', { cx: 800 + Math.cos(ang) * rr, cy: 560 + Math.sin(ang) * rr * 0.82, r: 4, fill: SS_COL.beam, opacity: 0 }, hero);
+      tw(d, { o: 0.85 }, m('a') + 0.2 + i * 0.008, 0.3, out);
+    }
+    T(hero, '概率云，不是轨迹', { x: 800, y: 812, size: 25, fill: SS_COL.light, weight: 600, anchor: 'middle' });
+    tw(g, { o: 0, y: -16 }, D - 0.75, 0.6);
+    hide(hero, D - 0.75, 0.6);
+  }],
+
+  ['separation', '球坐标分离变量', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '01 · 分离变量', '三道筛子，三个量子数');
+    chFormula(p, String.raw`\left[-\frac{\hbar^2}{2m}\nabla^2 - \frac{e^2}{4\pi\varepsilon_0 r}\right]\psi = E\psi, \qquad \psi = R(r)\,\Theta(\theta)\,\Phi(\varphi)`, 800, 238, m('a'), { size: 30, fill: SS_COL.beam });
+    const sieves = [
+      ['Φ(φ) 方位角', '单值 → m_l', '磁量子数', SS_COL.good],
+      ['Θ(θ) 极角', '有限 → l', '角量子数', SS_COL.light],
+      ['R(r) 径向', '有限 → n', '主量子数', SS_COL.warm],
+    ];
+    sieves.forEach(([title, rule, name, col], i) => {
+      const x = 130 + i * 470;
+      const card = chCard(p, x, 330, 420, 320, col, m('b') + i * 0.55);
+      T(card, title, { x: x + 210, y: 412, size: 27, fill: col, weight: 700, anchor: 'middle' });
+      // sieve mesh
+      for (let rIdx = 0; rIdx < 4; rIdx++) {
+        mk('line', { x1: x + 70, y1: 452 + rIdx * 34, x2: x + 350, y2: 452 + rIdx * 34, stroke: col, 'stroke-width': 2, 'stroke-opacity': 0.55 }, card);
+      }
+      T(card, rule, { x: x + 210, y: 618, size: 24, fill: SS_COL.chalk, weight: 600, anchor: 'middle' });
+      T(card, name, { x: x + 210, y: 300, size: 20, fill: SS_COL.dim, anchor: 'middle' });
+    });
+    chText(p, '注：课件用高斯制 e_s²，本课改 SI 形式 e²/(4πε₀r)。', 800, 752, m('b') + 1.8,
+      { size: 22, fill: SS_COL.dim, anchor: 'middle' });
+  }],
+
+  ['energy', '氢原子能级', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '02 · 能级', '能量只由 n 决定');
+    const stage = G(p, { o: 0 });
+    show(stage, 0.25, 0.5);
+    mk('line', { x1: 420, y1: 250, x2: 1180, y2: 250, stroke: SS_COL.dim, 'stroke-width': 3, 'stroke-dasharray': '8 6' }, stage);
+    T(stage, '电离极限 E = 0', { x: 800, y: 222, size: 22, fill: SS_COL.dim, weight: 600, anchor: 'middle' });
+    const levels = [[1, -13.6], [2, -3.4], [3, -1.51], [4, -0.85]];
+    levels.forEach(([n, e], i) => {
+      const y = 250 + Math.abs(e) * 34;
+      const ln = mk('line', { x1: 520, y1: y, x2: 1080, y2: y, stroke: SS_COL.beam, 'stroke-width': 5, opacity: 0 }, stage);
+      tw(ln, { o: 1 }, m('a') + i * 0.5, 0.45, out);
+      T(stage, `n=${n}`, { x: 470, y: y + 8, size: 22, fill: SS_COL.chalk, weight: 700, anchor: 'end' });
+      T(stage, `${e} eV`, { x: 1120, y: y + 8, size: 21, fill: SS_COL.dim });
+    });
+    chFormula(p, String.raw`E_n = -\frac{13.6\ \mathrm{eV}}{n^2}`, 800, 768, m('b'), { size: 36, fill: SS_COL.light });
+    chText(p, '13.6 eV 为补充典型值；n 越大能级越密。', 800, 812, m('b') + 0.7,
+      { size: 21, fill: SS_COL.dim, anchor: 'middle' });
+  }],
+
+  ['quantum', '三个量子数分工', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '03 · 量子数分工', 'n 定能量，l 定角动量，m_l 定投影');
+    const rows = [
+      ['n = 1, 2, 3, …', '能量与大小', SS_COL.warm],
+      ['l = 0, 1, …, n−1', 'L = √[l(l+1)] ħ', SS_COL.light],
+      ['m_l = −l, …, +l', 'Lz = m_l ħ', SS_COL.good],
+    ];
+    rows.forEach(([rule, meaning, col], i) => {
+      const y = 285 + i * 140;
+      const card = chCard(p, 220, y - 52, 1160, 112, col, m('a') + i * 0.55);
+      T(card, rule, { x: 280, y: y + 10, size: 29, fill: col, weight: 700 });
+      T(card, meaning, { x: 820, y: y + 10, size: 26, fill: SS_COL.chalk, weight: 600 });
+    });
+    // Angular momentum cone for l = 2: five Lz projections.
+    const cone = G(p, { o: 0 });
+    show(cone, m('b'), 0.55);
+    const cx = 800, cy = 700;
+    mk('line', { x1: cx, y1: cy - 86, x2: cx, y2: cy + 86, stroke: SS_COL.dim, 'stroke-width': 2.2, 'stroke-dasharray': '6 5' }, cone);
+    T(cone, 'z', { x: cx + 18, y: cy - 78, size: 21, fill: SS_COL.dim, weight: 700 });
+    for (let ml = -2; ml <= 2; ml++) {
+      const ang = Math.acos(ml / Math.sqrt(6));
+      const ex = cx + Math.sin(ang) * 118;
+      const ey = cy - Math.cos(ang) * 118 * 0.72;
+      ssArrow(cone, cx, cy, ex, ey, { color: SS_COL.good, width: 3.4, head: 12 });
+      mk('line', { x1: ex, y1: ey, x2: cx, y2: ey, stroke: SS_COL.good, 'stroke-width': 1.6, 'stroke-opacity': 0.5, 'stroke-dasharray': '4 4' }, cone);
+      T(cone, String(ml), { x: cx - 26, y: ey + 6, size: 17, fill: SS_COL.good, anchor: 'end' });
+    }
+    T(cone, 'l=2：L 大小固定，Lz 五种投影（锥面）', { x: cx + 250, y: cy + 6, size: 21, fill: SS_COL.dim });
+    chText(p, '校正：课件一处 l 多写了 n，应为 l ≤ n−1。同一 n 状态数 n²，称简并。', 800, 812, m('b') + 0.9,
+      { size: 23, fill: SS_COL.dim, anchor: 'middle' });
+  }],
+
+  ['orbitals', '轨道概率云', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '04 · 轨道形状', 's 球、p 哑铃、d 四瓣');
+    const fig = ssOrbitalExplorer(p, { x: 300, y: 160, w: 1000, h: 580, init: { orb: 0, fill: 2 } });
+    prog(q => {
+      const orb = Math.min(2, Math.floor(q * 3.2));
+      fig.to({ orb, fill: 2 });
+    }, m('a'), ssDur(m('a'), 10, D), lin);
+    chText(p, '角分布定形状', 110, 330, m('a') + 0.6, { size: 22, fill: SS_COL.beam, weight: 600 });
+    chText(p, '径向概率定大小', 110, 430, m('b'), { size: 22, fill: SS_COL.good, weight: 600 });
+    chText(p, '基态峰值在 a₀', 110, 530, m('b') + 0.8, { size: 21, fill: SS_COL.dim });
+  }],
+
+  ['q1', '随堂测验 1', () => {
+    const p = panel(0);
+    chHeader(p, '随堂测验 1 · 交互实验', '比较 s / p / d 轨道');
+    const fig = ssOrbitalExplorer(p, { x: 540, y: 160, w: 990, h: 580, init: { orb: 0, fill: 2 } });
+    S.q1Fig = fig;
+  }, {
+    ask: done => quiz(Q1_CARD, [
+      {
+        id: 'c-orbital-drag',
+        prompt: ['拖动右侧「轨道 s/p/d」滑杆（或聚焦后按 ← / →），切换到 ', $tex('d'), ' 轨道，观察四瓣角分布。'],
+        build: ssSliderTask(
+          { live: (on, cb) => S.q1Fig.live(on, cb), to: v => S.q1Fig.to({ orb: v }) },
+          {
+            getVal: () => S.q1Fig.getOrb(),
+            step: 1, min: 0, max: 2,
+            format: v => `当前轨道：${['s', 'p', 'd'][Math.round(v)]}`,
+            predicate: v => Math.round(v) === 2,
+            why: '正确！d 轨道角分布 (3cos²θ−1)² 呈四瓣，径向峰也推得更远。',
+            hintMsg: '还不对：目标是 d 轨道。把轨道滑杆拖到最右。',
+            answerVal: 2,
+            hint: '拖动轨道滑杆或按 ← / → 调整，按 Enter 检查',
+          }),
+      },
+      {
+        id: 'c-orbital-l',
+        prompt: ['n = 2 时，l 的可能取值是：'],
+        build: choice(
+          [
+            ['0 和 1'],
+            ['0、1 和 2'],
+            ['只有 1'],
+          ],
+          0,
+          '正确！l = 0, …, n−1，n = 2 时 l = 0（2s）或 1（2p）。',
+          [
+            null,
+            'l 最大 n−1 = 1，不能等于 n。',
+            'l = 0 的 2s 态也存在。',
+          ]),
+      },
+    ], done, '随堂测验 1'),
+  }],
+
+  ['zeeman', '塞曼分裂', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '05 · 磁场劈简并', '塞曼效应：按 m_l 分裂');
+    const stage = G(p, { o: 0 });
+    show(stage, 0.25, 0.5);
+    // l=2: one level fans into five.
+    mk('line', { x1: 300, y1: 480, x2: 560, y2: 480, stroke: SS_COL.chalk, 'stroke-width': 5 }, stage);
+    T(stage, 'l=2（无磁场）', { x: 430, y: 438, size: 22, fill: SS_COL.dim, weight: 600, anchor: 'middle' });
+    const split = G(stage, { o: 0 });
+    show(split, m('a') + 0.8, 0.5);
+    for (let i = -2; i <= 2; i++) {
+      const y = 480 - i * 78;
+      const ln = mk('line', { x1: 860, y1: y, x2: 1220, y2: y, stroke: SS_COL.good, 'stroke-width': 5, opacity: 0 }, split);
+      tw(ln, { o: 1 }, m('a') + 0.9 + Math.abs(i) * 0.3, 0.45, out);
+      mk('line', { x1: 560, y1: 480, x2: 860, y2: y, stroke: SS_COL.dim, 'stroke-width': 2, 'stroke-dasharray': '5 5' }, split);
+      T(split, `m_l=${i > 0 ? '+' : ''}${i}`, { x: 1260, y: y + 8, size: 21, fill: SS_COL.good, weight: 600 });
+    }
+    ssArrow(stage, 700, 640, 700, 330, { color: SS_COL.light, width: 5, head: 17 });
+    T(stage, 'B', { x: 736, y: 500, size: 28, fill: SS_COL.light, weight: 700 });
+    chFormula(p, String.raw`\Delta E = m_l\,\mu_B B`, 800, 772, m('b'), { size: 34, fill: SS_COL.good });
+    chText(p, '校正：课件多乘 cosθ，本课按标准塞曼分裂写。', 800, 810, m('b') + 0.7,
+      { size: 21, fill: SS_COL.dim, anchor: 'middle' });
+  }],
+
+  ['spin', '电子自旋', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '06 · 自旋', '原子束分两束：第四个量子数');
+    const stage = G(p, { o: 0 });
+    show(stage, 0.25, 0.5);
+    ssArrow(stage, 220, 480, 560, 480, { color: SS_COL.beam, width: 5, head: 17 });
+    T(stage, '原子束', { x: 390, y: 442, size: 22, fill: SS_COL.beam, weight: 600, anchor: 'middle' });
+    mk('path', { d: 'M640 330 L760 480 L640 630 Z', fill: SS_COL.si, opacity: 0.65, stroke: SS_COL.chalk, 'stroke-width': 2.2 }, stage);
+    T(stage, '非均匀磁场', { x: 700, y: 300, size: 21, fill: SS_COL.dim, weight: 600, anchor: 'middle' });
+    const up = G(stage, { o: 0 });
+    show(up, m('a') + 0.8, 0.5);
+    ssArrow(up, 780, 452, 1180, 340, { color: SS_COL.good, width: 5, head: 17 });
+    T(up, 'm_s = +1/2 ↑', { x: 1230, y: 348, size: 24, fill: SS_COL.good, weight: 700 });
+    ssArrow(up, 780, 508, 1180, 620, { color: SS_COL.warm, width: 5, head: 17 });
+    T(up, 'm_s = −1/2 ↓', { x: 1230, y: 628, size: 24, fill: SS_COL.warm, weight: 700 });
+    chText(p, '任一方向测量只有两值；不是三分量同时确定（校正课件表述）。', 800, 800, m('b'),
+      { size: 24, fill: SS_COL.light, weight: 600, anchor: 'middle' });
+  }],
+
+  ['pauli', '泡利入座', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '07 · 泡利原理', '同一轨道至多两个反自旋电子');
+    const fig = ssOrbitalExplorer(p, { x: 300, y: 160, w: 1000, h: 580, init: { orb: 1, fill: 0 } });
+    prog(q => fig.to({ orb: 1, fill: Math.round(q * 8) }), m('a'), ssDur(m('a'), 10, D), lin);
+    chText(p, '逐个入座', 110, 330, m('a') + 0.6, { size: 23, fill: SS_COL.light, weight: 600 });
+    chText(p, '同轨道 ↑↓ 配对', 110, 430, m('b'), { size: 22, fill: SS_COL.good, weight: 600 });
+    chText(p, '第三个被拒绝', 110, 530, m('b') + 0.8, { size: 22, fill: SS_COL.bad, weight: 600 });
+  }],
+
+  ['wrap', '本章小结', (m) => {
+    const p = panel(0);
+    chHeader(p, '本章核心回顾', '四量子数与泡利四要点');
+    const items = [
+      ['分离变量筛出 n、l、m_l，能量只由 n 决定。', 'w1', SS_COL.warm],
+      ['轨道是概率云：角分布定形状，径向概率定大小。', 'w2', SS_COL.beam],
+      ['磁场按 m_l 劈简并，自旋使状态数翻倍。', 'w3', SS_COL.good],
+      ['泡利原理决定入座：同轨道至多 ↑↓ 两电子。', 'w4', SS_COL.light],
+    ];
+    items.forEach(([str, mark, col], i) => {
+      const y = 225 + i * 128;
+      const g = G(p, { x: -18, y, o: 0 });
+      mk('rect', { x: 110, y: -44, width: 1380, height: 96, rx: 14, fill: SS_COL.card, stroke: col, 'stroke-width': 2, 'stroke-opacity': 0.55 }, g);
+      mk('circle', { cx: 168, cy: 4, r: 25, fill: col }, g);
+      T(g, String(i + 1), { x: 168, y: 14, size: 27, fill: SS_COL.board, weight: 700, anchor: 'middle' });
+      T(g, str, { x: 224, y: 14, size: 26, fill: SS_COL.chalk, weight: 600 });
+      tw(g, { o: 1, x: 0 }, m(mark), 0.55, out);
+    });
+  }],
+
+  ['final', '章节综合练习', () => {
+    panel(0);
+  }, {
+    ask: done => quiz(SCREEN, [
+      {
+        id: 'p-degeneracy',
+        prompt: ['氢原子简并度：'],
+        build: blanks(FINAL_DEGEN_ROWS),
+      },
+      {
+        id: 'p-pauli',
+        prompt: ['同一原子中，两个电子可以：'],
+        build: choice(
+          [
+            ['同轨道但自旋相反'],
+            ['四量子数完全相同'],
+            ['同轨道同自旋，只要能量不同'],
+          ],
+          0,
+          '正确！泡利原理禁止四量子数全同；同轨道必须自旋相反。',
+          [
+            null,
+            '这正是泡利原理禁止的。',
+            '同轨道能量相同，且同自旋即四量子数全同。',
+          ]),
+      },
+      {
+        id: 'p-energy-n',
+        prompt: ['氢原子 n = 2 能级能量约为：'],
+        build: choice(
+          [
+            ['−3.4 eV'],
+            ['−6.8 eV'],
+            ['−13.6 eV'],
+          ],
+          0,
+          '正确！E₂ = −13.6/4 = −3.4 eV。',
+          [
+            null,
+            '那是 −13.6/2；公式是除以 n²。',
+            '那是基态 n = 1 的能量。',
+          ]),
+      },
+    ], done, '章节综合练习'),
+  }],
+
+  ['finish', '完成成绩单', () => { panel(0); }, { ask: finishCard }],
+].map(([id, title, run, extra]) => ({ id, title, run, ...extra }));
+
+boot();
+</script>
+</body>
+</html>

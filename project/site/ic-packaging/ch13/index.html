@@ -1,0 +1,532 @@
+<!doctype html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>第 13 章：射频封装——让信号在高频下不丢真</title>
+<link rel="icon" href="../../assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../lib/engine.css">
+<link rel="expect" href="#bar" blocking="render">
+</head>
+<body>
+<script src="../lib/engine.js"></script>
+<script src="../lib/mathjax.js"></script>
+<script src="../lib/icpkg.js"></script>
+<script src="audio/zh/timings.js"></script>
+<script>
+'use strict';
+const CHAPTER = { number: 13, title: '射频封装：让信号在高频下不丢真', minutes: 6, language: 'zh', next: '../ch14/' };
+
+/* ---------- chapter helpers (hand-tuned for this chapter) ---------- */
+const chText = (p, str, x, y, t0, { size = 24, fill = ICPKG_COL.chalk, anchor = 'start', weight = 500 } = {}) => {
+  const e = T(p, str, { x, y, size, fill, anchor, weight, o: 0 });
+  show(e, t0, 0.45);
+  return e;
+};
+const chHeader = (p, kicker, titleStr, t0 = 0.08) => {
+  const g = G(p, { o: 0, y: -8 });
+  T(g, kicker, { x: 84, y: 66, size: 19, fill: ICPKG_COL.dim, weight: 600 });
+  T(g, titleStr, { x: 84, y: 110, size: 37, fill: ICPKG_COL.chalk, weight: 700 });
+  tw(g, { o: 1, y: 0 }, t0, 0.42, out);
+  return g;
+};
+const chCard = (p, x, y, w, h, stroke = ICPKG_COL.dim, t0 = 0.18) => {
+  const g = G(p, { o: 0, y: 10 });
+  mk('rect', { x, y, width: w, height: h, rx: 14, fill: ICPKG_COL.card, stroke, 'stroke-width': 2.2, 'stroke-opacity': 0.68 }, g);
+  tw(g, { o: 1, y: 0 }, t0, 0.42, out);
+  return g;
+};
+// One RF die in cross-section with bond pads; place with x/y.
+function chRfDie(p, { x, y, w = 300, h = 54, label = '射频芯片' } = {}) {
+  const g = G(p, { x, y });
+  mk('rect', { x: 0, y: 0, width: w, height: h, rx: 8, fill: ICPKG_COL.si, opacity: 0.5, stroke: ICPKG_COL.si, 'stroke-width': 2.2 }, g);
+  for (let i = 0; i < 3; i++) {
+    mk('line', { x1: 18, y1: 12 + i * 8, x2: w - 18, y2: 12 + i * 8, stroke: ICPKG_COL.cu, 'stroke-width': 2.4, 'stroke-opacity': 0.7 }, g);
+  }
+  T(g, label, { x: w / 2, y: h / 2 + 18, size: 19, fill: ICPKG_COL.chalk, weight: 700, anchor: 'middle' });
+  return g;
+}
+
+const Q1_CARD = { x: 48, y: 170, w: 452, cls: 'side' };
+const FINAL_ROWS = [
+  {
+    parts: [TX(String.raw`\text{SAC305 中 Ag 的质量分数 } `), { box: '3.0' }, TX(String.raw`\%\quad(\text{Sn }96.5\%,\ \text{Cu }0.5\%)`)],
+    why: 'SAC305 = Sn 96.5% / Ag 3.0% / Cu 0.5%（L13 p13 图内表），三者中最常用。',
+    hint: '想想焊球剖面那一页的成分条。',
+  },
+  {
+    parts: [TX(String.raw`\text{射频应用频率上限 } `), { box: '300' }, TX(String.raw`\ \mathrm{GHz}\quad(\text{下限 }300\ \mathrm{kHz})`)],
+    why: '射频应用频率范围 300 kHz ∼ 300 GHz（L13 p11），传统硅器件在高频大功率场景受限。',
+    hint: '材料那一页的频率标尺右端。',
+  },
+  {
+    parts: [TX(String.raw`\text{扇出封装汽车雷达实例频率 } `), { box: '77' }, TX(String.raw`\ \mathrm{GHz}`)],
+    why: '77 GHz 汽车雷达是扇出型晶圆级封装的实例（L13 p17），寄生小才撑得起毫米波。',
+    hint: '三招那一页最右边那张卡。',
+  },
+];
+
+/* ---------- BEATS (15 beats, matching narration.zh.json) ---------- */
+const BEATS = [
+  ['intro', '高频下不丢真', (m, D) => {
+    const g = G(scene, { o: 0, y: 18 });
+    T(g, 'UNIT 4 · 第 13 章 · 射频、光电与 MEMS 封装', { x: 800, y: 120, size: 26, fill: ICPKG_COL.si, weight: 700, anchor: 'middle' });
+    T(g, '射频封装', { x: 800, y: 198, size: 64, fill: ICPKG_COL.chalk, weight: 700, anchor: 'middle' });
+    T(g, '让信号在高频下不丢真：每一毫米互连都是寄生元件', { x: 800, y: 256, size: 29, fill: ICPKG_COL.dim, weight: 500, anchor: 'middle' });
+    tw(g, { o: 1, y: 0 }, 0.12, 0.85, out);
+    // Hero: antenna radiating, front-end module, waveform travelling right.
+    const hero = G(scene, { o: 0 });
+    show(hero, m('a'), 0.4);
+    mk('path', { d: 'M330 640 L420 470 L510 640 M420 470 L420 640', stroke: ICPKG_COL.si, 'stroke-width': 7, fill: 'none', 'stroke-linecap': 'round' }, hero);
+    T(hero, '天线', { x: 420, y: 682, size: 22, fill: ICPKG_COL.si, weight: 700, anchor: 'middle' });
+    [0, 1, 2].forEach(i => {
+      const arc = mk('path', { d: `M${470 + i * 46} ${430 - i * 30} q44 40 0 84`, stroke: ICPKG_COL.bump, 'stroke-width': 5, fill: 'none', 'stroke-linecap': 'round', opacity: 0 }, hero);
+      prog(q => arc.setAttribute('opacity', String(Math.max(0, Math.sin((q * 2.4 - i * 0.33) * Math.PI)) * 0.95)), m('a'), icpkgDur(m('a'), 7, D), lin);
+    });
+    const mod = G(hero, { o: 0 });
+    show(mod, m('a') + 0.8, 0.5);
+    mk('rect', { x: 700, y: 440, width: 330, height: 170, rx: 16, fill: ICPKG_COL.card, stroke: ICPKG_COL.bump, 'stroke-width': 3 }, mod);
+    T(mod, '射频前端模块', { x: 865, y: 500, size: 28, fill: ICPKG_COL.bump, weight: 700, anchor: 'middle' });
+    T(mod, '放大 · 滤波 · 开关 · 匹配', { x: 865, y: 548, size: 21, fill: ICPKG_COL.chalk, anchor: 'middle' });
+    const wave = path(hero, 'M1080 525 q36 -64 72 0 t72 0 t72 0', { stroke: ICPKG_COL.emc, 'stroke-width': 5, fill: 'none' }, { d: 0 });
+    draw(wave, m('b'), 1.6);
+    T(hero, '信号处理', { x: 1188, y: 618, size: 22, fill: ICPKG_COL.emc, weight: 700, anchor: 'middle' });
+    T(hero, '三层系统 · 三类模块 · 三招降寄生（L13 p4–p20）', { x: 800, y: 782, size: 24, fill: ICPKG_COL.dim, anchor: 'middle' });
+    tw(g, { o: 0, y: -16 }, D - 0.75, 0.6);
+    hide(hero, D - 0.75, 0.6);
+  }],
+
+  ['system', '射频系统三层', (m) => {
+    const p = panel(0);
+    chHeader(p, '01 · 射频系统结构（L13 p5–p6）', '三层斜叠：天线、前端、信号处理');
+    // Exploded three slabs, antenna array on top, processing board at bottom.
+    const layers = [
+      ['天线阵面', '电信号 ↔ 电磁波互转（p6）', ICPKG_COL.si, 216, m('a')],
+      ['射频前端模块', '发射/接收 · 滤波 · 开关 · 双工 · 匹配', ICPKG_COL.bump, 392, m('a') + 1.2],
+      ['信号处理单元', '调制 · 解调 · 数据处理（p6）', ICPKG_COL.emc, 568, m('b')],
+    ];
+    layers.forEach(([title, note, col, y, t0], i) => {
+      const g = G(p, { o: 0, y: y - 60 });
+      mk('path', { d: `M300 ${y + 70} L1140 ${y + 70} L1260 ${y} L420 ${y} Z`, fill: col, opacity: 0.22, stroke: col, 'stroke-width': 2.6 }, g);
+      if (i === 0) for (let r = 0; r < 2; r++) for (let c = 0; c < 6; c++) {
+        mk('rect', { x: 520 + c * 104 + r * 30, y: y + 14 + r * 30, width: 62, height: 20, rx: 5, fill: col, opacity: 0.75 }, g);
+      }
+      if (i === 1) for (let c = 0; c < 5; c++) {
+        mk('rect', { x: 540 + c * 116, y: y + 16, width: 84, height: 40, rx: 7, fill: ICPKG_COL.card, stroke: col, 'stroke-width': 2.2 }, g);
+      }
+      if (i === 2) for (let c = 0; c < 4; c++) {
+        mk('rect', { x: 560 + c * 140, y: y + 18, width: 104, height: 36, rx: 6, fill: ICPKG_COL.si, opacity: 0.5, stroke: col, 'stroke-width': 2 }, g);
+      }
+      T(g, title, { x: 262, y: y + 44, size: 26, fill: col, weight: 700, anchor: 'end' });
+      T(g, note, { x: 800, y: y + 108, size: 20, fill: ICPKG_COL.dim, anchor: 'middle' });
+      tw(g, { o: 1, y: 0 }, t0, 0.7, out);
+    });
+    chText(p, '封装主战场在中间层：离天线越近，越经不起损耗。', 800, 782, m('b') + 1.2,
+      { size: 24, fill: ICPKG_COL.bump, weight: 600, anchor: 'middle' });
+  }],
+
+  ['frontend', '前端六件套', (m) => {
+    const p = panel(0);
+    chHeader(p, '02 · 前端六件（L13 p5–p6）', '放大、筛选、切换、隔离、匹配');
+    const items = [
+      ['发射器', '产生并放大', '发射信号', ICPKG_COL.cu, m('a')],
+      ['接收器', '接收并放大', '微弱来波', ICPKG_COL.si, m('a') + 0.9],
+      ['滤波器', '选频段', '抑制干扰', ICPKG_COL.emc, m('b')],
+      ['射频开关', '切换', '信号路径', ICPKG_COL.bump, m('b') + 0.9],
+      ['双工器', '频段分离', '信号隔离', ICPKG_COL.si, m('c')],
+      ['匹配网络', '阻抗匹配', '减少反射', ICPKG_COL.cu, m('c') + 0.9],
+    ];
+    items.forEach(([title, l1, l2, col, t0], i) => {
+      const x = 84 + (i % 3) * 492, y = 196 + Math.floor(i / 3) * 262;
+      const card = chCard(p, x, y, 460, 230, col, t0);
+      T(card, title, { x: x + 230, y: y + 62, size: 30, fill: col, weight: 700, anchor: 'middle' });
+      const stage = G(card, { o: 0 });
+      show(stage, t0 + 0.35, 0.5);
+      if (i === 0) { // growing wave
+        const wv = path(stage, `M${x + 70} ${y + 140} q30 -18 60 0 t60 0 t60 0`, { stroke: col, 'stroke-width': 4, fill: 'none' }, { d: 0 });
+        draw(wv, t0 + 0.6, 1.1);
+        icpkgArrow(stage, x + 330, y + 140, x + 392, y + 140, { color: col, width: 4, head: 13 });
+      } else if (i === 1) { // faint wave amplified
+        mk('path', { d: `M${x + 70} ${y + 140} q30 -8 60 0 t60 0`, stroke: ICPKG_COL.dim, 'stroke-width': 3, fill: 'none' }, stage);
+        mk('path', { d: `M${x + 230} ${y + 140} q30 -44 60 0 t60 0`, stroke: col, 'stroke-width': 4.4, fill: 'none' }, stage);
+      } else if (i === 2) { // passband gate
+        mk('rect', { x: x + 190, y: y + 96, width: 80, height: 84, rx: 8, fill: 'none', stroke: col, 'stroke-width': 3 }, stage);
+        mk('path', { d: `M${x + 80} ${y + 138} h110 M${x + 270} ${y + 138} h110`, stroke: col, 'stroke-width': 4 }, stage);
+        mk('path', { d: `M${x + 110} ${y + 104} l36 30 M${x + 146} ${y + 104} l-36 30`, stroke: ICPKG_COL.bad, 'stroke-width': 4, 'stroke-linecap': 'round' }, stage);
+      } else if (i === 3) { // switch blade
+        mk('circle', { cx: x + 150, cy: y + 140, r: 10, fill: col }, stage);
+        mk('line', { x1: x + 150, y1: y + 140, x2: x + 300, y2: y + 104, stroke: col, 'stroke-width': 6, 'stroke-linecap': 'round' }, stage);
+        mk('circle', { cx: x + 312, cy: y + 100, r: 10, fill: ICPKG_COL.emc }, stage);
+        mk('circle', { cx: x + 312, cy: y + 172, r: 10, fill: ICPKG_COL.dim }, stage);
+      } else if (i === 4) { // two separated bands
+        mk('rect', { x: x + 90, y: y + 104, width: 120, height: 30, rx: 15, fill: ICPKG_COL.si, opacity: 0.8 }, stage);
+        mk('rect', { x: x + 250, y: y + 146, width: 120, height: 30, rx: 15, fill: ICPKG_COL.cu, opacity: 0.8 }, stage);
+        mk('line', { x1: x + 230, y1: y + 94, x2: x + 230, y2: y + 186, stroke: ICPKG_COL.dim, 'stroke-width': 2.4, 'stroke-dasharray': '6 6' }, stage);
+      } else { // matched steps, no reflection
+        mk('path', { d: `M${x + 80} ${y + 168} h110 v-28 h90 v-28 h100`, stroke: col, 'stroke-width': 5, fill: 'none', 'stroke-linejoin': 'round' }, stage);
+        icpkgArrow(stage, x + 330, y + 112, x + 396, y + 112, { color: ICPKG_COL.emc, width: 4, head: 13 });
+      }
+      T(card, l1 + ' · ' + l2, { x: x + 230, y: y + 206, size: 21, fill: ICPKG_COL.chalk, weight: 600, anchor: 'middle' });
+    });
+  }],
+
+  ['why', '封装决定传输能力', (m) => {
+    const p = panel(0);
+    chHeader(p, '03 · 为什么封装说了算（L13 p7）', '四个目标，互相拉扯');
+    const goals = [
+      ['适配服役环境', '温度 · 振动 · 湿度', ICPKG_COL.si, m('b')],
+      ['信号保真', '少损耗 · 少失真', ICPKG_COL.bump, m('b') + 0.8],
+      ['减小体积', '器件越堆越密', ICPKG_COL.emc, m('b') + 1.6],
+      ['降低成本', '量产才有竞争力', ICPKG_COL.cu, m('b') + 2.4],
+    ];
+    // Centre module with four goal cards pulling outward.
+    const centre = G(p, { o: 0 });
+    show(centre, m('a'), 0.5);
+    mk('rect', { x: 640, y: 380, width: 320, height: 150, rx: 16, fill: ICPKG_COL.card, stroke: ICPKG_COL.bump, 'stroke-width': 3 }, centre);
+    T(centre, '射频模块封装', { x: 800, y: 446, size: 29, fill: ICPKG_COL.bump, weight: 700, anchor: 'middle' });
+    T(centre, '每信道：开关 + 滤波器', { x: 800, y: 492, size: 20, fill: ICPKG_COL.chalk, anchor: 'middle' });
+    T(centre, '高速传输还要编码器（p7）', { x: 800, y: 352, size: 20, fill: ICPKG_COL.dim, anchor: 'middle' });
+    const spots = [[84, 196], [1056, 196], [84, 560], [1056, 560]];
+    goals.forEach(([title, note, col, t0], i) => {
+      const [x, y] = spots[i];
+      const card = chCard(p, x, y, 460, 150, col, t0);
+      T(card, title, { x: x + 230, y: y + 66, size: 28, fill: col, weight: 700, anchor: 'middle' });
+      T(card, note, { x: x + 230, y: y + 110, size: 20, fill: ICPKG_COL.dim, anchor: 'middle' });
+      const link = G(p, { o: 0 });
+      show(link, t0 + 0.4, 0.5);
+      mk('line', { x1: x + 230, y1: y + 75, x2: 800, y2: 455, stroke: col, 'stroke-width': 2.4, 'stroke-dasharray': '7 7', 'stroke-opacity': 0.65 }, link);
+    });
+    chText(p, '封装形式选择决定信息传输能力（p7）——后面每种方案都在找平衡点。', 800, 782, m('c'),
+      { size: 24, fill: ICPKG_COL.bump, weight: 600, anchor: 'middle' });
+  }],
+
+  ['modules', '三类模块封装', (m) => {
+    const p = panel(0);
+    chHeader(p, '04 · 三类模块封装（L13 p8–p9）', '集成度往上走，成本也往上走');
+    const cols = [
+      ['第一类 · 直接焊装', '器件焊在大芯片上', '整体封装成壳', '结构简单 · 成本低', '适合大规模制造', ICPKG_COL.emc, m('a')],
+      ['第二类 · 功能合封', '不同功能芯片/模块', '封装为一个整体', '较复杂 · 成本较高', '逻辑功能性能较优', ICPKG_COL.bump, m('b')],
+      ['第三类 · 系统集成', '类似功能先封大模块', '多模块电路集成', '成本更高 · 工艺复杂', '功能多 · 集成度可靠性高', ICPKG_COL.cu, m('c')],
+    ];
+    cols.forEach(([title, l1, l2, l3, l4, col, t0], i) => {
+      const x = 84 + i * 492;
+      const card = chCard(p, x, 196, 460, 470, col, t0);
+      T(card, title, { x: x + 230, y: 258, size: 25, fill: col, weight: 700, anchor: 'middle' });
+      const stage = G(card, { o: 0 });
+      show(stage, t0 + 0.35, 0.5);
+      // Shell outline shared; contents grow more integrated left to right.
+      mk('rect', { x: x + 60, y: 300, width: 340, height: 150, rx: 14, fill: 'none', stroke: col, 'stroke-width': 3 }, stage);
+      if (i === 0) {
+        mk('rect', { x: x + 90, y: 392, width: 280, height: 34, rx: 6, fill: ICPKG_COL.si, opacity: 0.55 }, stage);
+        [0, 1, 2].forEach(k => mk('rect', { x: x + 120 + k * 88, y: 338, width: 58, height: 40, rx: 6, fill: ICPKG_COL.bump, opacity: 0.85 }, stage));
+        T(stage, '大芯片 + 贴装器件', { x: x + 230, y: 330, size: 16, fill: ICPKG_COL.dim, anchor: 'middle' });
+      } else if (i === 1) {
+        [0, 1, 2, 3].forEach(k => mk('rect', { x: x + 92 + (k % 2) * 150, y: 322 + Math.floor(k / 2) * 66, width: 128, height: 52, rx: 8, fill: [ICPKG_COL.si, ICPKG_COL.emc, ICPKG_COL.cu, ICPKG_COL.bump][k], opacity: 0.55 }, stage));
+        T(stage, '多功能芯片合封', { x: x + 230, y: 478, size: 16, fill: ICPKG_COL.dim, anchor: 'middle' });
+      } else {
+        [0, 1].forEach(k => {
+          mk('rect', { x: x + 84 + k * 168, y: 322, width: 148, height: 104, rx: 10, fill: 'none', stroke: col, 'stroke-width': 2.4 }, stage);
+          [0, 1].forEach(j => mk('rect', { x: x + 100 + k * 168 + j * 66, y: 344, width: 52, height: 60, rx: 6, fill: ICPKG_COL.si, opacity: 0.55 }, stage));
+        });
+        T(stage, '模块系统再集成', { x: x + 230, y: 478, size: 16, fill: ICPKG_COL.dim, anchor: 'middle' });
+      }
+      [l1, l2, l3, l4].forEach((s, k) => {
+        T(card, s, { x: x + 230, y: 528 + k * 38, size: 20, fill: k >= 2 ? col : ICPKG_COL.chalk, weight: k >= 2 ? 700 : 500, anchor: 'middle' });
+      });
+    });
+    chText(p, '需封装的功能：逻辑 · 信号处理 · 功率放大 · 开关控制（p9）', 800, 730, m('c') + 1.4,
+      { size: 23, fill: ICPKG_COL.dim, weight: 600, anchor: 'middle' });
+  }],
+
+  ['material', '频率与宽禁带材料', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '05 · 半导体材料（L13 p10–p11）', '300 kHz ∼ 300 GHz：硅吃力，SiC/GaN 上场');
+    // Log frequency ruler with material domains (qualitative placement, labelled).
+    const ruler = G(p, { o: 0 });
+    show(ruler, m('a'), 0.5);
+    mk('line', { x1: 140, y1: 330, x2: 1460, y2: 330, stroke: ICPKG_COL.dim, 'stroke-width': 3.4 }, ruler);
+    [['300 kHz', 140], ['3 MHz', 404], ['30 MHz', 668], ['300 MHz', 932], ['3 GHz', 1196], ['300 GHz', 1460]].forEach(([s, x]) => {
+      mk('line', { x1: x, y1: 316, x2: x, y2: 344, stroke: ICPKG_COL.dim, 'stroke-width': 3 }, ruler);
+      T(ruler, s, { x, y: 382, size: 20, fill: ICPKG_COL.dim, weight: 600, anchor: 'middle' });
+    });
+    T(ruler, '射频应用频率范围（p11）· 对数标尺示意', { x: 800, y: 270, size: 21, fill: ICPKG_COL.chalk, weight: 600, anchor: 'middle' });
+    const domains = [
+      ['传统 Si', '高频性能较差（p10）', ICPKG_COL.dim, 140, 760, m('a') + 0.6],
+      ['SiC 碳化硅', '第三代宽禁带', ICPKG_COL.emc, 700, 1260, m('b')],
+      ['GaN 氮化镓', '高频场景越发关键（p11）', ICPKG_COL.bump, 940, 1460, m('b') + 0.9],
+    ];
+    domains.forEach(([title, note, col, x1, x2, t0], i) => {
+      const g = G(p, { o: 0 });
+      show(g, t0, 0.5);
+      const y = 452 + i * 84;
+      mk('rect', { x: x1, y, width: x2 - x1, height: 40, rx: 20, fill: col, opacity: 0.5, stroke: col, 'stroke-width': 2.2 }, g);
+      T(g, title, { x: x1 + 26, y: y + 28, size: 21, fill: ICPKG_COL.chalk, weight: 700 });
+      T(g, note, { x: x2 - 20, y: y + 28, size: 18, fill: ICPKG_COL.chalk, weight: 600, anchor: 'end' });
+    });
+    const pulse = mk('circle', { cy: 330, r: 12, fill: ICPKG_COL.bad, stroke: ICPKG_COL.board, 'stroke-width': 3, opacity: 0 }, p);
+    prog(q => {
+      pulse.setAttribute('cx', (140 + q * 1320).toFixed(1));
+      pulse.setAttribute('opacity', String(Math.sin(q * Math.PI) * 0.95));
+    }, m('a') + 0.4, icpkgDur(m('a') + 0.4, 8, D), io);
+    chText(p, '课件 p10 为功率器件开关频率图，只说明材料适用域，不作 300 GHz 定量支撑。', 800, 756, m('c'),
+      { size: 22, fill: ICPKG_COL.bad, weight: 600, anchor: 'middle' });
+  }],
+
+  ['sac', 'SAC 无铅焊料', (m) => {
+    const p = panel(0);
+    chHeader(p, '06 · 连接材料（L13 p12–p13）', '无铅化：SAC 焊球扛高温、高载流、高频');
+    const fig = icpkgSacExplorer(p, { x: 84, y: 170, w: 1010, h: 570, init: { model: 'sac305' } });
+    prog(q => fig.to(q < 0.4 ? 'sac405' : q < 0.75 ? 'sac105' : 'sac305'), m('b'), 9, lin);
+    const side = G(p);
+    chText(side, '焊点材料须兼顾', 1130, 250, m('a'), { size: 22, fill: ICPKG_COL.dim, weight: 700 });
+    chText(side, '结构性能 + 电信号传输', 1130, 300, m('a') + 0.3, { size: 23, fill: ICPKG_COL.chalk, weight: 700 });
+    chText(side, '高温 · 高载流 · 高频率', 1130, 348, m('a') + 0.6, { size: 22, fill: ICPKG_COL.cu, weight: 700 });
+    chText(side, 'SAC = Sn-Ag-Cu 无铅合金', 1130, 430, m('b'), { size: 22, fill: ICPKG_COL.emc, weight: 700 });
+    chText(side, '机械强度好 · 组织稳定', 1130, 478, m('b') + 0.4, { size: 21, fill: ICPKG_COL.chalk });
+    chText(side, '耐热 / 电负载（p13）', 1130, 522, m('b') + 0.8, { size: 21, fill: ICPKG_COL.chalk });
+    chText(side, '用于封装基板与 PCB 间', 1130, 596, m('c'), { size: 21, fill: ICPKG_COL.chalk });
+    chText(side, '焊球互连（二级互连）', 1130, 640, m('c') + 0.4, { size: 21, fill: ICPKG_COL.chalk });
+    chText(side, '一级 = 芯片-封装互连', 1130, 706, m('c') + 0.9, { size: 19, fill: ICPKG_COL.dim });
+  }],
+
+  ['bump', '铜柱凸点', (m) => {
+    const p = panel(0);
+    chHeader(p, '07 · 凸点（L13 p14）', '铜柱 + 焊料帽：更细节距，导电导热更优');
+    // Left: solder bumps reflowing; right: Cu pillars with thin solder caps.
+    const left = chCard(p, 84, 196, 700, 500, ICPKG_COL.bump, m('a'));
+    T(left, '焊料凸点', { x: 434, y: 262, size: 27, fill: ICPKG_COL.bump, weight: 700, anchor: 'middle' });
+    const ls = G(left, { o: 0 });
+    show(ls, m('a') + 0.4, 0.5);
+    chRfDie(ls, { x: 244, y: 320, w: 380, h: 56, label: '芯片' });
+    [0, 1, 2, 3].forEach(k => mk('circle', { cx: 300 + k * 92, cy: 410, r: 30, fill: ICPKG_COL.bump, opacity: 0.92, stroke: ICPKG_COL.board, 'stroke-width': 2 }, ls));
+    mk('rect', { x: 184, y: 440, width: 500, height: 38, rx: 8, fill: ICPKG_COL.substrate, opacity: 0.85 }, ls);
+    T(ls, '基板', { x: 434, y: 465, size: 17, fill: ICPKG_COL.chalk, weight: 700, anchor: 'middle' });
+    T(left, '焊料体积大，回流易塌陷', { x: 434, y: 548, size: 21, fill: ICPKG_COL.chalk, anchor: 'middle' });
+    T(left, '节距再细就容易桥连', { x: 434, y: 592, size: 21, fill: ICPKG_COL.bad, weight: 600, anchor: 'middle' });
+    const right = chCard(p, 816, 196, 700, 500, ICPKG_COL.cu, m('b'));
+    T(right, '铜柱凸点', { x: 1166, y: 262, size: 27, fill: ICPKG_COL.cu, weight: 700, anchor: 'middle' });
+    const rs = G(right, { o: 0 });
+    show(rs, m('b') + 0.4, 0.5);
+    chRfDie(rs, { x: 976, y: 320, w: 380, h: 56, label: '芯片' });
+    [0, 1, 2, 3, 4, 5].forEach(k => {
+      mk('rect', { x: 1010 + k * 58, y: 376, width: 30, height: 48, fill: ICPKG_COL.cu, stroke: ICPKG_COL.board, 'stroke-width': 1.6 }, rs);
+      mk('path', { d: `M${1006 + k * 58} 440 q19 -22 38 0 Z`, fill: ICPKG_COL.bump, opacity: 0.95 }, rs);
+    });
+    mk('rect', { x: 916, y: 440, width: 500, height: 38, rx: 8, fill: ICPKG_COL.substrate, opacity: 0.85 }, rs);
+    T(rs, '基板', { x: 1166, y: 465, size: 17, fill: ICPKG_COL.chalk, weight: 700, anchor: 'middle' });
+    T(rs, '厚铜柱 + 焊料帽', { x: 1166, y: 306, size: 18, fill: ICPKG_COL.cu, weight: 700, anchor: 'middle' });
+    T(right, '焊料体积远小于传统焊点', { x: 1166, y: 548, size: 21, fill: ICPKG_COL.chalk, anchor: 'middle' });
+    T(right, '表面张力限高 → 更细节距 · 导电导热更优（p14）', { x: 1166, y: 592, size: 20, fill: ICPKG_COL.emc, weight: 700, anchor: 'middle' });
+    chText(p, '凸点实现芯片间物理 + 电气连接（p14）。', 800, 756, m('c'),
+      { size: 23, fill: ICPKG_COL.dim, weight: 600, anchor: 'middle' });
+  }],
+
+  ['q1', '随堂测验 1', () => {
+    const p = panel(0);
+    chHeader(p, '随堂测验 1 · 交互实验', '把互连缩到凸点短距');
+    const fig = icpkgRfLinkExplorer(p, { x: 540, y: 170, w: 990, h: 570, init: { len: 1 } });
+    S.q1Fig = fig;
+  }, {
+    ask: done => quiz(Q1_CARD, [
+      {
+        id: 'r-link-short',
+        prompt: ['拖动右侧互连长度滑杆（或聚焦后按 ← / →），把互连缩进凸点短距区，让寄生三条一起降下来。'],
+        build: icpkgSliderTask(
+          { live: (on, cb) => S.q1Fig.live(on, cb), to: v => S.q1Fig.to(v) },
+          {
+            getVal: () => S.q1Fig.getLen(),
+            step: 0.02, min: 0, max: 1,
+            format: v => `当前互连：${v > 0.66 ? '长引线' : v > 0.33 ? '中等长度' : '凸点短距（已达标）'}`,
+            predicate: v => v <= 0.33,
+            why: '正确！互连距离短、电阻电感小（L13 p15），扇出还能让寄生电阻/电感/电容更小（p17）。',
+            hintMsg: '还没缩够：继续往左拖，直到波形回正、读数进入凸点短距。',
+            answerVal: 0.1,
+            hint: '拖动互连长度滑杆或按 ← / → 调整，按 Enter 检查',
+          }),
+      },
+      {
+        id: 'r-sac-why',
+        prompt: ['为什么射频封装的焊点材料要选 SAC 这类无铅合金？'],
+        build: choice(
+          [
+            ['民用钎料须无铅化，且 SAC 强度好、组织稳定、耐热与电负载'],
+            ['SAC 含铅量最高，导电性最好'],
+            ['SAC 熔点最低，怎么焊都不会坏'],
+          ],
+          0,
+          '正确！课件 p13：民用钎料须无铅化，SAC 机械强度好、焊点组织稳定、耐热/电负载。',
+          [
+            null,
+            '恰恰相反：SAC 是 Sn-Ag-Cu 无铅合金（p13）。',
+            '课件强调的是强度、组织稳定与耐热电负载，不是熔点最低。',
+          ]),
+      },
+    ], done, '随堂测验 1'),
+  }],
+
+  ['tricks', '降寄生三招', (m) => {
+    const p = panel(0);
+    chHeader(p, '08 · 先进封装三例（L13 p15–p17）', '倒装、TSV、扇出：三条路，一个目标');
+    const cols = [
+      ['倒装芯片 Flip-chip', '有源面向下 · 凸点直连', '距离短 · 电阻电感小', '降辐射损耗 · 改善匹配', ICPKG_COL.bump, m('a')],
+      ['TSV 硅通孔互连', '硅基板通孔双面互连', '刻蚀→绝缘→阻挡/种子', '电镀填充→抛光（p16）', ICPKG_COL.si, m('b')],
+      ['扇出型晶圆级封装', '模塑料重组 + RDL 扇出', '更多板级 I/O · 寄生更小', '77 GHz 汽车雷达（p17）', ICPKG_COL.emc, m('c')],
+    ];
+    cols.forEach(([title, l1, l2, l3, col, t0], i) => {
+      const x = 84 + i * 492;
+      const card = chCard(p, x, 196, 460, 500, col, t0);
+      T(card, title, { x: x + 230, y: 258, size: 24, fill: col, weight: 700, anchor: 'middle' });
+      const stage = G(card, { o: 0 });
+      show(stage, t0 + 0.35, 0.5);
+      if (i === 0) {
+        chRfDie(stage, { x: x + 80, y: 310, w: 300, h: 52, label: '芯片（有源面↓）' });
+        [0, 1, 2, 3].forEach(k => mk('circle', { cx: x + 130 + k * 68, cy: 386, r: 15, fill: ICPKG_COL.bump, stroke: ICPKG_COL.board, 'stroke-width': 1.8 }, stage));
+        mk('rect', { x: x + 60, y: 402, width: 340, height: 34, rx: 8, fill: ICPKG_COL.substrate, opacity: 0.85 }, stage);
+        T(stage, '基板', { x: x + 230, y: 425, size: 16, fill: ICPKG_COL.chalk, weight: 700, anchor: 'middle' });
+      } else if (i === 1) {
+        mk('rect', { x: x + 60, y: 330, width: 340, height: 96, rx: 8, fill: ICPKG_COL.si, opacity: 0.3, stroke: ICPKG_COL.si, 'stroke-width': 2.2 }, stage);
+        [0, 1, 2].forEach(k => mk('rect', { x: x + 130 + k * 92, y: 318, width: 26, height: 120, fill: ICPKG_COL.cu, stroke: ICPKG_COL.board, 'stroke-width': 1.6 }, stage));
+        T(stage, '双面无源元件 · 3D IPD', { x: x + 230, y: 310, size: 17, fill: ICPKG_COL.si, weight: 700, anchor: 'middle' });
+        T(stage, '可做三维电感器（p16）', { x: x + 230, y: 462, size: 17, fill: ICPKG_COL.dim, anchor: 'middle' });
+      } else {
+        mk('rect', { x: x + 60, y: 340, width: 340, height: 72, rx: 10, fill: ICPKG_COL.emc, opacity: 0.32, stroke: ICPKG_COL.emc, 'stroke-width': 2.2 }, stage);
+        mk('rect', { x: x + 160, y: 356, width: 140, height: 40, rx: 6, fill: ICPKG_COL.si, opacity: 0.6 }, stage);
+        T(stage, '芯片', { x: x + 230, y: 382, size: 16, fill: ICPKG_COL.chalk, weight: 700, anchor: 'middle' });
+        [0, 1, 2, 3, 4, 5].forEach(k => {
+          mk('path', { d: `M${x + 190 + k * 16} 412 L${x + 90 + k * 56} 448`, stroke: ICPKG_COL.cu, 'stroke-width': 3 }, stage);
+          mk('circle', { cx: x + 90 + k * 56, cy: 458, r: 11, fill: ICPKG_COL.bump, stroke: ICPKG_COL.board, 'stroke-width': 1.6 }, stage);
+        });
+        T(stage, 'RDL 向两侧扇出 I/O', { x: x + 230, y: 322, size: 17, fill: ICPKG_COL.emc, weight: 700, anchor: 'middle' });
+      }
+      [l1, l2, l3].forEach((s, k) => {
+        T(card, s, { x: x + 230, y: 528 + k * 44, size: 20, fill: k === 2 ? col : ICPKG_COL.chalk, weight: k === 2 ? 700 : 500, anchor: 'middle' });
+      });
+    });
+  }],
+
+  ['link', '互连长度与寄生', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '09 · 同一条原理（L13 p15、p17）', '缩短互连，寄生与失真一起降');
+    const fig = icpkgRfLinkExplorer(p, { x: 84, y: 170, w: 1010, h: 570, init: { len: 1, phase: 0 } });
+    prog(q => fig.to({ len: 1 - q * 0.92, phase: q * 6 }), m('b'), icpkgDur(m('b'), 13, D), io);
+    const side = G(p);
+    chText(side, '长引线：寄生大', 1130, 250, m('a'), { size: 23, fill: ICPKG_COL.bad, weight: 700 });
+    chText(side, '波形失真 · 辐射损耗', 1130, 298, m('a') + 0.4, { size: 21, fill: ICPKG_COL.chalk });
+    chText(side, '倒装凸点：距离短', 1130, 390, m('b'), { size: 23, fill: ICPKG_COL.bump, weight: 700 });
+    chText(side, '电阻电感小（p15）', 1130, 438, m('b') + 0.4, { size: 21, fill: ICPKG_COL.chalk });
+    chText(side, '扇出：寄生 R/L/C 更小', 1130, 530, m('c'), { size: 22, fill: ICPKG_COL.emc, weight: 700 });
+    chText(side, '改善毫米波性能（p17）', 1130, 578, m('c') + 0.4, { size: 21, fill: ICPKG_COL.chalk });
+    chText(side, '条与波形为定性示意', 1130, 662, m('c') + 0.9, { size: 19, fill: ICPKG_COL.bad, weight: 600 });
+  }],
+
+  ['aoi', 'AOI 灰阶比对', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '10 · 封装测试 AOI（L13 p18–p19）', '灰阶比对：和标准图不一样的地方就是缺陷');
+    // Two grey grids: standard vs scanned, one cell flagged; scan line sweeps.
+    const grids = [['标准图像', 140, false, m('a')], ['扫描图像', 640, true, m('a') + 1.0]];
+    grids.forEach(([title, gx, scanned, t0]) => {
+      const g = G(p, { o: 0 });
+      show(g, t0, 0.5);
+      T(g, title, { x: gx + 200, y: 252, size: 24, fill: ICPKG_COL.chalk, weight: 700, anchor: 'middle' });
+      for (let r = 0; r < 5; r++) for (let c = 0; c < 6; c++) {
+        const defect = scanned && r === 2 && c === 4;
+        const grey = 0.25 + ((r * 6 + c) % 5) * 0.13;
+        mk('rect', { x: gx + c * 68, y: 286 + r * 62, width: 58, height: 52, rx: 7, fill: defect ? ICPKG_COL.bad : ICPKG_COL.dim, opacity: defect ? 0.95 : grey }, g);
+      }
+      if (scanned) {
+        const flag = G(g, { o: 0 });
+        show(flag, m('c'), 0.5);
+        mk('rect', { x: gx + 4 * 68 - 6, y: 286 + 2 * 62 - 6, width: 70, height: 64, rx: 9, fill: 'none', stroke: ICPKG_COL.bad, 'stroke-width': 4 }, flag);
+        T(flag, '缺陷：灰阶突变', { x: gx + 4 * 68 + 29, y: 286 + 2 * 62 - 22, size: 19, fill: ICPKG_COL.bad, weight: 700, anchor: 'middle' });
+      }
+    });
+    const scan = mk('line', { y1: 276, y2: 606, stroke: ICPKG_COL.bump, 'stroke-width': 4, opacity: 0 }, p);
+    prog(q => {
+      scan.setAttribute('x1', (640 + q * 408).toFixed(1));
+      scan.setAttribute('x2', (640 + q * 408).toFixed(1));
+      scan.setAttribute('opacity', String(Math.sin(q * Math.PI) * 0.95));
+    }, m('b'), icpkgDur(m('b'), 6, D), lin);
+    const side = G(p);
+    chText(side, '原理：反射光强 → 灰阶值', 1130, 280, m('a'), { size: 21, fill: ICPKG_COL.chalk, weight: 700 });
+    chText(side, '与标准灰阶比较判定（p18）', 1130, 326, m('a') + 0.4, { size: 20, fill: ICPKG_COL.dim });
+    chText(side, '多角度光源扫描取图', 1130, 404, m('b'), { size: 21, fill: ICPKG_COL.chalk });
+    chText(side, '去噪 · 校正 · 分割 · 增强', 1130, 450, m('b') + 0.4, { size: 20, fill: ICPKG_COL.chalk });
+    chText(side, '特征提取 + 模板比对', 1130, 528, m('c'), { size: 21, fill: ICPKG_COL.emc, weight: 700 });
+    chText(side, '缺陷分布报告与统计（p19）', 1130, 574, m('c') + 0.4, { size: 20, fill: ICPKG_COL.chalk });
+    chText(p, '本节只讲 AOI 检测；课件目录承诺的「射频封装工艺」正文未展开，本课不虚构。', 800, 756, m('c') + 1.0,
+      { size: 21, fill: ICPKG_COL.dim, weight: 600, anchor: 'middle' });
+  }],
+
+  ['wrap', '本章小结', (m) => {
+    const p = panel(0);
+    chHeader(p, '本章核心回顾', '高频不丢真，四句话');
+    const items = [
+      ['系统：天线 / 前端 / 信号处理三层，前端六件是封装主战场（p5–p6）。', 'a', ICPKG_COL.si],
+      ['模块：三类封装是集成度与成本的权衡，目标是保真、体积、成本平衡（p7–p9）。', 'b', ICPKG_COL.bump],
+      ['材料：300 kHz∼300 GHz 靠 SiC/GaN，焊点靠 SAC 无铅合金与铜柱凸点（p11–p14）。', 'c', ICPKG_COL.emc],
+      ['三招：倒装、TSV、扇出核心都是缩短互连、压低寄生；AOI 灰阶比对把关（p15–p19）。', 'd', ICPKG_COL.cu],
+    ];
+    items.forEach(([str, mark, col], i) => {
+      const y = 235 + i * 128;
+      const g = G(p, { x: -18, y, o: 0 });
+      mk('rect', { x: 110, y: -44, width: 1380, height: 96, rx: 14, fill: ICPKG_COL.card, stroke: col, 'stroke-width': 2, 'stroke-opacity': 0.55 }, g);
+      mk('circle', { cx: 168, cy: 4, r: 25, fill: col }, g);
+      T(g, String(i + 1), { x: 168, y: 14, size: 27, fill: ICPKG_COL.board, weight: 700, anchor: 'middle' });
+      T(g, str, { x: 224, y: 14, size: 24, fill: ICPKG_COL.chalk, weight: 600 });
+      tw(g, { o: 1, x: 0 }, m(mark), 0.55, out);
+    });
+  }],
+
+  ['final', '章节综合练习', () => {
+    panel(0);
+  }, {
+    ask: done => quiz(SCREEN, [
+      {
+        id: 'r-numbers',
+        prompt: ['填三个关键数值（课件定值）：'],
+        build: blanks(FINAL_ROWS),
+      },
+      {
+        id: 'r-parasitic',
+        prompt: ['（课件作业题 1 改写）射频封装里寄生参数主要来自哪里，怎样减小？'],
+        build: choice(
+          [
+            ['互连本身的电阻/电感/电容；缩短互连（倒装凸点、TSV、扇出）来压低'],
+            ['天线辐射太强；把天线做小即可'],
+            ['信号处理单元算力不足；换更快的处理器'],
+          ],
+          0,
+          '正确！互连越长寄生越大；倒装距离短、电阻电感小（p15），扇出寄生更小（p17）。',
+          [
+            null,
+            '天线负责电-波互转（p6），寄生主要在互连路径上。',
+            '处理单元做调制解调（p6），与封装寄生无关。',
+          ]),
+      },
+      {
+        id: 'r-flip-vs-fanout',
+        prompt: ['（课件作业题 2 改写）倒装芯片与扇出型封装降寄生的共同点与区别是：'],
+        build: choice(
+          [
+            ['都缩短互连；倒装靠凸点直连基板，扇出靠 RDL 把 I/O 扇到芯片外侧'],
+            ['都靠加长引线吸收反射；区别只在材料'],
+            ['倒装只用于低频，扇出只用于直流'],
+          ],
+          0,
+          '正确！倒装有源面向下凸点直连（p15）；扇出用模塑料重组 + RDL 向两侧延伸 I/O（p17）。',
+          [
+            null,
+            '加长引线只会增大寄生，与两者的原理相反。',
+            '扇出实例正是 77 GHz 汽车雷达（p17），是毫米波应用。',
+          ]),
+      },
+    ], done, '章节综合练习'),
+  }],
+
+  ['finish', '完成成绩单', () => { panel(0); }, { ask: finishCard }],
+].map(([id, title, run, extra]) => ({ id, title, run, ...extra }));
+
+boot();
+</script>
+</body>
+</html>

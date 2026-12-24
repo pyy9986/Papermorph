@@ -1,0 +1,456 @@
+<!doctype html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>第 6 章：面朝上还是面朝下、先嵌芯片还是先做布线</title>
+<link rel="icon" href="../../assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../lib/engine.css">
+<link rel="expect" href="#bar" blocking="render">
+</head>
+<body>
+<script src="../lib/engine.js"></script>
+<script src="../lib/mathjax.js"></script>
+<script src="../lib/icpkg.js"></script>
+<script src="audio/zh/timings.js"></script>
+<script>
+'use strict';
+const CHAPTER = { number: 6, title: '面朝上还是面朝下、先嵌芯片还是先做布线', minutes: 6, language: 'zh', next: '../ch07/' };
+
+/* ---------- chapter helpers (hand-tuned for this chapter) ---------- */
+const chText = (p, str, x, y, t0, { size = 24, fill = ICPKG_COL.chalk, anchor = 'start', weight = 500 } = {}) => {
+  const e = T(p, str, { x, y, size, fill, anchor, weight, o: 0 });
+  show(e, t0, 0.45);
+  return e;
+};
+const chHeader = (p, kicker, titleStr, t0 = 0.08) => {
+  const g = G(p, { o: 0, y: -8 });
+  T(g, kicker, { x: 84, y: 66, size: 19, fill: ICPKG_COL.dim, weight: 600 });
+  T(g, titleStr, { x: 84, y: 110, size: 37, fill: ICPKG_COL.chalk, weight: 700 });
+  tw(g, { o: 1, y: 0 }, t0, 0.42, out);
+  return g;
+};
+const chCard = (p, x, y, w, h, stroke = ICPKG_COL.dim, t0 = 0.18) => {
+  const g = G(p, { o: 0, y: 10 });
+  mk('rect', { x, y, width: w, height: h, rx: 14, fill: ICPKG_COL.card, stroke, 'stroke-width': 2.2, 'stroke-opacity': 0.68 }, g);
+  tw(g, { o: 1, y: 0 }, t0, 0.42, out);
+  return g;
+};
+// One swim-lane step chip.
+function chStep(p, x, y, w, label, col, t0) {
+  const g = G(p, { o: 0, y: y + 16 });
+  mk('rect', { x, y, width: w, height: 74, rx: 12, fill: col, opacity: 0.3, stroke: col, 'stroke-width': 2.4 }, g);
+  T(g, label, { x: x + w / 2, y: y + 47, size: 20, fill: ICPKG_COL.chalk, weight: 700, anchor: 'middle' });
+  tw(g, { o: 1, y: 0 }, t0, 0.5, out);
+  return g;
+}
+
+const Q1_CARD = { x: 48, y: 170, w: 452, cls: 'side' };
+const FINAL_ROWS = [
+  {
+    parts: [TX(String.raw`\text{Face-down 芯片凸出模塑料 } `), { box: '5' }, TX(String.raw`\sim 10\ \mu\mathrm{m}`)],
+    why: '取放力与压模力致器件凸出 5~10 μm，共面性成主问题（L11 p19）。',
+    hint: '面朝下剖面的红色台阶。',
+  },
+  {
+    parts: [TX(String.raw`\text{厚介电层中难做的小通孔 } <`), { box: '10' }, TX(String.raw`\ \mu\mathrm{m}`)],
+    why: '厚介电层 RDL 易弯曲，做 <10 μm 小通孔更难（L11 p19）。',
+    hint: '面朝下剖面顶部的通孔。',
+  },
+  {
+    parts: [TX(String.raw`\text{分类轴共 } `), { box: '2' }, TX(String.raw`\ \text{条：有源面方向 × RDL 时序}`)],
+    why: 'Face-up/down 与 Chip-first/last 两条轴交叉分类（L11 p17）。',
+    hint: '四象限矩阵。',
+  },
+];
+
+/* ---------- BEATS (14 beats, matching narration.zh.json) ---------- */
+const BEATS = [
+  ['intro', '两个选择题', (m, D) => {
+    const g = G(scene, { o: 0, y: 18 });
+    T(g, 'UNIT 2 · 第 6 章 · FO-WLP 分类', { x: 800, y: 104, size: 26, fill: ICPKG_COL.bump, weight: 700, anchor: 'middle' });
+    T(g, '面朝上还是面朝下', { x: 800, y: 182, size: 60, fill: ICPKG_COL.chalk, weight: 700, anchor: 'middle' });
+    T(g, '先嵌芯片还是先做布线', { x: 800, y: 254, size: 40, fill: ICPKG_COL.dim, weight: 600, anchor: 'middle' });
+    tw(g, { o: 1, y: 0 }, 0.12, 0.85, out);
+    const hero = G(scene, { o: 0 });
+    show(hero, m('a'), 0.4);
+    // Two facing dies: one flipped, one upright, over an EMC slab.
+    mk('rect', { x: 380, y: 540, width: 840, height: 66, rx: 10, fill: ICPKG_COL.emc, opacity: 0.3, stroke: ICPKG_COL.emc, 'stroke-width': 2.4 }, hero);
+    T(hero, '环氧模塑料 EMC', { x: 800, y: 582, size: 19, fill: ICPKG_COL.emc, weight: 700, anchor: 'middle' });
+    const dieL = G(hero, { o: 0 });
+    mk('rect', { x: 470, y: 440, width: 260, height: 92, rx: 9, fill: ICPKG_COL.si, opacity: 0.85, stroke: ICPKG_COL.board, 'stroke-width': 2 }, dieL);
+    mk('rect', { x: 470, y: 516, width: 260, height: 16, fill: ICPKG_COL.bump }, dieL);
+    T(dieL, '有源面朝下', { x: 600, y: 496, size: 21, fill: ICPKG_COL.board, weight: 700, anchor: 'middle' });
+    const dieR = G(hero, { o: 0 });
+    mk('rect', { x: 870, y: 440, width: 260, height: 92, rx: 9, fill: ICPKG_COL.si, opacity: 0.85, stroke: ICPKG_COL.board, 'stroke-width': 2 }, dieR);
+    mk('rect', { x: 870, y: 440, width: 260, height: 16, fill: ICPKG_COL.bump }, dieR);
+    T(dieR, '有源面朝上', { x: 1000, y: 512, size: 21, fill: ICPKG_COL.board, weight: 700, anchor: 'middle' });
+    show(dieL, m('a') + 0.3, 0.5); show(dieR, m('a') + 0.9, 0.5);
+    T(hero, '每个选择都是一笔权衡账', { x: 800, y: 692, size: 27, fill: ICPKG_COL.bump, weight: 700, anchor: 'middle' });
+    tw(g, { o: 0, y: -16 }, D - 0.75, 0.6);
+    hide(hero, D - 0.75, 0.6);
+  }],
+
+  ['axes', '两条分类轴', (m) => {
+    const p = panel(0);
+    chHeader(p, '01 · 分类双轴（L11 p17）', '方向 × 时序 = 四种组合');
+    const cells = [
+      ['Face-down', 'Chip-first', ICPKG_COL.si, m('a')],
+      ['Face-up', 'Chip-first', ICPKG_COL.emc, m('a') + 0.6],
+      ['Face-down', 'Chip-last', ICPKG_COL.cu, m('b')],
+      ['Face-up', 'Chip-last', ICPKG_COL.bump, m('b') + 0.6],
+    ];
+    T(p, 'RDL 时序 →', { x: 800, y: 196, size: 20, fill: ICPKG_COL.dim, weight: 700, anchor: 'middle' });
+    cells.forEach(([face, order, col, t0], i) => {
+      const x = 420 + (i % 2) * 400, y = 230 + Math.floor(i / 2) * 240;
+      const card = chCard(p, x, y, 360, 204, col, t0);
+      // Mini die: bump strip on bottom (down) or top (up).
+      mk('rect', { x: x + 110, y: y + 58, width: 140, height: 62, rx: 8, fill: ICPKG_COL.si, opacity: 0.8, stroke: ICPKG_COL.board, 'stroke-width': 1.8 }, card);
+      mk('rect', { x: x + 110, y: face === 'Face-down' ? y + 108 : y + 58, width: 140, height: 12, fill: ICPKG_COL.bump }, card);
+      T(card, face, { x: x + 180, y: y + 158, size: 22, fill: col, weight: 700, anchor: 'middle' });
+      T(card, order, { x: x + 180, y: y + 188, size: 19, fill: ICPKG_COL.chalk, weight: 600, anchor: 'middle' });
+    });
+    chText(p, '轴一：有源面方向', 300, 340, m('a'), { size: 22, fill: ICPKG_COL.si, weight: 700, anchor: 'middle' });
+    chText(p, '轴二：RDL 在嵌入前 / 后建', 800, 736, m('b'), { size: 22, fill: ICPKG_COL.cu, weight: 700, anchor: 'middle' });
+    chText(p, '课件逐一拆四种组合的账', 1300, 460, m('c'), { size: 21, fill: ICPKG_COL.bump, weight: 700, anchor: 'middle' });
+  }],
+
+  ['facedn', 'Face-down：省钱与共面性', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '02 · Face-down（L11 p18–p19）', '不用铜柱，但凸出 5~10 μm');
+    const fig = icpkgFaceExplorer(p, { x: 84, y: 170, w: 1010, h: 570, init: { mode: 'down', phase: 0 } });
+    prog(q => fig.to({ mode: 'down', phase: q * 3 }), m('a'), icpkgDur(m('a'), 12, D), lin);
+    const side = G(p);
+    chText(side, '有源面朝下贴黏合带', 1130, 280, m('a'), { size: 22, fill: ICPKG_COL.chalk, weight: 600 });
+    chText(side, '模塑 → 去载体 → 倒置做 RDL', 1130, 326, m('a') + 0.5, { size: 20, fill: ICPKG_COL.chalk });
+    chText(side, '优点：无铜柱焊料、省成本', 1130, 420, m('b'), { size: 22, fill: ICPKG_COL.emc, weight: 700 });
+    chText(side, '封装高度低于 Face-up', 1130, 466, m('b') + 0.4, { size: 20, fill: ICPKG_COL.chalk });
+    chText(side, '缺点：凸出 5~10 μm', 1130, 560, m('c'), { size: 23, fill: ICPKG_COL.bad, weight: 700 });
+    chText(side, '共面性成主问题', 1130, 606, m('c') + 0.4, { size: 21, fill: ICPKG_COL.bad, weight: 700 });
+    chText(side, '厚介电层平坦化 → 通孔 <10 μm 更难', 1130, 664, m('c') + 0.9, { size: 19, fill: ICPKG_COL.chalk });
+  }],
+
+  ['faceup', 'Face-up：磨抛与高铜柱', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '03 · Face-up（L11 p20–p21）', '磨掉台阶，铜柱护芯');
+    const fig = icpkgFaceExplorer(p, { x: 84, y: 170, w: 1010, h: 570, init: { mode: 'down', phase: 0 } });
+    prog(q => fig.to({ mode: q < 0.35 ? 'down' : 'up', phase: q * 3 }), m('a'), icpkgDur(m('a'), 12, D), lin);
+    const side = G(p);
+    chText(side, '正面朝上贴载体', 1130, 280, m('a'), { size: 22, fill: ICPKG_COL.chalk, weight: 600 });
+    chText(side, '模塑盖住有源面 → 磨抛露芯', 1130, 326, m('a') + 0.5, { size: 20, fill: ICPKG_COL.chalk });
+    chText(side, '消除共面形态问题', 1130, 420, m('b'), { size: 23, fill: ICPKG_COL.emc, weight: 700 });
+    chText(side, '介电层更薄 · 通孔更小', 1130, 466, m('b') + 0.4, { size: 20, fill: ICPKG_COL.chalk });
+    chText(side, 'RDL 翘曲更小（p20）', 1130, 510, m('b') + 0.8, { size: 20, fill: ICPKG_COL.chalk });
+    chText(side, '代价：高铜柱（Deca 实例）', 1130, 604, m('c'), { size: 22, fill: ICPKG_COL.cu, weight: 700 });
+    chText(side, '防表面损伤 + 适应厚度与磨削公差', 1130, 650, m('c') + 0.4, { size: 19, fill: ICPKG_COL.chalk });
+    chText(side, '环氧晶圆翘曲须受控才能过 RDL 线', 1130, 694, m('c') + 0.9, { size: 19, fill: ICPKG_COL.dim });
+  }],
+
+  ['q1', '随堂测验 1', () => {
+    const p = panel(0);
+    chHeader(p, '随堂测验 1 · 交互实验', '切换朝向看台阶');
+    const fig = icpkgFaceExplorer(p, { x: 540, y: 170, w: 990, h: 570, init: { mode: 'down', phase: 0 } });
+    S.q1Fig = fig;
+  }, {
+    ask: done => quiz(Q1_CARD, [
+      {
+        id: 'c-face-pick',
+        prompt: ['点右侧按钮切到 Face-up（磨抛露芯、高铜柱）一侧，再回答下一题。'],
+        build: (body, api) => {
+          const status = document.createElement('div');
+          status.style.cssText = 'margin:8px 0 4px;font-size:17px;color:#b5c4be;';
+          const update = () => { status.textContent = `当前：${S.q1Fig.getMode() === 'up' ? 'Face-up 面朝上' : 'Face-down 面朝下'}`; };
+          body.appendChild(status);
+          S.q1Fig.live(true, update);
+          update();
+          return {
+            check() {
+              const ok = S.q1Fig.getMode() === 'up';
+              api.grade(ok, ok ? '正确！Face-up 磨抛露芯、高铜柱被模塑料覆盖（p20–p21）。' : '还没切过去：点右侧「Face-up 面朝上」按钮。');
+            },
+            reveal() { S.q1Fig.to('up'); update(); },
+            lock() { S.q1Fig.live(false); },
+            hint: '点剖面图下方按钮切换，按 Enter 检查',
+          };
+        },
+      },
+      {
+        id: 'c-coplanar',
+        prompt: ['共面性（凸出 5~10 μm）问题出在哪一侧、为什么？'],
+        build: choice(
+          [
+            ['Face-down：器件被压进黏合带，取放力与压模力致凸出'],
+            ['Face-up：铜柱太高顶出模塑料'],
+            ['两侧都有，与贴法无关'],
+          ],
+          0,
+          '正确！Face-down 凸出 5~10 μm，第一介电层须加厚平坦化（p19）。',
+          [
+            null,
+            '铜柱被模塑料覆盖、磨抛齐平，正是为消除台阶（p20–p21）。',
+            'Face-up 磨抛露芯已消除共面形态问题（p20）。',
+          ]),
+      },
+    ], done, '随堂测验 1'),
+  }],
+
+  ['chipfirst', 'Chip-first：最普通的路线', (m) => {
+    const p = panel(0);
+    chHeader(p, '04 · Chip-first（L11 p22）', '先嵌芯片，后建多层 RDL');
+    T(p, '泳道 A · Chip-first', { x: 84, y: 232, size: 22, fill: ICPKG_COL.si, weight: 700 });
+    const laneA = [['拾放定位', ICPKG_COL.si], ['模塑嵌入', ICPKG_COL.emc], ['去载体翻转', ICPKG_COL.bump], ['多层 RDL', ICPKG_COL.cu], ['植球划片', ICPKG_COL.bump]];
+    laneA.forEach(([label, col], i) => {
+      chStep(p, 84 + i * 292, 268, 256, label, col, m('a') + i * 0.45);
+      if (i < 4) icpkgArrow(p, 84 + i * 292 + 260, 305, 84 + (i + 1) * 292 - 4, 305, { color: ICPKG_COL.bump, width: 3.6, head: 11 });
+    });
+    chText(p, '最普通的 FO-WLP 技术（p22）——上一章工艺流程带走的就是它。', 800, 440, m('b'), { size: 24, fill: ICPKG_COL.chalk, weight: 600, anchor: 'middle' });
+    const warn = chCard(p, 300, 500, 1000, 170, ICPKG_COL.bad, m('c'));
+    T(warn, '软肋：RDL 做在模塑晶圆上', { x: 800, y: 566, size: 25, fill: ICPKG_COL.bad, weight: 700, anchor: 'middle' });
+    T(warn, '芯片位置一漂移，通孔就对不准焊盘（p31、p67）', { x: 800, y: 618, size: 21, fill: ICPKG_COL.chalk, weight: 600, anchor: 'middle' });
+    // Section reminder under the lane: die first, RDL grown on top of EMC.
+    const sec = G(p, { o: 0 });
+    show(sec, m('b') + 0.4, 0.5);
+    mk('rect', { x: 430, y: 700, width: 740, height: 44, rx: 9, fill: ICPKG_COL.emc, opacity: 0.3, stroke: ICPKG_COL.emc, 'stroke-width': 2.2 }, sec);
+    mk('rect', { x: 640, y: 706, width: 320, height: 32, rx: 6, fill: ICPKG_COL.si, opacity: 0.85 }, sec);
+    T(sec, '先嵌的芯片', { x: 800, y: 729, size: 17, fill: ICPKG_COL.board, weight: 700, anchor: 'middle' });
+    [-300, -180, -60, 60, 180, 300].forEach((dx, i) =>
+      mk('path', { d: `M${800 + (i - 2.5) * 56} 706 L${800 + dx} 676`, stroke: ICPKG_COL.cu, 'stroke-width': 4, fill: 'none' }, sec));
+    T(sec, '后建的多层 RDL', { x: 800, y: 662, size: 17, fill: ICPKG_COL.cu, weight: 700, anchor: 'middle' });
+  }],
+
+  ['chiplast', 'Chip-last / RDL-first', (m) => {
+    const p = panel(0);
+    chHeader(p, '05 · Chip-last（L11 p23–p25）', '先做布线，再贴芯片');
+    T(p, '泳道 B · Chip-last（RDL-first）', { x: 84, y: 232, size: 22, fill: ICPKG_COL.cu, weight: 700 });
+    const laneB = [['载体上沉积 RDL', ICPKG_COL.cu], ['先测布线层', ICPKG_COL.emc], ['铜柱凸点回流贴片', ICPKG_COL.bump], ['模塑', ICPKG_COL.emc], ['去载体打标切割', ICPKG_COL.si]];
+    laneB.forEach(([label, col], i) => {
+      chStep(p, 84 + i * 292, 268, 256, label, col, m('a') + i * 0.45);
+      if (i < 4) icpkgArrow(p, 84 + i * 292 + 260, 305, 84 + (i + 1) * 292 - 4, 305, { color: ICPKG_COL.bump, width: 3.6, head: 11 });
+    });
+    const cards = [
+      ['类传统倒装', 'BGA 的常用方法\n也可用于 FO-WLP（p23）', ICPKG_COL.si, m('b')],
+      ['KGD + KGS 先确认', '已知良好芯片 / 基板\n成品率更高（p24）', ICPKG_COL.emc, m('c')],
+      ['校正留痕', '课件误印 Know\n本课改 Known（p24）', ICPKG_COL.bad, m('c') + 0.6],
+    ];
+    cards.forEach(([title, sub, col, t0], i) => {
+      const x = 180 + i * 440;
+      const card = chCard(p, x, 440, 400, 230, col, t0);
+      T(card, title, { x: x + 200, y: 512, size: 25, fill: col, weight: 700, anchor: 'middle' });
+      sub.split('\n').forEach((line, k) =>
+        T(card, line, { x: x + 200, y: 572 + k * 40, size: 20, fill: ICPKG_COL.chalk, weight: 600, anchor: 'middle' }));
+    });
+    // MCU example strip (p25): Cu-pillar bumps join die pads to carrier RDL.
+    const mcu = G(p, { o: 0 });
+    show(mcu, m('b') + 0.5, 0.5);
+    mk('rect', { x: 420, y: 716, width: 760, height: 30, rx: 8, fill: ICPKG_COL.substrate, opacity: 0.85 }, mcu);
+    T(mcu, '载体 RDL', { x: 800, y: 738, size: 16, fill: ICPKG_COL.chalk, weight: 700, anchor: 'middle' });
+    [-240, -80, 80, 240].forEach(dx => {
+      mk('rect', { x: 800 + dx - 16, y: 684, width: 32, height: 32, fill: ICPKG_COL.cu, stroke: ICPKG_COL.board, 'stroke-width': 1.6 }, mcu);
+      mk('rect', { x: 800 + dx - 16, y: 674, width: 32, height: 10, fill: ICPKG_COL.bump }, mcu);
+    });
+    T(mcu, '微控制器实例：带锡帽铜柱凸点连芯片焊盘与载体 RDL（p25）', { x: 800, y: 660, size: 18, fill: ICPKG_COL.cu, weight: 700, anchor: 'middle' });
+  }],
+
+  ['tradeoff', '细线宽 vs 成本', (m) => {
+    const p = panel(0);
+    chHeader(p, '06 · Chip-last 的账（L11 p26–p30）', '性能赢、成本输');
+    const pros = [
+      '硅平面 RDL 更精细：细线宽、高引出端数、可绕性（p26–p27）',
+      '硅平整光滑尺寸稳定 → RDL 成品率高；键合间距可小得多（p27）',
+      '介电层涂于硅可用高温固化材料（p28）',
+      '先 RDL 后贴片模塑，消除翘曲环氧晶圆处理（p28）',
+    ];
+    pros.forEach((str, i) => {
+      const g = G(p, { o: 0, x: -20 });
+      mk('rect', { x: 84, y: 220 + i * 104, width: 900, height: 84, rx: 12, fill: ICPKG_COL.card, stroke: ICPKG_COL.emc, 'stroke-width': 2, 'stroke-opacity': 0.55 }, g);
+      T(g, '✓', { x: 128, y: 276 + i * 104, size: 28, fill: ICPKG_COL.emc, weight: 700, anchor: 'middle' });
+      T(g, str, { x: 168, y: 272 + i * 104, size: 20, fill: ICPKG_COL.chalk, weight: 600 });
+      tw(g, { o: 1, x: 0 }, (i < 2 ? m('a') + i * 0.6 : m('b') + (i - 2) * 0.6), 0.5, out);
+    });
+    const cost = chCard(p, 1030, 220, 486, 396, ICPKG_COL.bad, m('c'));
+    T(cost, '成本账（p29）', { x: 1273, y: 288, size: 26, fill: ICPKG_COL.bad, weight: 700, anchor: 'middle' });
+    ['带焊帽铜柱凸点', '硅载体晶圆', '额外工艺步骤'].forEach((str, i) =>
+      T(cost, `· ${str}`, { x: 1090, y: 352 + i * 52, size: 21, fill: ICPKG_COL.chalk, weight: 600 }));
+    T(cost, '贵过所替代的传统低成本封装', { x: 1273, y: 540, size: 20, fill: ICPKG_COL.bad, weight: 700, anchor: 'middle' });
+    chText(p, '近年高端市场为细线宽高 I/O 能力把它请回（p30）。',
+      84, 676, m('c') + 0.8, { size: 20, fill: ICPKG_COL.bump, weight: 600 });
+    chText(p, 'Chip-first 因 EMC 的 Tg 低须低温固化介电材料（p27）。',
+      84, 722, m('c') + 1.2, { size: 20, fill: ICPKG_COL.dim, weight: 600 });
+    // Balance scale: fine linewidth (left pan) vs cost (right pan), tilting by market.
+    const scaleG = G(p, { o: 0 });
+    show(scaleG, m('c') + 0.4, 0.5);
+    mk('path', { d: 'M1273 648 L1243 756 L1303 756 Z', fill: ICPKG_COL.dim, opacity: 0.7 }, scaleG);
+    const beam = G(scaleG);
+    mk('line', { x1: 1093, y1: 648, x2: 1453, y2: 648, stroke: ICPKG_COL.bump, 'stroke-width': 5, 'stroke-linecap': 'round' }, beam);
+    mk('path', { d: 'M1093 648 L1043 700 M1093 648 L1143 700', stroke: ICPKG_COL.dim, 'stroke-width': 2.6 }, beam);
+    mk('path', { d: 'M1453 648 L1403 700 M1453 648 L1503 700', stroke: ICPKG_COL.dim, 'stroke-width': 2.6 }, beam);
+    mk('path', { d: 'M1033 700 A 60 26 0 0 0 1153 700 Z', fill: ICPKG_COL.emc, opacity: 0.85 }, beam);
+    mk('path', { d: 'M1393 700 A 60 26 0 0 0 1513 700 Z', fill: ICPKG_COL.bad, opacity: 0.85 }, beam);
+    T(beam, '细线宽', { x: 1093, y: 742, size: 18, fill: ICPKG_COL.emc, weight: 700, anchor: 'middle' });
+    T(beam, '成本', { x: 1453, y: 742, size: 18, fill: ICPKG_COL.bad, weight: 700, anchor: 'middle' });
+    put(beam, { x: 0, y: 0 });
+    tw(beam, { y: -8 }, m('c') + 0.9, 0.9, io);
+  }],
+
+  ['shift', '芯片位移放大镜', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '07 · 芯片位移（L11 p67）', '通孔中心偏离焊盘中心');
+    const fig = icpkgCaptureExplorer(p, { x: 84, y: 170, w: 1010, h: 570, init: { shift: 2 } });
+    prog(q => fig.to({ shift: 2 + q * 36 }), m('a'), icpkgDur(m('a'), 12, D), io);
+    const side = G(p);
+    chText(side, 'P = 焊盘中心', 1130, 300, m('a'), { size: 23, fill: ICPKG_COL.cu, weight: 700 });
+    chText(side, 'V = 通孔中心', 1130, 346, m('a') + 0.4, { size: 23, fill: ICPKG_COL.bump, weight: 700 });
+    chText(side, '位移 = 贴片误差 + 塑封漂移', 1130, 440, m('b'), { size: 20, fill: ICPKG_COL.chalk, weight: 600 });
+    chText(side, '补偿：加大焊盘捕获通孔', 1130, 534, m('c'), { size: 22, fill: ICPKG_COL.emc, weight: 700 });
+    chText(side, '但焊盘加大限制焊盘数（p51）', 1130, 580, m('c') + 0.4, { size: 20, fill: ICPKG_COL.bad, weight: 600 });
+    chText(side, '焊盘尺寸为示意，判定逻辑同 p67', 1130, 664, m('c') + 0.9, { size: 18, fill: ICPKG_COL.dim });
+  }],
+
+  ['q2', '随堂测验 2', () => {
+    const p = panel(0);
+    chHeader(p, '随堂测验 2 · 交互实验', '把通孔推出错位');
+    const fig = icpkgCaptureExplorer(p, { x: 540, y: 170, w: 990, h: 570, init: { shift: 2 } });
+    S.q2Fig = fig;
+  }, {
+    ask: done => quiz(Q1_CARD, [
+      {
+        id: 'c-capture-slider',
+        prompt: ['拖动右侧位移滑杆（或聚焦后按 ← / →），把芯片推到通孔错位（✗）状态。'],
+        build: icpkgSliderTask(
+          { live: (on, cb) => S.q2Fig.live(on, cb), to: v => S.q2Fig.to(v) },
+          {
+            getVal: () => S.q2Fig.getShift(),
+            step: 1, min: 0, max: 40,
+            format: v => `位移 = ${v.toFixed(0)} μm，判定 = ${S.q2Fig.getVerdict() === 'miss' ? '✗ 错位' : S.q2Fig.getVerdict() === 'marginal' ? '△ 临界' : '✓ 捕获'}`,
+            predicate: () => S.q2Fig.getVerdict() === 'miss',
+            why: '正确！位移过大通孔逸出焊盘，只能靠加大焊盘补偿（p51、p67）。',
+            hintMsg: '还没错位：继续往右推，越过临界区。',
+            answerVal: 35,
+            hint: '拖动位移滑杆或按 ← / → 调整，按 Enter 检查',
+          }),
+      },
+      {
+        id: 'c-kgd',
+        prompt: ['Chip-last 为什么成品率更高（p24）？'],
+        build: choice(
+          [
+            ['布线层先制作先测试，可确认 KGD 与 KGS 再贴片'],
+            ['模塑料更便宜，坏了不心疼'],
+            ['不需要载体，少一道工序'],
+          ],
+          0,
+          '正确！RDL-first 先测布线，确认已知良好芯片与基板（p24）。',
+          [
+            null,
+            '成本恰是它的缺点（p29）。',
+            '它要用硅/玻璃载体（p23）。',
+          ]),
+      },
+    ], done, '随堂测验 2'),
+  }],
+
+  ['problems', '三类共性问题', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '08 · 三类问题（L11 p31）', '焊球 / 位移 / 翘曲');
+    const items = [
+      ['焊球热力学', '最大 CTE 失配在\n封装体与 PCB 之间', ICPKG_COL.bad, m('a')],
+      ['芯片位置精度', '贴片位置误差\n+ 塑封芯片位移', ICPKG_COL.bump, m('b')],
+      ['晶圆翘曲', '树脂/填料/硅/金属\nCTE 差异大', ICPKG_COL.si, m('c')],
+    ];
+    items.forEach(([title, sub, col, t0], i) => {
+      const x = 84 + i * 492;
+      const card = chCard(p, x, 220, 460, 300, col, t0);
+      T(card, title, { x: x + 230, y: 292, size: 27, fill: col, weight: 700, anchor: 'middle' });
+      sub.split('\n').forEach((line, k) =>
+        T(card, line, { x: x + 230, y: 364 + k * 44, size: 21, fill: ICPKG_COL.chalk, weight: 600, anchor: 'middle' }));
+    });
+    // Warpage section: bowed reconstituted wafer, amplitude breathing with prog.
+    const stage = G(p, { o: 0 });
+    show(stage, m('c') + 0.3, 0.5);
+    const wafer = mk('path', { stroke: ICPKG_COL.emc, 'stroke-width': 16, fill: 'none', 'stroke-linecap': 'round' }, stage);
+    const dies = [-420, -210, 0, 210, 420].map(() => mk('rect', { width: 120, height: 34, rx: 7, fill: ICPKG_COL.si, opacity: 0.9, stroke: ICPKG_COL.board, 'stroke-width': 1.6 }, stage));
+    T(stage, '重构晶圆翘曲剖面（放大示意）：加热冷却胀缩影响翘曲（p31）', { x: 800, y: 746, size: 20, fill: ICPKG_COL.dim, weight: 600, anchor: 'middle' });
+    prog(q => {
+      const bow = 14 + Math.sin(q * Math.PI * 2) * 34;
+      wafer.setAttribute('d', `M240 640 Q800 ${640 - bow * 2} 1360 640`);
+      dies.forEach((el, i) => {
+        const dx = [-420, -210, 0, 210, 420][i];
+        const y = 640 - bow * 2 * (1 - Math.pow(dx / 560, 2)) - 40;
+        el.setAttribute('x', String(800 + dx - 60));
+        el.setAttribute('y', y.toFixed(1));
+      });
+    }, m('c') + 0.3, icpkgDur(m('c') + 0.3, 9, D), lin);
+  }],
+
+  ['wrap', '本章收束', (m) => {
+    const p = panel(0);
+    chHeader(p, '09 · 总结', '两条轴、四笔账');
+    const items = [
+      ['Face-down 省钱但凸出 5~10 μm，共面性难（p18–p19）。', 'a', ICPKG_COL.si],
+      ['Face-up 磨抛 + 高铜柱换平整与薄介电层（p20–p21）。', 'b', ICPKG_COL.emc],
+      ['Chip-first 最普通；Chip-last 线宽细可先测、成本高（p22–p30）。', 'c', ICPKG_COL.bump],
+    ];
+    items.forEach(([str, mark, col], i) => {
+      const y = 280 + i * 150;
+      const g = G(p, { x: -18, y, o: 0 });
+      mk('rect', { x: 110, y: -52, width: 1380, height: 108, rx: 14, fill: ICPKG_COL.card, stroke: col, 'stroke-width': 2, 'stroke-opacity': 0.55 }, g);
+      mk('circle', { cx: 168, cy: 2, r: 26, fill: col }, g);
+      T(g, String(i + 1), { x: 168, y: 12, size: 28, fill: ICPKG_COL.board, weight: 700, anchor: 'middle' });
+      T(g, str, { x: 224, y: 12, size: 25, fill: ICPKG_COL.chalk, weight: 600 });
+      tw(g, { o: 1, x: 0 }, m(mark), 0.55, out);
+    });
+  }],
+
+  ['final', '章节综合练习', () => {
+    panel(0);
+  }, {
+    ask: done => quiz(SCREEN, [
+      {
+        id: 'p-face-numbers',
+        prompt: ['填三个关键数值（课件定值）：'],
+        build: blanks(FINAL_ROWS),
+      },
+      {
+        id: 'p-chiplast-cost',
+        prompt: ['Chip-last 贵在哪（p29）？'],
+        build: choice(
+          [
+            ['带焊帽铜柱凸点 + 硅载体晶圆 + 额外工艺'],
+            ['模塑料用量翻倍'],
+            ['光刻次数为零但人工贵'],
+          ],
+          0,
+          '正确！三项成本叠加，贵过所替代的传统低成本封装（p29）。',
+          [
+            null,
+            '课件点名的是铜柱、硅载体与额外工艺（p29）。',
+            '它恰恰依赖精细光刻做细线宽（p26–p27）。',
+          ]),
+      },
+      {
+        id: 'p-three-problems',
+        prompt: ['课件三类问题（p31）是？'],
+        build: choice(
+          [
+            ['焊球热力学、芯片位置精度、晶圆翘曲'],
+            ['成本、产量、品牌'],
+            ['光刻、溅射、划片'],
+          ],
+          0,
+          '正确！CTE 失配、位移、翘曲三类（p31）。',
+          [
+            null,
+            '那是经营问题，不是课件三类（p31）。',
+            '那是工艺步骤，不是问题分类（p31）。',
+          ]),
+      },
+    ], done, '章节综合练习'),
+  }],
+
+  ['finish', '完成成绩单', () => { panel(0); }, { ask: finishCard }],
+].map(([id, title, run, extra]) => ({ id, title, run, ...extra }));
+
+boot();
+</script>
+</body>
+</html>

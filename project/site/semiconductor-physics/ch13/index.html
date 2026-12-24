@@ -1,0 +1,244 @@
+<!doctype html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>第 13 章：扩散与扩散长度</title>
+<link rel="icon" href="../../assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../lib/engine.css">
+<link rel="expect" href="#bar" blocking="render">
+</head>
+<body>
+<script src="../lib/engine.js"></script>
+<script src="../lib/mathjax.js"></script>
+<script src="../lib/semi.js"></script>
+<script src="audio/zh/timings.js"></script>
+<script>
+'use strict';
+const CHAPTER = { number: 13, title: '扩散与扩散长度', minutes: 7, language: 'zh', next: '../ch14/' };
+const chDur = (t0, want, D) => Math.max(0.35, Math.min(want, (D || 10) - t0 - 0.15));
+const chHeader = (p, kicker, titleStr, t0 = 0.08) => {
+  const g = G(p, { o: 0, y: -8 });
+  T(g, kicker, { x: 84, y: 64, size: 19, fill: SP_COL.dim, weight: 600 });
+  T(g, titleStr, { x: 84, y: 106, size: 35, fill: SP_COL.chalk, weight: 700 });
+  tw(g, { o: 1, y: 0 }, t0, 0.42, out);
+  return g;
+};
+const chCard = (p, x, y, w, h, stroke, t0 = 0.18) => {
+  const g = G(p, { o: 0, y: 10 });
+  mk('rect', { x, y, width: w, height: h, rx: 14, fill: SP_COL.card, stroke: stroke || SP_COL.dim, 'stroke-width': 2.2, 'stroke-opacity': 0.62 }, g);
+  tw(g, { o: 1, y: 0 }, t0, 0.42, out);
+  return g;
+};
+const chText = (p, str, x, y, t0, { size = 23, fill = SP_COL.chalk, anchor = 'start', weight = 550 } = {}) => {
+  const e = T(p, str, { x, y, size, fill, anchor, weight, o: 0 });
+  show(e, t0, 0.45);
+  return e;
+};
+const chTex = (p, tex, x, y, t0, { size = 30, fill = SP_COL.light, anchor = 'start' } = {}) => {
+  const e = M(p, [TX(tex)], { x, y, size, fill, anchor, o: 0 });
+  show(e, t0, 0.45);
+  return e;
+};
+const chWrap = (p, m, cells) => {
+  cells.forEach(([head, sub, col, mark], i) => {
+    const x = 110 + (i % 2) * 710, y = 190 + Math.floor(i / 2) * 240;
+    const g = G(p, { o: 0, y: 14 });
+    mk('rect', { x, y, width: 670, height: 200, rx: 16, fill: SP_COL.card, stroke: col, 'stroke-width': 2.4, 'stroke-opacity': 0.65 }, g);
+    mk('circle', { cx: x + 62, cy: y + 62, r: 27, fill: col }, g);
+    T(g, String(i + 1), { x: x + 62, y: y + 73, size: 29, fill: COL.board, weight: 700, anchor: 'middle' });
+    T(g, head, { x: x + 116, y: y + 76, size: 31, fill: SP_COL.chalk, weight: 700 });
+    T(g, sub, { x: x + 116, y: y + 130, size: 23, fill: SP_COL.dim, weight: 550 });
+    tw(g, { o: 1, y: 0 }, m(mark), 0.55, out);
+  });
+};
+// Band frame with Ec/Ev blocks; returns geometry.
+function chBands(p, x, y, w, gapH = 150) {
+  const g = G(p);
+  mk('rect', { x, y, width: w, height: 92, fill: SP_COL.beam, 'fill-opacity': 0.26, stroke: SP_COL.beam, 'stroke-width': 2.4 }, g);
+  T(g, '导带 Ec', { x: x + w / 2, y: y + 58, size: 24, fill: SP_COL.chalk, weight: 700, anchor: 'middle' });
+  mk('rect', { x, y: y + 92 + gapH, width: w, height: 92, fill: SP_COL.warm, 'fill-opacity': 0.26, stroke: SP_COL.warm, 'stroke-width': 2.4 }, g);
+  T(g, '价带 Ev', { x: x + w / 2, y: y + 92 + gapH + 58, size: 24, fill: SP_COL.chalk, weight: 700, anchor: 'middle' });
+  return { g, ecY: y + 92, evY: y + 92 + gapH };
+}
+
+const BEATS = [
+  ['intro', '开场', (m, D) => {
+    const p = panel(0);
+    const g = G(p, { o: 0, y: 16 });
+    T(g, 'UNIT 3 · 第 13 章', { x: 800, y: 158, size: 25, fill: SP_COL.good, weight: 700, anchor: 'middle' });
+    T(g, '扩散与扩散长度', { x: 800, y: 232, size: 54, fill: SP_COL.chalk, weight: 700, anchor: 'middle' });
+    tw(g, { o: 1, y: 0 }, 0.1, 0.55, out);
+    const dia = G(p, { o: 0 });
+    show(dia, m('a'), 0.5);
+    for (let i = 0; i < 26; i++) {
+      const x = 320 + (i % 9) * 62, y = 360 + Math.floor(i / 9) * 72;
+      mk('circle', { cx: x, cy: y, r: 13, fill: SP_COL.warm, 'fill-opacity': 0.85 }, dia);
+    }
+    for (let i = 0; i < 6; i++) {
+      mk('circle', { cx: 980 + i * 62, cy: 400 + (i % 2) * 80, r: 13, fill: SP_COL.warm, 'fill-opacity': 0.4 }, dia);
+    }
+    spArrow(dia, 900, 440, 1240, 440, { color: SP_COL.good, width: 4.4, head: 15 });
+    T(dia, '高浓度 → 低浓度净流', { x: 800, y: 610, size: 24, fill: SP_COL.good, weight: 700, anchor: 'middle' });
+    chText(p, '没有电场，浓度梯度自己驱动', 800, 680, m('b'), { size: 23, fill: SP_COL.light, anchor: 'middle', weight: 600 });
+  }],
+
+  ['fick', '菲克第一定律', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '01 · 菲克定律', '随机行走的净流');
+    const dia = G(p, { o: 0 });
+    show(dia, 0.12, 0.45);
+    // Dense left, sparse right, section in middle with crossing counts
+    for (let i = 0; i < 30; i++) {
+      mk('circle', { cx: 250 + (i % 6) * 68, cy: 300 + Math.floor(i / 6) * 66, r: 13, fill: SP_COL.warm, 'fill-opacity': 0.9 }, dia);
+    }
+    for (let i = 0; i < 8; i++) {
+      mk('circle', { cx: 1010 + (i % 4) * 82, cy: 330 + Math.floor(i / 4) * 120, r: 13, fill: SP_COL.warm, 'fill-opacity': 0.45 }, dia);
+    }
+    mk('line', { x1: 800, y1: 250, x2: 800, y2: 640, stroke: SP_COL.light, 'stroke-width': 3, 'stroke-dasharray': '9 7' }, dia);
+    T(dia, '截面', { x: 800, y: 232, size: 21, fill: SP_COL.light, weight: 700, anchor: 'middle' });
+    const cross = G(dia, { o: 0 });
+    for (let i = 0; i < 4; i++) spArrow(cross, 720, 330 + i * 80, 880, 330 + i * 80, { color: SP_COL.good, width: 3.4, head: 12 });
+    spArrow(cross, 880, 560, 720, 560, { color: SP_COL.dim, width: 3, head: 11 });
+    T(cross, '向右穿过者更多', { x: 800, y: 690, size: 22, fill: SP_COL.good, weight: 700, anchor: 'middle' });
+    show(cross, m('a'), 0.5);
+    chTex(p, String.raw`S_n=-D_n\dfrac{d\Delta n}{dx}`, 800, 752, m('b'), { size: 31, anchor: 'middle' });
+  }],
+
+  ['equation', '一维扩散方程', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '02 · 扩散方程', '曲率决定积累，复合负责消失');
+    const dia = G(p, { o: 0 });
+    show(dia, 0.12, 0.45);
+    mk('path', { d: 'M280 600 V260 H1340', stroke: SP_COL.dim, 'stroke-width': 2.4, fill: 'none' }, dia);
+    T(dia, 'Δn(x)', { x: 280, y: 238, size: 21, fill: SP_COL.chalk, weight: 700 });
+    const bump = path(dia, 'M320 580 Q620 300 900 470 Q1120 580 1320 580',
+      { stroke: SP_COL.warm, 'stroke-width': 4.4, fill: 'none' }, { d: 0 });
+    draw(bump, m('a'), 1.6);
+    T(dia, '凸起处被摊平', { x: 620, y: 300, size: 21, fill: SP_COL.warm, weight: 700, anchor: 'middle' });
+    T(dia, '凹处净流入回升', { x: 1080, y: 500, size: 21, fill: SP_COL.good, weight: 700, anchor: 'middle' });
+    const board = chCard(p, 330, 620, 940, 96, SP_COL.beam, m('c') - 0.3);
+    chTex(board, String.raw`\dfrac{\partial\Delta n}{\partial t}=D_n\dfrac{\partial^2\Delta n}{\partial x^2}-\dfrac{\Delta n}{\tau_n}`,
+      800, 682, m('c'), { size: 29, anchor: 'middle' });
+  }],
+
+  ['length', '稳态与扩散长度', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '03 · 扩散长度', '少子复合前走多远');
+    const fig = spDiffusionLab(p, { x: 640, y: 158, w: 876, h: 512, title: '有限厚分布（拖动 W/L）',
+      slider: { label: 'W / L', min: 0.2, max: 5, step: 0.2, init: 5, unit: '' } });
+    S.fig = fig;
+    const board = chCard(p, 84, 220, 500, 380, SP_COL.warm, 0.15);
+    chTex(board, String.raw`L_n=\sqrt{D_n\tau_n}`, 130, 330, m('a'), { size: 36 });
+    chText(board, '根号别丢：单位检查', 130, 410, m('a') + 2, { size: 22, fill: SP_COL.dim, weight: 600 });
+    chText(board, '一个 L 降到 1/e', 130, 468, m('b'), { size: 24, fill: SP_COL.good, weight: 700 });
+    chText(board, '收集效率的直觉尺度', 130, 522, m('c'), { size: 21, fill: SP_COL.dim });
+  }],
+
+  ['finite', '有限厚样品', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '04 · 有限厚样品', 'W/L 切换指数与线性');
+    const fig = spDiffusionLab(p, { x: 240, y: 158, w: 1120, h: 500, title: 'sinh 分布：厚样品指数 ↔ 薄样品线性（拖动 W/L）',
+      slider: { label: 'W / L', min: 0.2, max: 5, step: 0.2, init: 4.6, unit: '' } });
+    S.fig = fig;
+    prog(q => fig.to(4.6 - q * 4.2), m('b'), chDur(m('b'), 8, D), io);
+    chTex(p, String.raw`\Delta n(x)=(\Delta n)_0\dfrac{\sinh[(W-x)/L_n]}{\sinh(W/L_n)}`, 800, 716, m('a'),
+      { size: 28, anchor: 'middle' });
+  }],
+
+  ['current', '扩散电流符号', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '05 · 符号', '先写粒子流，再乘电荷');
+    const rows = [
+      ['电子粒子流', '逆梯度', SP_COL.beam, 280],
+      ['电子电流', '与粒子流反向 → +qDn dn/dx', SP_COL.beam, 420],
+      ['空穴粒子流', '逆梯度', SP_COL.warm, 560],
+      ['空穴电流', '与粒子流同向 → −qDp dp/dx', SP_COL.warm, 700],
+    ];
+    rows.forEach(([head, sub, col, y], i) => {
+      const g = G(p, { o: 0, x: -16 });
+      mk('rect', { x: 300, y: y - 52, width: 1000, height: 96, rx: 14, fill: SP_COL.card, stroke: col, 'stroke-width': 2.2, 'stroke-opacity': 0.6 }, g);
+      T(g, head, { x: 350, y: y + 8, size: 25, fill: col, weight: 700 });
+      T(g, sub, { x: 650, y: y + 8, size: 23, fill: SP_COL.chalk, weight: 600 });
+      tw(g, { o: 1, x: 0 }, i < 2 ? m('a') + i * 1.4 : m('b') + (i - 2) * 1.4, 0.5, out);
+    });
+  }],
+
+  ['speed', '扩散速度', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '06 · 扩散速度', 'D/L：与表面复合速度对比');
+    const board = chCard(p, 300, 230, 1000, 280, SP_COL.good, 0.15);
+    chTex(board, String.raw`S_n=\dfrac{D_n}{L_n}\Delta n,\qquad \dfrac{D_n}{L_n}=\sqrt{\dfrac{D_n}{\tau_n}}`,
+      800, 356, m('a'), { size: 34, anchor: 'middle' });
+    chText(board, '单位 cm/s；寿命越短分布越陡、表面流越强', 800, 440, m('b'),
+      { size: 22, fill: SP_COL.dim, anchor: 'middle', weight: 600 });
+    const two = [
+      ['扩散速度 D/L', '被扩散送走', SP_COL.good, 300],
+      ['表面复合速度 s', '被表面吞掉', SP_COL.warm, 860],
+    ];
+    two.forEach(([head, sub, col, x], i) => {
+      const g = chCard(p, x, 560, 440, 120, col, m('c') + i * 1.2);
+      T(g, head, { x: x + 220, y: 612, size: 25, fill: col, weight: 700, anchor: 'middle' });
+      T(g, sub, { x: x + 220, y: 656, size: 20, fill: SP_COL.dim, weight: 600, anchor: 'middle' });
+    });
+  }],
+
+  ['q1', '随堂测验', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '随堂测验', '观察分布变缓');
+    const fig = spDiffusionLab(p, { x: 724, y: 158, w: 792, h: 512, title: '分布形状（参考图，W = 100 μm）', fixedW: 100,
+      slider: { label: '扩散长度 L', min: 5, max: 50, step: 5, init: 10, unit: 'μm' } });
+    S.fig = fig;
+    chText(p, 'L 越大，分布衰减越缓', 360, 700, m('a'), { size: 20, fill: SP_COL.dim, anchor: 'middle', weight: 600 });
+  }, {
+    ask: done => quiz({ x: 48, y: 155, w: 635, cls: 'side' }, [
+      { id: 'c-ch13-1', prompt: ['把扩散长度调到约 25 μm，观察分布变缓'],
+        build: spSliderTask(S.fig, { getVal: () => S.fig.getVal(), step: 5, min: 5, max: 50,
+          format: v => '当前 L = ' + v + ' μm', predicate: v => v >= 20 && v <= 30,
+          why: '扩散长度越大，少子复合前走得越远，分布衰减越缓慢。',
+          hintMsg: '往大数值方向拖，看曲线尾巴拉长。', answerVal: 25 }) },
+      { id: 'c-ch13-2', prompt: ['寿命变为原来的 4 倍，扩散长度变为几倍？'],
+        build: choice([['2 倍'], ['4 倍'], ['不变']], 0,
+          '扩散长度正比于寿命的平方根，四倍寿命对应两倍长度。',
+          [null, '漏了根号，扩散长度不是与寿命成正比。', '寿命直接进入扩散长度的定义。']) },
+    ], done, '随堂测验'),
+  }],
+
+  ['wrap', '本章小结', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '本章核心回顾', '扩散与扩散长度');
+    chWrap(p, m, [
+      ['梯度产生净流', '菲克定律带负号', SP_COL.beam, 'w1'],
+      ['扩散 + 复合方程', '曲率与损失同账', SP_COL.good, 'w2'],
+      ['L = √(Dτ)', '稳态指数特征尺度', SP_COL.warm, 'w3'],
+      ['边界决定分布', '薄样品线性、厚样品指数', SP_COL.light, 'w4'],
+    ]);
+  }],
+
+  ['final', '章节综合练习', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '章节综合练习', '扩散与扩散长度');
+  }, {
+    ask: done => quiz(SCREEN, [
+      { id: 'p-ch13-1', prompt: ['电子浓度向右递减时，电子扩散电流方向是？'],
+        build: choice([['向左'], ['向右'], ['为零']], 0,
+          '电子粒子流向右，带负电使电流向左；用公式看梯度为负、电流为负。',
+          [null, '那是电子粒子流的方向，不是电流方向。', '有浓度梯度就有净扩散。']) },
+      { id: 'p-ch13-2', prompt: ['样品厚度远小于扩散长度时，少子分布近似为？'],
+        build: choice([['线性分布'], ['指数分布'], ['均匀分布']], 0,
+          '薄样品中途中复合可忽略，扩散流恒定，浓度线性下降。',
+          [null, '指数形是厚样品半无限的极限。', '两端浓度被边界钉住，不可能均匀。']) },
+      { id: 'p-ch13-3', prompt: ['扩散系数的单位是？'],
+        build: choice([['cm²/s'], ['cm/s'], ['cm²/(V·s)']], 0,
+          '粒子流密度除以浓度梯度，量纲为面积除以时间。',
+          [null, '那是扩散速度 D/L 的单位。', '那是迁移率的单位。']) },
+    ], done, '章节综合练习'),
+  }],
+
+  ['finish', '完成成绩单', (m, D) => { panel(0); }, { ask: finishCard }],
+].map(([id, title, run, extra]) => ({ id, title, run, ...extra }));
+
+boot();
+</script>
+</body>
+</html>

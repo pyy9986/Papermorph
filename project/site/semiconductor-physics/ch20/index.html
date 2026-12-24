@@ -1,0 +1,238 @@
+<!doctype html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>第 20 章：正偏注入、反偏抽取与肖克莱方程</title>
+<link rel="icon" href="../../assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../lib/engine.css">
+<link rel="expect" href="#bar" blocking="render">
+</head>
+<body>
+<script src="../lib/engine.js"></script>
+<script src="../lib/mathjax.js"></script>
+<script src="../lib/semi.js"></script>
+<script src="audio/zh/timings.js"></script>
+<script>
+'use strict';
+const CHAPTER = { number: 20, title: '正偏注入、反偏抽取与肖克莱方程', minutes: 7, language: 'zh', next: '../ch21/' };
+const chDur = (t0, want, D) => Math.max(0.35, Math.min(want, (D || 10) - t0 - 0.15));
+const chHeader = (p, kicker, titleStr, t0 = 0.08) => {
+  const g = G(p, { o: 0, y: -8 });
+  T(g, kicker, { x: 84, y: 64, size: 19, fill: SP_COL.dim, weight: 600 });
+  T(g, titleStr, { x: 84, y: 106, size: 35, fill: SP_COL.chalk, weight: 700 });
+  tw(g, { o: 1, y: 0 }, t0, 0.42, out);
+  return g;
+};
+const chCard = (p, x, y, w, h, stroke, t0 = 0.18) => {
+  const g = G(p, { o: 0, y: 10 });
+  mk('rect', { x, y, width: w, height: h, rx: 14, fill: SP_COL.card, stroke: stroke || SP_COL.dim, 'stroke-width': 2.2, 'stroke-opacity': 0.62 }, g);
+  tw(g, { o: 1, y: 0 }, t0, 0.42, out);
+  return g;
+};
+const chText = (p, str, x, y, t0, { size = 23, fill = SP_COL.chalk, anchor = 'start', weight = 550 } = {}) => {
+  const e = T(p, str, { x, y, size, fill, anchor, weight, o: 0 });
+  show(e, t0, 0.45);
+  return e;
+};
+const chTex = (p, tex, x, y, t0, { size = 30, fill = SP_COL.light, anchor = 'start' } = {}) => {
+  const e = M(p, [TX(tex)], { x, y, size, fill, anchor, o: 0 });
+  show(e, t0, 0.45);
+  return e;
+};
+const chWrap = (p, m, cells) => {
+  cells.forEach(([head, sub, col, mark], i) => {
+    const x = 110 + (i % 2) * 710, y = 190 + Math.floor(i / 2) * 240;
+    const g = G(p, { o: 0, y: 14 });
+    mk('rect', { x, y, width: 670, height: 200, rx: 16, fill: SP_COL.card, stroke: col, 'stroke-width': 2.4, 'stroke-opacity': 0.65 }, g);
+    mk('circle', { cx: x + 62, cy: y + 62, r: 27, fill: col }, g);
+    T(g, String(i + 1), { x: x + 62, y: y + 73, size: 29, fill: COL.board, weight: 700, anchor: 'middle' });
+    T(g, head, { x: x + 116, y: y + 76, size: 31, fill: SP_COL.chalk, weight: 700 });
+    T(g, sub, { x: x + 116, y: y + 130, size: 23, fill: SP_COL.dim, weight: 550 });
+    tw(g, { o: 1, y: 0 }, m(mark), 0.55, out);
+  });
+};
+// Band frame with Ec/Ev blocks; returns geometry.
+function chBands(p, x, y, w, gapH = 150) {
+  const g = G(p);
+  mk('rect', { x, y, width: w, height: 92, fill: SP_COL.beam, 'fill-opacity': 0.26, stroke: SP_COL.beam, 'stroke-width': 2.4 }, g);
+  T(g, '导带 Ec', { x: x + w / 2, y: y + 58, size: 24, fill: SP_COL.chalk, weight: 700, anchor: 'middle' });
+  mk('rect', { x, y: y + 92 + gapH, width: w, height: 92, fill: SP_COL.warm, 'fill-opacity': 0.26, stroke: SP_COL.warm, 'stroke-width': 2.4 }, g);
+  T(g, '价带 Ev', { x: x + w / 2, y: y + 92 + gapH + 58, size: 24, fill: SP_COL.chalk, weight: 700, anchor: 'middle' });
+  return { g, ecY: y + 92, evY: y + 92 + gapH };
+}
+
+const BEATS = [
+  ['intro', '开场', (m, D) => {
+    const p = panel(0);
+    const g = G(p, { o: 0, y: 16 });
+    T(g, 'UNIT 5 · 第 20 章', { x: 800, y: 158, size: 25, fill: SP_COL.good, weight: 700, anchor: 'middle' });
+    T(g, '正偏注入、反偏抽取与肖克莱方程', { x: 800, y: 232, size: 48, fill: SP_COL.chalk, weight: 700, anchor: 'middle' });
+    tw(g, { o: 1, y: 0 }, 0.1, 0.55, out);
+    const c1 = chCard(p, 280, 360, 500, 200, SP_COL.good, m('a'));
+    T(c1, '正偏压低势垒', { x: 530, y: 446, size: 29, fill: SP_COL.good, weight: 700, anchor: 'middle' });
+    T(c1, '少子注入，电流指数升', { x: 530, y: 500, size: 23, fill: SP_COL.dim, weight: 600, anchor: 'middle' });
+    const c2 = chCard(p, 820, 360, 500, 200, SP_COL.beam, m('a') + 1);
+    T(c2, '反偏抬高势垒', { x: 1070, y: 446, size: 29, fill: SP_COL.beam, weight: 700, anchor: 'middle' });
+    T(c2, '少子抽取，电流饱和', { x: 1070, y: 500, size: 23, fill: SP_COL.dim, weight: 600, anchor: 'middle' });
+    chText(p, '再看真实曲线在哪里偏离理想', 800, 640, m('b'),
+      { size: 23, fill: SP_COL.light, anchor: 'middle', weight: 600 });
+  }],
+
+  ['forward', '正偏降低势垒', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '01 · 正偏注入', '势垒 q(VD−Vf)，准费米分裂');
+    const dia = G(p, { o: 0 });
+    show(dia, 0.12, 0.45);
+    // Bent bands with lowered barrier + split quasi-Fermi levels
+    const ec = path(dia, 'M280 320 H640 Q800 380 960 440 H1320', { stroke: SP_COL.beam, 'stroke-width': 4.4, fill: 'none' }, { d: 0 });
+    draw(ec, 0.3, 1.2);
+    T(dia, 'Ec', { x: 252, y: 328, size: 22, fill: SP_COL.beam, weight: 700, anchor: 'end' });
+    const ev = path(dia, 'M280 540 H640 Q800 600 960 660 H1320', { stroke: SP_COL.warm, 'stroke-width': 4.4, fill: 'none' }, { d: 0 });
+    draw(ev, 0.6, 1.2);
+    T(dia, 'Ev', { x: 252, y: 548, size: 22, fill: SP_COL.warm, weight: 700, anchor: 'end' });
+    T(dia, 'p 区', { x: 460, y: 268, size: 24, fill: SP_COL.warm, weight: 700, anchor: 'middle' });
+    T(dia, 'n 区', { x: 1140, y: 268, size: 24, fill: SP_COL.beam, weight: 700, anchor: 'middle' });
+    const qf = G(dia, { o: 0 });
+    mk('line', { x1: 280, y1: 470, x2: 1320, y2: 470, stroke: SP_COL.warm, 'stroke-width': 3, 'stroke-dasharray': '9 6' }, qf);
+    T(qf, 'EFp', { x: 1350, y: 478, size: 20, fill: SP_COL.warm, weight: 700 });
+    mk('line', { x1: 280, y1: 520, x2: 1320, y2: 520, stroke: SP_COL.beam, 'stroke-width': 3, 'stroke-dasharray': '9 6' }, qf);
+    T(qf, 'EFn', { x: 1350, y: 528, size: 20, fill: SP_COL.beam, weight: 700 });
+    T(qf, '分裂 = qVf', { x: 800, y: 430, size: 21, fill: SP_COL.light, weight: 700, anchor: 'middle' });
+    show(qf, m('b'), 0.5);
+    for (let i = 0; i < 4; i++) {
+      const dot = mk('circle', { cx: 560, cy: 560 + i * 6, r: 12, fill: 'none', stroke: SP_COL.warm, 'stroke-width': 3.4 }, dia);
+      prog(q => dot.setAttribute('cx', (560 + q * 560).toFixed(1)), m('b') + i * 0.5, 2.6, io);
+    }
+    chText(p, '空穴涌入 n 区、电子涌入 p 区——注入后成少子', 800, 740,
+      Math.min(D - 8, m('c') + 10), { size: 22, fill: SP_COL.light, anchor: 'middle', weight: 600 });
+  }],
+
+  ['boundary', '少子边界指数抬升', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '02 · 边界条件', '耗尽边缘少子指数抬升');
+    const fig = spMinorityProfile(p, { x: 640, y: 158, w: 876, h: 512, title: '少子分布（拖动电压）' });
+    S.fig = fig;
+    prog(q => fig.to(q * 550), m('a'), chDur(m('a'), 8, D), io);
+    const board = chCard(p, 84, 220, 500, 380, SP_COL.warm, 0.15);
+    chTex(board, String.raw`p_n(x_n)=p_{n0}e^{qV_f/k_BT}`, 130, 340, m('a'), { size: 29 });
+    chText(board, '边扩散边复合指数衰减', 130, 428, m('b'), { size: 22, fill: SP_COL.chalk, weight: 600 });
+    chText(board, '+60 mV → 边界浓度 ×10', 130, 490, m('c'), { size: 23, fill: SP_COL.good, weight: 700 });
+    chText(board, '小注入：少子纯扩散', 130, 546, Math.min(D - 9, m('c') + 11), { size: 20, fill: SP_COL.dim });
+  }],
+
+  ['shockley', '肖克莱方程', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '03 · 肖克莱方程', '60 mV/dec，反偏饱和 −Js');
+    const fig = spDiodeJV(p, { x: 240, y: 158, w: 1120, h: 500, title: '理想 J–V（对数，拖动电压）',
+      slider: { label: '电压 V', min: -600, max: 800, step: 20, init: -400, unit: 'mV' } });
+    S.fig = fig;
+    prog(q => fig.to(-400 + q * 1100), m('a'), chDur(m('a'), 9, D), io);
+    chTex(p, String.raw`J=J_s\left(e^{qV/k_BT}-1\right)`, 800, 716, m('a') - 3, { size: 32, anchor: 'middle' });
+  }],
+
+  ['reverse', '反偏抽取与饱和', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '04 · 反偏抽取', '边界抽空，产生供给决定饱和');
+    const fig = spMinorityProfile(p, { x: 640, y: 158, w: 876, h: 512, title: '少子被抽空（拖动电压）',
+      slider: { label: '电压 V', min: -400, max: 600, step: 50, init: 200, unit: 'mV' } });
+    S.fig = fig;
+    prog(q => fig.to(200 - q * 550), m('a'), chDur(m('a'), 8, D), io);
+    const board = chCard(p, 84, 220, 500, 380, SP_COL.beam, 0.15);
+    chText(board, '势垒抬高，耗尽变宽', 130, 300, m('a'), { size: 23, fill: SP_COL.chalk, weight: 600 });
+    chText(board, '边界少子 → 0', 130, 372, m('b'), { size: 25, fill: SP_COL.bad, weight: 700 });
+    chText(board, '热产生补充 → 饱和 −Js', 130, 444, m('c'), { size: 22, fill: SP_COL.good, weight: 700 });
+    chText(board, '反偏电流对温度极敏感', 130, 514, Math.min(D - 9, m('c') + 11), { size: 20, fill: SP_COL.dim });
+  }],
+
+  ['nonideal1', '非理想一：产生与复合', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '05 · 非理想（一）', '产生电流与复合电流');
+    const two = [
+      ['反偏：产生电流', '耗尽区净产生被扫出', '随宽度缓增不饱和', SP_COL.beam, 'a', 180],
+      ['小正偏：复合电流', '注入载流子在耗尽区复合', 'exp(qV/2kBT)，n≈2', SP_COL.warm, 'b', 860],
+    ];
+    two.forEach(([head, main, sub, col, mark, x]) => {
+      const g = chCard(p, x, 270, 560, 290, col, m(mark));
+      T(g, head, { x: x + 280, y: 352, size: 27, fill: col, weight: 700, anchor: 'middle' });
+      T(g, main, { x: x + 280, y: 428, size: 23, fill: SP_COL.chalk, weight: 600, anchor: 'middle' });
+      T(g, sub, { x: x + 280, y: 486, size: 21, fill: SP_COL.dim, weight: 600, anchor: 'middle' });
+    });
+    chText(p, '寿命越短、复合中心越多，两者越大——低漏电先做干净材料', 800, 660,
+      Math.min(D - 8, m('c') + 11), { size: 21, fill: SP_COL.light, anchor: 'middle', weight: 600 });
+  }],
+
+  ['nonideal2', '非理想二：大注入与体电阻', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '06 · 非理想（二）', '大注入与体电阻弯折曲线');
+    const two = [
+      ['大注入', '少子接近多子，中性区建场', '一部分电压降在扩散区', SP_COL.warm, 'a', 180],
+      ['体电阻 Rs', 'Vjunction = V − IRs', '结上实际电压小于外加', SP_COL.beam, 'b', 860],
+    ];
+    two.forEach(([head, main, sub, col, mark, x]) => {
+      const g = chCard(p, x, 270, 560, 290, col, m(mark));
+      T(g, head, { x: x + 280, y: 352, size: 27, fill: col, weight: 700, anchor: 'middle' });
+      T(g, main, { x: x + 280, y: 428, size: 23, fill: SP_COL.chalk, weight: 600, anchor: 'middle' });
+      T(g, sub, { x: x + 280, y: 486, size: 21, fill: SP_COL.dim, weight: 600, anchor: 'middle' });
+    });
+    chText(p, '硅 0.7 V 开启电压只是经验值，不是势垒到此才消失', 800, 660,
+      Math.min(D - 8, m('c') + 11), { size: 21, fill: SP_COL.light, anchor: 'middle', weight: 600 });
+  }],
+
+  ['q1', '随堂测验', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '随堂测验', '验证指数律');
+    const fig = spDiodeJV(p, { x: 724, y: 158, w: 792, h: 512, title: 'J–V（参考图）' });
+    S.fig = fig;
+  }, {
+    ask: done => quiz({ x: 48, y: 155, w: 635, cls: 'side' }, [
+      { id: 'c-ch20-1', prompt: ['把正偏电压从 540 mV 提高约 60 mV，使电流约增大 10 倍'],
+        build: spSliderTask(S.fig, { getVal: () => S.fig.getVal(), step: 20, min: -600, max: 800,
+          format: v => '当前 V = ' + v + ' mV', predicate: v => v >= 590 && v <= 610,
+          why: '室温下电压每增加约 60 mV，指数因子约增大 10 倍，540 加 60 等于 600 mV。',
+          hintMsg: '目标电压等于起始电压加六十毫伏。', answerVal: 600 }) },
+      { id: 'c-ch20-2', prompt: ['反向饱和电流 Js 主要由什么决定？'],
+        build: choice([['多子浓度'], ['少子平衡浓度与扩散'], ['耗尽区宽度']], 1,
+          'Js 正比于两侧少子平衡浓度除以扩散长度，掺杂越重 Js 越小。',
+          ['多子被势垒挡住，不决定饱和电流。', null, '宽度影响产生电流，理想 Js 与宽度无关。']) },
+    ], done, '随堂测验'),
+  }],
+
+  ['wrap', '本章小结', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '本章核心回顾', '正偏注入、反偏抽取与肖克莱方程');
+    chWrap(p, m, [
+      ['正偏降势垒注入', '边界浓度指数抬升', SP_COL.good, 'w1'],
+      ['肖克莱方程', '60 mV 约十倍电流', SP_COL.beam, 'w2'],
+      ['反偏抽空饱和', '热产生供给决定', SP_COL.warm, 'w3'],
+      ['四处非理想修正', '产生/复合/大注入/Rs', SP_COL.bad, 'w4'],
+    ]);
+  }],
+
+  ['final', '章节综合练习', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '章节综合练习', '正偏注入、反偏抽取与肖克莱方程');
+  }, {
+    ask: done => quiz(SCREEN, [
+      { id: 'p-ch20-1', prompt: ['正偏电流的定量来源是？'],
+        build: choice([['多子漂移过结'], ['注入少子的扩散梯度'], ['耗尽区电容充放电']], 1,
+          '肖克莱推导中电流由注入少子在中性区的扩散梯度决定。',
+          ['多子注入后成为少子，定量账算在少子扩散上。', null, '那是交流电容效应，不是直流正偏电流。']) },
+      { id: 'p-ch20-2', prompt: ['硅 pn 结反向电流常不饱和、随反偏缓增，主因是？'],
+        build: choice([['势垒区产生电流'], ['大注入'], ['体电阻']], 0,
+          '耗尽区净产生随宽度增大，产生电流缓增。',
+          [null, '大注入发生在正偏大电流区。', '体电阻影响正偏大电流弯折。']) },
+      { id: 'p-ch20-3', prompt: ['小正偏区理想因子约 2，说明主导电流是？'],
+        build: choice([['理想扩散电流'], ['势垒区复合电流'], ['隧道电流']], 1,
+          '复合电流按 exp(qV/2kBT) 增长，理想因子约 2。',
+          ['理想扩散电流理想因子为 1。', null, '隧道需要两边重掺杂简并。']) },
+    ], done, '章节综合练习'),
+  }],
+
+  ['finish', '完成成绩单', (m, D) => { panel(0); }, { ask: finishCard }],
+].map(([id, title, run, extra]) => ({ id, title, run, ...extra }));
+
+boot();
+</script>
+</body>
+</html>

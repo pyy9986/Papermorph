@@ -1,0 +1,527 @@
+<!doctype html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>第 1 章：1000 个无源元件——为什么封装要管「配角」</title>
+<link rel="icon" href="../../assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../lib/engine.css">
+<link rel="expect" href="#bar" blocking="render">
+</head>
+<body>
+<script src="../lib/engine.js"></script>
+<script src="../lib/mathjax.js"></script>
+<script src="../lib/icpkg.js"></script>
+<script src="audio/zh/timings.js"></script>
+<script>
+'use strict';
+const CHAPTER = { number: 1, title: '1000 个无源元件：为什么封装要管「配角」', minutes: 6, language: 'zh', next: '../ch02/' };
+
+/* ---------- chapter helpers (hand-tuned for this chapter) ---------- */
+const chText = (p, str, x, y, t0, { size = 24, fill = ICPKG_COL.chalk, anchor = 'start', weight = 500 } = {}) => {
+  const e = T(p, str, { x, y, size, fill, anchor, weight, o: 0 });
+  show(e, t0, 0.45);
+  return e;
+};
+const chHeader = (p, kicker, titleStr, t0 = 0.08) => {
+  const g = G(p, { o: 0, y: -8 });
+  T(g, kicker, { x: 84, y: 66, size: 19, fill: ICPKG_COL.dim, weight: 600 });
+  T(g, titleStr, { x: 84, y: 110, size: 37, fill: ICPKG_COL.chalk, weight: 700 });
+  tw(g, { o: 1, y: 0 }, t0, 0.42, out);
+  return g;
+};
+const chCard = (p, x, y, w, h, stroke = ICPKG_COL.dim, t0 = 0.18) => {
+  const g = G(p, { o: 0, y: 10 });
+  mk('rect', { x, y, width: w, height: h, rx: 14, fill: ICPKG_COL.card, stroke, 'stroke-width': 2.2, 'stroke-opacity': 0.68 }, g);
+  tw(g, { o: 1, y: 0 }, t0, 0.42, out);
+  return g;
+};
+// One surface-mount passive chip in top view: body with two end terminations.
+function chChip(p, x, y, w, h, col) {
+  const g = G(p, { x, y });
+  mk('rect', { x: 0, y: 0, width: w, height: h, rx: 3, fill: col, opacity: 0.9 }, g);
+  mk('rect', { x: 0, y: 0, width: w * 0.22, height: h, fill: ICPKG_COL.bump }, g);
+  mk('rect', { x: w * 0.78, y: 0, width: w * 0.22, height: h, fill: ICPKG_COL.bump }, g);
+  return g;
+}
+// One IC package in top view: dark body, pin ticks on two sides, label.
+function chIc(p, x, y, w, h, label) {
+  const g = G(p, { x, y });
+  for (let i = 0; i < 6; i++) {
+    mk('rect', { x: 8 + i * ((w - 16) / 5) - 3, y: -8, width: 6, height: 8, fill: ICPKG_COL.bump }, g);
+    mk('rect', { x: 8 + i * ((w - 16) / 5) - 3, y: h, width: 6, height: 8, fill: ICPKG_COL.bump }, g);
+  }
+  mk('rect', { x: 0, y: 0, width: w, height: h, rx: 8, fill: ICPKG_COL.si, opacity: 0.5, stroke: ICPKG_COL.si, 'stroke-width': 2.4 }, g);
+  if (label) T(g, label, { x: w / 2, y: h / 2 + 8, size: 20, fill: ICPKG_COL.chalk, weight: 700, anchor: 'middle' });
+  return g;
+}
+
+const Q1_CARD = { x: 48, y: 170, w: 452, cls: 'side' };
+const FINAL_ROWS = [
+  {
+    parts: [TX(String.raw`\text{典型智能手机无源元件约 } `), { box: '1000' }, TX(String.raw`\ \text{个，IC 约 50 个}`)],
+    why: '约 1000 个无源元件、约 50 个 IC，是 20 倍关系（L10 p13）。',
+    hint: '本章标题里的那个数。',
+  },
+  {
+    parts: [TX(String.raw`\text{无源元件占系统板面积约 } `), { box: '50' }, TX(String.raw`\ \%`)],
+    why: '占板约 50%，很大程度上决定系统尺寸、性能与可靠性（L10 p13）。',
+    hint: '主板俯视图填满的那一半。',
+  },
+  {
+    parts: [TX(String.raw`\text{iPhone 4S 无源数量占 } 79\%\text{，成本只占约 } `), { box: '2' }, TX(String.raw`\ \%`)],
+    why: '数量占 79%、成本只占约 2%，总计 1.72 美元（L10 p14）。',
+    hint: '便宜、量大、占地方。',
+  },
+];
+
+/* ---------- BEATS (14 beats, matching narration.zh.json) ---------- */
+const BEATS = [
+  ['intro', '配角登场', (m, D) => {
+    const g = G(scene, { o: 0, y: 18 });
+    T(g, 'UNIT 1 · 第 1 章 · 有源与无源元器件集成', { x: 800, y: 112, size: 26, fill: ICPKG_COL.emc, weight: 700, anchor: 'middle' });
+    T(g, '1000 个无源元件', { x: 800, y: 192, size: 66, fill: ICPKG_COL.chalk, weight: 700, anchor: 'middle' });
+    T(g, '为什么封装要管「配角」', { x: 800, y: 252, size: 34, fill: ICPKG_COL.dim, weight: 600, anchor: 'middle' });
+    tw(g, { o: 1, y: 0 }, 0.12, 0.85, out);
+    // Hero board: a few big ICs ringed by a crowd of small passives.
+    const hero = G(scene, { o: 0 });
+    show(hero, m('a'), 0.4);
+    mk('rect', { x: 330, y: 330, width: 940, height: 380, rx: 22, fill: ICPKG_COL.substrate, opacity: 0.55, stroke: ICPKG_COL.substrate, 'stroke-width': 3 }, hero);
+    const ic1 = chIc(hero, 700, 450, 200, 130, 'IC');
+    put(ic1, { o: 0, y: 410 });
+    tw(ic1, { o: 1, y: 450 }, m('a') + 0.3, 0.7, out);
+    const ic2 = chIc(hero, 430, 380, 130, 90, '');
+    const ic3 = chIc(hero, 1030, 560, 140, 96, '');
+    put(ic2, { o: 0 }); put(ic3, { o: 0 });
+    show(ic2, m('a') + 0.8, 0.5); show(ic3, m('a') + 1.1, 0.5);
+    const crowd = G(hero, { o: 0 });
+    show(crowd, m('b'), 0.6);
+    const cols = [ICPKG_COL.cu, ICPKG_COL.emc, ICPKG_COL.bump, ICPKG_COL.si];
+    for (let r = 0; r < 6; r++) for (let c = 0; c < 14; c++) {
+      const x = 380 + c * 62 + (r % 2) * 24, y = 366 + r * 56;
+      if (x > 660 && x < 940 && y > 420 && y < 610) continue;
+      chChip(crowd, x, y, 34, 18, cols[(r * 14 + c) % 4]);
+    }
+    T(hero, '主角约 50 颗 · 配角约 1000 个（L10 p13）', { x: 800, y: 762, size: 24, fill: ICPKG_COL.bump, weight: 700, anchor: 'middle' });
+    tw(g, { o: 0, y: -16 }, D - 0.75, 0.6);
+    hide(hero, D - 0.75, 0.6);
+  }],
+
+  ['board', '主板俯视：1000 对 50', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '01 · 数量与面积（L10 p13）', '一千个配角落满主板');
+    // Top-view board: 50 IC blocks land first, then 1000 passive dots rain in
+    // (deterministic grid, revealed by index) until half the board is covered.
+    const board = chCard(p, 84, 170, 1010, 570, ICPKG_COL.substrate, m('a'));
+    mk('rect', { x: 124, y: 210, width: 930, height: 470, rx: 16, fill: ICPKG_COL.board, opacity: 0.65 }, board);
+    const ics = G(board, { o: 0 });
+    show(ics, m('a') + 0.3, 0.5);
+    for (let r = 0; r < 5; r++) for (let c = 0; c < 10; c++) {
+      mk('rect', { x: 150 + c * 90, y: 232 + r * 88, width: 58, height: 44, rx: 6, fill: ICPKG_COL.si, opacity: 0.55, stroke: ICPKG_COL.si, 'stroke-width': 1.8 }, ics);
+    }
+    const dots = [];
+    for (let r = 0; r < 25; r++) for (let c = 0; c < 40; c++) {
+      dots.push(mk('rect', {
+        x: 138 + c * 22.6, y: 222 + r * 18.2, width: 13, height: 8, rx: 2,
+        fill: [ICPKG_COL.cu, ICPKG_COL.emc, ICPKG_COL.bump][(r * 40 + c) % 3], opacity: 0,
+      }, board));
+    }
+    prog(q => {
+      const n = Math.round(q * dots.length);
+      dots.forEach((el, i) => el.setAttribute('opacity', i < n ? '0.92' : '0'));
+    }, m('b'), icpkgDur(m('b'), 7, D), lin);
+    const side = G(p);
+    chText(side, 'IC 约 50 个', 1130, 250, m('a'), { size: 26, fill: ICPKG_COL.si, weight: 700 });
+    chText(side, '无源元件约 1000 个', 1130, 330, m('b'), { size: 26, fill: ICPKG_COL.bump, weight: 700 });
+    chText(side, '= IC 数量的 20 倍', 1130, 376, m('b') + 0.4, { size: 23, fill: ICPKG_COL.chalk });
+    chText(side, '占系统板面积约 50%', 1130, 460, m('c'), { size: 26, fill: ICPKG_COL.emc, weight: 700 });
+    chText(side, '决定系统尺寸', 1130, 512, m('c') + 0.3, { size: 22, fill: ICPKG_COL.chalk });
+    chText(side, '性能与可靠性', 1130, 552, m('c') + 0.6, { size: 22, fill: ICPKG_COL.chalk });
+    chText(side, '点阵为数量示意', 1130, 640, m('c') + 1.0, { size: 19, fill: ICPKG_COL.dim });
+  }],
+
+  ['define', '有源无源判据', (m) => {
+    const p = panel(0);
+    chHeader(p, '02 · 定义与判据（L10 p4–p5）', '能不能提供增益，一票判清');
+    const left = chCard(p, 84, 196, 680, 500, ICPKG_COL.emc, m('a'));
+    T(left, '无源元件', { x: 124, y: 262, size: 30, fill: ICPKG_COL.emc, weight: 700 });
+    const lRows = ['无需提供能量即可工作', '无法放大 · 不能提供增益', '可衰减 / 调制 / 滤波 / 传感', '储能释放 · 信号功率传输 · 端接', '生产时不改变材料分子/晶体结构'];
+    lRows.forEach((s, i) => chText(left, '· ' + s, 124, 330 + i * 56, m('a') + 0.3 + i * 0.45, { size: 23, fill: ICPKG_COL.chalk }));
+    const right = chCard(p, 816, 196, 680, 500, ICPKG_COL.cu, m('b'));
+    T(right, '有源器件', { x: 856, y: 262, size: 30, fill: ICPKG_COL.cu, weight: 700 });
+    const rRows = ['半导体掺杂改变晶体结构', '可控制电流 / 放大 / 开关 / 整流', '需要供电', '可提供功率增益', '元器件 = 元件 + 器件'];
+    rRows.forEach((s, i) => chText(right, '· ' + s, 856, 330 + i * 56, m('b') + 0.3 + i * 0.45, { size: 23, fill: ICPKG_COL.chalk }));
+    // Transmission-line verdict strip along the bottom.
+    const strip = G(p, { o: 0 });
+    show(strip, m('c'), 0.5);
+    mk('rect', { x: 84, y: 716, width: 1432, height: 52, rx: 12, fill: ICPKG_COL.card, stroke: ICPKG_COL.bump, 'stroke-width': 2 }, strip);
+    mk('path', { d: 'M140 742 h220 M140 742 l26 -12 M140 742 l26 12 M360 742 l-26 -12 M360 742 l-26 12', stroke: ICPKG_COL.bump, 'stroke-width': 3, fill: 'none' }, strip);
+    T(strip, '传输线（微带线 / 带状线 / 同轴线 / 差分线）：无电源、无增益 → 无源（p5）',
+      { x: 420, y: 751, size: 22, fill: ICPKG_COL.bump, weight: 700 });
+  }],
+
+  ['trio', 'R/C/L 三剖面三态', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '03 · 三类基本无源元件（L10 p6–p9）', '储能、储能、耗能');
+    const cards = [
+      ['电容器 C', '两金属板夹绝缘介质', '靠电场储存电荷', ICPKG_COL.si, m('a')],
+      ['电感器 L', '磁心上绕线圈', '靠磁场储存能量', ICPKG_COL.cu, m('b')],
+      ['电阻器 R', '电阻材料 + 导电端子', '电流流过消耗成热', ICPKG_COL.bump, m('c')],
+    ];
+    cards.forEach(([title, l1, l2, col, t0], i) => {
+      const x = 84 + i * 492;
+      const card = chCard(p, x, 196, 460, 470, col, t0);
+      T(card, title, { x: x + 230, y: 262, size: 28, fill: col, weight: 700, anchor: 'middle' });
+      const stage = G(card, { o: 0 });
+      show(stage, t0 + 0.3, 0.5);
+      if (i === 0) {
+        // Parallel plates with separating charges and field lines.
+        mk('rect', { x: x + 110, y: 330, width: 240, height: 26, fill: ICPKG_COL.cu }, stage);
+        mk('rect', { x: x + 110, y: 452, width: 240, height: 26, fill: ICPKG_COL.cu }, stage);
+        mk('rect', { x: x + 110, y: 356, width: 240, height: 96, fill: ICPKG_COL.emc, opacity: 0.3 }, stage);
+        for (let k = 0; k < 5; k++) {
+          T(stage, '+', { x: x + 140 + k * 46, y: 348, size: 22, fill: ICPKG_COL.bump, weight: 700, anchor: 'middle' });
+          T(stage, '−', { x: x + 140 + k * 46, y: 474, size: 22, fill: ICPKG_COL.si, weight: 700, anchor: 'middle' });
+          icpkgArrow(stage, x + 140 + k * 46, 368, x + 140 + k * 46, 440, { color: ICPKG_COL.emc, width: 2.4, head: 9 });
+        }
+        T(stage, '电介质', { x: x + 405, y: 412, size: 17, fill: ICPKG_COL.emc, weight: 700, anchor: 'middle' });
+      } else if (i === 1) {
+        // Core with winding turns and looping field lines.
+        mk('rect', { x: x + 180, y: 320, width: 100, height: 170, rx: 10, fill: ICPKG_COL.substrate, opacity: 0.85 }, stage);
+        T(stage, '磁心', { x: x + 230, y: 414, size: 18, fill: ICPKG_COL.chalk, weight: 700, anchor: 'middle' });
+        for (let k = 0; k < 6; k++) {
+          mk('path', { d: `M${x + 150} ${336 + k * 26} q80 -22 160 0`, stroke: ICPKG_COL.cu, 'stroke-width': 6, fill: 'none', 'stroke-linecap': 'round' }, stage);
+        }
+        [0, 1].forEach(k => mk('ellipse', { cx: x + 230, cy: 405, rx: 150 + k * 34, ry: 104 + k * 22, fill: 'none', stroke: ICPKG_COL.bad, 'stroke-width': 2.2, 'stroke-dasharray': '6 6', 'stroke-opacity': 0.8 }, stage));
+        T(stage, '磁力线', { x: x + 230, y: 306, size: 16, fill: ICPKG_COL.bad, weight: 700, anchor: 'middle' });
+      } else {
+        // Resistive body heating up: colour ramps with narration progress.
+        const body = mk('rect', { x: x + 90, y: 380, width: 280, height: 64, rx: 12, fill: ICPKG_COL.bump, opacity: 0.55, stroke: ICPKG_COL.bump, 'stroke-width': 2.4 }, stage);
+        mk('rect', { x: x + 40, y: 402, width: 50, height: 20, fill: ICPKG_COL.dim }, stage);
+        mk('rect', { x: x + 370, y: 402, width: 50, height: 20, fill: ICPKG_COL.dim }, stage);
+        const heatArrows = G(stage, { o: 0 });
+        [0, 1, 2].forEach(k => icpkgArrow(heatArrows, x + 150 + k * 80, 366, x + 150 + k * 80, 322, { color: ICPKG_COL.cu, width: 3.6, head: 12 }));
+        prog(q => {
+          body.setAttribute('opacity', String(0.45 + q * 0.55));
+          put(heatArrows, { o: q });
+        }, t0 + 0.6, icpkgDur(t0 + 0.6, 5, D), lin);
+        T(stage, '发热', { x: x + 230, y: 486, size: 17, fill: ICPKG_COL.cu, weight: 700, anchor: 'middle' });
+      }
+      T(card, l1, { x: x + 230, y: 566, size: 21, fill: ICPKG_COL.chalk, weight: 600, anchor: 'middle' });
+      T(card, l2, { x: x + 230, y: 606, size: 21, fill: col, weight: 700, anchor: 'middle' });
+    });
+    chText(p, '校正（p9）：电感存的是磁场能量不是电荷；「绕阻」应为绕组，耗损的是能量。',
+      800, 736, m('c') + 1.2, { size: 21, fill: ICPKG_COL.bad, weight: 600, anchor: 'middle' });
+  }],
+
+  ['funcs', '三类功能全景', (m) => {
+    const p = panel(0);
+    chHeader(p, '04 · 功能全景（L10 p10–p12）', '功率、射频、数字三班岗');
+    const cols = [
+      ['功率班', ICPKG_COL.cu, m('a'), [
+        ['滤波电容器', '降低交流纹波、提升直流平整度'],
+        ['储能电感器', '磁场储能、平滑电流'],
+      ]],
+      ['射频班', ICPKG_COL.si, m('b'), [
+        ['滤波器', '降噪 / 信号处理'],
+        ['谐振器', '频率控制'],
+        ['双工器', '频分收发、共用天线'],
+        ['环形器/隔离器', '固定方向循环传输'],
+        ['天线 + 匹配网络', '电信号 ↔ 电磁波'],
+      ]],
+      ['数字班', ICPKG_COL.emc, m('c'), [
+        ['去耦电容器', '稳定电源、减小电源噪声'],
+        ['端接电阻器', '阻抗匹配、减少反射失真'],
+      ]],
+    ];
+    cols.forEach(([title, col, t0, rows], i) => {
+      const x = 84 + i * 492;
+      const card = chCard(p, x, 196, 460, 500, col, t0);
+      T(card, title, { x: x + 230, y: 262, size: 28, fill: col, weight: 700, anchor: 'middle' });
+      rows.forEach(([name, note], k) => {
+        const y = 336 + k * 72;
+        const g = G(card, { o: 0, x: -14 });
+        chChip(g, x + 44, y - 20, 52, 28, col);
+        T(g, name, { x: x + 122, y: y - 2, size: 22, fill: ICPKG_COL.chalk, weight: 700 });
+        T(g, note, { x: x + 122, y: y + 30, size: 17, fill: ICPKG_COL.dim, weight: 500 });
+        tw(g, { o: 1, x: 0 }, t0 + 0.3 + k * 0.5, 0.5, out);
+      });
+    });
+    chText(p, '校正（p11）：双工器靠频分复用分离收发频段（见 ch04 交叉点 32.07 GHz），不是同频双向。',
+      800, 752, m('c') + 1.4, { size: 21, fill: ICPKG_COL.bad, weight: 600, anchor: 'middle' });
+  }],
+
+  ['cost', '数量 79% vs 成本 2%', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '05 · 成本结构（L10 p14 · iPhone 4S）', '量大、便宜、占地方');
+    // Left: quantity vs cost contrast bars.
+    const left = chCard(p, 84, 196, 560, 500, ICPKG_COL.bump, m('a'));
+    T(left, '数量占比 79%', { x: 124, y: 272, size: 24, fill: ICPKG_COL.bump, weight: 700 });
+    const barQ = mk('rect', { x: 124, y: 292, width: 0, height: 44, rx: 10, fill: ICPKG_COL.bump }, left);
+    T(left, '成本占比约 2%', { x: 124, y: 408, size: 24, fill: ICPKG_COL.emc, weight: 700 });
+    const barC = mk('rect', { x: 124, y: 428, width: 0, height: 44, rx: 10, fill: ICPKG_COL.emc }, left);
+    prog(q => {
+      barQ.setAttribute('width', (q * 460 * 0.79).toFixed(1));
+      barC.setAttribute('width', Math.max(10, q * 460 * 0.02).toFixed(1));
+    }, m('a') + 0.3, icpkgDur(m('a') + 0.3, 3.5, D), io);
+    T(left, '无源总成本 1.72 美元', { x: 124, y: 548, size: 22, fill: ICPKG_COL.chalk, weight: 700 });
+    T(left, '平均单价 0.0089 美元', { x: 124, y: 592, size: 20, fill: ICPKG_COL.dim, weight: 600 });
+    T(left, '共 192 个（表内求和）', { x: 124, y: 634, size: 20, fill: ICPKG_COL.dim, weight: 600 });
+    // Right: clickable cost table with p14 original values.
+    const right = chCard(p, 696, 196, 820, 500, ICPKG_COL.si, m('b'));
+    T(right, '明细表（点选一行看占比）', { x: 736, y: 252, size: 22, fill: ICPKG_COL.si, weight: 700 });
+    T(right, '单价 $', { x: 1080, y: 252, size: 18, fill: ICPKG_COL.dim, weight: 700, anchor: 'end' });
+    T(right, '数量', { x: 1210, y: 252, size: 18, fill: ICPKG_COL.dim, weight: 700, anchor: 'end' });
+    T(right, '总价 $', { x: 1360, y: 252, size: 18, fill: ICPKG_COL.dim, weight: 700, anchor: 'end' });
+    const rows = [
+      ['电容器', '0.0014', 127, 0.18], ['耦合器/巴伦', '0.04', 1, 0.04], ['滤波器', '0.094', 5, 0.47],
+      ['电感器', '0.01', 27, 0.28], ['晶振', '0.7', 1, 0.7], ['电阻器', '0.0016', 31, 0.05],
+    ];
+    const rowBgs = [], rowTxts = [];
+    rows.forEach(([name, unit, qty, total], i) => {
+      const y = 306 + i * 56;
+      const bg = mk('rect', { x: 724, y: y - 34, width: 764, height: 48, rx: 10, fill: ICPKG_COL.bump, opacity: 0 }, right);
+      const t1 = T(right, name, { x: 744, y, size: 21, fill: ICPKG_COL.chalk, weight: 600 });
+      T(right, unit, { x: 1080, y, size: 20, fill: ICPKG_COL.dim, anchor: 'end' });
+      T(right, String(qty), { x: 1210, y, size: 20, fill: ICPKG_COL.dim, anchor: 'end' });
+      T(right, total.toFixed(2), { x: 1360, y, size: 20, fill: ICPKG_COL.chalk, weight: 700, anchor: 'end' });
+      const hit = mk('rect', { x: 724, y: y - 34, width: 764, height: 48, fill: 'transparent', class: 'icpkg-knob-hit' }, right);
+      rowBgs.push(bg); rowTxts.push(t1);
+      hit.addEventListener('pointerdown', e => { select(i); e.preventDefault(); });
+    });
+    const verdict = T(right, '', { x: 736, y: 668, size: 20, fill: ICPKG_COL.bump, weight: 700 });
+    function select(i) {
+      rowBgs.forEach((bg, k) => bg.setAttribute('opacity', k === i ? '0.22' : '0'));
+      const [name, , qty, total] = rows[i];
+      verdict.textContent = `${name}：${qty} 个共 ${total.toFixed(2)} $，占无源总成本 ${icpkgCostPct(total, 1.72).toFixed(0)}%`;
+    }
+    // Scripted tour: capacitors -> crystal -> filter, then leave it clickable.
+    prog(q => select(q < 0.4 ? 0 : q < 0.75 ? 4 : 2), m('b') + 0.4, icpkgDur(m('b') + 0.4, 8, D), lin);
+    chText(p, '课件正文点名晶振 41% / 电感 17% / 电容 10%；表中滤波器约 27% 实为第二大项（p14 校对）。',
+      800, 752, m('c') + 0.6, { size: 20, fill: ICPKG_COL.bad, weight: 600, anchor: 'middle' });
+  }],
+
+  ['q1', '随堂测验 1', () => {
+    const p = panel(0);
+    chHeader(p, '随堂测验 1 · 交互实验', '把六张卡判给有源或无源');
+    const fig = icpkgClassifyExplorer(p, { x: 540, y: 170, w: 990, h: 570, init: { idx: 0, score: 0 } });
+    S.q1Fig = fig;
+  }, {
+    ask: done => quiz(Q1_CARD, [
+      {
+        id: 'c-classify',
+        prompt: ['在右侧分类器里逐张点「判给无源 / 判给有源」，判对至少 5 张。判据：能不能提供增益、需不需要供电（p4–p5）。'],
+        build: icpkgSliderTask(
+          { live: (on, cb) => S.q1Fig.live(on, cb), to: v => S.q1Fig.to(v) },
+          {
+            getVal: () => S.q1Fig.getScore(),
+            step: 1, min: 0, max: 6,
+            format: () => `已判 ${S.q1Fig.getState().idx} / 6 张，判对 ${S.q1Fig.getScore()} 张`,
+            predicate: () => S.q1Fig.getDone() && S.q1Fig.getScore() >= 5,
+            why: '正确！传输线、天线、双工器无增益属无源；MOSFET 与功率放大器需供电、可放大属有源（p5、p11、p56）。',
+            hintMsg: '还没判完或判对不足 5 张：记住判据——无增益、不需供电 = 无源。',
+            answerVal: { idx: 6, score: 6 },
+            hint: '点右侧按钮逐张判定，判完按 Enter 检查',
+          }),
+      },
+    ], done, '随堂测验 1'),
+  }],
+
+  ['resistor', '电阻定义与三类', (m) => {
+    const p = panel(0);
+    chHeader(p, '06 · 电阻（L10 p15–p16）', '限流、发热、额定功率');
+    // Top: resistor profile with current particles and heat.
+    const stage = G(p, { o: 0 });
+    show(stage, m('a'), 0.5);
+    mk('rect', { x: 420, y: 250, width: 760, height: 90, rx: 16, fill: ICPKG_COL.bump, opacity: 0.5, stroke: ICPKG_COL.bump, 'stroke-width': 2.6 }, stage);
+    T(stage, '电阻层', { x: 800, y: 306, size: 26, fill: ICPKG_COL.chalk, weight: 700, anchor: 'middle' });
+    mk('rect', { x: 250, y: 282, width: 170, height: 26, fill: ICPKG_COL.dim }, stage);
+    mk('rect', { x: 1180, y: 282, width: 170, height: 26, fill: ICPKG_COL.dim }, stage);
+    T(stage, '导电端子', { x: 335, y: 262, size: 17, fill: ICPKG_COL.dim, weight: 700, anchor: 'middle' });
+    T(stage, '导电端子', { x: 1265, y: 262, size: 17, fill: ICPKG_COL.dim, weight: 700, anchor: 'middle' });
+    [0, 1, 2, 3].forEach(k => icpkgArrow(stage, 560 + k * 170, 232, 560 + k * 170, 196, { color: ICPKG_COL.cu, width: 3.6, head: 12 }));
+    T(stage, '吸收功率 → 大部分转成热量；额定功率 = 可安全处理的最大功率（p15）',
+      { x: 800, y: 396, size: 22, fill: ICPKG_COL.cu, weight: 700, anchor: 'middle' });
+    // Bottom: three discrete resistor families.
+    const fams = [
+      ['绕线式', '镍铬合金线绕制', '精度高 · 体积大', ICPKG_COL.si],
+      ['膜式', '衬底沉积碳/金属膜', '消费电子广泛使用', ICPKG_COL.emc],
+      ['碳复合式', '碳粉+聚合物模压', '10~10⁸ Ω（p16）', ICPKG_COL.cu],
+    ];
+    fams.forEach(([title, l1, l2, col], i) => {
+      const x = 84 + i * 492;
+      const card = chCard(p, x, 452, 460, 248, col, m('b') + i * 0.7);
+      T(card, title, { x: x + 230, y: 516, size: 27, fill: col, weight: 700, anchor: 'middle' });
+      const st = G(card, { o: 0 });
+      show(st, m('b') + 0.3 + i * 0.7, 0.5);
+      if (i === 0) {
+        mk('rect', { x: x + 130, y: 556, width: 200, height: 44, rx: 22, fill: ICPKG_COL.substrate, opacity: 0.8 }, st);
+        for (let k = 0; k < 9; k++) mk('line', { x1: x + 146 + k * 21, y1: 552, x2: x + 158 + k * 21, y2: 604, stroke: ICPKG_COL.cu, 'stroke-width': 4 }, st);
+      } else if (i === 1) {
+        mk('rect', { x: x + 110, y: 588, width: 240, height: 22, fill: ICPKG_COL.substrate, opacity: 0.8 }, st);
+        mk('rect', { x: x + 110, y: 574, width: 240, height: 14, fill: ICPKG_COL.emc }, st);
+        T(st, '金属膜低温漂、高可靠', { x: x + 230, y: 556, size: 16, fill: ICPKG_COL.dim, weight: 600, anchor: 'middle' });
+      } else {
+        mk('rect', { x: x + 140, y: 548, width: 180, height: 62, rx: 14, fill: ICPKG_COL.cu, opacity: 0.45, stroke: ICPKG_COL.cu, 'stroke-width': 2.2 }, st);
+        for (let k = 0; k < 14; k++) mk('circle', { cx: x + 162 + (k % 7) * 24, cy: 566 + Math.floor(k / 7) * 28, r: 5, fill: ICPKG_COL.board, opacity: 0.7 }, st);
+      }
+      T(card, l1, { x: x + 230, y: 652, size: 20, fill: ICPKG_COL.chalk, weight: 600, anchor: 'middle' });
+      T(card, l2, { x: x + 230, y: 686, size: 20, fill: col, weight: 700, anchor: 'middle' });
+    });
+  }],
+
+  ['thickthin', '厚膜 vs 薄膜剖面', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '07 · 厚膜与薄膜（L10 p17–p19）', '一百微米对零点一微米');
+    // Left: thick-film section with laser trim slot being cut.
+    const left = chCard(p, 84, 196, 700, 500, ICPKG_COL.cu, m('a'));
+    T(left, '厚膜电阻', { x: 124, y: 262, size: 28, fill: ICPKG_COL.cu, weight: 700 });
+    mk('rect', { x: 154, y: 470, width: 560, height: 56, fill: ICPKG_COL.substrate, opacity: 0.8 }, left);
+    T(left, '氧化铝陶瓷基板', { x: 434, y: 506, size: 18, fill: ICPKG_COL.chalk, weight: 700, anchor: 'middle' });
+    mk('rect', { x: 154, y: 360, width: 560, height: 110, fill: ICPKG_COL.cu, opacity: 0.4, stroke: ICPKG_COL.cu, 'stroke-width': 2.4 }, left);
+    for (let r = 0; r < 3; r++) for (let c = 0; c < 11; c++) {
+      mk('circle', { cx: 188 + c * 50 + (r % 2) * 22, cy: 388 + r * 30, r: 11, fill: ICPKG_COL.bump, stroke: ICPKG_COL.board, 'stroke-width': 1.4 }, left);
+    }
+    T(left, '玻璃浆料+金属氧化物 · 层厚达 100 μm', { x: 434, y: 332, size: 19, fill: ICPKG_COL.cu, weight: 700, anchor: 'middle' });
+    const slot = mk('rect', { x: 560, y: 360, width: 0, height: 110, fill: ICPKG_COL.board }, left);
+    const beam = mk('path', { d: 'M640 268 L586 360', stroke: ICPKG_COL.bad, 'stroke-width': 4, fill: 'none', opacity: 0 }, left);
+    T(left, '激光', { x: 656, y: 262, size: 18, fill: ICPKG_COL.bad, weight: 700 });
+    prog(q => {
+      slot.setAttribute('width', (q * 90).toFixed(1));
+      beam.setAttribute('opacity', q > 0.02 && q < 0.98 ? '1' : '0');
+    }, m('a') + 1.2, icpkgDur(m('a') + 1.2, 6, D), io);
+    T(left, '激光缩窄/延长路径修调到目标值', { x: 434, y: 580, size: 20, fill: ICPKG_COL.chalk, weight: 600, anchor: 'middle' });
+    T(left, '方阻 100~10⁷ Ω/□（p18）', { x: 434, y: 622, size: 20, fill: ICPKG_COL.dim, weight: 600, anchor: 'middle' });
+    // Right: thin-film section, photolithography pattern.
+    const right = chCard(p, 816, 196, 700, 500, ICPKG_COL.si, m('b'));
+    T(right, '薄膜电阻', { x: 856, y: 262, size: 28, fill: ICPKG_COL.si, weight: 700 });
+    mk('rect', { x: 886, y: 470, width: 560, height: 56, fill: ICPKG_COL.substrate, opacity: 0.8 }, right);
+    T(right, '衬底', { x: 1166, y: 506, size: 18, fill: ICPKG_COL.chalk, weight: 700, anchor: 'middle' });
+    const film = mk('path', { d: '', stroke: ICPKG_COL.si, 'stroke-width': 12, fill: 'none', 'stroke-linejoin': 'round' }, right);
+    const serpentine = 'M920 458 h180 v-44 h-140 v-44 h300 v44 h-140 v44 h200';
+    prog(q => {
+      const pts = serpentine;
+      film.setAttribute('d', pts);
+      film.setAttribute('stroke-dasharray', `${(q * 1400).toFixed(0)} 1400`);
+    }, m('b') + 0.6, icpkgDur(m('b') + 0.6, 6, D), io);
+    T(right, '溅射/化学镀 + 光刻蚀刻 · 厚 0.1~1 μm', { x: 1166, y: 332, size: 19, fill: ICPKG_COL.si, weight: 700, anchor: 'middle' });
+    T(right, '图形精确 · 可做复杂形状 · 稳定性好', { x: 1166, y: 580, size: 20, fill: ICPKG_COL.chalk, weight: 600, anchor: 'middle' });
+    T(right, '方阻 25~100 Ω/□（p19）', { x: 1166, y: 622, size: 20, fill: ICPKG_COL.dim, weight: 600, anchor: 'middle' });
+    chText(p, '方阻单位补齐为 Ω/□（课件 p17–p19 原作 Ω）；TCR 约 +50 ppm/℃（p17）。剖面非等比。',
+      800, 752, m('b') + 1.6, { size: 20, fill: ICPKG_COL.bad, weight: 600, anchor: 'middle' });
+  }],
+
+  ['drift', '稳定性机理', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '08 · 稳定性机理（L10 p20）', '粒子接触被热应变扯断');
+    const fig = icpkgResistorExplorer(p, { x: 84, y: 170, w: 1010, h: 570, init: { stress: 0 } });
+    prog(q => fig.to({ stress: q }), m('b'), icpkgDur(m('b'), 11, D), io);
+    const side = G(p);
+    chText(side, '厚膜：粒子间接触导电', 1130, 260, m('a'), { size: 23, fill: ICPKG_COL.cu, weight: 700 });
+    chText(side, '热应变中断接触', 1130, 304, m('a') + 0.4, { size: 22, fill: ICPKG_COL.chalk });
+    chText(side, '多为并联 → 不开路', 1130, 348, m('a') + 0.8, { size: 22, fill: ICPKG_COL.chalk });
+    chText(side, '但阻值随时间/温度持续增加', 1130, 430, m('b'), { size: 22, fill: ICPKG_COL.bad, weight: 700 });
+    chText(side, '时间/温度/功率稳定性均较差', 1130, 474, m('b') + 0.4, { size: 21, fill: ICPKG_COL.chalk });
+    chText(side, '薄膜：连续膜 + 光刻精确', 1130, 560, m('c'), { size: 23, fill: ICPKG_COL.si, weight: 700 });
+    chText(side, '漂移曲线基本平直（示意）', 1130, 604, m('c') + 0.4, { size: 21, fill: ICPKG_COL.chalk });
+  }],
+
+  ['q2', '随堂测验 2', () => {
+    const p = panel(0);
+    chHeader(p, '随堂测验 2 · 交互实验', '把应力拉满看谁还稳');
+    const fig = icpkgResistorExplorer(p, { x: 540, y: 170, w: 990, h: 570, init: { stress: 0 } });
+    S.q2Fig = fig;
+  }, {
+    ask: done => quiz(Q1_CARD, [
+      {
+        id: 'c-drift-slider',
+        prompt: ['拖动右侧应力滑杆（或聚焦后按 ← / →）到 90% 以上，观察厚膜粒子接触与漂移曲线。'],
+        build: icpkgSliderTask(
+          { live: (on, cb) => S.q2Fig.live(on, cb), to: v => S.q2Fig.to(v) },
+          {
+            getVal: () => S.q2Fig.getStress(),
+            step: 0.02, min: 0, max: 1,
+            format: v => `当前应力 = ${Math.round(v * 100)}%`,
+            predicate: v => v >= 0.9,
+            why: '正确！应力拉满时厚膜接触大面积中断、阻值明显上漂，薄膜基本平直（p20）。',
+            hintMsg: '还没拉满：把应力滑杆推到 90% 以上再检查。',
+            answerVal: 1,
+            hint: '拖动应力滑杆或按 ← / → 调整，按 Enter 检查',
+          }),
+      },
+      {
+        id: 'c-homework1',
+        prompt: ['（作业题 1，p77）长期/温度稳定性要求高时，选厚膜还是薄膜电阻？'],
+        build: choice(
+          [
+            ['薄膜：光刻精确、溅射/化学镀稳定性好'],
+            ['厚膜：方阻范围宽、激光修调精度高'],
+            ['两者一样，稳定性只看额定功率'],
+          ],
+          0,
+          '正确！厚膜靠粒子接触导电，热应变中断接触、阻值随时间温度增加（p20、答案 p79）。',
+          [
+            null,
+            '方阻宽与修调解决的是阻值范围与初值精度，不是长期漂移。',
+            '额定功率管的是不烧坏，漂移机理在粒子接触（p20）。',
+          ]),
+      },
+    ], done, '随堂测验 2'),
+  }],
+
+  ['wrap', '本章小结', (m) => {
+    const p = panel(0);
+    chHeader(p, '本章核心回顾', '配角四句话');
+    const items = [
+      ['数量：无源约 1000 个、IC 约 50 个、占板约 50%；数量 79% 而成本约 2%。', 'a', ICPKG_COL.bump],
+      ['判据：无增益、不需供电 = 无源，传输线也算无源（p4–p5）。', 'b', ICPKG_COL.emc],
+      ['三态：电容靠电场、电感靠磁场储能，电阻耗能发热（p6）。', 'c', ICPKG_COL.si],
+      ['厚薄：厚膜 100 μm 激光修调，薄膜 0.1~1 μm 光刻，稳定性薄膜胜（p17–p20）。', 'd', ICPKG_COL.cu],
+    ];
+    items.forEach(([str, mark, col], i) => {
+      const y = 235 + i * 128;
+      const g = G(p, { x: -18, y, o: 0 });
+      mk('rect', { x: 110, y: -44, width: 1380, height: 96, rx: 14, fill: ICPKG_COL.card, stroke: col, 'stroke-width': 2, 'stroke-opacity': 0.55 }, g);
+      mk('circle', { cx: 168, cy: 4, r: 25, fill: col }, g);
+      T(g, String(i + 1), { x: 168, y: 14, size: 27, fill: ICPKG_COL.board, weight: 700, anchor: 'middle' });
+      T(g, str, { x: 224, y: 14, size: 25, fill: ICPKG_COL.chalk, weight: 600 });
+      tw(g, { o: 1, x: 0 }, m(mark), 0.55, out);
+    });
+  }],
+
+  ['final', '章节综合练习', () => {
+    panel(0);
+  }, {
+    ask: done => quiz(SCREEN, [
+      {
+        id: 'p-passive-numbers',
+        prompt: ['填三个关键数值（课件定值）：'],
+        build: blanks(FINAL_ROWS),
+      },
+      {
+        id: 'p-passive-why',
+        prompt: ['为什么封装必须认真管无源元件？'],
+        build: choice(
+          [
+            ['数量占主导、占板约一半，决定尺寸/性能/可靠性'],
+            ['因为它们单价最高，占成本大头'],
+            ['因为它们能提供增益，决定放大能力'],
+          ],
+          0,
+          '正确！约 1000 个、占板约 50%（p13），成本只占约 2%（p14），且无源元件不能提供增益（p4）。',
+          [
+            null,
+            '恰恰相反：数量 79%、成本只占约 2%（p14）。',
+            '无增益正是无源的判据（p4）。',
+          ]),
+      },
+    ], done, '章节综合练习'),
+  }],
+
+  ['finish', '完成成绩单', () => { panel(0); }, { ask: finishCard }],
+].map(([id, title, run, extra]) => ({ id, title, run, ...extra }));
+
+boot();
+</script>
+</body>
+</html>

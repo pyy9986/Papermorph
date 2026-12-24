@@ -1,0 +1,340 @@
+<!doctype html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>第 3 章：满带、空穴与三种材料的能带身份证</title>
+<link rel="icon" href="../../assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../lib/engine.css">
+<link rel="expect" href="#bar" blocking="render">
+</head>
+<body>
+<script src="../lib/engine.js"></script>
+<script src="../lib/mathjax.js"></script>
+<script src="../lib/semi.js"></script>
+<script src="audio/zh/timings.js"></script>
+<script>
+'use strict';
+const CHAPTER = { number: 3, title: '满带、空穴与三种材料的能带身份证', minutes: 6, language: 'zh', next: '../ch04/' };
+const chDur = (t0, want, D) => Math.max(0.35, Math.min(want, (D || 10) - t0 - 0.15));
+const chHeader = (p, kicker, titleStr, t0 = 0.08) => {
+  const g = G(p, { o: 0, y: -8 });
+  T(g, kicker, { x: 84, y: 64, size: 19, fill: SP_COL.dim, weight: 600 });
+  T(g, titleStr, { x: 84, y: 106, size: 35, fill: SP_COL.chalk, weight: 700 });
+  tw(g, { o: 1, y: 0 }, t0, 0.42, out);
+  return g;
+};
+const chCard = (p, x, y, w, h, stroke, t0 = 0.18) => {
+  const g = G(p, { o: 0, y: 10 });
+  mk('rect', { x, y, width: w, height: h, rx: 14, fill: SP_COL.card, stroke: stroke || SP_COL.dim, 'stroke-width': 2.2, 'stroke-opacity': 0.62 }, g);
+  tw(g, { o: 1, y: 0 }, t0, 0.42, out);
+  return g;
+};
+const chText = (p, str, x, y, t0, { size = 23, fill = SP_COL.chalk, anchor = 'start', weight = 550 } = {}) => {
+  const e = T(p, str, { x, y, size, fill, anchor, weight, o: 0 });
+  show(e, t0, 0.45);
+  return e;
+};
+const chTex = (p, tex, x, y, t0, { size = 30, fill = SP_COL.light, anchor = 'start' } = {}) => {
+  const e = M(p, [TX(tex)], { x, y, size, fill, anchor, o: 0 });
+  show(e, t0, 0.45);
+  return e;
+};
+const chWrap = (p, m, cells) => {
+  cells.forEach(([head, sub, col, mark], i) => {
+    const x = 110 + (i % 2) * 710, y = 190 + Math.floor(i / 2) * 240;
+    const g = G(p, { o: 0, y: 14 });
+    mk('rect', { x, y, width: 670, height: 200, rx: 16, fill: SP_COL.card, stroke: col, 'stroke-width': 2.4, 'stroke-opacity': 0.65 }, g);
+    mk('circle', { cx: x + 62, cy: y + 62, r: 27, fill: col }, g);
+    T(g, String(i + 1), { x: x + 62, y: y + 73, size: 29, fill: COL.board, weight: 700, anchor: 'middle' });
+    T(g, head, { x: x + 116, y: y + 76, size: 31, fill: SP_COL.chalk, weight: 700 });
+    T(g, sub, { x: x + 116, y: y + 130, size: 23, fill: SP_COL.dim, weight: 550 });
+    tw(g, { o: 1, y: 0 }, m(mark), 0.55, out);
+  });
+};
+// E-k band with occupied states as dots at given k positions (u in [-1,1]).
+function chBandStates(p, cx, cy, w, h, ks, col) {
+  const g = G(p);
+  const px = u => cx + u * w / 2;
+  const py = u => cy + h / 2 - (0.5 - 0.5 * Math.cos(Math.PI * u)) * h;
+  mk('path', { d: `M${cx - w / 2 - 30} ${cy + h / 2} H${cx + w / 2 + 30}`, stroke: SP_COL.dim, 'stroke-width': 2 }, g);
+  const pts = spSample(u => u, -1, 1, 80).map(([u], i) =>
+    `${i ? 'L' : 'M'}${px(u).toFixed(1)} ${py(u).toFixed(1)}`).join(' ');
+  mk('path', { d: pts, stroke: col, 'stroke-width': 4, fill: 'none', 'stroke-linecap': 'round' }, g);
+  const dots = ks.map(u => mk('circle', { cx: px(u), cy: py(u), r: 11, fill: SP_COL.light, stroke: COL.board, 'stroke-width': 2.2 }, g));
+  T(g, '−π/a', { x: px(-1), y: cy + h / 2 + 30, size: 17, fill: SP_COL.dim, anchor: 'middle' });
+  T(g, '0', { x: px(0), y: cy + h / 2 + 30, size: 17, fill: SP_COL.dim, anchor: 'middle' });
+  T(g, '+π/a', { x: px(1), y: cy + h / 2 + 30, size: 17, fill: SP_COL.dim, anchor: 'middle' });
+  return { g, dots, px, py };
+}
+
+const BEATS = [
+  ['intro', '开场', (m, D) => {
+    const p = panel(0);
+    const g = G(p, { o: 0, y: 16 });
+    T(g, 'UNIT 1 · 第 3 章', { x: 800, y: 158, size: 25, fill: SP_COL.good, weight: 700, anchor: 'middle' });
+    T(g, '满带、空穴与三种材料的能带身份证', { x: 800, y: 232, size: 50, fill: SP_COL.chalk, weight: 700, anchor: 'middle' });
+    tw(g, { o: 1, y: 0 }, 0.1, 0.55, out);
+    const c1 = chCard(p, 260, 340, 480, 220, SP_COL.beam, m('a'));
+    T(c1, '满带为什么不导电', { x: 500, y: 422, size: 28, fill: SP_COL.beam, weight: 700, anchor: 'middle' });
+    T(c1, '空穴从哪里来', { x: 500, y: 478, size: 25, fill: SP_COL.chalk, weight: 600, anchor: 'middle' });
+    const c2 = chCard(p, 860, 340, 480, 220, SP_COL.warm, m('b'));
+    T(c2, 'Si · Ge · GaAs', { x: 1100, y: 422, size: 30, fill: SP_COL.warm, weight: 700, anchor: 'middle' });
+    T(c2, '三张能带身份证', { x: 1100, y: 478, size: 25, fill: SP_COL.chalk, weight: 600, anchor: 'middle' });
+    chText(p, '填充与空穴，是全课的分水岭', 800, 668, Math.min(D - 4, m('b') + 6),
+      { size: 24, fill: SP_COL.light, anchor: 'middle', weight: 700 });
+  }],
+
+  ['cancel', '无外场抵消', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '01 · 无外场', '正负波矢两两抵消，净电流为零');
+    const ks = [-0.85, -0.62, -0.4, -0.18, 0.18, 0.4, 0.62, 0.85];
+    const band = chBandStates(p, 800, 360, 980, 300, ks, SP_COL.beam);
+    put(band.g, { o: 0 });
+    show(band.g, 0.12, 0.45);
+    // Velocity arrows: right side moves right, left side moves left (slope sign)
+    const arrows = G(p, { o: 0 });
+    ks.forEach(u => {
+      const x = band.px(u), y = band.py(u) - 34;
+      spArrow(arrows, x, y, x + (u > 0 ? 52 : -52), y, { color: SP_COL.light, width: 3, head: 10 });
+    });
+    show(arrows, m('a'), 0.5);
+    chText(p, 'k > 0 向右跑', 1080, 218, m('a') + 0.4, { size: 21, fill: SP_COL.light, weight: 700 });
+    chText(p, 'k < 0 向左跑', 520, 218, m('a') + 0.4, { size: 21, fill: SP_COL.light, weight: 700, anchor: 'end' });
+    // Pairing brackets at 'b'
+    const pairs = G(p, { o: 0 });
+    [0.18, 0.4, 0.62, 0.85].forEach(u => {
+      mk('path', { d: `M${band.px(-u)} ${band.py(u) + 26} Q800 ${band.py(u) + 74} ${band.px(u)} ${band.py(u) + 26}`,
+        stroke: SP_COL.good, 'stroke-width': 2.2, fill: 'none', 'stroke-dasharray': '5 5' }, pairs);
+    });
+    show(pairs, m('b'), 0.5);
+    chTex(p, String.raw`J=-q\sum_i v_{g,i}=0`, 800, 648, m('b') + 0.6, { size: 36, fill: SP_COL.good, anchor: 'middle' });
+    chText(p, '导电不是电子在动就够了，必须让一个方向胜过另一个方向', 800, 712,
+      Math.min(D - 6, m('c') + 9), { size: 22, fill: SP_COL.dim, anchor: 'middle', weight: 600 });
+  }],
+
+  ['fullband', '满带与不满带', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '02 · 加上电场', '满带图样不变，不满带才导电');
+    // Field arrow on top
+    const fld = G(p, { o: 0 });
+    spArrow(fld, 560, 178, 1040, 178, { color: SP_COL.light, width: 3.6, head: 13 });
+    T(fld, '外加电场使所有电子的 k 一起平移 →', { x: 800, y: 162, size: 21, fill: SP_COL.light, weight: 700, anchor: 'middle' });
+    show(fld, 0.4, 0.45);
+    // Left: full band, dots shift and wrap, pattern unchanged
+    T(p, '满带', { x: 430, y: 238, size: 26, fill: SP_COL.warm, weight: 700, anchor: 'middle' });
+    const fullKs = [-0.9, -0.72, -0.54, -0.36, -0.18, 0, 0.18, 0.36, 0.54, 0.72, 0.9];
+    const full = chBandStates(p, 430, 400, 560, 240, fullKs, SP_COL.warm);
+    prog(q => full.dots.forEach((d, i) => {
+      let u = fullKs[i] + q * 0.36;
+      if (u > 1) u -= 2;
+      d.setAttribute('cx', full.px(u).toFixed(1));
+      d.setAttribute('cy', full.py(u).toFixed(1));
+    }), m('a'), chDur(m('a'), 5, D), io);
+    chText(p, '平移后还是全满：图样不变', 430, 606, m('b'), { size: 22, fill: SP_COL.warm, anchor: 'middle', weight: 700 });
+    chText(p, '电流继续抵消 → 不导电', 430, 648, m('b') + 0.8, { size: 21, fill: SP_COL.dim, anchor: 'middle', weight: 600 });
+    // Right: partial band, asymmetry appears at 'c'
+    T(p, '不满带', { x: 1170, y: 238, size: 26, fill: SP_COL.good, weight: 700, anchor: 'middle' });
+    const partKs = [-0.54, -0.36, -0.18, 0, 0.18, 0.36];
+    const part = chBandStates(p, 1170, 400, 560, 240, partKs, SP_COL.good);
+    prog(q => part.dots.forEach((d, i) => {
+      const u = partKs[i] + q * 0.36;
+      d.setAttribute('cx', part.px(u).toFixed(1));
+      d.setAttribute('cy', part.py(u).toFixed(1));
+    }), m('c'), chDur(m('c'), 5, D), io);
+    chText(p, '电子移入空状态，分布不对称', 1170, 606, m('c') + 0.8, { size: 22, fill: SP_COL.good, anchor: 'middle', weight: 700 });
+    chText(p, '一个方向胜出 → 产生电流', 1170, 648, m('c') + 1.6, { size: 21, fill: SP_COL.dim, anchor: 'middle', weight: 600 });
+    chText(p, '满带不导电的本质：怎么平移，图样都不变', 800, 724,
+      Math.min(D - 5, m('c') + 10), { size: 22, fill: SP_COL.light, anchor: 'middle', weight: 700 });
+  }],
+
+  ['zeroT', '绝对零度判据', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '03 · 绝对零度', '看填充：导体、半导体、绝缘体');
+    const col = (x, head, colr, mark, draw) => {
+      const g = G(p, { o: 0, y: 14 });
+      mk('rect', { x, y: 200, width: 420, height: 400, rx: 16, fill: SP_COL.card, stroke: colr, 'stroke-width': 2.4, 'stroke-opacity': 0.65 }, g);
+      T(g, head, { x: x + 210, y: 258, size: 28, fill: colr, weight: 700, anchor: 'middle' });
+      draw(g, x);
+      tw(g, { o: 1, y: 0 }, m(mark), 0.55, out);
+      return g;
+    };
+    const bandBox = (g, x, y, h, colr, fillFrac, lab) => {
+      mk('rect', { x: x + 70, y, width: 280, height: h, fill: colr, 'fill-opacity': 0.16, stroke: colr, 'stroke-width': 2.2 }, g);
+      if (fillFrac > 0) mk('rect', { x: x + 70, y: y + h * (1 - fillFrac), width: 280, height: h * fillFrac, fill: SP_COL.light, 'fill-opacity': 0.55 }, g);
+      T(g, lab, { x: x + 210, y: y + h / 2 + 7, size: 19, fill: SP_COL.chalk, weight: 700, anchor: 'middle' });
+    };
+    col(110, '导体', SP_COL.warm, 'a', (g, x) => {
+      bandBox(g, x, 300, 190, SP_COL.warm, 0.55, '不满带');
+      T(g, '必有没填满的能带', { x: x + 210, y: 548, size: 21, fill: SP_COL.dim, weight: 600, anchor: 'middle' });
+    });
+    col(590, '半导体', SP_COL.good, 'b', (g, x) => {
+      bandBox(g, x, 292, 78, SP_COL.beam, 0, '导带（空）');
+      bandBox(g, x, 430, 78, SP_COL.warm, 1, '价带（满）');
+      T(g, 'Eg 窄：Si 1.12 eV', { x: x + 210, y: 408, size: 19, fill: SP_COL.good, weight: 700, anchor: 'middle' });
+      T(g, 'T=0 不导电，升温/掺杂才导电', { x: x + 210, y: 548, size: 20, fill: SP_COL.dim, weight: 600, anchor: 'middle' });
+    });
+    col(1070, '绝缘体', SP_COL.dim, 'c', (g, x) => {
+      bandBox(g, x, 282, 62, SP_COL.beam, 0, '导带（空）');
+      bandBox(g, x, 462, 62, SP_COL.warm, 1, '价带（满）');
+      T(g, 'Eg 宽得多', { x: x + 210, y: 410, size: 20, fill: SP_COL.dim, weight: 700, anchor: 'middle' });
+      T(g, '热激发几乎送不上电子', { x: x + 210, y: 548, size: 20, fill: SP_COL.dim, weight: 600, anchor: 'middle' });
+    });
+    chText(p, '差别不在绝对零度，而在禁带宽窄决定的可激发程度', 800, 672,
+      Math.min(D - 6, m('c') + 9), { size: 22, fill: SP_COL.light, anchor: 'middle', weight: 600 });
+  }],
+
+  ['silicon', '硅的交叠重组', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '04 · 硅的计数', '3s / 3p 带交叠重组为价带与导带');
+    // Left: atomic levels with state counts
+    const left = G(p, { o: 0 });
+    show(left, 0.12, 0.45);
+    T(left, '孤立硅原子', { x: 380, y: 196, size: 24, fill: SP_COL.dim, weight: 700, anchor: 'middle' });
+    mk('rect', { x: 190, y: 280, width: 380, height: 92, fill: SP_COL.beam, 'fill-opacity': 0.22, stroke: SP_COL.beam, 'stroke-width': 2.4 }, left);
+    T(left, '3p 带：6N 个状态', { x: 380, y: 336, size: 24, fill: SP_COL.chalk, weight: 700, anchor: 'middle' });
+    mk('rect', { x: 190, y: 430, width: 380, height: 92, fill: SP_COL.warm, 'fill-opacity': 0.22, stroke: SP_COL.warm, 'stroke-width': 2.4 }, left);
+    T(left, '3s 带：2N 个状态', { x: 380, y: 486, size: 24, fill: SP_COL.chalk, weight: 700, anchor: 'middle' });
+    T(left, '4 个价电子', { x: 380, y: 574, size: 21, fill: SP_COL.dim, weight: 600, anchor: 'middle' });
+    const ar = G(p, { o: 0 });
+    spArrow(ar, 620, 400, 740, 400, { color: SP_COL.good, width: 4.4, head: 15 });
+    T(ar, '靠近交叠', { x: 680, y: 372, size: 20, fill: SP_COL.good, weight: 700, anchor: 'middle' });
+    T(ar, '重新分裂', { x: 680, y: 440, size: 20, fill: SP_COL.good, weight: 600, anchor: 'middle' });
+    show(ar, m('b') - 0.4, 0.45);
+    // Right: regrouped 4N + 4N
+    const right = G(p, { o: 0 });
+    show(right, m('b'), 0.5);
+    T(right, '晶体硅', { x: 1120, y: 196, size: 24, fill: SP_COL.good, weight: 700, anchor: 'middle' });
+    mk('rect', { x: 830, y: 262, width: 580, height: 110, fill: SP_COL.beam, 'fill-opacity': 0.16, stroke: SP_COL.beam, 'stroke-width': 2.4 }, right);
+    T(right, '导带：4N 个状态（全空）', { x: 1120, y: 328, size: 25, fill: SP_COL.beam, weight: 700, anchor: 'middle' });
+    T(right, '禁带 Eg', { x: 1120, y: 408, size: 20, fill: SP_COL.light, weight: 700, anchor: 'middle' });
+    mk('rect', { x: 830, y: 440, width: 580, height: 110, fill: SP_COL.warm, 'fill-opacity': 0.35, stroke: SP_COL.warm, 'stroke-width': 2.4 }, right);
+    T(right, '价带：4N 个状态（恰好填满）', { x: 1120, y: 506, size: 25, fill: SP_COL.chalk, weight: 700, anchor: 'middle' });
+    chTex(p, String.raw`2N+6N\ \rightarrow\ 4N+4N`, 800, 652, m('c'), { size: 34, fill: SP_COL.good, anchor: 'middle' });
+    chText(p, '不看交叠重组，会误以为硅是导体——计数在这里很关键', 800, 712,
+      Math.min(D - 6, m('c') + 9), { size: 22, fill: SP_COL.dim, anchor: 'middle', weight: 600 });
+  }],
+
+  ['hole', '空穴', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '05 · 空穴', '近满带缺一个电子 = 一个正电荷粒子');
+    // Valence band row of electrons with one vacancy moving
+    const row = G(p, { o: 0 });
+    show(row, 0.12, 0.45);
+    mk('rect', { x: 180, y: 300, width: 1240, height: 150, fill: SP_COL.warm, 'fill-opacity': 0.16, stroke: SP_COL.warm, 'stroke-width': 2.4 }, row);
+    T(row, '价带（近满）', { x: 800, y: 272, size: 23, fill: SP_COL.warm, weight: 700, anchor: 'middle' });
+    const cells = [];
+    for (let i = 0; i < 11; i++) {
+      const x = 280 + i * 104;
+      cells.push(mk('circle', { cx: x, cy: 375, r: 26, fill: SP_COL.beam }, row));
+      T(row, 'e⁻', { x, y: 383, size: 19, fill: COL.board, weight: 700, anchor: 'middle' });
+    }
+    // Vacancy starts at index 7, electrons hop left into it, hole moves right
+    const vacancy = mk('circle', { cx: 280 + 7 * 104, cy: 375, r: 30, fill: 'none', stroke: SP_COL.light, 'stroke-width': 3.6, 'stroke-dasharray': '6 5' }, row);
+    T(row, '空位', { x: 280 + 7 * 104, y: 490, size: 20, fill: SP_COL.light, weight: 700, anchor: 'middle' });
+    prog(q => {
+      const step = Math.min(4, Math.floor(q * 5));
+      const frac = Math.min(1, q * 5 - step);
+      const vx = 280 + (7 + step + frac) * 104;
+      vacancy.setAttribute('cx', Math.min(280 + 10 * 104, vx).toFixed(1));
+    }, m('b'), chDur(m('b'), 6, D), lin);
+    const ghost = G(p, { o: 0 });
+    T(ghost, '假想补回缺的电子 → 满带，电流为零', { x: 800, y: 548, size: 23, fill: SP_COL.dim, weight: 600, anchor: 'middle' });
+    show(ghost, m('a'), 0.45);
+    const eq = chCard(p, 360, 590, 880, 96, SP_COL.good, m('c') - 0.3);
+    chTex(eq, String.raw`q_{\text{空穴}}=+q,\quad m_p^*=-m_n^*>0`, 800, 652, m('c'), { size: 32, fill: SP_COL.good, anchor: 'middle' });
+    chText(p, '电子与空穴两种载流子共同导电；空穴虽是等效粒子，用起来同样严格', 800, 736,
+      Math.min(D - 5, m('c') + 10), { size: 21, fill: SP_COL.dim, anchor: 'middle', weight: 600 });
+  }],
+
+  ['idcard', '材料身份证', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '06 · 材料身份证', 'Si / Ge / GaAs：谷数、带隙与直接间接');
+    const card = (x, name, eg, kind, col, mark, drawValleys) => {
+      const g = G(p, { o: 0, y: 14 });
+      mk('rect', { x, y: 195, width: 420, height: 400, rx: 16, fill: SP_COL.card, stroke: col, 'stroke-width': 2.4, 'stroke-opacity': 0.65 }, g);
+      T(g, name, { x: x + 210, y: 256, size: 32, fill: col, weight: 700, anchor: 'middle' });
+      drawValleys(g, x);
+      T(g, eg, { x: x + 210, y: 500, size: 24, fill: SP_COL.chalk, weight: 700, anchor: 'middle' });
+      T(g, kind, { x: x + 210, y: 544, size: 22, fill: col, weight: 700, anchor: 'middle' });
+      tw(g, { o: 1, y: 0 }, m(mark), 0.55, out);
+    };
+    const ellipses = (g, x, n, col) => {
+      for (let i = 0; i < n; i++) {
+        const a = i / n * Math.PI * 2;
+        mk('ellipse', { cx: x + 210 + Math.cos(a) * 92, cy: 385 + Math.sin(a) * 58, rx: 34, ry: 17,
+          fill: col, 'fill-opacity': 0.45, stroke: col, 'stroke-width': 2,
+          transform: `rotate(${(a * 180 / Math.PI).toFixed(0)} ${x + 210 + Math.cos(a) * 92} ${385 + Math.sin(a) * 58})` }, g);
+      }
+    };
+    card(110, 'Si 硅', 'Eg = 1.12 eV', '6 个椭球 · 间接带隙', SP_COL.beam, 'a', (g, x) => ellipses(g, x, 6, SP_COL.beam));
+    card(590, 'Ge 锗', 'Eg = 0.67 eV', '等效 4 个椭球 · 间接带隙', SP_COL.warm, 'b', (g, x) => ellipses(g, x, 4, SP_COL.warm));
+    card(1070, 'GaAs 镓砷', 'Eg = 1.42 eV', '区中心 1 球 · 直接带隙', SP_COL.good, 'c', (g, x) => {
+      mk('circle', { cx: x + 210, cy: 385, r: 52, fill: SP_COL.good, 'fill-opacity': 0.45, stroke: SP_COL.good, 'stroke-width': 2.4 }, g);
+      T(g, 'Γ', { x: x + 210, y: 398, size: 30, fill: SP_COL.chalk, weight: 700, anchor: 'middle' });
+    });
+    chTex(p, String.raw`\omega_c=\frac{qB}{m_n^*}`, 800, 662, Math.min(D - 9, m('c') + 8),
+      { size: 30, anchor: 'middle' });
+    chText(p, '回旋共振扫磁场找吸收峰，直接测出有效质量；直接/间接决定电路与光电的分工', 800, 716,
+      Math.min(D - 5, m('c') + 12), { size: 21, fill: SP_COL.dim, anchor: 'middle', weight: 600 });
+  }],
+
+  ['q1', '随堂测验', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '随堂测验', '带隙与发光选材');
+    const fig = spEgScale(p, { x: 724, y: 158, w: 792, h: 512, title: '带隙标尺（参考图）',
+      slider: { label: 'Eg (eV)', min: 0.4, max: 1.8, step: 0.01, init: 0.67, unit: 'eV' } });
+    S.fig = fig;
+    chText(p, '对照 Ge 0.67、Si 1.12、GaAs 1.42 的排序', 360, 700, m('a'), { size: 20, fill: SP_COL.dim, anchor: 'middle', weight: 600 });
+  }, {
+    ask: done => quiz({ x: 48, y: 155, w: 635, cls: 'side' }, [
+      { id: 'c-ch03-1', prompt: ['把 Eg 调到 300 K 时硅的禁带宽度'],
+        build: spSliderTask(S.fig, { getVal: () => S.fig.getVal(), step: 0.01, min: 0.4, max: 1.8,
+          format: v => '当前 Eg = ' + v.toFixed(2) + ' eV', predicate: v => v >= 1.07 && v <= 1.17,
+          why: 'Si 在 300 K 时 Eg 约 1.12 eV（0 K 时 1.17 eV）。',
+          hintMsg: '想想课件表格里 Si 的室温数值。', answerVal: 1.12 }) },
+      { id: 'c-ch03-2', prompt: ['哪种材料更适合做发光器件？'],
+        build: choice([['GaAs，直接带隙'], ['Si，间接带隙'], ['Ge，间接带隙']], 0,
+          '直接带隙跃迁不需要声子参与动量守恒，发光效率高，GaAs 更适合。',
+          [null, 'Si 是间接带隙，发光效率低，更适合做电路。', 'Ge 也是间接带隙。']) },
+    ], done, '随堂测验'),
+  }],
+
+  ['wrap', '本章小结', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '本章核心回顾', '满带、空穴与材料身份证');
+    chWrap(p, m, [
+      ['满带不导电', '平移图样不变，电流抵消', SP_COL.warm, 'w1'],
+      ['不满带才导电', '分布不对称才有电流', SP_COL.good, 'w2'],
+      ['空穴等效正电荷', '电子与空穴共同导电', SP_COL.beam, 'w3'],
+      ['直接与间接带隙', 'Si/Ge 间接，GaAs 直接', SP_COL.light, 'w4'],
+    ]);
+  }],
+
+  ['final', '章节综合练习', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '章节综合练习', '满带、空穴与材料身份证');
+  }, {
+    ask: done => quiz(SCREEN, [
+      { id: 'p-ch03-1', prompt: ['绝对零度时，纯硅导电吗？'],
+        build: choice([['不导电，满带加空带'], ['导电，价带是满的'], ['导电，导带有很多电子']], 0,
+          'T=0 时 Si 价带全满、导带全空，与绝缘体一样不导电。',
+          [null, '满带恰恰不导电。', 'T=0 时导带没有热激发电子。']) },
+      { id: 'p-ch03-2', prompt: ['空穴的电荷与有效质量是？'],
+        build: choice([['正电荷、正质量'], ['负电荷、正质量'], ['正电荷、负质量']], 0,
+          '空穴等效为 +q、正有效质量 mp*=-mn*>0 的粒子。',
+          [null, '空穴等效电荷为正。', '价带顶电子 m* 为负，空穴 m* 取其相反数，为正。']) },
+      { id: 'p-ch03-3', prompt: ['锗导带底等效谷数与室温带隙是？'],
+        build: choice([['4 个，约 0.67 eV'], ['6 个，约 1.12 eV'], ['1 个，约 1.42 eV']], 0,
+          'Ge 有 8 个半椭球，等效 4 个谷，300 K 带隙约 0.67 eV。',
+          [null, '那是硅的数据。', '那是 GaAs 的数据。']) },
+    ], done, '章节综合练习'),
+  }],
+
+  ['finish', '完成成绩单', (m, D) => { panel(0); }, { ask: finishCard }],
+].map(([id, title, run, extra]) => ({ id, title, run, ...extra }));
+
+boot();
+</script>
+</body>
+</html>

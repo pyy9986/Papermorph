@@ -1,0 +1,223 @@
+<!doctype html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>第 18 章：紧束缚：能级展宽成带</title>
+<link rel="icon" href="../../assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../lib/engine.css">
+<link rel="expect" href="#bar" blocking="render">
+</head>
+<body>
+<script src="../lib/engine.js"></script>
+<script src="../lib/mathjax.js"></script>
+<script src="../lib/solid.js"></script>
+<script src="audio/zh/timings.js"></script>
+<script>
+'use strict';
+const CHAPTER = { number: 18, title: '紧束缚：能级展宽成带', minutes: 5, language: 'zh', next: '../ch19/' };
+
+const chText = (p, str, x, y, t0, { size = 24, fill = SS_COL.chalk, anchor = 'start', weight = 500 } = {}) => {
+  const e = T(p, str, { x, y, size, fill, anchor, weight, o: 0 });
+  show(e, t0, 0.45);
+  return e;
+};
+const chHeader = (p, kicker, titleStr, t0 = 0.08) => {
+  const g = G(p, { o: 0, y: -8 });
+  T(g, kicker, { x: 84, y: 66, size: 19, fill: SS_COL.dim, weight: 600 });
+  T(g, titleStr, { x: 84, y: 110, size: 37, fill: SS_COL.chalk, weight: 700 });
+  tw(g, { o: 1, y: 0 }, t0, 0.42, out);
+  return g;
+};
+const chCard = (p, x, y, w, h, stroke = SS_COL.dim, t0 = 0.18) => {
+  const g = G(p, { o: 0, y: 10 });
+  mk('rect', { x, y, width: w, height: h, rx: 14, fill: SS_COL.card, stroke, 'stroke-width': 2.2, 'stroke-opacity': 0.68 }, g);
+  tw(g, { o: 1, y: 0 }, t0, 0.42, out);
+  return g;
+};
+const chFormula = (p, tex, x, y, t0, { size = 30, fill = SS_COL.chalk, anchor = 'middle' } = {}) => {
+  const e = M(p, [TX(tex)], { x, y, size, fill, anchor, o: 0 });
+  show(e, t0, 0.5);
+  return e;
+};
+const Q1_CARD = { x: 48, y: 170, w: 452, cls: 'side' };
+
+const BEATS = [
+  ['intro', '紧束缚：能级展宽成带', (m, D) => {
+    const g = G(scene, { o: 0, y: 18 });
+    T(g, 'UNIT 5 · 第 18 章', { x: 800, y: 150, size: 26, fill: SS_COL.beam, weight: 700, anchor: 'middle' });
+    T(g, '紧束缚：能级展宽成带', { x: 800, y: 240, size: 62, fill: SS_COL.chalk, weight: 700, anchor: 'middle' });
+    T(g, '从原子轨道出发', { x: 800, y: 312, size: 30, fill: SS_COL.dim, anchor: 'middle' });
+    tw(g, { o: 1, y: 0 }, 0.12, 0.85, out);
+    const hero = G(scene, { o: 0 });
+    show(hero, m('a'), 0.5);
+    for (let i = 0; i < 9; i++) {
+      const y = 580 + (i / 8 - 0.5) * 260;
+      const ln = mk('line', { x1: 520, y1: y, x2: 1080, y2: y, stroke: SS_COL.beam, 'stroke-width': 4.4, opacity: 0 }, hero);
+      tw(ln, { o: 1 }, m('b') + i * 0.16, 0.4, out);
+    }
+    T(hero, '一条能级展宽成一条带', { x: 800, y: 800, size: 25, fill: SS_COL.light, weight: 600, anchor: 'middle' });
+    tw(g, { o: 0, y: -16 }, D - 0.75, 0.6);
+    hide(hero, D - 0.75, 0.6);
+  }],
+
+  ['setup', '紧束缚设定', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '01 · 设定', '本原子为主，其余为微扰');
+      const card0 = chCard(p, 130, 280, 420, 320, SS_COL.beam, m('a') + 0.0);
+      T(card0, '零级', { x: 340, y: 400, size: 27, fill: SS_COL.beam, weight: 700, anchor: 'middle' });
+      T(card0, '孤立原子轨道', { x: 340, y: 478, size: 22, fill: SS_COL.chalk, weight: 600, anchor: 'middle' });
+      T(card0, '能级 E_i⁽⁰⁾', { x: 340, y: 536, size: 20, fill: SS_COL.dim, anchor: 'middle' });
+      const card1 = chCard(p, 600, 280, 420, 320, SS_COL.warm, m('a') + 0.5);
+      T(card1, '微扰', { x: 810, y: 400, size: 27, fill: SS_COL.warm, weight: 700, anchor: 'middle' });
+      T(card1, '其余原子势', { x: 810, y: 478, size: 22, fill: SS_COL.chalk, weight: 600, anchor: 'middle' });
+      T(card1, '交叠积分 J', { x: 810, y: 536, size: 20, fill: SS_COL.dim, anchor: 'middle' });
+      const card2 = chCard(p, 1070, 280, 420, 320, SS_COL.good, m('a') + 1.0);
+      T(card2, '试探解', { x: 1280, y: 400, size: 27, fill: SS_COL.good, weight: 700, anchor: 'middle' });
+      T(card2, '原子轨道线性组合', { x: 1280, y: 478, size: 22, fill: SS_COL.chalk, weight: 600, anchor: 'middle' });
+      T(card2, '系数带布洛赫相位', { x: 1280, y: 536, size: 20, fill: SS_COL.dim, anchor: 'middle' });
+
+    chText(p, '课件原子能级记号与介电常数撞车，本课改记。', 800, 720, m('b'), { size: 25, fill: SS_COL.light, weight: 600, anchor: 'middle' });
+  }],
+
+  ['overlap', '交叠展宽', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '02 · 交叠积分', '交叠越大带越宽');
+    const fig = ssTightBinding(p, { x: 300, y: 160, w: 1000, h: 580, init: { J: 0.02 } });
+    prog(q => fig.to({ J: 0.02 + q * 0.75 }), m('a'), ssDur(m('a'), 10, D), io);
+    chText(p, 'J 小带窄', 110, 330, m('a') + 0.6, { size: 21, fill: SS_COL.beam, weight: 600 });
+    chText(p, 'J 大带宽', 110, 430, m('b'), { size: 21, fill: SS_COL.warm, weight: 600 });
+  }],
+
+  ['broaden', '原子靠近', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '03 · 展宽图景', '内层窄、外层宽');
+    const fig = ssTightBinding(p, { x: 300, y: 160, w: 1000, h: 580, init: { J: 0.85 } });
+    prog(q => fig.to({ J: 0.85 - q * 0.7 }), m('a'), ssDur(m('a'), 10, D), io);
+    chText(p, '一条带 N 个态', 110, 330, m('a') + 0.6, { size: 21, fill: SS_COL.light, weight: 600 });
+    chText(p, '可容 2N 电子', 110, 430, m('b'), { size: 21, fill: SS_COL.good, weight: 600 });
+  }],
+
+  ['q1', '随堂测验 1', () => {
+    const p = panel(0);
+    chHeader(p, '随堂测验 1 · 交互实验', '调大交叠积分');
+    const fig = ssTightBinding(p, { x: 540, y: 160, w: 990, h: 580, init: { J: 0.1 } });
+    S.q1Fig = fig;
+    
+  }, {
+    ask: done => quiz(Q1_CARD, [
+      {
+        id: 'c-tight-drag',
+        prompt: ['拖动右侧「交叠积分 J₁」滑杆（或聚焦后按 ← / →），把 J₁ 调到 0.6 以上，看能带展宽。'],
+        build: ssSliderTask(
+          { live: (on, cb) => S.q1Fig.live(on, cb), to: v => S.q1Fig.to({ J: v }) },
+          {
+            getVal: () => S.q1Fig.getJ(),
+            step: 0.02, min: 0, max: 1,
+            format: v => `当前 J₁ = ${v.toFixed(2)}，带宽 = ${(8 * v).toFixed(2)}`,
+            predicate: v => v >= 0.6,
+            why: '正确！带宽 = 8|J₁|，交叠越大能带越宽。',
+            hintMsg: '还不对：继续向右拖交叠滑杆。',
+            answerVal: 0.85,
+            hint: '拖动交叠滑杆或按 ← / → 调整，按 Enter 检查',
+          }),
+      },
+      {
+        id: 'c-tight-bandwidth',
+        prompt: ['正方格子 s 带带宽是：'],
+        build: choice(
+          [['8|J₁|'],['2|J₁|'],['4|J₁|']],
+          0,
+          '正确！E = E_i − J₀ − 2J₁(cos kxa + cos kya)，极值差 8|J₁|。',
+          [null,'余弦两方向叠加。','一维才是 4|J₁|。']),
+      },
+    ], done, '随堂测验 1'),
+  }],
+
+  ['square', '正方格子 s 带', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '04 · 余弦曲面', 'Γ 低、M 高（J₁>0）');
+    const fig = ssTightBinding(p, { x: 300, y: 160, w: 1000, h: 580, init: { J: 0.55 } });
+    prog(q => fig.to({ J: 0.55 }), m('a'), 1, lin);
+    chText(p, '区角应标 M', 110, 330, m('a') + 0.6, { size: 21, fill: SS_COL.warm, weight: 600 });
+    chText(p, '课件误标 L 已校正', 110, 430, m('b'), { size: 21, fill: SS_COL.dim, weight: 600 });
+    chFormula(p, String.raw`E(\mathbf{k}) = E_i^{(0)} - J_0 - 2J_1(\cos k_xa + \cos k_ya)`, 800, 812, m('b'), { size: 30, fill: SS_COL.beam });
+  }],
+
+  ['compare', '两模型对照', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '05 · 对照', '近自由 vs 紧束缚');
+      const card0 = chCard(p, 130, 280, 420, 320, SS_COL.beam, m('a') + 0.0);
+      T(card0, '近自由电子', { x: 340, y: 400, size: 27, fill: SS_COL.beam, weight: 700, anchor: 'middle' });
+      T(card0, '弱周期势', { x: 340, y: 478, size: 22, fill: SS_COL.chalk, weight: 600, anchor: 'middle' });
+      T(card0, '宽带、价电子', { x: 340, y: 536, size: 20, fill: SS_COL.dim, anchor: 'middle' });
+      const card1 = chCard(p, 600, 280, 420, 320, SS_COL.warm, m('a') + 0.5);
+      T(card1, '紧束缚', { x: 810, y: 400, size: 27, fill: SS_COL.warm, weight: 700, anchor: 'middle' });
+      T(card1, '强原子势', { x: 810, y: 478, size: 22, fill: SS_COL.chalk, weight: 600, anchor: 'middle' });
+      T(card1, '窄带、内层/d 带', { x: 810, y: 536, size: 20, fill: SS_COL.dim, anchor: 'middle' });
+      const card2 = chCard(p, 1070, 280, 420, 320, SS_COL.good, m('a') + 1.0);
+      T(card2, '真实材料', { x: 1280, y: 400, size: 27, fill: SS_COL.good, weight: 700, anchor: 'middle' });
+      T(card2, '介于其间', { x: 1280, y: 478, size: 22, fill: SS_COL.chalk, weight: 600, anchor: 'middle' });
+      T(card2, '按带选取模型', { x: 1280, y: 536, size: 20, fill: SS_COL.dim, anchor: 'middle' });
+
+  }],
+  ['wrap', '本章小结', (m) => {
+    const p = panel(0);
+    chHeader(p, '本章核心回顾', '四要点回顾');
+    const items = [
+      ['紧束缚以原子轨道为零级。', 'w1', SS_COL.beam],
+      ['交叠展宽成带，带宽 8|J₁|。', 'w2', SS_COL.warm],
+      ['正方 s 带是余弦曲面。', 'w3', SS_COL.good],
+      ['下一章填充判据。', 'w4', SS_COL.light],
+    ];
+    items.forEach(([str, mark, col], i) => {
+      const y = 225 + i * 128;
+      const g = G(p, { x: -18, y, o: 0 });
+      mk('rect', { x: 110, y: -44, width: 1380, height: 96, rx: 14, fill: SS_COL.card, stroke: col, 'stroke-width': 2, 'stroke-opacity': 0.55 }, g);
+      mk('circle', { cx: 168, cy: 4, r: 25, fill: col }, g);
+      T(g, String(i + 1), { x: 168, y: 14, size: 27, fill: SS_COL.board, weight: 700, anchor: 'middle' });
+      T(g, str, { x: 224, y: 14, size: 26, fill: SS_COL.chalk, weight: 600 });
+      tw(g, { o: 1, x: 0 }, m(mark), 0.55, out);
+    });
+  }],
+
+  ['final', '章节综合练习', () => {
+    panel(0);
+  }, {
+    ask: done => quiz(SCREEN, [
+      {
+        id: 'p-tight-zero',
+        prompt: ['紧束缚零级解是：'],
+        build: choice(
+          [['孤立原子轨道'],['平面波'],['谐振子波函数']],
+          0,
+          '正确！其余原子势作微扰。',
+          [null,'那是近自由零级。','那是晶格振动。']),
+      },
+      {
+        id: 'p-band-capacity',
+        prompt: ['一条能带可容纳电子数（N 原胞）：'],
+        build: choice(
+          [['2N'],['N'],['4N']],
+          0,
+          '正确！N 个 k 态 × 自旋 2。',
+          [null,'要计自旋。','一条带 2N。']),
+      },
+      {
+        id: 'p-narrow',
+        prompt: ['哪种能带通常最窄？'],
+        build: choice(
+          [['内层电子带'],['价电子带'],['导带']],
+          0,
+          '正确！内层交叠小、J 小。',
+          [null,'价带交叠大。','导带较宽。']),
+      },
+    ], done, '章节综合练习'),
+  }],
+  ['finish', '完成成绩单', () => { panel(0); }, { ask: finishCard }],
+].map(([id, title, run, extra]) => ({ id, title, run, ...extra }));
+
+boot();
+</script>
+</body>
+</html>

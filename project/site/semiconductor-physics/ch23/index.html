@@ -1,0 +1,246 @@
+<!doctype html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>第 23 章：肖特基势垒与整流</title>
+<link rel="icon" href="../../assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../lib/engine.css">
+<link rel="expect" href="#bar" blocking="render">
+</head>
+<body>
+<script src="../lib/engine.js"></script>
+<script src="../lib/mathjax.js"></script>
+<script src="../lib/semi.js"></script>
+<script src="audio/zh/timings.js"></script>
+<script>
+'use strict';
+const CHAPTER = { number: 23, title: '肖特基势垒与整流', minutes: 7, language: 'zh', next: '../ch24/' };
+const chDur = (t0, want, D) => Math.max(0.35, Math.min(want, (D || 10) - t0 - 0.15));
+const chHeader = (p, kicker, titleStr, t0 = 0.08) => {
+  const g = G(p, { o: 0, y: -8 });
+  T(g, kicker, { x: 84, y: 64, size: 19, fill: SP_COL.dim, weight: 600 });
+  T(g, titleStr, { x: 84, y: 106, size: 35, fill: SP_COL.chalk, weight: 700 });
+  tw(g, { o: 1, y: 0 }, t0, 0.42, out);
+  return g;
+};
+const chCard = (p, x, y, w, h, stroke, t0 = 0.18) => {
+  const g = G(p, { o: 0, y: 10 });
+  mk('rect', { x, y, width: w, height: h, rx: 14, fill: SP_COL.card, stroke: stroke || SP_COL.dim, 'stroke-width': 2.2, 'stroke-opacity': 0.62 }, g);
+  tw(g, { o: 1, y: 0 }, t0, 0.42, out);
+  return g;
+};
+const chText = (p, str, x, y, t0, { size = 23, fill = SP_COL.chalk, anchor = 'start', weight = 550 } = {}) => {
+  const e = T(p, str, { x, y, size, fill, anchor, weight, o: 0 });
+  show(e, t0, 0.45);
+  return e;
+};
+const chTex = (p, tex, x, y, t0, { size = 30, fill = SP_COL.light, anchor = 'start' } = {}) => {
+  const e = M(p, [TX(tex)], { x, y, size, fill, anchor, o: 0 });
+  show(e, t0, 0.45);
+  return e;
+};
+const chWrap = (p, m, cells) => {
+  cells.forEach(([head, sub, col, mark], i) => {
+    const x = 110 + (i % 2) * 710, y = 190 + Math.floor(i / 2) * 240;
+    const g = G(p, { o: 0, y: 14 });
+    mk('rect', { x, y, width: 670, height: 200, rx: 16, fill: SP_COL.card, stroke: col, 'stroke-width': 2.4, 'stroke-opacity': 0.65 }, g);
+    mk('circle', { cx: x + 62, cy: y + 62, r: 27, fill: col }, g);
+    T(g, String(i + 1), { x: x + 62, y: y + 73, size: 29, fill: COL.board, weight: 700, anchor: 'middle' });
+    T(g, head, { x: x + 116, y: y + 76, size: 31, fill: SP_COL.chalk, weight: 700 });
+    T(g, sub, { x: x + 116, y: y + 130, size: 23, fill: SP_COL.dim, weight: 550 });
+    tw(g, { o: 1, y: 0 }, m(mark), 0.55, out);
+  });
+};
+// Band frame with Ec/Ev blocks; returns geometry.
+function chBands(p, x, y, w, gapH = 150) {
+  const g = G(p);
+  mk('rect', { x, y, width: w, height: 92, fill: SP_COL.beam, 'fill-opacity': 0.26, stroke: SP_COL.beam, 'stroke-width': 2.4 }, g);
+  T(g, '导带 Ec', { x: x + w / 2, y: y + 58, size: 24, fill: SP_COL.chalk, weight: 700, anchor: 'middle' });
+  mk('rect', { x, y: y + 92 + gapH, width: w, height: 92, fill: SP_COL.warm, 'fill-opacity': 0.26, stroke: SP_COL.warm, 'stroke-width': 2.4 }, g);
+  T(g, '价带 Ev', { x: x + w / 2, y: y + 92 + gapH + 58, size: 24, fill: SP_COL.chalk, weight: 700, anchor: 'middle' });
+  return { g, ecY: y + 92, evY: y + 92 + gapH };
+}
+
+const BEATS = [
+  ['intro', '开场', (m, D) => {
+    const p = panel(0);
+    const g = G(p, { o: 0, y: 16 });
+    T(g, 'UNIT 6 · 第 23 章', { x: 800, y: 158, size: 25, fill: SP_COL.good, weight: 700, anchor: 'middle' });
+    T(g, '肖特基势垒与整流', { x: 800, y: 232, size: 54, fill: SP_COL.chalk, weight: 700, anchor: 'middle' });
+    tw(g, { o: 1, y: 0 }, 0.1, 0.55, out);
+    const c1 = chCard(p, 280, 360, 500, 200, SP_COL.dim, m('a'));
+    T(c1, '只负责通电', { x: 530, y: 446, size: 29, fill: SP_COL.dim, weight: 700, anchor: 'middle' });
+    T(c1, '欧姆接触', { x: 530, y: 500, size: 23, fill: SP_COL.dim, weight: 600, anchor: 'middle' });
+    const c2 = chCard(p, 820, 360, 500, 200, SP_COL.bad, m('a') + 1);
+    T(c2, '自己变成整流结', { x: 1070, y: 446, size: 29, fill: SP_COL.bad, weight: 700, anchor: 'middle' });
+    T(c2, '肖特基势垒', { x: 1070, y: 500, size: 23, fill: SP_COL.dim, weight: 600, anchor: 'middle' });
+    chText(p, '区别在功函数差把能带弯成了什么样', 800, 640, m('b'),
+      { size: 23, fill: SP_COL.light, anchor: 'middle', weight: 600 });
+  }],
+
+  ['scale', '能级标尺', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '01 · 能级标尺', '功函数从 EF 量，亲和能从 Ec 量');
+    const dia = G(p, { o: 0 });
+    show(dia, 0.12, 0.45);
+    mk('line', { x1: 300, y1: 280, x2: 1300, y2: 280, stroke: SP_COL.light, 'stroke-width': 3, 'stroke-dasharray': '10 7' }, dia);
+    T(dia, '真空能级 E0', { x: 800, y: 252, size: 22, fill: SP_COL.light, weight: 700, anchor: 'middle' });
+    mk('path', { d: 'M340 440 H740', stroke: SP_COL.beam, 'stroke-width': 4.4 }, dia);
+    T(dia, 'Ec', { x: 540, y: 418, size: 22, fill: SP_COL.beam, weight: 700, anchor: 'middle' });
+    mk('line', { x1: 340, y1: 520, x2: 740, y2: 520, stroke: SP_COL.good, 'stroke-width': 3, 'stroke-dasharray': '9 6' }, dia);
+    T(dia, 'EF', { x: 540, y: 556, size: 22, fill: SP_COL.good, weight: 700, anchor: 'middle' });
+    mk('path', { d: 'M340 660 H740', stroke: SP_COL.warm, 'stroke-width': 4.4 }, dia);
+    T(dia, 'Ev', { x: 540, y: 700, size: 22, fill: SP_COL.warm, weight: 700, anchor: 'middle' });
+    const chi = G(dia, { o: 0 });
+    spArrow(chi, 860, 288, 860, 432, { color: SP_COL.beam, width: 3.8, head: 13 });
+    T(chi, 'χ = E0−Ec（固有量）', { x: 890, y: 368, size: 21, fill: SP_COL.beam, weight: 700 });
+    show(chi, m('b'), 0.5);
+    const ws = G(dia, { o: 0 });
+    spArrow(ws, 800, 288, 800, 512, { color: SP_COL.good, width: 3.8, head: 13 });
+    T(ws, 'Ws = χ + (Ec−EF)', { x: 770, y: 470, size: 21, fill: SP_COL.good, weight: 700, anchor: 'end' });
+    show(ws, m('c'), 0.5);
+    chText(p, '掺杂越重 EF 越近 Ec，Ws 越小', 800, 752, Math.min(D - 8, m('c') + 10),
+      { size: 21, fill: SP_COL.light, anchor: 'middle', weight: 600 });
+  }],
+
+  ['contact', '接触平衡', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '02 · 接触平衡', '电子流向功函数大的一方，EF 拉平');
+    const dia = G(p, { o: 0 });
+    show(dia, 0.12, 0.45);
+    mk('rect', { x: 300, y: 300, width: 280, height: 320, fill: SP_COL.dim, 'fill-opacity': 0.3, stroke: SP_COL.dim, 'stroke-width': 2.4 }, dia);
+    T(dia, '金属 Wm 大', { x: 440, y: 468, size: 24, fill: SP_COL.chalk, weight: 700, anchor: 'middle' });
+    const ec = path(dia, 'M580 340 Q820 340 960 460 H1300', { stroke: SP_COL.beam, 'stroke-width': 4.4, fill: 'none' }, { d: 0 });
+    draw(ec, m('b'), 1.6);
+    T(dia, 'Ec 上弯：耗尽层', { x: 1060, y: 428, size: 22, fill: SP_COL.beam, weight: 700, anchor: 'middle' });
+    const ev = path(dia, 'M580 560 Q820 560 960 680 H1300', { stroke: SP_COL.warm, 'stroke-width': 4.4, fill: 'none' }, { d: 0 });
+    draw(ev, m('b') + 0.4, 1.6);
+    mk('line', { x1: 300, y1: 500, x2: 1300, y2: 500, stroke: SP_COL.good, 'stroke-width': 3, 'stroke-dasharray': '9 6' }, dia);
+    T(dia, 'EF 拉平', { x: 800, y: 536, size: 21, fill: SP_COL.good, weight: 700, anchor: 'middle' });
+    for (let i = 0; i < 4; i++) {
+      const dot = mk('circle', { cx: 1080, cy: 440 + i * 8, r: 12, fill: SP_COL.beam }, dia);
+      prog(q => dot.setAttribute('cx', (1080 - q * 560).toFixed(1)), m('a') + i * 0.5, 2.4, io);
+    }
+    chTex(p, String.raw`qV_D=|W_m-W_s|`, 800, 716, m('b') + 1, { size: 32, fill: SP_COL.bad, anchor: 'middle' });
+  }],
+
+  ['four', '四种组合', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '03 · 四种组合', '先想电子流向，再判阻挡/反阻挡');
+    const fig = spContactFour(p, { x: 240, y: 158, w: 1120, h: 500, title: 'n/p 型 × Wm 大小（拖动组合）' });
+    S.fig = fig;
+    prog(q => fig.to(q * 3), m('a'), chDur(m('a'), 11, D), io);
+    chText(p, 'n 型要高功函数才整流，p 型要低功函数才整流', 800, 716,
+      Math.min(D - 8, m('c') + 10), { size: 22, fill: SP_COL.light, anchor: 'middle', weight: 700 });
+  }],
+
+  ['barriers', '两种势垒', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '04 · 两种势垒', '金属侧固定，半导体侧随偏压变');
+    const two = [
+      ['金属侧 qφns = Wm − χ', '与掺杂无关', '决定金属越垒与漏电', SP_COL.beam, 'a', 180],
+      ['半导体侧 qVD', '能带弯曲量', '偏压升高/降低它', SP_COL.warm, 'b', 860],
+    ];
+    two.forEach(([head, main, sub, col, mark, x]) => {
+      const g = chCard(p, x, 270, 560, 290, col, m(mark));
+      T(g, head, { x: x + 280, y: 356, size: 26, fill: col, weight: 700, anchor: 'middle' });
+      T(g, main, { x: x + 280, y: 432, size: 24, fill: SP_COL.chalk, weight: 700, anchor: 'middle' });
+      T(g, sub, { x: x + 280, y: 490, size: 21, fill: SP_COL.dim, weight: 600, anchor: 'middle' });
+    });
+    chText(p, '两者之差 = Ec−EF；势垒差 0.1 eV，漏电差一个数量级', 800, 660,
+      Math.min(D - 8, m('c') + 11), { size: 21, fill: SP_COL.light, anchor: 'middle', weight: 600 });
+  }],
+
+  ['bias', '正反偏整流', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '05 · 热电子发射整流', '多子越垒，偏压只调半导体侧');
+    const fig = spSchottkyJV(p, { x: 240, y: 158, w: 1120, h: 500, title: '肖特基 J–V（拖动偏压）' });
+    S.fig = fig;
+    prog(q => fig.to(-0.4 + q * 0.85), m('a'), chDur(m('a'), 9, D), io);
+    chText(p, '正偏金属接正压低势垒；反偏只剩金属越垒小电流', 800, 716,
+      Math.min(D - 8, m('c') + 10), { size: 21, fill: SP_COL.light, anchor: 'middle', weight: 600 });
+  }],
+
+  ['versus', '与 pn 结对比', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '06 · 肖特基 vs pn 结', '快而漏 vs 慢而严');
+    const rows = [
+      ['输运载流子', '多子越垒', '少子注入扩散'],
+      ['电荷存储', '无 → 关断快', '有 → 拖尾'],
+      ['开启电压', '低', '较高（硅约 0.7 V）'],
+      ['反向饱和', '大，更漏', '小'],
+    ];
+    rows.forEach(([head, sbd, pn], i) => {
+      const y = 258 + i * 104;
+      const g = G(p, { o: 0, x: -16 });
+      mk('rect', { x: 280, y: y - 44, width: 1040, height: 88, rx: 14, fill: SP_COL.card, stroke: SP_COL.beam, 'stroke-width': 2, 'stroke-opacity': 0.55 }, g);
+      T(g, head, { x: 330, y: y + 9, size: 24, fill: SP_COL.chalk, weight: 700 });
+      T(g, sbd, { x: 620, y: y + 9, size: 23, fill: SP_COL.good, weight: 700 });
+      T(g, pn, { x: 980, y: y + 9, size: 23, fill: SP_COL.warm, weight: 700 });
+      tw(g, { o: 1, x: 0 }, i === 0 ? 0.3 : m('a') + (i - 1) * 2.2, 0.5, out);
+    });
+    T(p, '肖特基', { x: 620, y: 196, size: 22, fill: SP_COL.good, weight: 700 });
+    T(p, 'pn 结', { x: 980, y: 196, size: 22, fill: SP_COL.warm, weight: 700 });
+    chText(p, '无存储不等于无电容：耗尽层电容仍在', 800, 716, Math.min(D - 8, m('c') + 11),
+      { size: 21, fill: SP_COL.light, anchor: 'middle', weight: 600 });
+  }],
+
+  ['q1', '随堂测验', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '随堂测验', '偏压与组合判断');
+    const fig = spSchottkyJV(p, { x: 724, y: 158, w: 792, h: 512, title: 'J–V（参考图）',
+      slider: { label: '偏压 V', min: -0.6, max: 0.6, step: 0.1, init: -0.3, unit: 'V' } });
+    S.fig = fig;
+  }, {
+    ask: done => quiz({ x: 48, y: 155, w: 635, cls: 'side' }, [
+      { id: 'c-ch23-1', prompt: ['把偏压调到 +0.3 V 附近（金属接正）'],
+        build: spSliderTask(S.fig, { getVal: () => S.fig.getVal(), step: 0.1, min: -0.6, max: 0.6,
+          format: v => '当前 V = ' + v.toFixed(1) + ' V', predicate: v => v >= 0.25 && v <= 0.35,
+          why: '金属接正压低半导体侧势垒，半导体到金属的电子流指数增大，进入正向导通区。',
+          hintMsg: 'n 型肖特基正偏是金属接正，滑杆往正方向调。', answerVal: 0.3 }) },
+      { id: 'c-ch23-2', prompt: ['p 型半导体配低功函数金属（Wm 小于 Ws），形成什么接触？'],
+        build: choice([['阻挡层，肖特基整流'], ['反阻挡层，欧姆特性'], ['不发生电子转移']], 0,
+          '金属电子向 p 型价带转移，表面空穴耗尽、能带弯曲形成阻挡层；p 型要低功函数金属才整流。',
+          [null, '那是 p 型配高功函数金属、表面空穴积累的情形。', '只要功函数不同，接触后电子就会转移到费米能级拉平。']) },
+    ], done, '随堂测验'),
+  }],
+
+  ['wrap', '本章小结', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '本章核心回顾', '肖特基势垒与整流');
+    chWrap(p, m, [
+      ['标尺起点不同', 'W 从 EF 量，χ 从 Ec 量', SP_COL.beam, 'w1'],
+      ['四种组合判定', '电子流向定耗尽/积累', SP_COL.good, 'w2'],
+      ['两种势垒', '偏压只调半导体侧', SP_COL.warm, 'w3'],
+      ['多子器件快而漏', '低开启、大反向饱和', SP_COL.bad, 'w4'],
+    ]);
+  }],
+
+  ['final', '章节综合练习', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '章节综合练习', '肖特基势垒与整流');
+  }, {
+    ask: done => quiz(SCREEN, [
+      { id: 'p-ch23-1', prompt: ['金属功函数 Wm=5.0 eV，半导体亲和能 χ=4.0 eV，n 型肖特基势垒高度 qφns 约为？'],
+        build: choice([['1.0 eV'], ['5.0 eV'], ['9.0 eV']], 0,
+          '理想模型 qφns=Wm−χ=5.0−4.0=1.0 eV，与掺杂无关。',
+          [null, '那是金属功函数本身，还没减去亲和能。', '势垒是两者之差，不是之和。']) },
+      { id: 'p-ch23-2', prompt: ['n 型肖特基二极管要正向导通，应该怎样接？'],
+        build: choice([['金属接正、半导体接负'], ['金属接负、半导体接正'], ['两端接同一电位']], 0,
+          '金属接正压低半导体侧势垒，半导体到金属的电子流指数增大。',
+          [null, '那是反偏，势垒升高，电流趋于反向饱和。', '零偏时两股电子流相等，净电流为零。']) },
+      { id: 'p-ch23-3', prompt: ['高频开关电路更倾向选肖特基二极管，主要因为？'],
+        build: choice([['无少子电荷存储，恢复快'], ['反向漏电更小'], ['耐压更高']], 0,
+          '多子越垒输运、无少子注入存储，关断不用等待积累电荷消散。',
+          [null, '恰恰相反，肖特基反向饱和电流更大、更漏。', '耐压与高温漏电通常是肖特基的短板。']) },
+    ], done, '章节综合练习'),
+  }],
+
+  ['finish', '完成成绩单', (m, D) => { panel(0); }, { ask: finishCard }],
+].map(([id, title, run, extra]) => ({ id, title, run, ...extra }));
+
+boot();
+</script>
+</body>
+</html>

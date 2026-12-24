@@ -1,0 +1,236 @@
+<!doctype html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>第 7 章：n 型半导体的温度之旅与简并</title>
+<link rel="icon" href="../../assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../lib/engine.css">
+<link rel="expect" href="#bar" blocking="render">
+</head>
+<body>
+<script src="../lib/engine.js"></script>
+<script src="../lib/mathjax.js"></script>
+<script src="../lib/semi.js"></script>
+<script src="audio/zh/timings.js"></script>
+<script>
+'use strict';
+const CHAPTER = { number: 7, title: 'n 型半导体的温度之旅与简并', minutes: 7, language: 'zh', next: '../ch08/' };
+const chDur = (t0, want, D) => Math.max(0.35, Math.min(want, (D || 10) - t0 - 0.15));
+const chHeader = (p, kicker, titleStr, t0 = 0.08) => {
+  const g = G(p, { o: 0, y: -8 });
+  T(g, kicker, { x: 84, y: 64, size: 19, fill: SP_COL.dim, weight: 600 });
+  T(g, titleStr, { x: 84, y: 106, size: 35, fill: SP_COL.chalk, weight: 700 });
+  tw(g, { o: 1, y: 0 }, t0, 0.42, out);
+  return g;
+};
+const chCard = (p, x, y, w, h, stroke, t0 = 0.18) => {
+  const g = G(p, { o: 0, y: 10 });
+  mk('rect', { x, y, width: w, height: h, rx: 14, fill: SP_COL.card, stroke: stroke || SP_COL.dim, 'stroke-width': 2.2, 'stroke-opacity': 0.62 }, g);
+  tw(g, { o: 1, y: 0 }, t0, 0.42, out);
+  return g;
+};
+const chText = (p, str, x, y, t0, { size = 23, fill = SP_COL.chalk, anchor = 'start', weight = 550 } = {}) => {
+  const e = T(p, str, { x, y, size, fill, anchor, weight, o: 0 });
+  show(e, t0, 0.45);
+  return e;
+};
+const chTex = (p, tex, x, y, t0, { size = 30, fill = SP_COL.light, anchor = 'start' } = {}) => {
+  const e = M(p, [TX(tex)], { x, y, size, fill, anchor, o: 0 });
+  show(e, t0, 0.45);
+  return e;
+};
+const chWrap = (p, m, cells) => {
+  cells.forEach(([head, sub, col, mark], i) => {
+    const x = 110 + (i % 2) * 710, y = 190 + Math.floor(i / 2) * 240;
+    const g = G(p, { o: 0, y: 14 });
+    mk('rect', { x, y, width: 670, height: 200, rx: 16, fill: SP_COL.card, stroke: col, 'stroke-width': 2.4, 'stroke-opacity': 0.65 }, g);
+    mk('circle', { cx: x + 62, cy: y + 62, r: 27, fill: col }, g);
+    T(g, String(i + 1), { x: x + 62, y: y + 73, size: 29, fill: COL.board, weight: 700, anchor: 'middle' });
+    T(g, head, { x: x + 116, y: y + 76, size: 31, fill: SP_COL.chalk, weight: 700 });
+    T(g, sub, { x: x + 116, y: y + 130, size: 23, fill: SP_COL.dim, weight: 550 });
+    tw(g, { o: 1, y: 0 }, m(mark), 0.55, out);
+  });
+};
+// Band frame with Ec/Ev blocks; returns geometry.
+function chBands(p, x, y, w, gapH = 150) {
+  const g = G(p);
+  mk('rect', { x, y, width: w, height: 92, fill: SP_COL.beam, 'fill-opacity': 0.26, stroke: SP_COL.beam, 'stroke-width': 2.4 }, g);
+  T(g, '导带 Ec', { x: x + w / 2, y: y + 58, size: 24, fill: SP_COL.chalk, weight: 700, anchor: 'middle' });
+  mk('rect', { x, y: y + 92 + gapH, width: w, height: 92, fill: SP_COL.warm, 'fill-opacity': 0.26, stroke: SP_COL.warm, 'stroke-width': 2.4 }, g);
+  T(g, '价带 Ev', { x: x + w / 2, y: y + 92 + gapH + 58, size: 24, fill: SP_COL.chalk, weight: 700, anchor: 'middle' });
+  return { g, ecY: y + 92, evY: y + 92 + gapH };
+}
+
+const BEATS = [
+  ['intro', '开场', (m, D) => {
+    const p = panel(0);
+    const g = G(p, { o: 0, y: 16 });
+    T(g, 'UNIT 2 · 第 7 章', { x: 800, y: 158, size: 25, fill: SP_COL.good, weight: 700, anchor: 'middle' });
+    T(g, 'n 型半导体的温度之旅与简并', { x: 800, y: 232, size: 50, fill: SP_COL.chalk, weight: 700, anchor: 'middle' });
+    tw(g, { o: 1, y: 0 }, 0.1, 0.55, out);
+    const zones = [['冻析', SP_COL.beam], ['平台', SP_COL.good], ['过渡', SP_COL.light], ['本征', SP_COL.warm]];
+    zones.forEach(([name, col], i) => {
+      const x = 250 + i * 285;
+      const c = chCard(p, x, 350, 250, 170, col, m('a') + i * 0.55);
+      T(c, name, { x: x + 125, y: 448, size: 32, fill: col, weight: 700, anchor: 'middle' });
+      if (i < 3) spArrow(p, x + 256, 435, x + 280, 435, { color: SP_COL.dim, width: 3.4, head: 11 });
+    });
+    chText(p, '低温冻析走到高温本征，再看掺杂太重时旧公式在哪里失效', 800, 648,
+      m('b'), { size: 23, fill: SP_COL.light, anchor: 'middle', weight: 600 });
+  }],
+
+  ['equation', '电中性总方程', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '01 · 总方程', '一条电中性方程定全局');
+    // Charge balance scale
+    const bal = G(p, { o: 0 });
+    show(bal, 0.12, 0.45);
+    mk('line', { x1: 300, y1: 330, x2: 1300, y2: 330, stroke: SP_COL.chalk, 'stroke-width': 5, 'stroke-linecap': 'round' }, bal);
+    mk('path', { d: 'M760 560 L800 345 L840 560 Z', fill: SP_COL.dim, 'fill-opacity': 0.5, stroke: SP_COL.dim, 'stroke-width': 2 }, bal);
+    const neg = chCard(p, 260, 200, 380, 120, SP_COL.beam, m('a'));
+    T(neg, '负电荷：电子 n₀', { x: 450, y: 272, size: 26, fill: SP_COL.beam, weight: 700, anchor: 'middle' });
+    const pos = chCard(p, 960, 200, 420, 120, SP_COL.warm, m('a') + 0.7);
+    T(pos, '正电荷：nD⁺ + p₀', { x: 1170, y: 272, size: 26, fill: SP_COL.warm, weight: 700, anchor: 'middle' });
+    chTex(p, String.raw`n_0=n_D^++p_0`, 800, 656, m('a') + 1.2, { size: 40, fill: SP_COL.good, anchor: 'middle' });
+    chText(p, '温度与掺杂给定，未知量只有 EF；四区 = 不同项主导的四种近似', 800, 716,
+      m('c'), { size: 22, fill: SP_COL.light, anchor: 'middle', weight: 600 });
+  }],
+
+  ['weak', '弱电离区', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '02 · 弱电离区', '低温冻析：载流子被冻在施主上');
+    const fig = spTempTravel(p, { x: 180, y: 158, w: 1240, h: 500, title: 'n₀(T) 与 EF(T) 双联（拖动温度）',
+      slider: { label: '温度 T', min: 50, max: 700, step: 10, init: 60, unit: 'K' } });
+    S.fig = fig;
+    prog(q => fig.to(60 + q * 90), m('a'), chDur(m('a'), 6, D), io);
+    chTex(p, String.raw`n_0=\sqrt{\frac{N_cN_D}{2}}e^{-\Delta E_D/2k_BT}`, 800, 716, m('c'),
+      { size: 29, anchor: 'middle' });
+    chText(p, 'EF 在 Ec 与 ED 之间，零温在正中间', 800, 160, m('b'), { size: 1, fill: SP_COL.board, anchor: 'middle' });
+  }],
+
+  ['saturation', '强电离区', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '03 · 强电离区', '平台：器件工作区，浓度由掺杂设定');
+    const fig = spTempTravel(p, { x: 180, y: 158, w: 1240, h: 500, title: 'n₀(T) 平台与 EF(T) 缓降（拖动温度）',
+      slider: { label: '温度 T', min: 50, max: 700, step: 10, init: 180, unit: 'K' } });
+    S.fig = fig;
+    prog(q => fig.to(180 + q * 220), m('b'), chDur(m('b'), 7, D), io);
+    chTex(p, String.raw`n_0\approx N_D,\quad E_F=E_c+k_BT\ln\frac{N_D}{N_c}`, 800, 716, m('c'),
+      { size: 28, anchor: 'middle' });
+  }],
+
+  ['transition', '过渡与本征区', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '04 · 过渡→本征', '本征激发淹没掺杂，EF 回到 Ei');
+    const fig = spTempTravel(p, { x: 180, y: 158, w: 1240, h: 500, title: '过渡区到本征区（拖动温度）',
+      slider: { label: '温度 T', min: 50, max: 700, step: 10, init: 430, unit: 'K' } });
+    S.fig = fig;
+    prog(q => fig.to(430 + q * 250), m('a'), chDur(m('a'), 8, D), io);
+    chTex(p, String.raw`E_F=E_i+k_BT\,\mathrm{arsinh}\frac{N_D}{2n_i}`, 800, 716, m('b'),
+      { size: 28, anchor: 'middle' });
+  }],
+
+  ['degenerate', '简并判据', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '05 · 简并判据', 'EF 冲进导带，玻尔兹曼近似失效');
+    const dia = G(p, { o: 0 });
+    show(dia, 0.12, 0.45);
+    const { ecY, evY } = chBands(dia, 380, 220, 840, 190);
+    const ef = mk('line', { x1: 380, y1: ecY + 110, x2: 1220, y2: ecY + 110, stroke: SP_COL.light, 'stroke-width': 3.4, 'stroke-dasharray': '10 7' }, dia);
+    const efLab = T(dia, 'EF（轻掺杂）', { x: 800, y: ecY + 94, size: 22, fill: SP_COL.light, weight: 700, anchor: 'middle' });
+    prog(q => {
+      const y = ecY + 110 - q * 165;
+      ef.setAttribute('y1', y.toFixed(1));
+      ef.setAttribute('y2', y.toFixed(1));
+      efLab.setAttribute('y', (y - 16).toFixed(1));
+      efLab.textContent = q < 0.45 ? 'EF 靠近 Ec（弱简并灰区）' : q < 0.8 ? 'EF 紧贴 Ec' : 'EF 进入导带：简并！';
+    }, m('a'), chDur(m('a'), 7, D), io);
+    const warn = chCard(p, 430, 620, 740, 76, SP_COL.bad, m('c'));
+    T(warn, '判据看 Ec − EF 的距离，不只看掺杂数字', { x: 800, y: 668, size: 23, fill: SP_COL.bad, weight: 700, anchor: 'middle' });
+  }],
+
+  ['effects', '简并效应', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '06 · 简并效应', '杂质带、能带尾、费米积分');
+    const items = [
+      ['杂质能带', '与导带相连，杂质带导电', SP_COL.beam, 'a'],
+      ['能带尾', '有效禁带变窄，ni 有效增大', SP_COL.warm, 'b'],
+      ['费米积分', '乘积律 n₀p₀=ni² 不再成立', SP_COL.bad, 'c'],
+    ];
+    items.forEach(([head, sub, col, mark], i) => {
+      const x = 110 + i * 480;
+      const g = G(p, { o: 0, y: 14 });
+      mk('rect', { x, y: 220, width: 420, height: 300, rx: 16, fill: SP_COL.card, stroke: col, 'stroke-width': 2.4, 'stroke-opacity': 0.65 }, g);
+      T(g, head, { x: x + 210, y: 292, size: 29, fill: col, weight: 700, anchor: 'middle' });
+      T(g, sub, { x: x + 210, y: 356, size: 21, fill: SP_COL.chalk, weight: 600, anchor: 'middle' });
+      tw(g, { o: 1, y: 0 }, m(mark), 0.55, out);
+    });
+    // Band tail sketch under first two cards
+    const tail = G(p, { o: 0 });
+    const curve = path(tail, 'M420 620 H760 Q900 620 940 560 H1180', { stroke: SP_COL.warm, 'stroke-width': 4, fill: 'none' }, { d: 0 });
+    T(tail, '带边拖尾', { x: 800, y: 664, size: 20, fill: SP_COL.warm, weight: 700, anchor: 'middle' });
+    show(tail, m('b') + 0.6, 0.45);
+    draw(curve, m('b') + 0.8, 1.0);
+    chTex(p, String.raw`n_0=N_c\frac{2}{\sqrt{\pi}}F_{1/2}\!\left(\frac{E_F-E_c}{k_BT}\right)`, 800, 724, m('c') + 0.8,
+      { size: 27, anchor: 'middle' });
+  }],
+
+  ['q1', '随堂测验', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '随堂测验', '找到工作平台');
+    const fig = spTempTravel(p, { x: 724, y: 158, w: 792, h: 512, title: '温度之旅（参考图）',
+      slider: { label: '温度 T', min: 50, max: 700, step: 10, init: 90, unit: 'K' } });
+    S.fig = fig;
+  }, {
+    ask: done => quiz({ x: 48, y: 155, w: 635, cls: 'side' }, [
+      { id: 'c-ch07-1', prompt: ['把温度调到室温附近的饱和平台区（约 300 K）'],
+        build: spSliderTask(S.fig, { getVal: () => S.fig.getVal(), step: 10, min: 50, max: 700,
+          format: v => '当前温度 = ' + v + ' K', predicate: v => v >= 280 && v <= 320,
+          why: '室温附近施主基本全电离、本征激发可忽略，n0≈ND 形成平台。',
+          hintMsg: '平台在两次爬升之间，室温正在其中。', answerVal: 300 }) },
+      { id: 'c-ch07-2', prompt: ['哪种情形必须用费米–狄拉克分布？'],
+        build: choice([['EF 进入导带（简并）'], ['EF 在禁带中央附近'], ['低温弱电离区']], 0,
+          '简并时玻尔兹曼近似失效，浓度须用费米积分。',
+          [null, 'EF 远离带边正是玻尔兹曼近似的好区。', '弱电离区 EF 仍远离导带底，可用近似。']) },
+    ], done, '随堂测验'),
+  }],
+
+  ['wrap', '本章小结', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '本章核心回顾', 'n 型半导体的温度之旅与简并');
+    chWrap(p, m, [
+      ['一条方程统管四区', '区别只是哪一项主导', SP_COL.beam, 'w1'],
+      ['冻析→平台→本征', '平台是器件工作区', SP_COL.good, 'w2'],
+      ['EF 一路降回 Ei', '从施主能级附近出发', SP_COL.warm, 'w3'],
+      ['简并使旧公式失效', '玻尔兹曼近似与乘积律', SP_COL.light, 'w4'],
+    ]);
+  }],
+
+  ['final', '章节综合练习', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '章节综合练习', 'n 型半导体的温度之旅与简并');
+  }, {
+    ask: done => quiz(SCREEN, [
+      { id: 'p-ch07-1', prompt: ['低温下 n 型样品电阻急剧变大，主要因为？'],
+        build: choice([['施主冻析、电子浓度骤降'], ['迁移率变为零'], ['空穴大量产生']], 0,
+          '弱电离区 n0 远小于 ND 且随降温指数减小。',
+          [null, '迁移率变化远不及浓度指数变化。', '低温本征激发更弱。']) },
+      { id: 'p-ch07-2', prompt: ['饱和平台区升温时，EF 怎样移动？'],
+        build: choice([['向 Ei 方向下移'], ['向 Ec 上移'], ['严格不动']], 0,
+          'EF=Ec+kBT ln(ND/Nc)，升温时下移并最终趋向 Ei。',
+          [null, '方向反了。', '平台是浓度不变，EF 在动。']) },
+      { id: 'p-ch07-3', prompt: ['简并半导体中哪条仍成立？'],
+        build: choice([['电中性条件'], ['n0p0=ni²'], ['玻尔兹曼近似']], 0,
+          '电中性是基本守恒；乘积律与玻尔兹曼近似在简并时失效。',
+          [null, '简并时乘积律不成立。', '简并正是近似失效区。']) },
+    ], done, '章节综合练习'),
+  }],
+
+  ['finish', '完成成绩单', (m, D) => { panel(0); }, { ask: finishCard }],
+].map(([id, title, run, extra]) => ({ id, title, run, ...extra }));
+
+boot();
+</script>
+</body>
+</html>

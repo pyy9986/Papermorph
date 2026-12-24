@@ -1,0 +1,477 @@
+<!doctype html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>第 8 章：从产线到产品：工具、挑战、InFO/eWLB 与面板级</title>
+<link rel="icon" href="../../assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../lib/engine.css">
+<link rel="expect" href="#bar" blocking="render">
+</head>
+<body>
+<script src="../lib/engine.js"></script>
+<script src="../lib/mathjax.js"></script>
+<script src="../lib/icpkg.js"></script>
+<script src="audio/zh/timings.js"></script>
+<script>
+'use strict';
+const CHAPTER = { number: 8, title: '从产线到产品：工具、挑战、InFO/eWLB 与面板级', minutes: 6, language: 'zh', next: '../ch09/' };
+
+/* ---------- chapter helpers (hand-tuned for this chapter) ---------- */
+const chText = (p, str, x, y, t0, { size = 24, fill = ICPKG_COL.chalk, anchor = 'start', weight = 500 } = {}) => {
+  const e = T(p, str, { x, y, size, fill, anchor, weight, o: 0 });
+  show(e, t0, 0.45);
+  return e;
+};
+const chHeader = (p, kicker, titleStr, t0 = 0.08) => {
+  const g = G(p, { o: 0, y: -8 });
+  T(g, kicker, { x: 84, y: 66, size: 19, fill: ICPKG_COL.dim, weight: 600 });
+  T(g, titleStr, { x: 84, y: 110, size: 37, fill: ICPKG_COL.chalk, weight: 700 });
+  tw(g, { o: 1, y: 0 }, t0, 0.42, out);
+  return g;
+};
+const chCard = (p, x, y, w, h, stroke = ICPKG_COL.dim, t0 = 0.18) => {
+  const g = G(p, { o: 0, y: 10 });
+  mk('rect', { x, y, width: w, height: h, rx: 14, fill: ICPKG_COL.card, stroke, 'stroke-width': 2.2, 'stroke-opacity': 0.68 }, g);
+  tw(g, { o: 1, y: 0 }, t0, 0.42, out);
+  return g;
+};
+
+const Q1_CARD = { x: 48, y: 170, w: 452, cls: 'side' };
+const FINAL_ROWS = [
+  {
+    parts: [TX(String.raw`\text{20 mm 封装：晶圆 } `), { box: '148' }, TX(String.raw`\ \text{颗，面板 } 660\ \text{颗}`)],
+    why: '20×20 mm 封装 300 mm 晶圆 148 颗、610×457 mm 面板 660 颗（L11 p84）。',
+    hint: 'PLP 排布图锚点。',
+  },
+  {
+    parts: [TX(String.raw`\text{光刻工具须处理 } \pm`), { box: '3' }, TX(String.raw`\ \mathrm{mm}\text{ 晶圆翘曲}`)],
+    why: '光刻工具须处理 ±3 mm 晶圆翘曲，需大聚焦深度（L11 p59）。',
+    hint: '翘曲晶圆焦点扫描。',
+  },
+  {
+    parts: [TX(String.raw`\text{PVD 前脱气超过 } `), { box: '30' }, TX(String.raw`\ \text{分钟除水分}`)],
+    why: '脱气超过 30 分钟几乎去除面板上大部分水分（L11 p64）。',
+    hint: '溅射种子层前一步。',
+  },
+];
+
+/* ---------- BEATS (15 beats, matching narration.zh.json) ---------- */
+const BEATS = [
+  ['intro', '从产线到产品', (m, D) => {
+    const g = G(scene, { o: 0, y: 18 });
+    T(g, 'UNIT 2 · 第 8 章 · 工具 / 挑战 / 应用 / 面板级', { x: 800, y: 104, size: 26, fill: ICPKG_COL.bump, weight: 700, anchor: 'middle' });
+    T(g, '从产线到产品', { x: 800, y: 186, size: 64, fill: ICPKG_COL.chalk, weight: 700, anchor: 'middle' });
+    T(g, '工具 · 挑战 · InFO/eWLB · 面板级', { x: 800, y: 256, size: 38, fill: ICPKG_COL.dim, weight: 600, anchor: 'middle' });
+    tw(g, { o: 1, y: 0 }, 0.12, 0.85, out);
+    const hero = G(scene, { o: 0 });
+    show(hero, m('a'), 0.4);
+    const stops = [['拾放', ICPKG_COL.si], ['模塑', ICPKG_COL.emc], ['光刻', ICPKG_COL.bump], ['PVD', ICPKG_COL.cu], ['产品', ICPKG_COL.si]];
+    stops.forEach(([label, col], i) => {
+      const x = 220 + i * 290;
+      const b = G(hero, { o: 0, y: 16 });
+      mk('rect', { x, y: 420, width: 230, height: 130, rx: 14, fill: col, opacity: 0.3, stroke: col, 'stroke-width': 2.6 }, b);
+      T(b, label, { x: x + 115, y: 498, size: 34, fill: ICPKG_COL.chalk, weight: 700, anchor: 'middle' });
+      tw(b, { o: 1, y: 0 }, m('a') + 0.3 + i * 0.45, 0.6, out);
+      if (i < 4) icpkgArrow(hero, x + 238, 485, x + 282, 485, { color: ICPKG_COL.bump, width: 3.6, head: 12 });
+    });
+    T(hero, '用什么工具做 · 难在哪 · 产品长什么样 · 再往大扩怎么办', { x: 800, y: 692, size: 27, fill: ICPKG_COL.emc, weight: 700, anchor: 'middle' });
+    tw(g, { o: 0, y: -16 }, D - 0.75, 0.6);
+    hide(hero, D - 0.75, 0.6);
+  }],
+
+  ['line', '产线工位全景', (m) => {
+    const p = panel(0);
+    chHeader(p, '01 · 设备三组（L11 p46）', '组装 / 模塑 / RDL');
+    const groups = [
+      ['器件组装', '拾放装置', ICPKG_COL.si, m('a'), '精确嵌入、最小位移'],
+      ['模塑', '压模', ICPKG_COL.emc, m('a') + 0.6, '重构晶圆成型'],
+      ['RDL', '光刻 + PVD', ICPKG_COL.cu, m('b'), '图形化与种子层'],
+    ];
+    groups.forEach(([title, tool, col, t0, sub], i) => {
+      const x = 84 + i * 492;
+      const card = chCard(p, x, 260, 460, 360, col, t0);
+      T(card, title, { x: x + 230, y: 340, size: 30, fill: col, weight: 700, anchor: 'middle' });
+      T(card, tool, { x: x + 230, y: 440, size: 40, fill: ICPKG_COL.chalk, weight: 700, anchor: 'middle' });
+      T(card, sub, { x: x + 230, y: 520, size: 21, fill: ICPKG_COL.dim, weight: 600, anchor: 'middle' });
+      if (i < 2) icpkgArrow(p, x + 466, 440, x + 486, 440, { color: ICPKG_COL.bump, width: 3.6, head: 11 });
+    });
+    chText(p, '共同要求：为大晶圆 / 面板提供高产量、高准确度（p46）', 800, 712, m('c'), { size: 24, fill: ICPKG_COL.bump, weight: 700, anchor: 'middle' });
+  }],
+
+  ['pick', '拾放精度与临时键合', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '02 · 拾放与 TBA（L11 p47–p48、p51）', '放得准，焊盘才不用放大');
+    const stage = G(p, { o: 0 });
+    show(stage, m('a'), 0.5);
+    mk('rect', { x: 180, y: 540, width: 760, height: 44, rx: 9, fill: ICPKG_COL.substrate, opacity: 0.85 }, stage);
+    T(stage, '200/300 mm 载体（硅/玻璃）+ 黏合带', { x: 560, y: 568, size: 19, fill: ICPKG_COL.chalk, weight: 700, anchor: 'middle' });
+    mk('rect', { x: 180, y: 512, width: 760, height: 28, fill: ICPKG_COL.bump, opacity: 0.55 }, stage);
+    T(stage, '临时键合胶 TBA', { x: 880, y: 534, size: 18, fill: ICPKG_COL.bump, weight: 700 });
+    const dies = [-270, -90, 90, 270].map(dx => {
+      const d = G(stage);
+      mk('rect', { x: -62, y: -34, width: 124, height: 68, rx: 8, fill: ICPKG_COL.si, opacity: 0.88, stroke: ICPKG_COL.board, 'stroke-width': 1.8 }, d);
+      T(d, '芯片', { x: 0, y: 7, size: 18, fill: ICPKG_COL.board, weight: 700, anchor: 'middle' });
+      put(d, { x: 560 + dx, y: 300 });
+      return d;
+    });
+    const nozzle = G(stage);
+    mk('path', { d: 'M-16 0 h32 l10 90 h-52 Z', fill: ICPKG_COL.dim, opacity: 0.85 }, nozzle);
+    T(nozzle, '真空喷嘴', { x: 0, y: -46, size: 17, fill: ICPKG_COL.dim, weight: 700, anchor: 'middle' });
+    prog(q => {
+      const idx = Math.min(3, Math.floor(q * 4));
+      const local = q * 4 - idx;
+      const dx = [-270, -90, 90, 270][idx];
+      put(nozzle, { x: 560 + dx, y: 210 + Math.sin(local * Math.PI) * 120 });
+      dies.forEach((d, i) => {
+        const placed = i < idx || (i === idx && local > 0.5);
+        put(d, { x: 560 + [-270, -90, 90, 270][i], y: placed ? 478 : 300 });
+      });
+    }, m('a'), icpkgDur(m('a'), 11, D), lin);
+    const side = G(p);
+    chText(side, '最小位移对准光刻掩模', 1040, 280, m('a') + 0.4, { size: 22, fill: ICPKG_COL.chalk, weight: 700 });
+    chText(side, '放不准 → 焊盘加大抵消容差', 1040, 326, m('a') + 0.8, { size: 20, fill: ICPKG_COL.bad, weight: 600 });
+    chText(side, 'TBA：临时粘合，工艺后分离', 1040, 430, m('b'), { size: 22, fill: ICPKG_COL.bump, weight: 700 });
+    chText(side, '不残留、不损坏', 1040, 476, m('b') + 0.4, { size: 20, fill: ICPKG_COL.chalk });
+    chText(side, '减薄 / 背面处理 / 2.5D·3D / FO-WLP', 1040, 580, m('c'), { size: 20, fill: ICPKG_COL.emc, weight: 600 });
+    chText(side, '挑战：最高产量下最大准确度、全局基准对准（p51）', 1040, 664, m('c') + 0.6, { size: 18, fill: ICPKG_COL.dim });
+  }],
+
+  ['debond', '四种解键合选型', (m) => {
+    const p = panel(0);
+    chHeader(p, '03 · 解键合对比（L11 p49–p50）', '激光 / 热滑移 / 化学 / 机械');
+    const rows = [
+      ['激光', ICPKG_COL.si, m('a'), '365 nm · 5~10 W · 光斑 10~50 μm', '超薄 <100 μm / 12 寸+ / 3D', '设备 >100 万美元'],
+      ['热滑移', ICPKG_COL.cu, m('b'), '软化点 +10~20 ℃ · 剪切 5~10 kPa', '厚胶 >50 μm / 热敏感材料', '设备 <50 万美元'],
+      ['化学', ICPKG_COL.emc, m('b') + 0.6, 'NMP/GBL 溶解 2~6 小时', '效率低 · 溶剂残留 / VOC', '设备 <10 万美元'],
+      ['机械', ICPKG_COL.bad, m('c'), '边缘撬动 · 施力角 30~45°', '厚晶圆 >200 μm / 低集成度', '设备 <1 万美元'],
+    ];
+    rows.forEach(([name, col, t0, param, sceneTxt, cost], i) => {
+      const y = 216 + i * 118;
+      const g = G(p, { o: 0, x: -20 });
+      mk('rect', { x: 84, y, width: 1432, height: 100, rx: 12, fill: ICPKG_COL.card, stroke: col, 'stroke-width': 2, 'stroke-opacity': 0.6 }, g);
+      T(g, name, { x: 124, y: y + 62, size: 28, fill: col, weight: 700 });
+      T(g, param, { x: 300, y: y + 62, size: 21, fill: ICPKG_COL.chalk, weight: 600 });
+      T(g, sceneTxt, { x: 920, y: y + 62, size: 20, fill: ICPKG_COL.dim, weight: 600 });
+      T(g, cost, { x: 1480, y: y + 62, size: 20, fill: ICPKG_COL.bump, weight: 700, anchor: 'end' });
+      tw(g, { o: 1, x: 0 }, t0, 0.5, out);
+    });
+    chText(p, '键合期间须耐高温 / 化学腐蚀 / 机械应力，保粘合力与平整度（p49）；参数为课件给值、时效待核。',
+      800, 734, m('c') + 0.7, { size: 19, fill: ICPKG_COL.dim, weight: 600, anchor: 'middle' });
+  }],
+
+  ['q1', '随堂测验 1', () => {
+    const p = panel(0);
+    chHeader(p, '随堂测验 1', '解键合选型');
+    const stage = G(p, { o: 0 });
+    show(stage, 0.3, 0.5);
+    mk('rect', { x: 760, y: 430, width: 620, height: 26, rx: 8, fill: ICPKG_COL.si, opacity: 0.85 }, stage);
+    T(stage, '超薄晶圆 80 μm', { x: 1070, y: 410, size: 22, fill: ICPKG_COL.si, weight: 700, anchor: 'middle' });
+    mk('rect', { x: 760, y: 456, width: 620, height: 20, fill: ICPKG_COL.bump, opacity: 0.6 }, stage);
+    mk('rect', { x: 760, y: 476, width: 620, height: 40, rx: 8, fill: ICPKG_COL.substrate, opacity: 0.85 }, stage);
+    T(stage, '玻璃载板', { x: 1070, y: 544, size: 20, fill: ICPKG_COL.dim, weight: 700, anchor: 'middle' });
+    [0, 1, 2].forEach(i => icpkgArrow(stage, 900 + i * 170, 300, 900 + i * 170, 424, { color: ICPKG_COL.bump, width: 3.6, head: 12 }));
+    T(stage, '365 nm 激光穿透玻璃', { x: 1070, y: 272, size: 21, fill: ICPKG_COL.bump, weight: 700, anchor: 'middle' });
+  }, {
+    ask: done => quiz(Q1_CARD, [
+      {
+        id: 'c-debond-pick',
+        prompt: ['80 μm 超薄晶圆、预算充足，选哪种解键合（p50）？'],
+        build: choice(
+          [
+            ['激光：低应力高精度，适 <100 μm 超薄晶圆'],
+            ['机械剥离：最便宜'],
+            ['化学浸泡：最温和'],
+          ],
+          0,
+          '正确！激光穿透玻璃载板解离气化，适超薄晶圆（p50）。',
+          [
+            null,
+            '机械高应力易裂，只适 >200 μm 厚晶圆（p50）。',
+            '化学 2~6 小时效率低、有溶剂残留（p50）。',
+          ]),
+      },
+      {
+        id: 'c-pick-why',
+        prompt: ['拾放为什么是关键工序（p47）？'],
+        build: choice(
+          [
+            ['器件须最小位移嵌入，以对准第一介电层光刻掩模'],
+            ['拾放机最贵'],
+            ['芯片怕光，必须快放'],
+          ],
+          0,
+          '正确！放不准就得加大焊盘抵消容差（p47、p51）。',
+          [
+            null,
+            '关键在精度对准，不在价格（p47）。',
+            '与光照无关，是位置精度问题（p47）。',
+          ]),
+      },
+    ], done, '随堂测验 1'),
+  }],
+
+  ['mold', '三种模塑 + 缺陷对策', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '04 · 模塑方式（L11 p52–p58）', '模压 / 传递 / 注塑');
+    const fig = icpkgMoldExplorer(p, { x: 84, y: 170, w: 1010, h: 570, init: { mode: 'compression', phase: 0 } });
+    prog(q => {
+      const modes = ['compression', 'transfer', 'injection'];
+      fig.to({ mode: modes[Math.min(2, Math.floor(q * 3))], phase: (q * 3) % 1 });
+    }, m('a'), icpkgDur(m('a'), 12, D), lin);
+    const side = G(p);
+    chText(side, '模压：FO-WLP 传统路线', 1130, 260, m('a'), { size: 22, fill: ICPKG_COL.emc, weight: 700 });
+    chText(side, '压力小 · 更薄更小 · 浪费最少', 1130, 306, m('a') + 0.4, { size: 19, fill: ICPKG_COL.chalk });
+    chText(side, '传递：流速约 3~15 mm/s', 1130, 396, m('b'), { size: 21, fill: ICPKG_COL.cu, weight: 700 });
+    chText(side, '注塑：大批量复杂精细件', 1130, 486, m('c'), { size: 21, fill: ICPKG_COL.si, weight: 700 });
+    chText(side, '缺陷对策（p58）', 1130, 576, m('c') + 0.6, { size: 21, fill: ICPKG_COL.bad, weight: 700 });
+    chText(side, '空隙→高真空；流痕→减流动', 1130, 622, m('c') + 1.0, { size: 19, fill: ICPKG_COL.chalk });
+    chText(side, '翘曲→匹配 CTE + 低温成型', 1130, 664, m('c') + 1.4, { size: 19, fill: ICPKG_COL.chalk });
+  }],
+
+  ['litho', '光刻：翘曲晶圆上成像', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '05 · 光刻（L11 p59–p61）', '±3 mm 翘曲也要对准');
+    const stage = G(p, { o: 0 });
+    show(stage, m('a'), 0.5);
+    const wafer = mk('path', { d: 'M200 560 Q800 400 1400 560', stroke: ICPKG_COL.emc, 'stroke-width': 18, fill: 'none', 'stroke-linecap': 'round' }, stage);
+    T(stage, '翘曲 ±3 mm 的重构晶圆（放大示意）', { x: 800, y: 650, size: 21, fill: ICPKG_COL.emc, weight: 700, anchor: 'middle' });
+    const head = G(stage);
+    mk('rect', { x: -90, y: -70, width: 180, height: 70, rx: 12, fill: ICPKG_COL.bump, opacity: 0.9 }, head);
+    T(head, '步进相机', { x: 0, y: -26, size: 20, fill: ICPKG_COL.board, weight: 700, anchor: 'middle' });
+    const beam = mk('path', { d: 'M-46 0 L0 150 L46 0', fill: ICPKG_COL.bump, opacity: 0.3 }, head);
+    const fields = [-480, -240, 0, 240, 480].map(dx =>
+      mk('rect', { x: 800 + dx - 70, y: 470 - 80 * (1 - Math.pow(dx / 600, 2)), width: 140, height: 26, rx: 6, fill: ICPKG_COL.si, opacity: 0.25, stroke: ICPKG_COL.si, 'stroke-width': 2 }, stage));
+    prog(q => {
+      const idx = Math.min(4, Math.floor(q * 5));
+      const dx = [-480, -240, 0, 240, 480][idx];
+      put(head, { x: 800 + dx, y: 300 - 60 * (1 - Math.pow(dx / 600, 2)) });
+      fields.forEach((f, i) => f.setAttribute('opacity', i <= idx ? '0.85' : '0.25'));
+    }, m('b'), icpkgDur(m('b'), 10, D), lin);
+    chText(p, '大聚焦深度在扭曲晶圆上成平面像（p59）', 800, 152, m('a') + 0.4, { size: 22, fill: ICPKG_COL.chalk, weight: 600, anchor: 'middle' });
+    chText(p, '步进逐场曝光：局部对准 + 实时自动放大补偿位移（p60–p61）', 800, 716, m('c'), { size: 21, fill: ICPKG_COL.bump, weight: 700, anchor: 'middle' });
+    chText(p, '整片掩模一次成像：处理不了局部管芯位移与面板翘曲（p60）', 800, 758, m('c') + 0.6, { size: 19, fill: ICPKG_COL.bad, weight: 600, anchor: 'middle' });
+  }],
+
+  ['pvd', 'PVD 溅射与脱气', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '06 · PVD 溅射种子层（L11 p63–p64）', '先脱气，再溅射');
+    const stage = G(p, { o: 0 });
+    show(stage, m('a'), 0.5);
+    mk('rect', { x: 300, y: 240, width: 1000, height: 54, rx: 10, fill: ICPKG_COL.cu, opacity: 0.85 }, stage);
+    T(stage, '溅射靶材', { x: 800, y: 276, size: 21, fill: ICPKG_COL.board, weight: 700, anchor: 'middle' });
+    mk('rect', { x: 300, y: 560, width: 1000, height: 64, rx: 10, fill: ICPKG_COL.emc, opacity: 0.35, stroke: ICPKG_COL.emc, 'stroke-width': 2.4 }, stage);
+    T(stage, '环氧模塑晶圆（吸水分！）', { x: 800, y: 602, size: 21, fill: ICPKG_COL.emc, weight: 700, anchor: 'middle' });
+    const seed = mk('rect', { x: 300, y: 540, width: 1000, height: 0, fill: ICPKG_COL.cu, opacity: 0.95 }, stage);
+    const rain = [];
+    for (let i = 0; i < 26; i++) rain.push(mk('circle', { r: 6, fill: ICPKG_COL.cu }, stage));
+    const vapor = [];
+    for (let i = 0; i < 14; i++) vapor.push(mk('circle', { r: 9, fill: ICPKG_COL.si, opacity: 0.7 }, stage));
+    prog(q => {
+      // First half: moisture outgassing up; second half: seed rain down.
+      vapor.forEach((el, i) => {
+        const cyc = (q * 2 + i / 14) % 1;
+        el.setAttribute('cx', String(380 + (i * 67) % 840));
+        el.setAttribute('cy', (540 - cyc * 190).toFixed(1));
+        el.setAttribute('opacity', q < 0.5 ? String(Math.sin(cyc * Math.PI) * 0.8) : '0');
+      });
+      rain.forEach((el, i) => {
+        const cyc = (q * 2 + i / 26) % 1;
+        el.setAttribute('cx', String(340 + (i * 41) % 920));
+        el.setAttribute('cy', (310 + cyc * 225).toFixed(1));
+        el.setAttribute('opacity', q >= 0.5 ? String(Math.sin(cyc * Math.PI) * 0.95) : '0');
+      });
+      seed.setAttribute('height', q >= 0.5 ? ((q - 0.5) * 2 * 20).toFixed(1) : '0');
+      seed.setAttribute('y', q >= 0.5 ? (560 - (q - 0.5) * 2 * 20).toFixed(1) : '560');
+    }, m('b'), icpkgDur(m('b'), 11, D), lin);
+    chText(p, '真空脱气 >30 分钟：几乎去除大部分水分，防焊盘氧化、降接触电阻（p64）', 800, 700, m('b') + 0.4, { size: 21, fill: ICPKG_COL.si, weight: 700, anchor: 'middle' });
+    chText(p, '不得加热至 EMC 的 Tg 以上，否则软化位移（p64，校正重复「玻璃化」）', 800, 746, m('c'), { size: 19, fill: ICPKG_COL.bad, weight: 600, anchor: 'middle' });
+  }],
+
+  ['cases1', 'InFO 与 SWIFT', (m) => {
+    const p = panel(0);
+    chHeader(p, '07 · 案例一（L11 p69–p74）', 'InFO 大容量，SWIFT 细线宽');
+    const info = chCard(p, 84, 220, 700, 470, ICPKG_COL.si, m('a'));
+    T(info, 'InFO（台积电，2016）', { x: 434, y: 292, size: 28, fill: ICPKG_COL.si, weight: 700, anchor: 'middle' });
+    const is = G(info, { o: 0 });
+    show(is, m('a') + 0.3, 0.5);
+    mk('rect', { x: 184, y: 520, width: 500, height: 34, rx: 8, fill: ICPKG_COL.substrate, opacity: 0.85 }, is);
+    T(is, '玻璃承载板 + 激光解键合', { x: 434, y: 588, size: 17, fill: ICPKG_COL.dim, weight: 700, anchor: 'middle' });
+    mk('rect', { x: 284, y: 430, width: 300, height: 82, rx: 9, fill: ICPKG_COL.si, opacity: 0.85, stroke: ICPKG_COL.board, 'stroke-width': 2 }, is);
+    T(is, 'A10 处理器（Face-up）', { x: 434, y: 480, size: 19, fill: ICPKG_COL.board, weight: 700, anchor: 'middle' });
+    [-200, 200].forEach(dx => mk('rect', { x: 434 + dx - 22, y: 356, width: 44, height: 156, fill: ICPKG_COL.cu, stroke: ICPKG_COL.board, 'stroke-width': 1.8 }, is));
+    T(is, '大铜柱', { x: 434, y: 342, size: 18, fill: ICPKG_COL.cu, weight: 700, anchor: 'middle' });
+    T(info, '高 CTE 玻璃临时支撑解决 eWLB 翘曲（p71）', { x: 434, y: 640, size: 18, fill: ICPKG_COL.chalk, weight: 600, anchor: 'middle' });
+    const swift = chCard(p, 816, 220, 700, 470, ICPKG_COL.cu, m('b'));
+    T(swift, 'SWIFT（Amkor）', { x: 1166, y: 292, size: 28, fill: ICPKG_COL.cu, weight: 700, anchor: 'middle' });
+    const ss = G(swift, { o: 0 });
+    show(ss, m('b') + 0.3, 0.5);
+    mk('rect', { x: 916, y: 520, width: 500, height: 34, rx: 8, fill: ICPKG_COL.si, opacity: 0.4, stroke: ICPKG_COL.si, 'stroke-width': 2.2 }, ss);
+    T(ss, '硅载体（后释放）', { x: 1166, y: 588, size: 17, fill: ICPKG_COL.si, weight: 700, anchor: 'middle' });
+    for (let i = 0; i < 9; i++) mk('line', { x1: 946 + i * 55, y1: 520, x2: 946 + i * 55, y2: 452, stroke: ICPKG_COL.cu, 'stroke-width': 5 }, ss);
+    T(ss, 'RDL 先沉积 · 已演示 2 μm 细线', { x: 1166, y: 430, size: 19, fill: ICPKG_COL.cu, weight: 700, anchor: 'middle' });
+    mk('rect', { x: 1016, y: 356, width: 300, height: 62, rx: 9, fill: ICPKG_COL.si, opacity: 0.85, stroke: ICPKG_COL.board, 'stroke-width': 2 }, ss);
+    T(ss, '精细节距 IC 组装', { x: 1166, y: 396, size: 19, fill: ICPKG_COL.board, weight: 700, anchor: 'middle' });
+    T(swift, '解决高价值多芯片模块不能整弃（p73）', { x: 1166, y: 640, size: 18, fill: ICPKG_COL.chalk, weight: 600, anchor: 'middle' });
+    chText(p, '校正：课件 intergrated 应为 Integrated Fan-Out（p70）。', 800, 740, m('c'), { size: 19, fill: ICPKG_COL.bad, weight: 600, anchor: 'middle' });
+  }],
+
+  ['cases2', 'PoP / 77 GHz 雷达 / eWLB', (m) => {
+    const p = panel(0);
+    chHeader(p, '08 · 案例二（L11 p75–p81）', '堆叠、毫米波、低成本');
+    const cards = [
+      ['PoP 堆叠', ICPKG_COL.si, m('a'), ['内存置处理器顶部', '底部高度 <0.35 mm', '堆叠总高 <0.8 mm', '翘曲数值单位疑误，仅定性']],
+      ['77 GHz 雷达', ICPKG_COL.bump, m('b'), ['英飞凌 FO-WLP', '插损倒装 <0.2 dB', '引线键合高达 2 dB', '天线集成于封装']],
+      ['eWLB', ICPKG_COL.emc, m('c'), ['英飞凌 Face-down', '低成本、工艺简单', '无承载 RDL 翘曲最大难点', '层高差影响光刻聚焦']],
+    ];
+    cards.forEach(([title, col, t0, rows], i) => {
+      const x = 84 + i * 492;
+      const card = chCard(p, x, 220, 460, 440, col, t0);
+      T(card, title, { x: x + 230, y: 292, size: 28, fill: col, weight: 700, anchor: 'middle' });
+      const stage = G(card, { o: 0 });
+      show(stage, t0 + 0.3, 0.5);
+      if (i === 0) {
+        mk('rect', { x: x + 110, y: 340, width: 240, height: 52, rx: 8, fill: ICPKG_COL.emc, opacity: 0.8 }, stage);
+        T(stage, '内存', { x: x + 230, y: 374, size: 18, fill: ICPKG_COL.board, weight: 700, anchor: 'middle' });
+        mk('rect', { x: x + 80, y: 430, width: 300, height: 62, rx: 8, fill: ICPKG_COL.si, opacity: 0.85 }, stage);
+        T(stage, '应用处理器', { x: x + 230, y: 470, size: 18, fill: ICPKG_COL.board, weight: 700, anchor: 'middle' });
+      } else if (i === 1) {
+        [0, 1, 2].forEach(k => mk('path', { d: `M${x + 150 - k * 34} ${392 - k * 12} q80 -52 160 0`, stroke: ICPKG_COL.bump, 'stroke-width': 4, fill: 'none', 'stroke-opacity': 0.9 - k * 0.25 }, stage));
+        mk('rect', { x: x + 110, y: 430, width: 240, height: 62, rx: 8, fill: ICPKG_COL.si, opacity: 0.85 }, stage);
+        T(stage, 'Si-MMIC + 天线', { x: x + 230, y: 470, size: 18, fill: ICPKG_COL.board, weight: 700, anchor: 'middle' });
+      } else {
+        mk('path', { d: `M${x + 60} 470 Q${x + 230} 400 ${x + 400} 470`, stroke: ICPKG_COL.emc, 'stroke-width': 14, fill: 'none', 'stroke-linecap': 'round' }, stage);
+        T(stage, '无承载 RDL 翘曲', { x: x + 230, y: 410, size: 18, fill: ICPKG_COL.bad, weight: 700, anchor: 'middle' });
+      }
+      rows.forEach((row, k) =>
+        T(card, row, { x: x + 230, y: 548 + k * 40, size: 18, fill: k === 3 ? ICPKG_COL.dim : ICPKG_COL.chalk, weight: 600, anchor: 'middle' }));
+    });
+    chText(p, 'p76「翘曲 <60 mm」疑为 60 μm：本课仅定性说明并留痕，不作定量考题。', 800, 724, m('a') + 0.8, { size: 19, fill: ICPKG_COL.bad, weight: 600, anchor: 'middle' });
+  }],
+
+  ['challenge', '挑战清单', (m) => {
+    const p = panel(0);
+    chHeader(p, '09 · 挑战（L11 p67–p68）', '首要挑战：放置准确度');
+    const head = chCard(p, 300, 200, 1000, 110, ICPKG_COL.bad, m('a'));
+    T(head, '芯片位移 + 焊盘共面性（p67）', { x: 800, y: 268, size: 28, fill: ICPKG_COL.bad, weight: 700, anchor: 'middle' });
+    const items = ['模塑料收缩与翘曲', 'RDL 缩放有限（相对 BEOL）', '5G/雷达电损耗', '溅射除气成本高', '大 FO-WLP 板级可靠性', '大型 IC/封装可扩展性', '>20 mm 大封装成本高', '高功率散热 · 多器件可维修性'];
+    items.forEach((str, i) => {
+      const x = 140 + (i % 2) * 700, y = 360 + Math.floor(i / 2) * 88;
+      const g = G(p, { o: 0, x: -16 });
+      mk('rect', { x, y, width: 620, height: 66, rx: 11, fill: ICPKG_COL.card, stroke: ICPKG_COL.dim, 'stroke-width': 1.8, 'stroke-opacity': 0.55 }, g);
+      T(g, str, { x: x + 310, y: y + 43, size: 20, fill: ICPKG_COL.chalk, weight: 600, anchor: 'middle' });
+      tw(g, { o: 1, x: 0 }, m('b') + i * 0.3, 0.5, out);
+    });
+    chText(p, '每一项，都是前面章节某个权衡的回声。', 800, 756, m('c'), { size: 21, fill: ICPKG_COL.bump, weight: 700, anchor: 'middle' });
+  }],
+
+  ['plp', '面板级封装 PLP', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '10 · 面板级封装（L11 p83–p87）', '圆换方，产能翻四倍多');
+    const fig = icpkgPlpExplorer(p, { x: 84, y: 170, w: 1010, h: 570, init: { size: 28 } });
+    prog(q => fig.to({ size: 28 - q * 8 }), m('b'), icpkgDur(m('b'), 10, D), io);
+    const side = G(p);
+    chText(side, '20×20 mm：148 vs 660', 1130, 280, m('a'), { size: 24, fill: ICPKG_COL.bump, weight: 700 });
+    chText(side, '面板为晶圆 4 倍多（p84）', 1130, 326, m('a') + 0.4, { size: 20, fill: ICPKG_COL.chalk });
+    chText(side, 'PLP：积成层压基板工艺', 1130, 430, m('c'), { size: 21, fill: ICPKG_COL.emc, weight: 700 });
+    chText(side, 'FO-WLP：晶圆后端工艺', 1130, 476, m('c') + 0.4, { size: 20, fill: ICPKG_COL.chalk });
+    chText(side, '电路性能 FO-WLP 优；成本 PLP 低', 1130, 580, m('c') + 0.9, { size: 20, fill: ICPKG_COL.chalk, weight: 600 });
+    chText(side, '另一路线：450 mm 晶圆级 FO-WLP（p83）', 1130, 664, m('c') + 1.3, { size: 18, fill: ICPKG_COL.dim });
+  }],
+
+  ['q2', '随堂测验 2', () => {
+    const p = panel(0);
+    chHeader(p, '随堂测验 2 · 交互实验', '核对 PLP 锚点');
+    const fig = icpkgPlpExplorer(p, { x: 540, y: 170, w: 990, h: 570, init: { size: 28 } });
+    S.q2Fig = fig;
+  }, {
+    ask: done => quiz(Q1_CARD, [
+      {
+        id: 'c-plp-slider',
+        prompt: ['拖动右侧边长滑杆（或聚焦后按 ← / →），把封装边长调到 20 mm 锚点。'],
+        build: icpkgSliderTask(
+          { live: (on, cb) => S.q2Fig.live(on, cb), to: v => S.q2Fig.to(v) },
+          {
+            getVal: () => S.q2Fig.getSize(),
+            step: 1, min: 10, max: 30,
+            format: v => `边长 = ${v.toFixed(0)} mm，晶圆 ${S.q2Fig.getCounts().wafer} 颗 / 面板 ${S.q2Fig.getCounts().panel} 颗`,
+            predicate: v => Math.round(v) === 20,
+            why: '正确！20 mm 时晶圆 148 颗、面板 660 颗，4 倍多（p84）。',
+            hintMsg: '还没到锚点：把边长调到 20 mm。',
+            answerVal: 20,
+            hint: '拖动边长滑杆或按 ← / → 调整，按 Enter 检查',
+          }),
+      },
+      {
+        id: 'c-plp-why',
+        prompt: ['（作业题 4，p88）PLP 的定义与优势是？'],
+        build: choice(
+          [
+            ['以大面板代圆晶圆做扇出，单批数量多、成本低'],
+            ['把晶圆切成方形，性能翻倍'],
+            ['只用高端晶圆后端产线，精度最高'],
+          ],
+          0,
+          '正确！PLP 以面板扩产能降本（p84、答案 p90）。',
+          [
+            null,
+            '面板是层压基板工艺，电路性能反而不如 FO-WLP（p86–p87）。',
+            'PLP 恰恰不用高端制程线材料/工艺/工具（p87）。',
+          ]),
+      },
+    ], done, '随堂测验 2'),
+  }],
+
+  ['final', '章节综合练习', () => {
+    panel(0);
+  }, {
+    ask: done => quiz(SCREEN, [
+      {
+        id: 'p-line-numbers',
+        prompt: ['填三个关键数值（课件定值）：'],
+        build: blanks(FINAL_ROWS),
+      },
+      {
+        id: 'p-homework5',
+        prompt: ['（作业题 5，p88）两个关键剩余问题是？'],
+        build: choice(
+          [
+            ['翘曲/芯片位移，与界面分层长期可靠性'],
+            ['品牌与渠道'],
+            ['晶圆颜色与打标字体'],
+          ],
+          0,
+          '正确！翘曲位移与界面分层可靠性（答案 p90）。',
+          [
+            null,
+            '课件点名的是技术问题（p67–p68、p90）。',
+            '与外观无关（p90）。',
+          ]),
+      },
+      {
+        id: 'p-info-flow',
+        prompt: ['InFO 的流程特征是？'],
+        build: choice(
+          [
+            ['玻璃载片涂 TBA → 大铜柱 → Face-up 贴片 → 塑封 → 磨抛露柱'],
+            ['硅载体先 RDL → 倒装 → 底填'],
+            ['无载体直接模塑 → 引线键合'],
+          ],
+          0,
+          '正确！InFO Face-up + 玻璃承载 + 激光解键合（p71–p72）。',
+          [
+            null,
+            '那是 SWIFT / RDL-first 路线（p73–p74）。',
+            'InFO 用玻璃承载板解决翘曲（p71）。',
+          ]),
+      },
+    ], done, '章节综合练习'),
+  }],
+
+  ['finish', '完成成绩单', () => { panel(0); }, { ask: finishCard }],
+].map(([id, title, run, extra]) => ({ id, title, run, ...extra }));
+
+boot();
+</script>
+</body>
+</html>

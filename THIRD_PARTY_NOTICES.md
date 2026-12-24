@@ -36,9 +36,12 @@ SOFTWARE.
 
 各课程 `lib/` 中的 MathJax（`mathjax.js` 及相关内嵌字体数据）采用 Apache License 2.0。完整许可证已随站点保留在：
 
+- [`project/site/solid-state-physics/lib/mathjax-LICENSE.txt`](project/site/solid-state-physics/lib/mathjax-LICENSE.txt)
+- [`project/site/semiconductor-physics/lib/mathjax-LICENSE.txt`](project/site/semiconductor-physics/lib/mathjax-LICENSE.txt)
 - [`project/site/vlsi-design/lib/mathjax-LICENSE.txt`](project/site/vlsi-design/lib/mathjax-LICENSE.txt)
 - [`project/site/mems-basics/lib/mathjax-LICENSE.txt`](project/site/mems-basics/lib/mathjax-LICENSE.txt)
 - [`project/site/ic-fab/lib/mathjax-LICENSE.txt`](project/site/ic-fab/lib/mathjax-LICENSE.txt)
+- [`project/site/ic-packaging/lib/mathjax-LICENSE.txt`](project/site/ic-packaging/lib/mathjax-LICENSE.txt)
 
 MathJax 项目主页：<https://www.mathjax.org/>。
 

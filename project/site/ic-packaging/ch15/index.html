@@ -1,0 +1,491 @@
+<!doctype html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>第 15 章：MEMS 是什么——会动的芯片与它的传感器</title>
+<link rel="icon" href="../../assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../lib/engine.css">
+<link rel="expect" href="#bar" blocking="render">
+</head>
+<body>
+<script src="../lib/engine.js"></script>
+<script src="../lib/mathjax.js"></script>
+<script src="../lib/icpkg.js"></script>
+<script src="audio/zh/timings.js"></script>
+<script>
+'use strict';
+const CHAPTER = { number: 15, title: 'MEMS 是什么：会动的芯片与它的传感器', minutes: 6, language: 'zh', next: '../ch16/' };
+
+/* ---------- chapter helpers (hand-tuned for this chapter) ---------- */
+const chText = (p, str, x, y, t0, { size = 24, fill = ICPKG_COL.chalk, anchor = 'start', weight = 500 } = {}) => {
+  const e = T(p, str, { x, y, size, fill, anchor, weight, o: 0 });
+  show(e, t0, 0.45);
+  return e;
+};
+const chHeader = (p, kicker, titleStr, t0 = 0.08) => {
+  const g = G(p, { o: 0, y: -8 });
+  T(g, kicker, { x: 84, y: 66, size: 19, fill: ICPKG_COL.dim, weight: 600 });
+  T(g, titleStr, { x: 84, y: 110, size: 37, fill: ICPKG_COL.chalk, weight: 700 });
+  tw(g, { o: 1, y: 0 }, t0, 0.42, out);
+  return g;
+};
+const chCard = (p, x, y, w, h, stroke = ICPKG_COL.dim, t0 = 0.18) => {
+  const g = G(p, { o: 0, y: 10 });
+  mk('rect', { x, y, width: w, height: h, rx: 14, fill: ICPKG_COL.card, stroke, 'stroke-width': 2.2, 'stroke-opacity': 0.68 }, g);
+  tw(g, { o: 1, y: 0 }, t0, 0.42, out);
+  return g;
+};
+
+const Q1_CARD = { x: 48, y: 170, w: 452, cls: 'side' };
+const FINAL_ROWS = [
+  {
+    parts: [TX(String.raw`\text{数字微镜偏转角 } \pm`), { box: '10' }, TX(String.raw`^{\circ}`)],
+    why: '微镜绕铰链偏转 ±10° 改变反射方向实现明暗（L13 p53）。',
+    hint: '微镜阵列那一页的角度。',
+  },
+  {
+    parts: [TX(String.raw`\text{UV 光刻版厚度下限 } `), { box: '1.5' }, TX(String.raw`\ \mathrm{mm}\quad(\text{区间 }1.5\text{–}3)` )],
+    why: 'UV 光刻版为石英玻璃平板，厚度 1.5 ∼ 3 mm，掩模版图制作于铬层（L13 p62）。',
+    hint: 'LIGA 那一页右侧的版。',
+  },
+  {
+    parts: [TX(String.raw`\text{MEMS 四分类之数 } `), { box: '4' }, TX(String.raw`\ \text{类（传感/生物/光学/射频）}`)],
+    why: 'MEMS 分传感、生物、光学、射频四类（L13 p43）。',
+    hint: '四象限分类墙。',
+  },
+];
+
+/* ---------- BEATS (15 beats, matching narration.zh.json) ---------- */
+const BEATS = [
+  ['intro', '会动的芯片', (m, D) => {
+    const g = G(scene, { o: 0, y: 18 });
+    T(g, 'UNIT 4 · 第 15 章 · 射频、光电与 MEMS 封装', { x: 800, y: 120, size: 26, fill: ICPKG_COL.si, weight: 700, anchor: 'middle' });
+    T(g, 'MEMS 是什么', { x: 800, y: 198, size: 64, fill: ICPKG_COL.chalk, weight: 700, anchor: 'middle' });
+    T(g, '会动的芯片与它的传感器：膜片弯、质量块移、微镜翻', { x: 800, y: 256, size: 29, fill: ICPKG_COL.dim, weight: 500, anchor: 'middle' });
+    tw(g, { o: 1, y: 0 }, 0.12, 0.85, out);
+    // Hero: chip with comb mass sliding + membrane bowing + mirror tilting.
+    const hero = G(scene, { o: 0 });
+    show(hero, m('a'), 0.4);
+    mk('rect', { x: 420, y: 380, width: 760, height: 290, rx: 20, fill: ICPKG_COL.card, stroke: ICPKG_COL.si, 'stroke-width': 3 }, hero);
+    T(hero, 'MEMS 芯片剖面（示意）', { x: 800, y: 428, size: 22, fill: ICPKG_COL.dim, weight: 700, anchor: 'middle' });
+    const mass = G(hero);
+    mk('rect', { x: -150, y: -24, width: 300, height: 48, rx: 9, fill: ICPKG_COL.si, opacity: 0.6, stroke: ICPKG_COL.si, 'stroke-width': 2.4 }, mass);
+    T(mass, '惯性质量块', { x: 0, y: 8, size: 19, fill: ICPKG_COL.chalk, weight: 700, anchor: 'middle' });
+    for (let i = 0; i < 5; i++) {
+      mk('rect', { x: -124 + i * 58, y: -96, width: 18, height: 72, fill: ICPKG_COL.bump, opacity: 0.92 }, mass);
+      mk('rect', { x: -96 + i * 58, y: 24, width: 18, height: 72, fill: ICPKG_COL.bump, opacity: 0.92 }, mass);
+    }
+    prog(q => put(mass, { x: 800 + Math.sin(q * Math.PI * 4) * 42, y: 540 }), m('a') + 0.4, icpkgDur(m('a') + 0.4, 8, D), lin);
+    [0, 1, 2, 3, 4, 5].forEach(i => {
+      mk('rect', { x: 620 + i * 58, y: 448, width: 18, height: 62, fill: ICPKG_COL.dim, opacity: 0.7 }, hero);
+      mk('rect', { x: 648 + i * 58, y: 570, width: 18, height: 62, fill: ICPKG_COL.dim, opacity: 0.7 }, hero);
+    });
+    T(hero, '梳齿电容 · 膜片 · 微镜 ±10°（L13 p40–p63）', { x: 800, y: 740, size: 24, fill: ICPKG_COL.bump, weight: 700, anchor: 'middle' });
+    tw(g, { o: 0, y: -16 }, D - 0.75, 0.6);
+    hide(hero, D - 0.75, 0.6);
+  }],
+
+  ['loop', '传感处理执行闭环', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '01 · 系统组成（L13 p41–p42）', '感知 → 处理 → 动作，与环境交互');
+    const nodes = [
+      ['外界信号', '物理 / 化学 / 生物', ICPKG_COL.bump, 300, 300, m('a')],
+      ['微传感器', '转成电信号', ICPKG_COL.si, 800, 240, m('a') + 1.0],
+      ['信号处理', '模拟或数字', ICPKG_COL.emc, 1300, 300, m('b')],
+      ['微执行器', '驱动机械动作', ICPKG_COL.cu, 800, 620, m('b') + 1.2],
+    ];
+    const ring = G(p, { o: 0 });
+    show(ring, m('a') + 0.4, 0.6);
+    mk('ellipse', { cx: 800, cy: 440, rx: 500, ry: 196, fill: 'none', stroke: ICPKG_COL.dim, 'stroke-width': 3, 'stroke-dasharray': '10 9', 'stroke-opacity': 0.7 }, ring);
+    nodes.forEach(([title, note, col, cx, cy, t0]) => {
+      const g = G(p, { o: 0 });
+      show(g, t0, 0.5);
+      mk('rect', { x: cx - 170, y: cy - 62, width: 340, height: 124, rx: 16, fill: ICPKG_COL.card, stroke: col, 'stroke-width': 3 }, g);
+      T(g, title, { x: cx, y: cy - 8, size: 30, fill: col, weight: 700, anchor: 'middle' });
+      T(g, note, { x: cx, y: cy + 36, size: 20, fill: ICPKG_COL.dim, anchor: 'middle' });
+    });
+    const dot = mk('circle', { r: 14, fill: ICPKG_COL.bump, stroke: ICPKG_COL.board, 'stroke-width': 3, opacity: 0 }, p);
+    prog(q => {
+      const a = -Math.PI / 2 + q * Math.PI * 4;
+      dot.setAttribute('cx', (800 + Math.cos(a) * 500).toFixed(1));
+      dot.setAttribute('cy', (440 + Math.sin(a) * 196).toFixed(1));
+      dot.setAttribute('opacity', String(Math.min(1, q * 6) * 0.95));
+    }, m('a') + 0.8, icpkgDur(m('a') + 0.8, 11, D), lin);
+    chText(p, '信息获取 + 处理 + 执行机械操作集于一体（p42）——封装难题全从「能动」来。', 800, 782, m('c'),
+      { size: 24, fill: ICPKG_COL.bump, weight: 600, anchor: 'middle' });
+  }],
+
+  ['classes', 'MEMS 四分类', (m) => {
+    const p = panel(0);
+    chHeader(p, '02 · 四分类（L13 p43–p47）', '传感、生物、光学、射频');
+    const quads = [
+      ['传感 MEMS', '电容/压电/压阻/谐振', '测速度压力加速度气体…', ICPKG_COL.si, 84, 196, m('a')],
+      ['生物 MEMS', '进样→混合→扩增→检测', '芯片自主完成全流程', ICPKG_COL.emc, 816, 196, m('a') + 1.2],
+      ['光学 MEMS / MOEMS', '显示投影 + 通信', '数字微镜阵列 · 光栅光阀', ICPKG_COL.bump, 84, 470, m('b')],
+      ['射频 MEMS', '固定型：传输线滤波器', '可动型：开关调谐可变电容', ICPKG_COL.cu, 816, 470, m('b') + 1.2],
+    ];
+    quads.forEach(([title, l1, l2, col, x, y, t0], i) => {
+      const card = chCard(p, x, y, 700, 240, col, t0);
+      T(card, title, { x: x + 44, y: y + 62, size: 29, fill: col, weight: 700 });
+      T(card, l1, { x: x + 44, y: y + 116, size: 22, fill: ICPKG_COL.chalk });
+      T(card, l2, { x: x + 44, y: y + 162, size: 22, fill: ICPKG_COL.chalk });
+      const stage = G(card, { o: 0 });
+      show(stage, t0 + 0.35, 0.5);
+      if (i === 0) {
+        [0, 1, 2].forEach(k => mk('path', { d: `M${x + 520 + k * 46} ${y + 150} q20 -52 40 0`, stroke: col, 'stroke-width': 4, fill: 'none' }, stage));
+      } else if (i === 1) {
+        mk('path', { d: `M${x + 500} ${y + 80} q70 60 0 110 q-70 -50 0 -110 Z`, fill: col, opacity: 0.5 }, stage);
+        mk('circle', { cx: x + 500, cy: y + 140, r: 14, fill: ICPKG_COL.bump }, stage);
+      } else if (i === 2) {
+        [0, 1, 2].forEach(r => [0, 1, 2].forEach(c => {
+          mk('rect', { x: x + 470 + c * 56, y: y + 52 + r * 52, width: 44, height: 40, rx: 6, fill: col, opacity: 0.35 + ((r + c) % 3) * 0.25 }, stage);
+        }));
+      } else {
+        mk('line', { x1: x + 470, y1: y + 150, x2: x + 640, y2: y + 150, stroke: col, 'stroke-width': 5 }, stage);
+        mk('line', { x1: x + 510, y1: y + 150, x2: x + 596, y2: y + 92, stroke: ICPKG_COL.bump, 'stroke-width': 6, 'stroke-linecap': 'round' }, stage);
+        mk('circle', { cx: x + 510, cy: y + 150, r: 10, fill: ICPKG_COL.bump }, stage);
+      }
+    });
+    chText(p, '射频 MEMS 三层：基础器件 → 组件 → 应用系统（p47）。', 800, 756, m('c'),
+      { size: 22, fill: ICPKG_COL.dim, weight: 600, anchor: 'middle' });
+  }],
+
+  ['pressure', '压力传感器剖面', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '03 · 压力传感器（L13 p49）', '膜片微形变，电学参数跟着变');
+    // Pre-moulded pressure sensor cross-section: leadframe, mould shell, die, metal cover.
+    const stage = G(p, { o: 0 });
+    show(stage, m('a'), 0.5);
+    mk('rect', { x: 330, y: 300, width: 640, height: 300, rx: 20, fill: ICPKG_COL.emc, opacity: 0.22, stroke: ICPKG_COL.emc, 'stroke-width': 3 }, stage);
+    T(stage, '模塑外壳', { x: 390, y: 348, size: 20, fill: ICPKG_COL.emc, weight: 700 });
+    mk('rect', { x: 520, y: 400, width: 260, height: 120, rx: 12, fill: ICPKG_COL.si, opacity: 0.4, stroke: ICPKG_COL.si, 'stroke-width': 2.6 }, stage);
+    const membrane = mk('path', { d: '', fill: 'none', stroke: ICPKG_COL.bump, 'stroke-width': 7, 'stroke-linecap': 'round' }, stage);
+    prog(q => {
+      const bow = Math.sin(q * Math.PI * 2) * 26;
+      membrane.setAttribute('d', `M540 440 Q650 ${(440 + bow).toFixed(1)} 760 440`);
+    }, m('a') + 0.6, icpkgDur(m('a') + 0.6, 10, D), lin);
+    T(stage, '硅敏感膜片', { x: 650, y: 492, size: 19, fill: ICPKG_COL.bump, weight: 700, anchor: 'middle' });
+    mk('rect', { x: 500, y: 300, width: 300, height: 44, rx: 10, fill: ICPKG_COL.dim, opacity: 0.8 }, stage);
+    T(stage, '金属覆盖层', { x: 650, y: 329, size: 18, fill: ICPKG_COL.board, weight: 700, anchor: 'middle' });
+    [0, 1, 2].forEach(k => icpkgArrow(stage, 580 + k * 70, 230, 580 + k * 70, 292, { color: ICPKG_COL.si, width: 4, head: 13 }));
+    T(stage, '压力入口', { x: 650, y: 212, size: 20, fill: ICPKG_COL.si, weight: 700, anchor: 'middle' });
+    [0, 1, 2, 3].forEach(k => {
+      mk('line', { x1: 430 + k * 150, y1: 600, x2: 430 + k * 150, y2: 664, stroke: ICPKG_COL.cu, 'stroke-width': 8, 'stroke-linecap': 'round' }, stage);
+    });
+    T(stage, '引脚框架（引线键合输出）', { x: 650, y: 706, size: 19, fill: ICPKG_COL.cu, weight: 700, anchor: 'middle' });
+    const side = G(p);
+    chText(side, '压力 → 膜片微形变', 1100, 300, m('a'), { size: 23, fill: ICPKG_COL.chalk, weight: 700 });
+    chText(side, '→ 电学参数变化', 1100, 352, m('a') + 0.5, { size: 23, fill: ICPKG_COL.chalk });
+    chText(side, '→ 引线键合至引脚输出', 1100, 404, m('b'), { size: 23, fill: ICPKG_COL.chalk });
+    chText(side, '金属覆盖 + 模塑外壳', 1100, 496, m('b') + 0.6, { size: 22, fill: ICPKG_COL.emc, weight: 700 });
+    chText(side, '保护与支撑（p49）', 1100, 544, m('b') + 1.0, { size: 21, fill: ICPKG_COL.dim });
+    chText(side, '汽车 · 医疗 · 消费电子', 1100, 636, m('c'), { size: 22, fill: ICPKG_COL.bump, weight: 700 });
+  }],
+
+  ['ptypes', '压力三型', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '04 · 三种压力传感器（L13 p50）', '只差参考侧：另一侧 / 大气 / 真空');
+    const fig = icpkgPressureExplorer(p, { x: 84, y: 170, w: 1010, h: 570, init: { mode: 'diff', p1: 78, p2: 30 } });
+    prog(q => {
+      if (q < 0.4) fig.to({ mode: 'diff', p1: 78 - q * 120, p2: 30 + q * 60 });
+      else if (q < 0.7) fig.to({ mode: 'gauge', p1: 72 });
+      else fig.to({ mode: 'abs', p1: 64 });
+    }, m('b'), icpkgDur(m('b'), 14, D), io);
+    const side = G(p);
+    chText(side, '压差型：测 P₁ − P₂', 1130, 250, m('a'), { size: 23, fill: ICPKG_COL.si, weight: 700 });
+    chText(side, '表压型：以大气为参考', 1130, 306, m('a') + 0.5, { size: 22, fill: ICPKG_COL.bump, weight: 700 });
+    chText(side, '绝对型：以真空腔为参考', 1130, 362, m('a') + 1.0, { size: 22, fill: ICPKG_COL.emc, weight: 700 });
+    chText(side, '符号翻转 = 方向翻转', 1130, 456, m('b') + 2, { size: 22, fill: ICPKG_COL.bad, weight: 700 });
+    chText(side, '课件图注基准压力 P₀', 1130, 548, m('c'), { size: 20, fill: ICPKG_COL.dim });
+    chText(side, '本课统一记 P₀（下标）', 1130, 594, m('c') + 0.4, { size: 20, fill: ICPKG_COL.dim });
+  }],
+
+  ['q1', '随堂测验 1', () => {
+    const p = panel(0);
+    chHeader(p, '随堂测验 1 · 交互实验', '把压差调成负值');
+    const fig = icpkgPressureExplorer(p, { x: 540, y: 170, w: 990, h: 570, init: { mode: 'diff', p1: 78, p2: 30 } });
+    S.q1Fig = fig;
+  }, {
+    ask: done => quiz(Q1_CARD, [
+      {
+        id: 'm-pressure-neg',
+        prompt: ['拖动右侧 P₁ / P₂ 滑杆（压差型），让输出变成负值——膜片反向弯曲。键盘 ← / → 调 P₁。'],
+        build: icpkgSliderTask(
+          { live: (on, cb) => S.q1Fig.live(on, cb), to: v => S.q1Fig.to({ mode: 'diff', p1: v }) },
+          {
+            getVal: () => S.q1Fig.getState().p1,
+            step: 2, min: 0, max: 100,
+            format: () => `当前输出 ${S.q1Fig.getOut() >= 0 ? '+' : ''}${S.q1Fig.getOut().toFixed(0)}（任意单位）${S.q1Fig.getOut() < 0 ? '，已翻负' : ''}`,
+            predicate: () => S.q1Fig.getOut() < 0,
+            why: '正确！压差型输出 = P₁ − P₂（L13 p50），参考侧占上风时膜片反向弯、输出翻负。',
+            hintMsg: '输出还是正的：把 P₁ 调到比 P₂ 还小。',
+            answerVal: 10,
+            hint: '拖动 P₁/P₂ 滑杆或按 ← / → 调 P₁，按 Enter 检查',
+          }),
+      },
+      {
+        id: 'm-abs-ref',
+        prompt: ['绝对压力传感器的参考侧是什么？'],
+        build: choice(
+          [
+            ['真空腔'],
+            ['大气压'],
+            ['另一侧被测压力'],
+          ],
+          0,
+          '正确！绝对型以真空腔为参考；表压以大气为参考，压差测两侧之差（L13 p50）。',
+          [
+            null,
+            '那是表压型的参考（p50）。',
+            '那是压差型的参考（p50）。',
+          ]),
+      },
+    ], done, '随堂测验 1'),
+  }],
+
+  ['comb', '梳齿电容加速度计', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '05 · 加速度计（L13 p51）', '质量块一动，差分电容就说话');
+    const fig = icpkgCombExplorer(p, { x: 84, y: 170, w: 1010, h: 570, init: { accel: 0 } });
+    prog(q => fig.to({ accel: Math.sin(q * Math.PI * 2) * 0.9 }), m('a') + 0.4, icpkgDur(m('a') + 0.4, 13, D), lin);
+    const side = G(p);
+    chText(side, '位移 → 间距/重叠改变', 1130, 250, m('a'), { size: 22, fill: ICPKG_COL.chalk, weight: 700 });
+    chText(side, '→ 电容变化 → 读出', 1130, 300, m('a') + 0.5, { size: 22, fill: ICPKG_COL.chalk });
+    chText(side, '一侧涨、一侧跌', 1130, 392, m('b'), { size: 22, fill: ICPKG_COL.bump, weight: 700 });
+    chText(side, '差分最灵敏（定性）', 1130, 440, m('b') + 0.4, { size: 20, fill: ICPKG_COL.dim });
+    chText(side, '气囊 · 游戏运动传感', 1130, 532, m('c'), { size: 22, fill: ICPKG_COL.emc, weight: 700 });
+    chText(side, '智能手表（p51）', 1130, 580, m('c') + 0.4, { size: 21, fill: ICPKG_COL.chalk });
+  }],
+
+  ['gyro', '陀螺仪科里奥利', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '06 · 陀螺仪（L13 p52）', '先振动，旋转再把它推向侧面');
+    // Vibrating frame: drive oscillation horizontal, Coriolis deflection vertical.
+    const stage = G(p, { o: 0 });
+    show(stage, m('a'), 0.5);
+    mk('rect', { x: 300, y: 260, width: 620, height: 360, rx: 20, fill: 'none', stroke: ICPKG_COL.dim, 'stroke-width': 3.4 }, stage);
+    T(stage, '振动框架（剖面示意）', { x: 610, y: 232, size: 21, fill: ICPKG_COL.dim, weight: 700, anchor: 'middle' });
+    const mass = G(stage);
+    mk('rect', { x: -170, y: -80, width: 340, height: 160, rx: 14, fill: ICPKG_COL.si, opacity: 0.5, stroke: ICPKG_COL.si, 'stroke-width': 2.6 }, mass);
+    T(mass, '振动质量块', { x: 0, y: 8, size: 23, fill: ICPKG_COL.chalk, weight: 700, anchor: 'middle' });
+    prog(q => {
+      const drive = Math.sin(q * Math.PI * 8) * 56;
+      const sense = Math.sin(q * Math.PI * 2) * 44;
+      put(mass, { x: 610 + drive, y: 440 + sense });
+    }, m('a') + 0.5, icpkgDur(m('a') + 0.5, 12, D), lin);
+    icpkgArrow(stage, 430, 680, 790, 680, { color: ICPKG_COL.si, width: 4.4, head: 15 });
+    icpkgArrow(stage, 790, 680, 430, 680, { color: ICPKG_COL.si, width: 4.4, head: 15 });
+    T(stage, '驱动振动 ↔', { x: 610, y: 722, size: 20, fill: ICPKG_COL.si, weight: 700, anchor: 'middle' });
+    const rot = G(p, { o: 0 });
+    show(rot, m('b'), 0.5);
+    mk('path', { d: 'M1080 300 A110 110 0 1 1 1190 410', fill: 'none', stroke: ICPKG_COL.bump, 'stroke-width': 5, 'stroke-linecap': 'round' }, rot);
+    icpkgArrow(rot, 1190, 410, 1152, 376, { color: ICPKG_COL.bump, width: 5, head: 16 });
+    T(rot, '角速度', { x: 1080, y: 420, size: 22, fill: ICPKG_COL.bump, weight: 700, anchor: 'middle' });
+    const side = G(p);
+    chText(side, '角速度 → 科里奥利力', 1030, 540, m('a'), { size: 22, fill: ICPKG_COL.chalk, weight: 700 });
+    chText(side, '→ 检测位移 → 电容变化', 1030, 590, m('b'), { size: 22, fill: ICPKG_COL.chalk });
+    chText(side, '汽车惯性导航', 1030, 668, m('c'), { size: 22, fill: ICPKG_COL.emc, weight: 700 });
+    chText(side, '手机图像稳定（p52）', 1030, 716, m('c') + 0.4, { size: 21, fill: ICPKG_COL.chalk });
+  }],
+
+  ['mirror', '微镜阵列 ±10°', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '07 · 投影显示（L13 p53）', '一镜一像素，±10° 翻出明暗');
+    // Mirror array tilting in a wave; light beam reflects two ways.
+    const mirrors = [];
+    for (let r = 0; r < 4; r++) for (let c = 0; c < 8; c++) {
+      const cx = 300 + c * 128, cy = 330 + r * 96;
+      mk('line', { x1: cx, y1: cy + 26, x2: cx, y2: cy + 44, stroke: ICPKG_COL.dim, 'stroke-width': 4 }, p);
+      const mir = mk('rect', { x: cx - 46, y: cy - 10, width: 92, height: 20, rx: 6, fill: ICPKG_COL.bump, opacity: 0.9, stroke: ICPKG_COL.board, 'stroke-width': 2 }, p);
+      mirrors.push({ mir, cx, cy, phase: (r + c) * 0.55 });
+    }
+    prog(q => {
+      mirrors.forEach(({ mir, cx, cy, phase }) => {
+        const tilt = Math.sin(q * Math.PI * 4 + phase) > 0 ? 10 : -10;
+        mir.setAttribute('transform', `rotate(${tilt} ${cx} ${cy})`);
+        mir.setAttribute('opacity', tilt > 0 ? '0.95' : '0.45');
+      });
+    }, m('a') + 0.4, icpkgDur(m('a') + 0.4, 12, D), lin);
+    const beamIn = G(p, { o: 0 });
+    show(beamIn, m('a'), 0.5);
+    icpkgArrow(beamIn, 240, 200, 420, 316, { color: ICPKG_COL.si, width: 5, head: 15 });
+    T(beamIn, '入射光', { x: 270, y: 190, size: 20, fill: ICPKG_COL.si, weight: 700, anchor: 'middle' });
+    icpkgArrow(beamIn, 470, 310, 700, 196, { color: ICPKG_COL.emc, width: 5, head: 15 });
+    T(beamIn, '亮：反射进镜头', { x: 760, y: 190, size: 20, fill: ICPKG_COL.emc, weight: 700, anchor: 'middle' });
+    icpkgArrow(beamIn, 470, 330, 700, 420, { color: ICPKG_COL.bad, width: 4, head: 13 });
+    T(beamIn, '暗：反射到吸收面', { x: 800, y: 446, size: 20, fill: ICPKG_COL.bad, weight: 700, anchor: 'middle' });
+    chText(p, '控制电压驱动微镜绕铰链偏转 ±10°（p53）· 封装须留光通道（下一章）。', 800, 782, m('c'),
+      { size: 23, fill: ICPKG_COL.dim, weight: 600, anchor: 'middle' });
+  }],
+
+  ['apps', '应用精选', (m) => {
+    const p = panel(0);
+    chHeader(p, '08 · 应用领域精选（L13 p54–p57）', '汽车里到处是，航天里要求最高');
+    const left = chCard(p, 84, 196, 700, 500, ICPKG_COL.cu, m('a'));
+    T(left, '汽车 MEMS', { x: 434, y: 262, size: 29, fill: ICPKG_COL.cu, weight: 700, anchor: 'middle' });
+    const ls = G(left, { o: 0 });
+    show(ls, m('a') + 0.4, 0.5);
+    mk('path', { d: 'M180 470 q30 -90 150 -104 l90 -64 q24 -16 70 -16 h120 q46 0 76 30 l70 66 q96 12 110 88 l4 44 h-690 Z', fill: ICPKG_COL.si, opacity: 0.3, stroke: ICPKG_COL.si, 'stroke-width': 3 }, ls);
+    [300, 640].forEach(cx => {
+      mk('circle', { cx, cy: 514, r: 42, fill: ICPKG_COL.card, stroke: ICPKG_COL.dim, 'stroke-width': 4 }, ls);
+      mk('circle', { cx, cy: 514, r: 15, fill: ICPKG_COL.dim }, ls);
+    });
+    [[300, 514, '轮速'], [470, 380, '气囊'], [640, 514, '轮速'], [560, 320, '发动机']].forEach(([cx, cy, s]) => {
+      mk('circle', { cx, cy, r: 11, fill: ICPKG_COL.bump, stroke: ICPKG_COL.board, 'stroke-width': 2.4 }, ls);
+      T(ls, s, { x: cx, y: cy - 26, size: 17, fill: ICPKG_COL.bump, weight: 700, anchor: 'middle' });
+    });
+    T(left, '发动机 · 车身 · 底盘分布（p56）', { x: 434, y: 612, size: 21, fill: ICPKG_COL.chalk, anchor: 'middle' });
+    T(left, '气囊碰撞 + ECU；ABS 轮速 + 压力调节（p57）', { x: 434, y: 656, size: 20, fill: ICPKG_COL.dim, anchor: 'middle' });
+    const right = chCard(p, 816, 196, 700, 500, ICPKG_COL.si, m('b'));
+    T(right, '航天 MEMS', { x: 1166, y: 262, size: 29, fill: ICPKG_COL.si, weight: 700, anchor: 'middle' });
+    const rs = G(right, { o: 0 });
+    show(rs, m('b') + 0.4, 0.5);
+    mk('rect', { x: 1096, y: 380, width: 140, height: 90, rx: 12, fill: ICPKG_COL.si, opacity: 0.55, stroke: ICPKG_COL.si, 'stroke-width': 2.6 }, rs);
+    T(rs, '小卫星', { x: 1166, y: 434, size: 20, fill: ICPKG_COL.chalk, weight: 700, anchor: 'middle' });
+    [0, 1].forEach(k => {
+      mk('rect', { x: 906 + k * 0, y: 392, width: 170, height: 66, rx: 8, fill: ICPKG_COL.bump, opacity: 0.5, stroke: ICPKG_COL.bump, 'stroke-width': 2 }, rs);
+      mk('rect', { x: 1256, y: 392, width: 170, height: 66, rx: 8, fill: ICPKG_COL.bump, opacity: 0.5, stroke: ICPKG_COL.bump, 'stroke-width': 2 }, rs);
+    });
+    T(rs, '太阳翼', { x: 991, y: 486, size: 17, fill: ICPKG_COL.bump, weight: 700, anchor: 'middle' });
+    T(rs, '太阳翼', { x: 1341, y: 486, size: 17, fill: ICPKG_COL.bump, weight: 700, anchor: 'middle' });
+    T(right, '高精度 · 高可靠性 · 抗辐射（p55）', { x: 1166, y: 580, size: 22, fill: ICPKG_COL.si, weight: 700, anchor: 'middle' });
+    T(right, '姿态测量子系统是小卫星核心', { x: 1166, y: 628, size: 21, fill: ICPKG_COL.chalk, anchor: 'middle' });
+    chText(p, '课件 p48 成熟度 S 曲线百分比无定义无年代，本课只看成熟度位置、不作定量结论。', 800, 756, m('c'),
+      { size: 21, fill: ICPKG_COL.bad, weight: 600, anchor: 'middle' });
+  }],
+
+  ['fab', '三类微细加工', (m) => {
+    const p = panel(0);
+    chHeader(p, '09 · 制造基础（L13 p58–p61、p63）', '与 IC 共用工艺，再加微细加工');
+    const cols = [
+      ['日本 · 超精密机械加工', '特种机械加工', '微型机器人 / 手术台 / 工厂', ICPKG_COL.si, m('b')],
+      ['美国 · 硅基微加工 ★主流', '化学腐蚀 + IC 工艺', '兼容批量 · 高精度 · 低成本', ICPKG_COL.emc, m('b') + 1.0],
+      ['德国 · LIGA', 'X 射线光刻 + 电铸 + 铸模', '深宽比高 · 深度几百微米', ICPKG_COL.bump, m('b') + 2.0],
+    ];
+    cols.forEach(([title, l1, l2, col, t0], i) => {
+      const x = 84 + i * 492;
+      const card = chCard(p, x, 300, 460, 330, col, t0);
+      T(card, title, { x: x + 230, y: 374, size: 24, fill: col, weight: 700, anchor: 'middle' });
+      T(card, l1, { x: x + 230, y: 446, size: 21, fill: ICPKG_COL.chalk, anchor: 'middle' });
+      T(card, l2, { x: x + 230, y: 500, size: 20, fill: ICPKG_COL.dim, anchor: 'middle' });
+      const stage = G(card, { o: 0 });
+      show(stage, t0 + 0.35, 0.5);
+      if (i === 0) {
+        mk('circle', { cx: x + 230, cy: 566, r: 30, fill: 'none', stroke: col, 'stroke-width': 4 }, stage);
+        mk('circle', { cx: x + 230, cy: 566, r: 9, fill: col }, stage);
+      } else if (i === 1) {
+        mk('circle', { cx: x + 230, cy: 566, r: 34, fill: col, opacity: 0.3, stroke: col, 'stroke-width': 3 }, stage);
+        mk('path', { d: `M${x + 196} 566 h68 M${x + 230} 532 v68`, stroke: col, 'stroke-width': 2.4 }, stage);
+      } else {
+        [0, 1, 2].forEach(k => mk('rect', { x: x + 160 + k * 52, y: 522, width: 30, height: 78, fill: col, opacity: 0.75 }, stage));
+      }
+    });
+    chText(p, '共用工艺：氧化 · 光刻 · 掺杂 · 腐蚀 · 外延 · 沉积 · 钝化（p58）', 800, 250, m('a'),
+      { size: 24, fill: ICPKG_COL.chalk, weight: 600, anchor: 'middle' });
+    chText(p, '硅微加工四方式：增长 · 去除 · 变形 · 改性（p63）', 800, 712, m('c'),
+      { size: 23, fill: ICPKG_COL.dim, weight: 600, anchor: 'middle' });
+  }],
+
+  ['liga', 'LIGA 与光刻版', (m) => {
+    const p = panel(0);
+    chHeader(p, '10 · LIGA 与光刻版（L13 p61–p62）', '一个管深度，一个管图形');
+    const left = chCard(p, 84, 196, 700, 500, ICPKG_COL.bump, m('a'));
+    T(left, 'LIGA：深结构', { x: 434, y: 262, size: 29, fill: ICPKG_COL.bump, weight: 700, anchor: 'middle' });
+    const ls = G(left, { o: 0 });
+    show(ls, m('a') + 0.4, 0.5);
+    [0, 1, 2, 3].forEach(k => {
+      mk('rect', { x: 230 + k * 104, y: 320, width: 56, height: 210, fill: ICPKG_COL.cu, opacity: 0.85, stroke: ICPKG_COL.board, 'stroke-width': 2 }, ls);
+    });
+    mk('rect', { x: 200, y: 530, width: 468, height: 30, rx: 7, fill: ICPKG_COL.substrate, opacity: 0.85 }, ls);
+    icpkgArrow(ls, 170, 320, 170, 530, { color: ICPKG_COL.bump, width: 3.6, head: 13 });
+    T(ls, '几百 μm', { x: 126, y: 432, size: 19, fill: ICPKG_COL.bump, weight: 700, anchor: 'middle' });
+    T(left, 'X 射线光刻 + 电铸 + 塑料铸模（p61）', { x: 434, y: 612, size: 21, fill: ICPKG_COL.chalk, anchor: 'middle' });
+    T(left, '可加工金属 · 塑料 · 聚合物 · 陶瓷', { x: 434, y: 656, size: 20, fill: ICPKG_COL.dim, anchor: 'middle' });
+    const right = chCard(p, 816, 196, 700, 500, ICPKG_COL.si, m('b'));
+    T(right, 'UV 光刻版', { x: 1166, y: 262, size: 29, fill: ICPKG_COL.si, weight: 700, anchor: 'middle' });
+    const rs = G(right, { o: 0 });
+    show(rs, m('b') + 0.4, 0.5);
+    mk('rect', { x: 1006, y: 320, width: 320, height: 220, rx: 10, fill: ICPKG_COL.si, opacity: 0.18, stroke: ICPKG_COL.si, 'stroke-width': 3 }, rs);
+    [0, 1, 2].forEach(r => [0, 1, 2, 3].forEach(c => {
+      if ((r + c) % 2) mk('rect', { x: 1036 + c * 68, y: 348 + r * 62, width: 48, height: 42, rx: 5, fill: ICPKG_COL.dim, opacity: 0.85 }, rs);
+    }));
+    T(rs, '铬层掩模版图', { x: 1166, y: 578, size: 18, fill: ICPKG_COL.dim, weight: 700, anchor: 'middle' });
+    T(right, '石英玻璃平板 · 厚 1.5 ∼ 3 mm（p62）', { x: 1166, y: 632, size: 21, fill: ICPKG_COL.chalk, anchor: 'middle' });
+    chText(p, '微结构一层层长出来；下一章看它们怎样被封进「房间」。', 800, 756, m('c'),
+      { size: 23, fill: ICPKG_COL.dim, weight: 600, anchor: 'middle' });
+  }],
+
+  ['wrap', '本章小结', (m) => {
+    const p = panel(0);
+    chHeader(p, '本章核心回顾', '会动的芯片，四句话');
+    const items = [
+      ['闭环：微传感器 → 信号处理 → 微执行器，与环境交互（p41–p42）。', 'a', ICPKG_COL.si],
+      ['四分类：传感、生物、光学、射频 MEMS（p43–p47）。', 'b', ICPKG_COL.bump],
+      ['原理：压力三型差参考侧；梳齿电容测加速度；科里奥利测转动；微镜 ±10°（p50–p53）。', 'c', ICPKG_COL.emc],
+      ['制造：与 IC 共用工艺 + 微细加工，硅基为主流，LIGA 深达几百微米（p58–p62）。', 'd', ICPKG_COL.cu],
+    ];
+    items.forEach(([str, mark, col], i) => {
+      const y = 235 + i * 128;
+      const g = G(p, { x: -18, y, o: 0 });
+      mk('rect', { x: 110, y: -44, width: 1380, height: 96, rx: 14, fill: ICPKG_COL.card, stroke: col, 'stroke-width': 2, 'stroke-opacity': 0.55 }, g);
+      mk('circle', { cx: 168, cy: 4, r: 25, fill: col }, g);
+      T(g, String(i + 1), { x: 168, y: 14, size: 27, fill: ICPKG_COL.board, weight: 700, anchor: 'middle' });
+      T(g, str, { x: 224, y: 14, size: 23, fill: ICPKG_COL.chalk, weight: 600 });
+      tw(g, { o: 1, x: 0 }, m(mark), 0.55, out);
+    });
+  }],
+
+  ['final', '章节综合练习', () => {
+    panel(0);
+  }, {
+    ask: done => quiz(SCREEN, [
+      {
+        id: 'm-numbers',
+        prompt: ['填三个关键数值（课件定值）：'],
+        build: blanks(FINAL_ROWS),
+      },
+      {
+        id: 'm-comb-why',
+        prompt: ['梳齿电容加速度计读出加速度的原理是：'],
+        build: choice(
+          [
+            ['质量块位移改变可动梳齿与固定电极的间距/重叠，电容随之变化'],
+            ['质量块发热，温度变化被读出'],
+            ['梳齿互相摩擦产生电流'],
+          ],
+          0,
+          '正确！惯性质量块相对位移改变间距/重叠面积 → 电容变化 → 信号处理（L13 p51）。',
+          [
+            null,
+            '那是热电偶类敏感元件的思路（p43），不是梳齿电容。',
+            '梳齿不接触摩擦，靠电容变化读出（p51）。',
+          ]),
+      },
+      {
+        id: 'm-gyro-why',
+        prompt: ['陀螺仪为什么必须先让结构振动起来？'],
+        build: choice(
+          [
+            ['振动结构在角速度下产生科里奥利力，检测位移才转成电容变化'],
+            ['振动用来给芯片散热'],
+            ['振动只是为了自检，与测转动无关'],
+          ],
+          0,
+          '正确！振动 + 角速度 → 科里奥利力 → 检测结构位移 → 电容变化（L13 p52）。',
+          [
+            null,
+            '散热是封装热管理的事（p32），不是陀螺原理。',
+            '没有振动就没有科里奥利力，测不到转动（p52）。',
+          ]),
+      },
+    ], done, '章节综合练习'),
+  }],
+
+  ['finish', '完成成绩单', () => { panel(0); }, { ask: finishCard }],
+].map(([id, title, run, extra]) => ({ id, title, run, ...extra }));
+
+boot();
+</script>
+</body>
+</html>

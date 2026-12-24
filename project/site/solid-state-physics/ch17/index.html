@@ -1,0 +1,237 @@
+<!doctype html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>第 17 章：近自由电子：禁带打开</title>
+<link rel="icon" href="../../assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../lib/engine.css">
+<link rel="expect" href="#bar" blocking="render">
+</head>
+<body>
+<script src="../lib/engine.js"></script>
+<script src="../lib/mathjax.js"></script>
+<script src="../lib/solid.js"></script>
+<script src="audio/zh/timings.js"></script>
+<script>
+'use strict';
+const CHAPTER = { number: 17, title: '近自由电子：禁带打开', minutes: 5, language: 'zh', next: '../ch18/' };
+
+const chText = (p, str, x, y, t0, { size = 24, fill = SS_COL.chalk, anchor = 'start', weight = 500 } = {}) => {
+  const e = T(p, str, { x, y, size, fill, anchor, weight, o: 0 });
+  show(e, t0, 0.45);
+  return e;
+};
+const chHeader = (p, kicker, titleStr, t0 = 0.08) => {
+  const g = G(p, { o: 0, y: -8 });
+  T(g, kicker, { x: 84, y: 66, size: 19, fill: SS_COL.dim, weight: 600 });
+  T(g, titleStr, { x: 84, y: 110, size: 37, fill: SS_COL.chalk, weight: 700 });
+  tw(g, { o: 1, y: 0 }, t0, 0.42, out);
+  return g;
+};
+const chCard = (p, x, y, w, h, stroke = SS_COL.dim, t0 = 0.18) => {
+  const g = G(p, { o: 0, y: 10 });
+  mk('rect', { x, y, width: w, height: h, rx: 14, fill: SS_COL.card, stroke, 'stroke-width': 2.2, 'stroke-opacity': 0.68 }, g);
+  tw(g, { o: 1, y: 0 }, t0, 0.42, out);
+  return g;
+};
+const chFormula = (p, tex, x, y, t0, { size = 30, fill = SS_COL.chalk, anchor = 'middle' } = {}) => {
+  const e = M(p, [TX(tex)], { x, y, size, fill, anchor, o: 0 });
+  show(e, t0, 0.5);
+  return e;
+};
+const Q1_CARD = { x: 48, y: 170, w: 452, cls: 'side' };
+
+const BEATS = [
+  ['intro', '近自由电子：禁带打开', (m, D) => {
+    const g = G(scene, { o: 0, y: 18 });
+    T(g, 'UNIT 5 · 第 17 章', { x: 800, y: 150, size: 26, fill: SS_COL.beam, weight: 700, anchor: 'middle' });
+    T(g, '近自由电子：禁带打开', { x: 800, y: 240, size: 62, fill: SS_COL.chalk, weight: 700, anchor: 'middle' });
+    T(g, '弱周期势劈开能隙', { x: 800, y: 312, size: 30, fill: SS_COL.dim, anchor: 'middle' });
+    tw(g, { o: 1, y: 0 }, 0.12, 0.85, out);
+    const hero = G(scene, { o: 0 });
+    show(hero, m('a'), 0.5);
+    const ptsU = [], ptsL = [];
+    for (let i = 0; i <= 120; i++) {
+      const k = 0.3 + (i / 120) * 1.4, d = k - 1;
+      const mid = 1 + d * d, split = Math.sqrt(0.09 + 4 * d * d);
+      ptsU.push([380 + (i / 120) * 840, 640 - (mid + split) * 150]);
+      ptsL.push([380 + (i / 120) * 840, 640 - (mid - split) * 150]);
+    }
+    const up = path(hero, ssPtsToD(ptsU, a => a, b => b), { stroke: SS_COL.warm, 'stroke-width': 4.4, fill: 'none' }, { d: 0 });
+    draw(up, m('b'), 1.4);
+    const lo = path(hero, ssPtsToD(ptsL, a => a, b => b), { stroke: SS_COL.good, 'stroke-width': 4.4, fill: 'none' }, { d: 0 });
+    draw(lo, m('b'), 1.4);
+    T(hero, '抛物线在区边界断开成禁带', { x: 800, y: 760, size: 25, fill: SS_COL.light, weight: 600, anchor: 'middle' });
+    tw(g, { o: 0, y: -16 }, D - 0.75, 0.6);
+    hide(hero, D - 0.75, 0.6);
+  }],
+
+  ['setup', '近自由设定', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '01 · 设定', '平均势作零级，起伏作微扰');
+      const card0 = chCard(p, 130, 280, 420, 320, SS_COL.beam, m('a') + 0.0);
+      T(card0, '零级', { x: 340, y: 400, size: 27, fill: SS_COL.beam, weight: 700, anchor: 'middle' });
+      T(card0, '平面波', { x: 340, y: 478, size: 22, fill: SS_COL.chalk, weight: 600, anchor: 'middle' });
+      T(card0, 'E = ħ²k²/2m', { x: 340, y: 536, size: 20, fill: SS_COL.dim, anchor: 'middle' });
+      const card1 = chCard(p, 600, 280, 420, 320, SS_COL.warm, m('a') + 0.5);
+      T(card1, '微扰', { x: 810, y: 400, size: 27, fill: SS_COL.warm, weight: 700, anchor: 'middle' });
+      T(card1, 'ΔV 周期起伏', { x: 810, y: 478, size: 22, fill: SS_COL.chalk, weight: 600, anchor: 'middle' });
+      T(card1, '傅里叶分量 V_n', { x: 810, y: 536, size: 20, fill: SS_COL.dim, anchor: 'middle' });
+      const card2 = chCard(p, 1070, 280, 420, 320, SS_COL.good, m('a') + 1.0);
+      T(card2, '选择定则', { x: 1280, y: 400, size: 27, fill: SS_COL.good, weight: 700, anchor: 'middle' });
+      T(card2, '只耦合差 G 的态', { x: 1280, y: 478, size: 22, fill: SS_COL.chalk, weight: 600, anchor: 'middle' });
+      T(card2, '矩阵元枢纽', { x: 1280, y: 536, size: 20, fill: SS_COL.dim, anchor: 'middle' });
+
+  }],
+
+  ['nondegenerate', '非简并区', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '02 · 非简并微扰', '远离边界轻轻推弯');
+      const card0 = chCard(p, 130, 280, 420, 320, SS_COL.beam, m('a') + 0.0);
+      T(card0, '一级修正', { x: 340, y: 400, size: 27, fill: SS_COL.beam, weight: 700, anchor: 'middle' });
+      T(card0, 'H′kk = 0', { x: 340, y: 478, size: 22, fill: SS_COL.chalk, weight: 600, anchor: 'middle' });
+      T(card0, '平均势已扣除', { x: 340, y: 536, size: 20, fill: SS_COL.dim, anchor: 'middle' });
+      const card1 = chCard(p, 600, 280, 420, 320, SS_COL.good, m('a') + 0.5);
+      T(card1, '二级修正', { x: 810, y: 400, size: 27, fill: SS_COL.good, weight: 700, anchor: 'middle' });
+      T(card1, '抛物线推弯', { x: 810, y: 478, size: 22, fill: SS_COL.chalk, weight: 600, anchor: 'middle' });
+      T(card1, '散射波叠加', { x: 810, y: 536, size: 20, fill: SS_COL.dim, anchor: 'middle' });
+      const card2 = chCard(p, 1070, 280, 420, 320, SS_COL.light, m('a') + 1.0);
+      T(card2, '波函数', { x: 1280, y: 400, size: 27, fill: SS_COL.light, weight: 700, anchor: 'middle' });
+      T(card2, '前进波 + 散射波', { x: 1280, y: 478, size: 22, fill: SS_COL.chalk, weight: 600, anchor: 'middle' });
+      T(card2, '整理成布洛赫形式', { x: 1280, y: 536, size: 20, fill: SS_COL.dim, anchor: 'middle' });
+
+  }],
+
+  ['boundary', '区边界劈裂', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '03 · 简并劈裂', '禁带宽 2|V₁|');
+    const fig = ssNearlyFree(p, { x: 300, y: 160, w: 1000, h: 580, init: { V: 0 } });
+    prog(q => fig.to({ V: q * 0.45 }), m('a'), ssDur(m('a'), 10, D), io);
+    chText(p, 'V=0 抛物线', 110, 330, m('a') + 0.6, { size: 21, fill: SS_COL.dim, weight: 600 });
+    chText(p, 'V>0 能隙张开', 110, 430, m('b'), { size: 21, fill: SS_COL.bad, weight: 600 });
+  }],
+
+  ['q1', '随堂测验 1', () => {
+    const p = panel(0);
+    chHeader(p, '随堂测验 1 · 交互实验', '调大势起伏');
+    const fig = ssNearlyFree(p, { x: 540, y: 160, w: 990, h: 580, init: { V: 0.05 } });
+    S.q1Fig = fig;
+    
+  }, {
+    ask: done => quiz(Q1_CARD, [
+      {
+        id: 'c-nearly-drag',
+        prompt: ['拖动右侧「势起伏 |V₁|」滑杆（或聚焦后按 ← / →），把 |V₁| 调到 0.35 以上，看禁带张开。'],
+        build: ssSliderTask(
+          { live: (on, cb) => S.q1Fig.live(on, cb), to: v => S.q1Fig.to({ V: v }) },
+          {
+            getVal: () => S.q1Fig.getV(),
+            step: 0.02, min: 0, max: 0.6,
+            format: v => `当前 |V₁| = ${v.toFixed(2)}，禁带 = ${(2 * v).toFixed(2)}`,
+            predicate: v => v >= 0.35,
+            why: '正确！禁带宽度 = 2|V₁|，势起伏越大禁带越宽。',
+            hintMsg: '还不对：继续向右拖势起伏滑杆。',
+            answerVal: 0.5,
+            hint: '拖动势起伏滑杆或按 ← / → 调整，按 Enter 检查',
+          }),
+      },
+      {
+        id: 'c-gap-where',
+        prompt: ['近自由电子禁带打开的位置是：'],
+        build: choice(
+          [['布里渊区边界'],['布区中心 Γ'],['任意 k 处']],
+          0,
+          '正确！区边界两平面波简并被周期势劈裂。',
+          [null,'Γ 点不劈裂。','只有简并处劈裂。']),
+      },
+    ], done, '随堂测验 1'),
+  }],
+
+  ['standing', '驻波电荷对照', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '04 · 驻波图景（补充）', '堆离子 vs 堆间隙');
+    const fig = ssNearlyFree(p, { x: 300, y: 160, w: 1000, h: 580, init: { V: 0.4 } });
+    prog(q => fig.to({ V: 0.4 }), m('a'), 1, lin);
+    chText(p, '下带边势能低', 110, 330, m('a') + 0.6, { size: 21, fill: SS_COL.good, weight: 600 });
+    chText(p, '上带边势能高', 110, 430, m('b'), { size: 21, fill: SS_COL.warm, weight: 600 });
+  }],
+
+  ['views', '三种能带图式', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '05 · 三种图式', '同一组能带三种折法');
+      const card0 = chCard(p, 130, 280, 420, 320, SS_COL.dim, m('a') + 0.0);
+      T(card0, '扩展区', { x: 340, y: 400, size: 27, fill: SS_COL.dim, weight: 700, anchor: 'middle' });
+      T(card0, '各带在各自区段', { x: 340, y: 478, size: 22, fill: SS_COL.chalk, weight: 600, anchor: 'middle' });
+      T(card0, '抛物线断裂图', { x: 340, y: 536, size: 20, fill: SS_COL.dim, anchor: 'middle' });
+      const card1 = chCard(p, 600, 280, 420, 320, SS_COL.good, m('a') + 0.5);
+      T(card1, '简约区', { x: 810, y: 400, size: 27, fill: SS_COL.good, weight: 700, anchor: 'middle' });
+      T(card1, '全部折回第一布区', { x: 810, y: 478, size: 22, fill: SS_COL.chalk, weight: 600, anchor: 'middle' });
+      T(card1, '最常用', { x: 810, y: 536, size: 20, fill: SS_COL.dim, anchor: 'middle' });
+      const card2 = chCard(p, 1070, 280, 420, 320, SS_COL.beam, m('a') + 1.0);
+      T(card2, '周期区', { x: 1280, y: 400, size: 27, fill: SS_COL.beam, weight: 700, anchor: 'middle' });
+      T(card2, '每带周期延拓', { x: 1280, y: 478, size: 22, fill: SS_COL.chalk, weight: 600, anchor: 'middle' });
+      T(card2, '与布区重复', { x: 1280, y: 536, size: 20, fill: SS_COL.dim, anchor: 'middle' });
+
+    chText(p, '课件页序错置的推导页已并入矩阵元一节。', 800, 720, m('b'), { size: 25, fill: SS_COL.light, weight: 600, anchor: 'middle' });
+  }],
+  ['wrap', '本章小结', (m) => {
+    const p = panel(0);
+    chHeader(p, '本章核心回顾', '四要点回顾');
+    const items = [
+      ['周期势只耦合差倒格矢的态。', 'w1', SS_COL.beam],
+      ['区边界劈裂，禁带宽 2|V₁|。', 'w2', SS_COL.bad],
+      ['驻波电荷位置定带边高低。', 'w3', SS_COL.good],
+      ['下一章紧束缚从原子出发。', 'w4', SS_COL.warm],
+    ];
+    items.forEach(([str, mark, col], i) => {
+      const y = 225 + i * 128;
+      const g = G(p, { x: -18, y, o: 0 });
+      mk('rect', { x: 110, y: -44, width: 1380, height: 96, rx: 14, fill: SS_COL.card, stroke: col, 'stroke-width': 2, 'stroke-opacity': 0.55 }, g);
+      mk('circle', { cx: 168, cy: 4, r: 25, fill: col }, g);
+      T(g, String(i + 1), { x: 168, y: 14, size: 27, fill: SS_COL.board, weight: 700, anchor: 'middle' });
+      T(g, str, { x: 224, y: 14, size: 26, fill: SS_COL.chalk, weight: 600 });
+      tw(g, { o: 1, x: 0 }, m(mark), 0.55, out);
+    });
+  }],
+
+  ['final', '章节综合练习', () => {
+    panel(0);
+  }, {
+    ask: done => quiz(SCREEN, [
+      {
+        id: 'p-gap-width',
+        prompt: ['区边界禁带宽度是：'],
+        build: choice(
+          [['2|V_n|'],['|V_n|'],['V_n²']],
+          0,
+          '正确！E± = T_n ± |V_n|。',
+          [null,'是两倍。','一阶劈裂。']),
+      },
+      {
+        id: 'p-selection',
+        prompt: ['周期势耦合哪两个平面波态？'],
+        build: choice(
+          [['波矢相差倒格矢的态'],['任意两态'],['同波矢态']],
+          0,
+          '正确！选择定则 H′k′k = V_n δ。',
+          [null,'有选择定则。','对角元为零。']),
+      },
+      {
+        id: 'p-standing',
+        prompt: ['下带边驻波电荷堆在：'],
+        build: choice(
+          [['离子实上，势能低'],['离子之间'],['均匀分布']],
+          0,
+          '正确！上带边堆在离子之间。',
+          [null,'那是上带边。','驻波不均匀。']),
+      },
+    ], done, '章节综合练习'),
+  }],
+  ['finish', '完成成绩单', () => { panel(0); }, { ask: finishCard }],
+].map(([id, title, run, extra]) => ({ id, title, run, ...extra }));
+
+boot();
+</script>
+</body>
+</html>

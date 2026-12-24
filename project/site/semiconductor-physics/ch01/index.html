@@ -1,0 +1,320 @@
+<!doctype html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>第 1 章：为什么是半导体：可控的导电性</title>
+<link rel="icon" href="../../assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../lib/engine.css">
+<link rel="expect" href="#bar" blocking="render">
+</head>
+<body>
+<script src="../lib/engine.js"></script>
+<script src="../lib/mathjax.js"></script>
+<script src="../lib/semi.js"></script>
+<script src="audio/zh/timings.js"></script>
+<script>
+'use strict';
+const CHAPTER = { number: 1, title: '为什么是半导体：可控的导电性', minutes: 6, language: 'zh', next: '../ch02/' };
+const chDur = (t0, want, D) => Math.max(0.35, Math.min(want, (D || 10) - t0 - 0.15));
+const chHeader = (p, kicker, titleStr, t0 = 0.08) => {
+  const g = G(p, { o: 0, y: -8 });
+  T(g, kicker, { x: 84, y: 64, size: 19, fill: SP_COL.dim, weight: 600 });
+  T(g, titleStr, { x: 84, y: 106, size: 35, fill: SP_COL.chalk, weight: 700 });
+  tw(g, { o: 1, y: 0 }, t0, 0.42, out);
+  return g;
+};
+const chCard = (p, x, y, w, h, stroke, t0 = 0.18) => {
+  const g = G(p, { o: 0, y: 10 });
+  mk('rect', { x, y, width: w, height: h, rx: 14, fill: SP_COL.card, stroke: stroke || SP_COL.dim, 'stroke-width': 2.2, 'stroke-opacity': 0.62 }, g);
+  tw(g, { o: 1, y: 0 }, t0, 0.42, out);
+  return g;
+};
+const chText = (p, str, x, y, t0, { size = 23, fill = SP_COL.chalk, anchor = 'start', weight = 550 } = {}) => {
+  const e = T(p, str, { x, y, size, fill, anchor, weight, o: 0 });
+  show(e, t0, 0.45);
+  return e;
+};
+const chTex = (p, tex, x, y, t0, { size = 30, fill = SP_COL.light, anchor = 'start' } = {}) => {
+  const e = M(p, [TX(tex)], { x, y, size, fill, anchor, o: 0 });
+  show(e, t0, 0.45);
+  return e;
+};
+const chWrap = (p, m, cells) => {
+  cells.forEach(([head, sub, col, mark], i) => {
+    const x = 110 + (i % 2) * 710, y = 190 + Math.floor(i / 2) * 240;
+    const g = G(p, { o: 0, y: 14 });
+    mk('rect', { x, y, width: 670, height: 200, rx: 16, fill: SP_COL.card, stroke: col, 'stroke-width': 2.4, 'stroke-opacity': 0.65 }, g);
+    mk('circle', { cx: x + 62, cy: y + 62, r: 27, fill: col }, g);
+    T(g, String(i + 1), { x: x + 62, y: y + 73, size: 29, fill: COL.board, weight: 700, anchor: 'middle' });
+    T(g, head, { x: x + 116, y: y + 76, size: 31, fill: SP_COL.chalk, weight: 700 });
+    T(g, sub, { x: x + 116, y: y + 130, size: 23, fill: SP_COL.dim, weight: 550 });
+    tw(g, { o: 1, y: 0 }, m(mark), 0.55, out);
+  });
+};
+
+const BEATS = [
+  ['intro', '开场', (m, D) => {
+    const p = panel(0);
+    const g = G(p, { o: 0, y: 16 });
+    T(g, 'UNIT 1 · 第 1 章', { x: 800, y: 158, size: 25, fill: SP_COL.good, weight: 700, anchor: 'middle' });
+    T(g, '为什么是半导体：可控的导电性', { x: 800, y: 232, size: 54, fill: SP_COL.chalk, weight: 700, anchor: 'middle' });
+    tw(g, { o: 1, y: 0 }, 0.1, 0.55, out);
+    // Wafer + chip art: circle wafer with die grid, drawn at 'a'
+    const art = G(p, { o: 0 });
+    show(art, m('a') - 0.3, 0.5);
+    mk('circle', { cx: 800, cy: 452, r: 128, fill: SP_COL.beam, 'fill-opacity': 0.14, stroke: SP_COL.beam, 'stroke-width': 3 }, art);
+    for (let i = -2; i <= 2; i++) {
+      mk('line', { x1: 800 + i * 46, y1: 340, x2: 800 + i * 46, y2: 564, stroke: SP_COL.beam, 'stroke-width': 1.6, 'stroke-opacity': 0.55 }, art);
+      mk('line', { x1: 688, y1: 452 + i * 46, x2: 912, y2: 452 + i * 46, stroke: SP_COL.beam, 'stroke-width': 1.6, 'stroke-opacity': 0.55 }, art);
+    }
+    mk('rect', { x: 754, y: 406, width: 92, height: 92, fill: SP_COL.light, 'fill-opacity': 0.35, stroke: SP_COL.light, 'stroke-width': 3 }, art);
+    T(art, 'Si', { x: 800, y: 466, size: 34, fill: SP_COL.chalk, weight: 700, anchor: 'middle' });
+    chText(p, '材料那么多，为什么偏偏是半导体？', 800, 648, m('a') + 0.4, { size: 27, anchor: 'middle', weight: 700 });
+    const ans = chCard(p, 430, 676, 740, 58, SP_COL.good, m('b'));
+    T(ans, '答案：导电性可以被精确调控', { x: 800, y: 714, size: 25, fill: SP_COL.good, weight: 700, anchor: 'middle' });
+  }],
+
+  ['sigma', '电导率标尺', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '01 · 电导率标尺', '半导体横跨十几个数量级');
+    chTex(p, String.raw`10^{-10}\sim10^{4}\ \mathrm{S\cdot cm^{-1}}`, 1516, 104, 0.3, { size: 28, fill: SP_COL.good, anchor: 'end' });
+    const fig = spSigmaScale(p, { x: 84, y: 158, w: 1432, h: 470, title: '电导率对数标尺（拖动标记）' });
+    S.fig = fig;
+    prog(q => fig.to(-15 + q * 19.5), m('a'), chDur(m('a'), 4.5, D), io);          // to conductor end
+    prog(q => fig.to(4.5 - q * 11.5), m('b'), chDur(m('b'), 5, D), io);            // sweep semiconductor span
+    prog(q => fig.to(-7 - q * 9), m('c'), chDur(m('c'), 4.5, D), io);              // to insulator end
+    prog(q => fig.to(-16 + q * 13), Math.min(D - 14, m('c') + 12), 6, io);          // settle mid-range
+    chText(p, '对数标尺每走一格就是十倍；宽阔的中间地带，正是器件设计的空间', 800, 692,
+      Math.min(D - 6, m('c') + 10), { size: 22, fill: SP_COL.dim, anchor: 'middle', weight: 600 });
+  }],
+
+  ['control', '五种控制手段', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '02 · 五种控制手段', '中间地带能被五种手段推动');
+    // Centre dial: sigma needle swings as each control is introduced
+    const dial = G(p, { o: 0 });
+    show(dial, 0.12, 0.45);
+    mk('circle', { cx: 800, cy: 430, r: 132, fill: SP_COL.card, stroke: SP_COL.good, 'stroke-width': 3 }, dial);
+    T(dial, 'σ', { x: 800, y: 424, size: 58, fill: SP_COL.good, weight: 700, anchor: 'middle' });
+    T(dial, '导电性', { x: 800, y: 472, size: 23, fill: SP_COL.chalk, weight: 700, anchor: 'middle' });
+    const needle = mk('line', { x1: 800, y1: 430, x2: 800, y2: 330, stroke: SP_COL.light, 'stroke-width': 5, 'stroke-linecap': 'round' }, dial);
+    prog(q => {
+      const ang = (-0.9 + q * 1.8) * Math.PI / 2;
+      needle.setAttribute('x2', (800 + Math.sin(ang) * 100).toFixed(1));
+      needle.setAttribute('y2', (430 - Math.cos(ang) * 100).toFixed(1));
+    }, m('a'), chDur(m('a'), D - m('a') - 2, D), io);
+    const cards = [
+      ['掺杂', '制造时定下', SP_COL.warm, 250, 215, 'a'],
+      ['电荷注入', '改变载流子数', SP_COL.beam, 1130, 215, 'a'],
+      ['电场 / 磁场', '工作时外加', SP_COL.light, 210, 470, 'b'],
+      ['温度 / 湿度', '环境敏感', SP_COL.good, 1170, 470, 'b'],
+      ['光照', '光生载流子', SP_COL.warm, 640, 640, 'c'],
+    ];
+    cards.forEach(([head, sub, col, x, y, mark], i) => {
+      const g = chCard(p, x, y, 320, 104, col, m(mark) + (i % 2) * 0.7);
+      T(g, head, { x: x + 160, y: y + 48, size: 27, fill: col, weight: 700, anchor: 'middle' });
+      T(g, sub, { x: x + 160, y: y + 82, size: 20, fill: SP_COL.dim, weight: 600, anchor: 'middle' });
+      const link = G(p, { o: 0 });
+      mk('line', { x1: x + 160, y1: y + 52, x2: 800, y2: 430, stroke: col, 'stroke-width': 2, 'stroke-dasharray': '5 6', 'stroke-opacity': 0.55 }, link);
+      show(link, m(mark) + (i % 2) * 0.7 + 0.3, 0.45);
+    });
+    chText(p, '换一种控制方式，同一材料就变成开关、放大器、传感器或光电器件', 800, 196,
+      Math.min(D - 7, m('c') + 10), { size: 22, fill: SP_COL.dim, anchor: 'middle', weight: 600 });
+  }],
+
+  ['map', '课程地图', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '03 · 课程地图', '数量 → 运动 → 接触结构');
+    const stages = [
+      ['有多少载流子', '分布 · 掺杂调节 · 复合', 'ch02–ch09', SP_COL.beam, 'a'],
+      ['怎样运动', '散射 · 漂移 · 扩散 · 完整运动', 'ch10–ch16', SP_COL.good, 'b'],
+      ['接触成器件', 'pn 结 · 异质结 · 金属接触', 'ch17–ch24', SP_COL.warm, 'c'],
+    ];
+    stages.forEach(([head, sub, range, col, mark], i) => {
+      const x = 110 + i * 480;
+      const g = G(p, { o: 0, y: 16 });
+      mk('rect', { x, y: 250, width: 420, height: 300, rx: 18, fill: SP_COL.card, stroke: col, 'stroke-width': 2.6, 'stroke-opacity': 0.7 }, g);
+      mk('circle', { cx: x + 210, cy: 340, r: 40, fill: col }, g);
+      T(g, String(i + 1), { x: x + 210, y: 355, size: 38, fill: COL.board, weight: 700, anchor: 'middle' });
+      T(g, head, { x: x + 210, y: 442, size: 30, fill: SP_COL.chalk, weight: 700, anchor: 'middle' });
+      T(g, sub, { x: x + 210, y: 490, size: 20, fill: SP_COL.dim, weight: 600, anchor: 'middle' });
+      T(g, range, { x: x + 210, y: 526, size: 19, fill: col, weight: 700, anchor: 'middle' });
+      tw(g, { o: 1, y: 0 }, m(mark), 0.55, out);
+      if (i < 2) {
+        const ar = G(p, { o: 0 });
+        spArrow(ar, x + 432, 400, x + 472, 400, { color: SP_COL.light, width: 4, head: 14 });
+        show(ar, m(mark) + 0.8, 0.4);
+      }
+    });
+    chText(p, '先看一块均匀材料，再让不同材料相遇——顺序不要颠倒', 800, 640,
+      Math.min(D - 6, m('c') + 9), { size: 23, fill: SP_COL.dim, anchor: 'middle', weight: 600 });
+    chText(p, '半导体物理，正处在物理基础与集成电路之间', 800, 688,
+      Math.min(D - 4, m('c') + 14), { size: 23, fill: SP_COL.light, anchor: 'middle', weight: 700 });
+  }],
+
+  ['materials', '材料家族', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '04 · 材料家族', '主角不止硅一种');
+    const cols = [
+      ['元素半导体', 'Si · Ge', '主导大规模集成电路', SP_COL.beam, 'a'],
+      ['III–V 族', 'GaAs 等', '高速器件与发光', SP_COL.warm, 'b'],
+      ['II–VI 族', 'CdTe 等', '发光与红外探测', SP_COL.good, 'b'],
+    ];
+    cols.forEach(([head, main, sub, col, mark], i) => {
+      const x = 110 + i * 480;
+      const g = G(p, { o: 0, y: 14 });
+      mk('rect', { x, y: 185, width: 420, height: 255, rx: 16, fill: SP_COL.card, stroke: col, 'stroke-width': 2.4, 'stroke-opacity': 0.65 }, g);
+      T(g, head, { x: x + 210, y: 248, size: 26, fill: col, weight: 700, anchor: 'middle' });
+      T(g, main, { x: x + 210, y: 330, size: 44, fill: SP_COL.chalk, weight: 700, anchor: 'middle' });
+      T(g, sub, { x: x + 210, y: 392, size: 22, fill: SP_COL.dim, weight: 600, anchor: 'middle' });
+      tw(g, { o: 1, y: 0 }, m(mark) + i * 0.5, 0.55, out);
+    });
+    // Alloy composition bar at 'c': Al fraction x slides, bandgap follows
+    const alloy = chCard(p, 110, 485, 1380, 185, SP_COL.light, m('c') - 0.3);
+    T(alloy, '合金设计', { x: 150, y: 540, size: 24, fill: SP_COL.light, weight: 700 });
+    chTex(alloy, String.raw`\mathrm{Al}_x\mathrm{Ga}_{1-x}\mathrm{As}`, 330, 546, m('c'), { size: 32 });
+    const barX = 150, barW = 1020, barY = 585;
+    mk('rect', { x: barX, y: barY, width: barW, height: 34, fill: SP_COL.warm, 'fill-opacity': 0.55, stroke: SP_COL.warm, 'stroke-width': 2 }, alloy);
+    const alPart = mk('rect', { x: barX, y: barY, width: 200, height: 34, fill: SP_COL.beam, 'fill-opacity': 0.75 }, alloy);
+    T(alloy, 'GaAs', { x: barX + barW - 10, y: barY + 24, size: 19, fill: SP_COL.chalk, weight: 700, anchor: 'end' });
+    const xLab = T(alloy, 'x = 0.20', { x: barX + 200, y: barY + 66, size: 20, fill: SP_COL.beam, weight: 700, anchor: 'middle' });
+    prog(q => {
+      const frac = 0.2 + q * 0.55;
+      alPart.setAttribute('width', (barW * frac).toFixed(1));
+      xLab.setAttribute('x', (barX + barW * frac).toFixed(1));
+      xLab.textContent = `x = ${frac.toFixed(2)} · 带隙随之调节`;
+    }, m('c') + 1, chDur(m('c') + 1, 6, D), io);
+    chText(p, '选材看综合：性能、成本、资源与工艺成熟度；SiC / GaN 在高温功率场景扩张', 800, 724,
+      Math.min(D - 5, m('c') + 13), { size: 21, fill: SP_COL.dim, anchor: 'middle', weight: 600 });
+  }],
+
+  ['lattice', '三种晶格', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '05 · 三种晶格', '四面体配位，共价键为主');
+    const cell = (cx, cy, kind, colA, colB) => {
+      const g = G(p);
+      const pts = kind === 'wurtzite'
+        ? [[-70, 60], [0, -75], [70, 60], [0, 8]]
+        : [[-78, -58], [78, -58], [0, 0], [-78, 66], [78, 66]];
+      const bonds = kind === 'wurtzite' ? [[3, 0], [3, 1], [3, 2]] : [[2, 0], [2, 1], [2, 3], [2, 4]];
+      bonds.forEach(([a, b]) => mk('line', { x1: cx + pts[a][0], y1: cy + pts[a][1], x2: cx + pts[b][0], y2: cy + pts[b][1], stroke: SP_COL.dim, 'stroke-width': 3.4 }, g));
+      pts.forEach(([dx, dy], i) => {
+        const col = i === 2 || (kind === 'wurtzite' && i === 3) ? colB : colA;
+        mk('circle', { cx: cx + dx, cy: cy + dy, r: 21, fill: col, stroke: COL.board, 'stroke-width': 2.5 }, g);
+      });
+      return g;
+    };
+    const items = [
+      ['金刚石晶格', 'Si · Ge，同种原子', SP_COL.beam, SP_COL.beam, 'diamond', 'a'],
+      ['闪锌矿晶格', 'GaAs，两种原子交替', SP_COL.warm, SP_COL.beam, 'zinc', 'b'],
+      ['纤锌矿晶格', 'GaN，六边结构', SP_COL.good, SP_COL.light, 'wurtzite', 'c'],
+    ];
+    items.forEach(([head, sub, colA, colB, kind, mark], i) => {
+      const x = 110 + i * 480;
+      const card = chCard(p, x, 195, 420, 380, colA, m(mark) - 0.3);
+      T(card, head, { x: x + 210, y: 258, size: 28, fill: colA, weight: 700, anchor: 'middle' });
+      const art = cell(x + 210, 395, kind, colA, colB);
+      put(art, { o: 0 });
+      show(art, m(mark), 0.55);
+      T(card, sub, { x: x + 210, y: 532, size: 21, fill: SP_COL.dim, weight: 600, anchor: 'middle' });
+    });
+    chText(p, '每个原子与四个邻居成键；四面体配位也决定了材料硬而脆的性格', 800, 652,
+      Math.min(D - 6, m('c') + 9), { size: 22, fill: SP_COL.dim, anchor: 'middle', weight: 600 });
+    chText(p, '后面讲能带、散射与晶面时，还会反复回到这张结构图', 800, 700,
+      Math.min(D - 4, m('c') + 14), { size: 22, fill: SP_COL.light, anchor: 'middle', weight: 600 });
+  }],
+
+  ['planes', '晶面选择', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '06 · 晶面选择', '切的方向不同，表面性质不同');
+    // Notation row at 'a'
+    const notes = [['(100)', '晶面', SP_COL.beam], ['[100]', '晶向', SP_COL.good], ['{100}', '晶面族', SP_COL.warm]];
+    notes.forEach(([sym, name, col], i) => {
+      const x = 250 + i * 400;
+      const g = chCard(p, x, 170, 330, 104, col, m('a') + i * 0.6);
+      T(g, sym, { x: x + 165, y: 222, size: 34, fill: col, weight: 700, anchor: 'middle' });
+      T(g, name, { x: x + 165, y: 256, size: 20, fill: SP_COL.dim, weight: 600, anchor: 'middle' });
+    });
+    // Two wafer choices
+    const wafer = (cx, cy, col, label) => {
+      const g = G(p, { o: 0 });
+      mk('circle', { cx, cy, r: 105, fill: col, 'fill-opacity': 0.14, stroke: col, 'stroke-width': 3 }, g);
+      for (let i = -1; i <= 1; i++) {
+        mk('line', { x1: cx + i * 52, y1: cy - 88, x2: cx + i * 52, y2: cy + 88, stroke: col, 'stroke-width': 1.5, 'stroke-opacity': 0.5 }, g);
+        mk('line', { x1: cx - 88, y1: cy + i * 52, x2: cx + 88, y2: cy + i * 52, stroke: col, 'stroke-width': 1.5, 'stroke-opacity': 0.5 }, g);
+      }
+      T(g, label, { x: cx, y: cy + 12, size: 30, fill: SP_COL.chalk, weight: 700, anchor: 'middle' });
+      return g;
+    };
+    const w1 = wafer(420, 455, SP_COL.beam, '(100)');
+    show(w1, m('b') - 0.3, 0.5);
+    chText(p, 'MOS 沟道选它', 420, 606, m('b'), { size: 24, fill: SP_COL.beam, anchor: 'middle', weight: 700 });
+    chText(p, '界面态与固定电荷最低，迁移率更高', 420, 646, m('b') + 0.8, { size: 20, fill: SP_COL.dim, anchor: 'middle' });
+    const w2 = wafer(1180, 455, SP_COL.warm, '(111)');
+    show(w2, m('c') - 0.3, 0.5);
+    chText(p, '双极扩散结选它', 1180, 606, m('c'), { size: 24, fill: SP_COL.warm, anchor: 'middle', weight: 700 });
+    chText(p, '原子分布最均匀，热扩散结面平坦', 1180, 646, m('c') + 0.8, { size: 20, fill: SP_COL.dim, anchor: 'middle' });
+    chText(p, '晶圆出厂切向已定，源头上决定适合做哪类器件', 800, 716,
+      Math.min(D - 5, m('c') + 11), { size: 22, fill: SP_COL.light, anchor: 'middle', weight: 600 });
+  }],
+
+  ['q1', '随堂测验', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '随堂测验', '可控性：先调滑杆，再答题');
+    const fig = spSigmaScale(p, { x: 724, y: 158, w: 792, h: 512, title: '电导率标尺（参考图）',
+      slider: { label: 'log₁₀σ', min: -18, max: 5, step: 0.5, init: -15, unit: '' } });
+    S.fig = fig;
+    chText(p, '每一格都是真实可实现、可测量的材料状态', 360, 700, m('a'), { size: 20, fill: SP_COL.dim, anchor: 'middle', weight: 600 });
+  }, {
+    ask: done => quiz({ x: 48, y: 155, w: 635, cls: 'side' }, [
+      { id: 'c-ch01-1', prompt: ['把 log₁₀σ 调到半导体电导率范围的对数中段附近'],
+        build: spSliderTask(S.fig, { getVal: () => S.fig.getVal(), step: 0.5, min: -18, max: 5,
+          format: v => '当前 log₁₀σ = ' + v, predicate: v => v >= -6 && v <= 0,
+          why: '半导体范围约为 10⁻¹⁰ 到 10⁴ S·cm⁻¹，对数中段约为 -3。',
+          hintMsg: '范围两端指数是 -10 和 4，取中间。', answerVal: -3 }) },
+      { id: 'c-ch01-2', prompt: ['半导体最大的优势是什么？'],
+        build: choice([['导电性可精确调控'], ['导电性比金属更强'], ['完全不导电']], 0,
+          '半导体的核心优势是电导率跨度大且可由掺杂、光照、电场等手段调控。',
+          [null, '金属电导率更高，半导体胜在可调。', '完全不导电的是理想绝缘体图景。']) },
+    ], done, '随堂测验'),
+  }],
+
+  ['wrap', '本章小结', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '本章核心回顾', '为什么是半导体：可控的导电性');
+    chWrap(p, m, [
+      ['电导率跨度大', '十几个数量级的中间地带', SP_COL.beam, 'w1'],
+      ['五种控制手段', '掺杂、注入、电场、温湿度、光照', SP_COL.good, 'w2'],
+      ['材料各有所长', '硅主导电路，三五族高速与发光', SP_COL.warm, 'w3'],
+      ['晶面决定工艺', '(100) 做 MOS，(111) 做扩散结', SP_COL.light, 'w4'],
+    ]);
+  }],
+
+  ['final', '章节综合练习', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '章节综合练习', '为什么是半导体：可控的导电性');
+  }, {
+    ask: done => quiz(SCREEN, [
+      { id: 'p-ch01-1', prompt: ['合金 AlₓGa₁₋ₓAs 中的 x 表示什么？'],
+        build: choice([['组分分数，可调'], ['固定化学计量数'], ['温度']], 0,
+          'x 是铝的组分分数，调节 x 就能调节带隙等材料参数。',
+          [null, 'x 不是固定下标，正是可调之处。', 'x 与温度无关。']) },
+      { id: 'p-ch01-2', prompt: ['GaAs 属于哪类材料、哪种晶格？'],
+        build: choice([['III–V 族，闪锌矿'], ['元素半导体，金刚石'], ['II–VI 族，纤锌矿']], 0,
+          'GaAs 是 III–V 族化合物半导体，闪锌矿晶格。',
+          [null, '元素半导体指 Si、Ge 等，金刚石晶格。', 'GaAs 不是 II–VI 族，也不是纤锌矿。']) },
+      { id: 'p-ch01-3', prompt: ['MOS 晶体管为何选 Si(100) 面做沟道？'],
+        build: choice([['界面态低、迁移率高'], ['结面最平坦'], ['电导率最高']], 0,
+          '(100) 面界面态与固定电荷最低，电子迁移率较高，适合 MOS 沟道。',
+          [null, '结面平坦是 (111) 面用于双极扩散结的理由。', '选晶面看界面质量，不是比电导率。']) },
+    ], done, '章节综合练习'),
+  }],
+
+  ['finish', '完成成绩单', (m, D) => { panel(0); }, { ask: finishCard }],
+].map(([id, title, run, extra]) => ({ id, title, run, ...extra }));
+
+boot();
+</script>
+</body>
+</html>

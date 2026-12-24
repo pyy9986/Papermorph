@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>先进集成电路封装技术</title>
+<meta name="description" content="动态图解与可交互工艺/物理剖面组件驱动的先进封装互动课程：无源元器件集成、嵌入与扇出型封装、三维封装、射频/光电/MEMS 封装。">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%231d2b27'/%3E%3Crect x='14' y='38' width='36' height='8' rx='2' fill='%2386c9e8'/%3E%3Crect x='18' y='27' width='28' height='8' rx='2' fill='%23f3c95c'/%3E%3Crect x='22' y='16' width='20' height='8' rx='2' fill='%23f4a48c'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="lib/units.css">
+<link rel="stylesheet" href="lib/contents.css">
+<script src="lib/units.js"></script>
+<script src="lib/contents.js"></script>
+<script src="unit-art.js"></script>
+<link rel="expect" href="#ch01" blocking="render">
+</head>
+<body>
+<section id="cover">
+  <div class="chalk" aria-hidden="true">
+    <span style="left:6%;top:13%;--d:1.6">vₜ = c/√εᵣ</span>
+    <span style="right:7%;top:16%;--d:1.9">CTE 17 vs 3 ppm/℃</span>
+    <span style="left:5%;bottom:20%;--d:2.2">TSV · RDL · FOWLP</span>
+    <span style="right:6%;bottom:15%;--d:2.5">50–100 μm</span>
+  </div>
+  <svg class="mascot draw" id="guide" width="210" height="147" aria-hidden="true"></svg>
+  <h1>先进集成电路封装技术</h1>
+  <p class="kicker">互动动画微课 · 全书 4 单元 16 节 · 约 98 分钟</p>
+  <p class="lede">对应原课程高阶先进封装模块（L10–L13）：无源元器件集成、嵌入与扇出型封装、三维封装、射频/光电/MEMS 封装。基础封装工艺与封装测试不在本册范围。每章手工编排的黑板动画与可交互工艺剖面同步演进。</p>
+  <div class="acts">
+    <a class="btn go" href="#contents" data-t="open">打开目录<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M6 2.5 11.5 8 6 13.5 4.6 12.1 8.7 8 4.6 3.9z"/></svg></a>
+    <a class="btn quiet" id="resume" hidden></a>
+  </div>
+  <p class="meta" id="meta"></p>
+</section>
+
+<main id="contents">
+  <header class="top">
+    <a class="home" href="#book" aria-label="返回封面" data-t-label="toCover"><svg class="mascot" id="guideSmall" width="52" height="36" aria-hidden="true"></svg><strong>先进集成电路封装技术</strong></a>
+    <span class="prog" id="prog"></span>
+  </header>
+  <div id="units"></div>
+  <p class="refs-more" id="refsMore" hidden><a href="#references"><b data-t="references">参考资料</b><span id="refsCount"></span><i data-t="viewAll">查看全部 →</i></a></p>
+</main>
+
+<main id="refpage" aria-labelledby="refsTitle">
+  <header class="top">
+    <a class="back" href="#contents" data-t="backToContents">← 返回目录</a>
+    <span class="rp-book" id="rpBook"></span>
+  </header>
+  <section class="refs" id="references">
+    <h1 id="refsTitle" tabindex="-1" data-t="references">参考资料</h1>
+    <p class="lead" data-t="refsLead">本课程引用的教材与资料。</p>
+    <ol id="refList"></ol>
+  </section>
+</main>
+
+<script>
+Contents.book({
+  start: { unit: 1, chapter: 1 },
+  units: [
+    ['有源与无源元器件集成', [
+      ['1000 个无源元件：为什么封装要管「配角」', 6],
+      ['电容公式的三种玩法：MLCC、钽与硅沟槽', 6],
+      ['电感与集成之路：从贴装到埋入基板', 6],
+      ['三大模块实战：射频、功率与集成电压调节', 6],
+    ]],
+    ['嵌入与扇出型封装', [
+      ['把芯片埋进塑料、把引脚扇出去：EFO 是什么', 6],
+      ['面朝上还是面朝下、先嵌芯片还是先做布线', 6],
+      ['材料决定成败：介电层、铜与环氧模塑料', 6],
+      ['从产线到产品：工具、挑战、InFO/eWLB 与面板级', 6],
+    ]],
+    ['三维封装', [
+      ['为什么要把芯片叠起来：从 SoC、MCM 到 TSV 3D', 7],
+      ['一根铜柱的诞生：TSV 制造全流程', 7],
+      ['叠得上、连得通：组装、键合与三种堆叠方式', 6],
+      ['玻璃基板与底部填充：材料决定上限', 6],
+    ]],
+    ['射频、光电与 MEMS 封装', [
+      ['射频封装：让信号在高频下不丢真', 6],
+      ['光电封装与 CPO：把光引擎搬到芯片身边', 6],
+      ['MEMS 是什么：会动的芯片与它的传感器', 6],
+      ['MEMS 封装：给会动的芯片造一间房', 6],
+    ]],
+  ],
+  hues: ['#8fd6b0', '#f3c95c', '#f4a48c', '#86c9e8'],
+});
+</script>
+</body>
+</html>

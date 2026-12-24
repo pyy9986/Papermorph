@@ -1,0 +1,319 @@
+<!doctype html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>第 6 章：定态微扰与 Stark 分裂</title>
+<link rel="icon" href="../../assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../lib/engine.css">
+<link rel="expect" href="#bar" blocking="render">
+</head>
+<body>
+<script src="../lib/engine.js"></script>
+<script src="../lib/mathjax.js"></script>
+<script src="../lib/solid.js"></script>
+<script src="audio/zh/timings.js"></script>
+<script>
+'use strict';
+const CHAPTER = { number: 6, title: '定态微扰与 Stark 分裂', minutes: 5, language: 'zh', next: '../ch07/' };
+
+const chText = (p, str, x, y, t0, { size = 24, fill = SS_COL.chalk, anchor = 'start', weight = 500 } = {}) => {
+  const e = T(p, str, { x, y, size, fill, anchor, weight, o: 0 });
+  show(e, t0, 0.45);
+  return e;
+};
+const chHeader = (p, kicker, titleStr, t0 = 0.08) => {
+  const g = G(p, { o: 0, y: -8 });
+  T(g, kicker, { x: 84, y: 66, size: 19, fill: SS_COL.dim, weight: 600 });
+  T(g, titleStr, { x: 84, y: 110, size: 37, fill: SS_COL.chalk, weight: 700 });
+  tw(g, { o: 1, y: 0 }, t0, 0.42, out);
+  return g;
+};
+const chCard = (p, x, y, w, h, stroke = SS_COL.dim, t0 = 0.18) => {
+  const g = G(p, { o: 0, y: 10 });
+  mk('rect', { x, y, width: w, height: h, rx: 14, fill: SS_COL.card, stroke, 'stroke-width': 2.2, 'stroke-opacity': 0.68 }, g);
+  tw(g, { o: 1, y: 0 }, t0, 0.42, out);
+  return g;
+};
+const chFormula = (p, tex, x, y, t0, { size = 30, fill = SS_COL.chalk, anchor = 'middle' } = {}) => {
+  const e = M(p, [TX(tex)], { x, y, size, fill, anchor, o: 0 });
+  show(e, t0, 0.5);
+  return e;
+};
+
+const Q1_CARD = { x: 48, y: 170, w: 452, cls: 'side' };
+
+const BEATS = [
+  ['intro', '定态微扰与 Stark 分裂', (m, D) => {
+    const g = G(scene, { o: 0, y: 18 });
+    T(g, 'UNIT 2 · 第 6 章', { x: 800, y: 160, size: 26, fill: SS_COL.beam, weight: 700, anchor: 'middle' });
+    T(g, '定态微扰与 Stark 分裂', { x: 800, y: 252, size: 66, fill: SS_COL.chalk, weight: 700, anchor: 'middle' });
+    T(g, '小扰动，大工具', { x: 800, y: 322, size: 30, fill: SS_COL.dim, anchor: 'middle' });
+    tw(g, { o: 1, y: 0 }, 0.12, 0.85, out);
+    const hero = G(scene, { o: 0 });
+    show(hero, m('a'), 0.5);
+    // One level gently pushed and borrowing a neighbour's colour.
+    mk('line', { x1: 420, y1: 620, x2: 820, y2: 620, stroke: SS_COL.good, 'stroke-width': 6 }, hero);
+    T(hero, 'En⁽⁰⁾', { x: 860, y: 628, size: 24, fill: SS_COL.good, weight: 700 });
+    const pushed = mk('line', { x1: 420, y1: 620, x2: 820, y2: 620, stroke: SS_COL.light, 'stroke-width': 6, opacity: 0 }, hero);
+    prog(q => {
+      pushed.setAttribute('opacity', String(q));
+      pushed.setAttribute('y1', String(620 - q * 64));
+      pushed.setAttribute('y2', String(620 - q * 64));
+    }, m('b'), ssDur(m('b'), 3.4, D), io);
+    mk('line', { x1: 420, y1: 470, x2: 820, y2: 470, stroke: SS_COL.beam, 'stroke-width': 6, opacity: 0.75 }, hero);
+    T(hero, 'Em⁽⁰⁾（借态来源）', { x: 860, y: 478, size: 22, fill: SS_COL.beam });
+    T(hero, '扰动把能级推开一点，波函数借一点邻居', { x: 800, y: 742, size: 25, fill: SS_COL.light, weight: 600, anchor: 'middle' });
+    tw(g, { o: 0, y: -16 }, D - 0.75, 0.6);
+    hide(hero, D - 0.75, 0.6);
+  }],
+
+  ['setup', '微扰设定与分级展开', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '01 · 设定', '主部可解，扰动很小');
+    const main = chCard(p, 140, 240, 620, 300, SS_COL.beam, 0.25);
+    T(main, '零级问题（已解）', { x: 450, y: 312, size: 25, fill: SS_COL.beam, weight: 700, anchor: 'middle' });
+    chFormula(main, String.raw`\hat{H}^{(0)}\psi_n^{(0)} = E_n^{(0)}\psi_n^{(0)}`, 450, 420, m('a'), { size: 32 });
+    T(main, '势阱 / 谐振子 / 氢原子', { x: 450, y: 492, size: 21, fill: SS_COL.dim, anchor: 'middle' });
+    const pert = chCard(p, 840, 240, 620, 300, SS_COL.warm, m('a') + 0.6);
+    T(pert, '小扰动', { x: 1150, y: 312, size: 25, fill: SS_COL.warm, weight: 700, anchor: 'middle' });
+    chFormula(pert, String.raw`\hat{H} = \hat{H}^{(0)} + \lambda\hat{H}', \quad \lambda \ll 1`, 1150, 420, m('a') + 0.9, { size: 31, fill: SS_COL.warm });
+    T(pert, '外电场 / 晶格周期势 / …', { x: 1150, y: 492, size: 21, fill: SS_COL.dim, anchor: 'middle' });
+    chFormula(p, String.raw`E_n = E_n^{(0)} + \lambda E_n^{(1)} + \lambda^2 E_n^{(2)} + \cdots, \qquad \psi_n = \psi_n^{(0)} + \lambda\psi_n^{(1)} + \cdots`, 800, 660, m('b'), { size: 29, fill: SS_COL.light });
+    chText(p, '按 λ 的幂次分级列方程，逐级求解；最后令 λ = 1。', 800, 742, m('b') + 0.8,
+      { size: 24, fill: SS_COL.dim, anchor: 'middle' });
+  }],
+
+  ['firstorder', '一级修正与借态混合', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '02 · 一级修正', '能量取期望值，波函数借态');
+    const eCard = chCard(p, 130, 230, 660, 320, SS_COL.good, 0.25);
+    T(eCard, '一级能量修正', { x: 460, y: 300, size: 25, fill: SS_COL.good, weight: 700, anchor: 'middle' });
+    chFormula(eCard, String.raw`E_n^{(1)} = H'_{nn} = \int \psi_n^{(0)*}\hat{H}'\psi_n^{(0)}\,d\tau`, 460, 410, m('a'), { size: 28 });
+    T(eCard, '扰动在原状态下的期望值', { x: 460, y: 490, size: 21, fill: SS_COL.dim, anchor: 'middle' });
+    const wCard = chCard(p, 850, 230, 660, 320, SS_COL.beam, m('b'));
+    T(wCard, '一级波函数修正（借态柱图）', { x: 1180, y: 300, size: 25, fill: SS_COL.beam, weight: 700, anchor: 'middle' });
+    // Mixing bars: nearer level lends more.
+    const bars = [[0.92, '近邻 m'], [0.45, '次近'], [0.2, '远态']];
+    bars.forEach(([frac, lab], i) => {
+      const y = 360 + i * 62;
+      T(wCard, lab, { x: 1010, y: y + 24, size: 19, fill: SS_COL.dim, anchor: 'end' });
+      mk('rect', { x: 1030, y, width: 400, height: 34, rx: 8, fill: SS_COL.board, stroke: SS_COL.dim, 'stroke-width': 1.6 }, wCard);
+      const bar = mk('rect', { x: 1030, y, width: 0, height: 34, rx: 8, fill: SS_COL.beam, opacity: 0.85 }, wCard);
+      prog(q => bar.setAttribute('width', String(400 * frac * q)), m('b') + 0.4 + i * 0.35, 0.9, out);
+    });
+    chFormula(p, String.raw`\psi_n^{(1)} = \sum_m{}' \frac{H'_{mn}}{E_n^{(0)} - E_m^{(0)}}\,\psi_m^{(0)}`, 800, 680, m('b') + 1.2, { size: 32, fill: SS_COL.beam });
+    chText(p, '借多少 = 矩阵元 ÷ 能级间距；离得越近借得越多。', 800, 762, m('b') + 1.9,
+      { size: 24, fill: SS_COL.dim, anchor: 'middle' });
+  }],
+
+  ['secondorder', '二级修正与能级排斥', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '03 · 二级修正', '两能级互相排斥');
+    const stage = G(p, { o: 0 });
+    show(stage, 0.25, 0.5);
+    // Avoided crossing: two hyperbolas approaching then veering apart.
+    const upper = [], lower = [], dashed = [];
+    for (let i = 0; i <= 120; i++) {
+      const u = i / 120, px = 300 + u * 1000;
+      const d = (u - 0.5) * 340;
+      const gap = Math.sqrt(d * d + 70 * 70);
+      upper.push([px, 480 - gap * 0.62]);
+      lower.push([px, 480 + gap * 0.62]);
+      dashed.push([px, 480 - d * 0.62]);
+    }
+    const dash = path(stage, ssPtsToD(dashed, a => a, b => b), { stroke: SS_COL.dim, 'stroke-width': 2.6, fill: 'none', 'stroke-dasharray': '8 7' }, { d: 0 });
+    draw(dash, m('a'), 1.2);
+    const up = path(stage, ssPtsToD(upper, a => a, b => b), { stroke: SS_COL.beam, 'stroke-width': 4.4, fill: 'none' }, { d: 0 });
+    draw(up, m('a') + 0.7, 1.4);
+    const lo = path(stage, ssPtsToD(lower, a => a, b => b), { stroke: SS_COL.good, 'stroke-width': 4.4, fill: 'none' }, { d: 0 });
+    draw(lo, m('a') + 0.7, 1.4);
+    T(stage, '无扰动：交叉（虚线）', { x: 800, y: 238, size: 22, fill: SS_COL.dim, weight: 600, anchor: 'middle' });
+    T(stage, '有扰动：躲开，不交叉', { x: 800, y: 742, size: 25, fill: SS_COL.light, weight: 700, anchor: 'middle' });
+    chFormula(p, String.raw`E_n^{(2)} = \sum_m{}' \frac{|H'_{nm}|^2}{E_n^{(0)} - E_m^{(0)}}`, 800, 822, m('b'), { size: 30, fill: SS_COL.good });
+  }],
+
+  ['validity', '适用条件指示灯', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '04 · 适用条件', '矩阵元须远小于能级间距');
+    const fig = ssPerturbationLab(p, { x: 300, y: 160, w: 1000, h: 580, init: { gap: 2.6, field: 0 } });
+    prog(q => fig.to({ gap: 2.6 - q * 2.3, field: 0 }), m('a'), ssDur(m('a'), 10, D), io);
+    chText(p, '间距缩小', 110, 330, m('a') + 0.6, { size: 23, fill: SS_COL.light, weight: 600 });
+    chText(p, '混合发散', 110, 430, m('b'), { size: 23, fill: SS_COL.bad, weight: 600 });
+    chText(p, '简并须换打法', 110, 530, m('b') + 0.8, { size: 21, fill: SS_COL.dim });
+  }],
+
+  ['q1', '随堂测验 1', () => {
+    const p = panel(0);
+    chHeader(p, '随堂测验 1 · 交互实验', '把指示灯调回绿色');
+    const fig = ssPerturbationLab(p, { x: 540, y: 160, w: 990, h: 580, init: { gap: 0.45, field: 0 } });
+    S.q1Fig = fig;
+  }, {
+    ask: done => quiz(Q1_CARD, [
+      {
+        id: 'c-perturb-drag',
+        prompt: ['拖动右侧「能级间距 ΔE」滑杆（或聚焦后按 ← / →），让混合系数降到 ', $tex('0.25'), ' 以下、指示灯变绿。'],
+        build: ssSliderTask(
+          { live: (on, cb) => S.q1Fig.live(on, cb), to: v => S.q1Fig.to({ gap: v }) },
+          {
+            getVal: () => S.q1Fig.getGap(),
+            step: 0.05, min: 0.2, max: 3,
+            format: v => `当前 ΔE = ${v.toFixed(2)}，混合系数 = ${ssMixCoeff(0.3, v).toFixed(2)}`,
+            predicate: v => ssMixCoeff(0.3, v) < 0.25,
+            why: '正确！间距足够大时混合系数 ≪ 1，非简并微扰可靠。',
+            hintMsg: '还不对：混合系数仍偏大。继续向右拖间距滑杆。',
+            answerVal: 2.2,
+            hint: '拖动间距滑杆或按 ← / → 调整，按 Enter 检查',
+          }),
+      },
+      {
+        id: 'c-perturb-cond',
+        prompt: ['非简并微扰失效的情形是：'],
+        build: choice(
+          [
+            ['能级简并或近简并，间距趋于零'],
+            ['扰动矩阵元对角元为零'],
+            ['零级波函数正交归一'],
+          ],
+          0,
+          '正确！分母 E_n⁽⁰⁾−E_m⁽⁰⁾ 趋于零时混合系数发散，须改用简并微扰。',
+          [
+            null,
+            '对角元为零只是一级修正为零，方法仍可用（如谐振子加电场）。',
+            '正交归一正是微扰展开的前提。',
+          ]),
+      },
+    ], done, '随堂测验 1'),
+  }],
+
+  ['degenerate', '简并微扰与久期方程', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '05 · 简并微扰', '先选对零级组合');
+    const combo = chCard(p, 140, 240, 640, 330, SS_COL.purp, 0.25);
+    T(combo, '零级波函数 = 简并子空间组合', { x: 460, y: 312, size: 24, fill: SS_COL.purp, weight: 700, anchor: 'middle' });
+    chFormula(combo, String.raw`\psi_n = \sum_i c_{ni}\,\varphi_{ni}^{(0)}`, 460, 420, m('a'), { size: 33 });
+    T(combo, '系数 c 由扰动决定，不再任意', { x: 460, y: 502, size: 21, fill: SS_COL.dim, anchor: 'middle' });
+    const secular = chCard(p, 840, 240, 640, 330, SS_COL.light, m('b'));
+    T(secular, '久期方程', { x: 1160, y: 312, size: 24, fill: SS_COL.light, weight: 700, anchor: 'middle' });
+    chFormula(secular, String.raw`\det\left|H'_{li} - E_n^{(1)}\delta_{li}\right| = 0`, 1160, 420, m('b') + 0.4, { size: 31, fill: SS_COL.light });
+    T(secular, '根 = 分裂后的能级', { x: 1160, y: 502, size: 21, fill: SS_COL.dim, anchor: 'middle' });
+    chText(p, '根互不相同 → 简并全部解除；有重根 → 部分解除。', 800, 700, m('b') + 1.2,
+      { size: 26, fill: SS_COL.chalk, weight: 600, anchor: 'middle' });
+  }],
+
+  ['stark', '氢 n=2 的 Stark 矩阵元', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '06 · Stark 效应设定', '四重简并，十六个矩阵元只有一个非零对');
+    chFormula(p, String.raw`\hat{H}' = e\mathcal{E}z, \qquad n=2:\ \psi_{200},\ \psi_{210},\ \psi_{211},\ \psi_{21-1}`, 800, 250, m('a'), { size: 30, fill: SS_COL.beam });
+    // 4x4 matrix grid, only (1,2)/(2,1) lit.
+    const gx = 560, gy = 330, cell = 118;
+    for (let rIdx = 0; rIdx < 4; rIdx++) {
+      for (let cIdx = 0; cIdx < 4; cIdx++) {
+        const lit = (rIdx === 0 && cIdx === 1) || (rIdx === 1 && cIdx === 0);
+        const rect = mk('rect', {
+          x: gx + cIdx * cell, y: gy + rIdx * cell * 0.72, width: cell - 12, height: cell * 0.72 - 12, rx: 10,
+          fill: lit ? SS_COL.warm : SS_COL.card, opacity: 0, stroke: lit ? SS_COL.warm : SS_COL.dim, 'stroke-width': 2,
+        }, p);
+        tw(rect, { o: lit ? 0.9 : 0.55 }, m('b') + (rIdx * 4 + cIdx) * 0.09, 0.4, out);
+        if (lit) T(p, '−3eℰa₀', { x: gx + cIdx * cell + (cell - 12) / 2, y: gy + rIdx * cell * 0.72 + 48, size: 19, fill: SS_COL.board, weight: 700, anchor: 'middle' });
+      }
+    }
+    chText(p, '其余矩阵元全为零（课件漏写「=0」，由久期行列式反推补上）。', 800, 800, m('b') + 1.6,
+      { size: 23, fill: SS_COL.dim, anchor: 'middle' });
+  }],
+
+  ['split', '一劈三动画', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '07 · 分裂结果', '四重简并劈成三条');
+    const fig = ssPerturbationLab(p, { x: 300, y: 160, w: 1000, h: 580, init: { gap: 2.2, field: 0 } });
+    prog(q => fig.to({ gap: 2.2, field: q }), m('a'), ssDur(m('a'), 10, D), io);
+    chText(p, '电场增大', 110, 330, m('a') + 0.6, { size: 23, fill: SS_COL.warm, weight: 600 });
+    chText(p, '分裂线性增大', 110, 430, m('b'), { size: 22, fill: SS_COL.light, weight: 600 });
+    chText(p, '中间二重不动', 110, 530, m('b') + 0.8, { size: 21, fill: SS_COL.dim });
+  }],
+
+  ['wrap', '本章小结', (m) => {
+    const p = panel(0);
+    chHeader(p, '本章核心回顾', '微扰四要点');
+    const items = [
+      ['非简并逐级修正：能量取期望值，波函数借态混合。', 'w1', SS_COL.good],
+      ['适用条件：|H′mn/ΔE| ≪ 1，简并时失效。', 'w2', SS_COL.light],
+      ['简并先选组合，久期方程的根即分裂能级。', 'w3', SS_COL.purp],
+      ['氢 n=2 线性 Stark：一劈三，中间二重不动。', 'w4', SS_COL.warm],
+    ];
+    items.forEach(([str, mark, col], i) => {
+      const y = 225 + i * 128;
+      const g = G(p, { x: -18, y, o: 0 });
+      mk('rect', { x: 110, y: -44, width: 1380, height: 96, rx: 14, fill: SS_COL.card, stroke: col, 'stroke-width': 2, 'stroke-opacity': 0.55 }, g);
+      mk('circle', { cx: 168, cy: 4, r: 25, fill: col }, g);
+      T(g, String(i + 1), { x: 168, y: 14, size: 27, fill: SS_COL.board, weight: 700, anchor: 'middle' });
+      T(g, str, { x: 224, y: 14, size: 26, fill: SS_COL.chalk, weight: 600 });
+      tw(g, { o: 1, x: 0 }, m(mark), 0.55, out);
+    });
+  }],
+
+  ['final', '章节综合练习', () => {
+    panel(0);
+  }, {
+    ask: done => quiz(SCREEN, [
+      {
+        id: 'p-first-order',
+        prompt: ['非简并微扰一级能量修正 E_n⁽¹⁾ 等于：'],
+        build: choice(
+          [
+            ['扰动在原状态下的期望值 H′nn'],
+            ['所有非对角矩阵元之和'],
+            ['零，修正从二级开始'],
+          ],
+          0,
+          '正确！E_n⁽¹⁾ = H′nn = ∫ψ_n⁽⁰⁾*Ĥ′ψ_n⁽⁰⁾dτ。',
+          [
+            null,
+            '非对角元进入波函数修正与二级能量。',
+            '一般不为零；宇称等特殊情形才为零。',
+          ]),
+      },
+      {
+        id: 'p-stark-split',
+        prompt: ['氢 n = 2 线性 Stark 分裂的结果是：'],
+        build: choice(
+          [
+            ['三条能级：±3eℰa₀ 与 0（二重）'],
+            ['四条等间距能级'],
+            ['两条能级，间距 3eℰa₀'],
+          ],
+          0,
+          '正确！久期方程给出 E⁽¹⁾ = +3eℰa₀、0、0、−3eℰa₀。',
+          [
+            null,
+            '四重简并只劈成三条，中间保持二重。',
+            '分裂量是 ±3eℰa₀，且有中间能级。',
+          ]),
+      },
+      {
+        id: 'p-mixing',
+        prompt: ['波函数借态混合系数正比于：'],
+        build: choice(
+          [
+            ['矩阵元除以能级间距'],
+            ['矩阵元乘以能级间距'],
+            ['只由扰动强度决定'],
+          ],
+          0,
+          '正确！c ~ H′mn/(E_n⁽⁰⁾−E_m⁽⁰⁾)，近邻借得最多。',
+          [
+            null,
+            '是除以间距，不是乘。',
+            '间距同样关键，简并时发散。',
+          ]),
+      },
+    ], done, '章节综合练习'),
+  }],
+
+  ['finish', '完成成绩单', () => { panel(0); }, { ask: finishCard }],
+].map(([id, title, run, extra]) => ({ id, title, run, ...extra }));
+
+boot();
+</script>
+</body>
+</html>

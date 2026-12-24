@@ -1,0 +1,443 @@
+<!doctype html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>第 19 章：pn 结的诞生：势垒与耗尽区</title>
+<link rel="icon" href="../../assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../lib/engine.css">
+<link rel="expect" href="#bar" blocking="render">
+</head>
+<body>
+<script src="../lib/engine.js"></script>
+<script src="../lib/mathjax.js"></script>
+<script src="../lib/semi.js"></script>
+<script src="audio/zh/timings.js"></script>
+<script>
+'use strict';
+const CHAPTER = { number: 19, title: 'pn 结的诞生：势垒与耗尽区', minutes: 6, language: 'zh', next: '../ch20/' };
+
+/* Chapter helpers (ch-prefixed; hand-choreographed beats, narration marks a/b/c). */
+const chDur = (t0, want, D) => Math.max(0.35, Math.min(want, (D || 10) - t0 - 0.15));
+const chHeader = (p, kicker, titleStr, t0 = 0.08) => {
+  const g = G(p, { o: 0, y: -8 });
+  T(g, kicker, { x: 84, y: 64, size: 19, fill: SP_COL.dim, weight: 600 });
+  T(g, titleStr, { x: 84, y: 106, size: 35, fill: SP_COL.chalk, weight: 700 });
+  tw(g, { o: 1, y: 0 }, t0, 0.42, out);
+  return g;
+};
+const chCard = (p, x, y, w, h, stroke, t0 = 0.18) => {
+  const g = G(p, { o: 0, y: 10 });
+  mk('rect', { x, y, width: w, height: h, rx: 14, fill: SP_COL.card, stroke: stroke || SP_COL.dim, 'stroke-width': 2.2, 'stroke-opacity': 0.62 }, g);
+  tw(g, { o: 1, y: 0 }, t0, 0.42, out);
+  return g;
+};
+const chText = (p, str, x, y, t0, { size = 23, fill = SP_COL.chalk, anchor = 'start', weight = 550 } = {}) => {
+  const e = T(p, str, { x, y, size, fill, anchor, weight, o: 0 });
+  show(e, t0, 0.45);
+  return e;
+};
+const chTex = (p, tex, x, y, t0, { size = 30, fill = SP_COL.light, anchor = 'start' } = {}) => {
+  const e = M(p, [TX(tex)], { x, y, size, fill, anchor, o: 0 });
+  show(e, t0, 0.45);
+  return e;
+};
+const chHole = (p, x, y, r = 10) => mk('circle', { cx: x, cy: y, r, fill: 'none', stroke: SP_COL.warm, 'stroke-width': 3 }, p);
+const chElectron = (p, x, y, r = 9) => mk('circle', { cx: x, cy: y, r, fill: SP_COL.beam }, p);
+function chSection(p, x, y, w, h, { leftLab = 'p 区', rightLab = 'n 区' } = {}) {
+  const g = G(p);
+  const jx = x + w / 2;
+  mk('rect', { x, y, width: w / 2, height: h, fill: SP_COL.warm, 'fill-opacity': 0.15, stroke: SP_COL.warm, 'stroke-width': 2.2 }, g);
+  mk('rect', { x: jx, y, width: w / 2, height: h, fill: SP_COL.beam, 'fill-opacity': 0.15, stroke: SP_COL.beam, 'stroke-width': 2.2 }, g);
+  mk('line', { x1: jx, y1: y, x2: jx, y2: y + h, stroke: SP_COL.chalk, 'stroke-width': 2.4, 'stroke-dasharray': '7 6' }, g);
+  T(g, leftLab, { x: x + 54, y: y + 42, size: 27, fill: SP_COL.warm, weight: 700 });
+  T(g, rightLab, { x: x + w - 54, y: y + 42, size: 27, fill: SP_COL.beam, weight: 700, anchor: 'end' });
+  T(g, '冶金结面', { x: jx, y: y + h + 30, size: 17, fill: SP_COL.dim, anchor: 'middle' });
+  return { g, jx };
+}
+
+const BEATS = [
+  ['intro', '开场', (m, D) => {
+    const p = panel(0);
+    const g = G(p, { o: 0, y: 16 });
+    T(g, 'UNIT 5 · 第 19 章', { x: 800, y: 168, size: 25, fill: SP_COL.good, weight: 700, anchor: 'middle' });
+    T(g, 'pn 结的诞生：势垒与耗尽区', { x: 800, y: 240, size: 56, fill: SP_COL.chalk, weight: 700, anchor: 'middle' });
+    tw(g, { o: 1, y: 0 }, 0.1, 0.55, out);
+    const art = G(p, { o: 0 });
+    show(art, m('a') - 0.4, 0.5);
+    const { jx } = chSection(art, 430, 320, 740, 250);
+    const ec = path(art, 'M470 395 H740 Q800 395 830 440 H1130', { stroke: SP_COL.beam, 'stroke-width': 4.5, fill: 'none', 'stroke-linecap': 'round' }, { d: 0 });
+    const ev = path(art, 'M470 500 H740 Q800 500 830 545 H1130', { stroke: SP_COL.warm, 'stroke-width': 4.5, fill: 'none', 'stroke-linecap': 'round' }, { d: 0 });
+    draw(ec, m('a'), 1.1); draw(ev, m('a') + 0.25, 1.1);
+    const ef = path(art, 'M470 452 H1130', { stroke: SP_COL.light, 'stroke-width': 2.8, 'stroke-dasharray': '9 7', fill: 'none' }, { d: 0 });
+    draw(ef, m('a') + 0.7, 0.9);
+    T(art, 'Ec', { x: 1144, y: 432, size: 20, fill: SP_COL.beam, weight: 700 });
+    T(art, 'EF', { x: 1144, y: 466, size: 20, fill: SP_COL.light, weight: 700 });
+    T(art, 'Ev', { x: 1144, y: 552, size: 20, fill: SP_COL.warm, weight: 700 });
+    const fld = G(art, { o: 0 });
+    spArrow(fld, jx + 130, 352, jx - 130, 352, { color: SP_COL.light, width: 3.6, head: 14 });
+    T(fld, '内建电场 ℰ', { x: jx, y: 336, size: 20, fill: SP_COL.light, weight: 700, anchor: 'middle' });
+    show(fld, m('b'), 0.5);
+    const c1 = chCard(p, 300, 640, 470, 66, SP_COL.good, m('a') + 0.4);
+    T(c1, '扩散与漂移达成动态平衡', { x: 535, y: 682, size: 23, fill: SP_COL.chalk, weight: 600, anchor: 'middle' });
+    const c2 = chCard(p, 830, 640, 470, 66, SP_COL.light, m('b') + 0.4);
+    T(c2, '势垒高度 qVD 与耗尽宽度 XD', { x: 1065, y: 682, size: 23, fill: SP_COL.chalk, weight: 600, anchor: 'middle' });
+  }],
+
+  ['formation', '扩散留下固定电荷', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '01 · 接触瞬间', '多子扩散，留下走不动的电离杂质');
+    const sec = G(p, { o: 0 });
+    show(sec, 0.12, 0.45);
+    const { jx } = chSection(sec, 150, 190, 1300, 380);
+    T(sec, '空穴多', { x: 300, y: 252, size: 21, fill: SP_COL.warm, weight: 600 });
+    T(sec, '电子多', { x: 1300, y: 252, size: 21, fill: SP_COL.beam, weight: 600, anchor: 'end' });
+    for (let i = 0; i < 12; i++) {
+      chHole(sec, 230 + spRand(i * 3 + 1) * 430, 290 + spRand(i + 9) * 220, 10);
+      chElectron(sec, 930 + spRand(i * 5 + 2) * 430, 290 + spRand(i + 30) * 220, 9);
+    }
+    const holes = [];
+    for (let i = 0; i < 6; i++) {
+      const c = chHole(sec, 560 + i * 26, 300 + i * 42, 12);
+      holes.push({ c, x0: 560 + i * 26, dx: 330 + spRand(i + 4) * 120 });
+    }
+    const holeArrow = G(sec, { o: 0 });
+    spArrow(holeArrow, 600, 268, 980, 268, { color: SP_COL.warm, width: 3.4, head: 13 });
+    T(holeArrow, '空穴扩散 p → n', { x: 790, y: 254, size: 21, fill: SP_COL.warm, weight: 700, anchor: 'middle' });
+    show(holeArrow, m('a'), 0.45);
+    prog(q => holes.forEach(h => h.c.setAttribute('cx', (h.x0 + h.dx * q).toFixed(1))), m('a'), chDur(m('a'), 4.6, D), io);
+    const electrons = [];
+    for (let i = 0; i < 6; i++) {
+      const c = chElectron(sec, 1040 - i * 26, 322 + i * 42, 11);
+      electrons.push({ c, x0: 1040 - i * 26, dx: -(330 + spRand(i + 14) * 120) });
+    }
+    const eleArrow = G(sec, { o: 0 });
+    spArrow(eleArrow, 1000, 540, 620, 540, { color: SP_COL.beam, width: 3.4, head: 13 });
+    T(eleArrow, '电子扩散 n → p', { x: 810, y: 566, size: 21, fill: SP_COL.beam, weight: 700, anchor: 'middle' });
+    show(eleArrow, m('b'), 0.45);
+    prog(q => electrons.forEach(e => e.c.setAttribute('cx', (e.x0 + e.dx * q).toFixed(1))), m('b'), chDur(m('b'), 4.6, D), io);
+    const fixed = G(sec, { o: 0 });
+    mk('rect', { x: jx - 190, y: 190, width: 380, height: 380, fill: SP_COL.light, 'fill-opacity': 0.10, stroke: SP_COL.light, 'stroke-width': 2, 'stroke-dasharray': '7 6' }, fixed);
+    for (let i = 0; i < 6; i++) {
+      const fy = 258 + i * 56;
+      T(fixed, '−', { x: jx - 95, y: fy, size: 34, fill: SP_COL.warm, weight: 700, anchor: 'middle' });
+      T(fixed, '+', { x: jx + 95, y: fy, size: 30, fill: SP_COL.beam, weight: 700, anchor: 'middle' });
+    }
+    T(fixed, '电离受主', { x: jx - 95, y: 226, size: 19, fill: SP_COL.warm, weight: 700, anchor: 'middle' });
+    T(fixed, '电离施主', { x: jx + 95, y: 226, size: 19, fill: SP_COL.beam, weight: 700, anchor: 'middle' });
+    T(fixed, '空间电荷区', { x: jx, y: 168, size: 20, fill: SP_COL.light, weight: 700, anchor: 'middle' });
+    show(fixed, m('c'), 0.6);
+    const fld = G(sec, { o: 0 });
+    spArrow(fld, jx + 150, 300, jx - 150, 300, { color: SP_COL.light, width: 4, head: 15 });
+    T(fld, 'ℰ', { x: jx, y: 286, size: 26, fill: SP_COL.light, weight: 700, anchor: 'middle' });
+    show(fld, m('c') + 3.2, 0.5);
+    chTex(p, String.raw`\mathcal{E}:\ n \rightarrow p`, 800, 668, m('c') + 3.6, { size: 32, anchor: 'middle' });
+    chText(p, '方向判断的地基：先认固定电荷的正负，画反则全盘皆错', 800, 712, Math.min(D - 6, m('c') + 14),
+      { size: 22, fill: SP_COL.dim, anchor: 'middle', weight: 600 });
+  }],
+
+  ['equilibrium', '动态平衡与耗尽区', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '02 · 动态平衡', '扩散流 = 漂移流，净电流为零但运动不停');
+    const sec = G(p, { o: 0 });
+    show(sec, 0.12, 0.45);
+    const { jx } = chSection(sec, 110, 200, 980, 360);
+    const dep = mk('rect', { x: jx - 260, y: 200, width: 520, height: 360, fill: SP_COL.light, 'fill-opacity': 0.10, stroke: SP_COL.light, 'stroke-width': 2, 'stroke-dasharray': '7 6' }, sec);
+    T(sec, '耗尽区', { x: jx, y: 184, size: 20, fill: SP_COL.light, weight: 700, anchor: 'middle' });
+    for (let i = 0; i < 6; i++) {
+      const fy = 262 + i * 52;
+      T(sec, '−', { x: jx - 80, y: fy, size: 30, fill: SP_COL.warm, weight: 700, anchor: 'middle' });
+      T(sec, '+', { x: jx + 80, y: fy, size: 27, fill: SP_COL.beam, weight: 700, anchor: 'middle' });
+    }
+    spArrow(sec, jx + 140, 238, jx - 140, 238, { color: SP_COL.light, width: 3.4, head: 13 });
+    T(sec, 'ℰ', { x: jx, y: 226, size: 24, fill: SP_COL.light, weight: 700, anchor: 'middle' });
+    prog(q => {
+      const half = 260 - 95 * q;
+      dep.setAttribute('x', (jx - half).toFixed(1));
+      dep.setAttribute('width', (half * 2).toFixed(1));
+    }, m('a'), chDur(m('a'), 5.5, D), io);
+    const flux = (y, x1, x2, color, label, t0, lift = 14) => {
+      const g = G(sec, { o: 0 });
+      spArrow(g, x1, y, x2, y, { color, width: 3.6, head: 13 });
+      T(g, label, { x: (x1 + x2) / 2, y: y - lift, size: 19, fill: color, weight: 700, anchor: 'middle' });
+      show(g, t0, 0.45);
+      return g;
+    };
+    flux(330, 330, 560, SP_COL.warm, '空穴扩散 →', 0.6);
+    flux(392, 870, 640, SP_COL.beam, '← 电子扩散', 1.4);
+    flux(454, 870, 640, SP_COL.warm, '← 空穴漂移（少子被送过结）', m('a'));
+    flux(516, 330, 560, SP_COL.beam, '电子漂移（少子）→', m('a') + 0.8, 28);
+    const shuttles = [];
+    for (let i = 0; i < 4; i++) {
+      shuttles.push({ c: chHole(sec, 470, 345 + i * 46, 10), ph: i * 0.23 });
+      shuttles.push({ c: chElectron(sec, 730, 368 + i * 46, 9), ph: i * 0.31 });
+    }
+    prog(q => shuttles.forEach(s => {
+      const tri = 1 - Math.abs(1 - 2 * ((q * 3 + s.ph) % 1));
+      s.c.setAttribute('cx', (470 + tri * 260).toFixed(1));
+    }), m('c'), chDur(m('c'), D - m('c') - 0.4, D), lin);
+    const led = chCard(p, 1160, 200, 360, 360, SP_COL.good, m('b') - 0.3);
+    T(led, '账面平衡', { x: 1340, y: 252, size: 24, fill: SP_COL.good, weight: 700, anchor: 'middle' });
+    chTex(led, String.raw`J_p = J_{p,\mathrm{diff}} + J_{p,\mathrm{drift}} = 0`, 1340, 322, m('b'), { size: 25, anchor: 'middle' });
+    chTex(led, String.raw`J_n = J_{n,\mathrm{diff}} + J_{n,\mathrm{drift}} = 0`, 1340, 392, m('b') + 0.7, { size: 25, anchor: 'middle' });
+    chText(led, '不是静止，是抵消', 1340, 462, m('c'), { size: 22, fill: SP_COL.chalk, anchor: 'middle', weight: 700 });
+    chText(led, '两侧中性区恢复电中性', 1340, 508, m('c') + 2.5, { size: 20, fill: SP_COL.dim, anchor: 'middle' });
+    chText(p, '真正被抽空的只是结附近一薄层——器件特性恰由这一薄层决定', 800, 672,
+      Math.min(D - 5, m('c') + 13), { size: 22, fill: SP_COL.dim, anchor: 'middle', weight: 600 });
+  }],
+
+  ['bandbend', '费米能级拉平', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '03 · 能带语言', 'EF 拉平，能带弯曲 qVD');
+
+    // Left: before contact — two separate flat bands, EF at different heights.
+    const before = G(p, { o: 0 });
+    show(before, 0.12, 0.45);
+    T(before, '接触前', { x: 400, y: 172, size: 23, fill: SP_COL.dim, weight: 700, anchor: 'middle' });
+    mk('rect', { x: 150, y: 200, width: 240, height: 330, fill: SP_COL.warm, 'fill-opacity': 0.13, stroke: SP_COL.warm, 'stroke-width': 2 }, before);
+    mk('rect', { x: 410, y: 200, width: 240, height: 330, fill: SP_COL.beam, 'fill-opacity': 0.13, stroke: SP_COL.beam, 'stroke-width': 2 }, before);
+    T(before, 'p 型', { x: 270, y: 238, size: 23, fill: SP_COL.warm, weight: 700, anchor: 'middle' });
+    T(before, 'n 型', { x: 530, y: 238, size: 23, fill: SP_COL.beam, weight: 700, anchor: 'middle' });
+    // p side: Ec high, Ev close below EFp; n side: Ec low near EFn
+    mk('line', { x1: 175, y1: 300, x2: 365, y2: 300, stroke: SP_COL.beam, 'stroke-width': 4 }, before);
+    mk('line', { x1: 175, y1: 460, x2: 365, y2: 460, stroke: SP_COL.warm, 'stroke-width': 4 }, before);
+    mk('line', { x1: 175, y1: 432, x2: 365, y2: 432, stroke: SP_COL.light, 'stroke-width': 2.8, 'stroke-dasharray': '8 6' }, before);
+    T(before, 'EFp', { x: 270, y: 420, size: 19, fill: SP_COL.light, weight: 700, anchor: 'middle' });
+    mk('line', { x1: 435, y1: 368, x2: 625, y2: 368, stroke: SP_COL.beam, 'stroke-width': 4 }, before);
+    mk('line', { x1: 435, y1: 528, x2: 625, y2: 528, stroke: SP_COL.warm, 'stroke-width': 4 }, before);
+    mk('line', { x1: 435, y1: 392, x2: 625, y2: 392, stroke: SP_COL.light, 'stroke-width': 2.8, 'stroke-dasharray': '8 6' }, before);
+    T(before, 'EFn', { x: 530, y: 380, size: 19, fill: SP_COL.light, weight: 700, anchor: 'middle' });
+    T(before, 'EFn 高于 EFp', { x: 400, y: 572, size: 20, fill: SP_COL.dim, weight: 600, anchor: 'middle' });
+    const gapArrow = G(before, { o: 0 });
+    spArrow(gapArrow, 400, 392, 400, 428, { color: SP_COL.light, width: 3 });
+    show(gapArrow, m('a'), 0.45);
+
+    // Middle morph arrow at 'b'
+    const morph = G(p, { o: 0 });
+    spArrow(morph, 690, 365, 790, 365, { color: SP_COL.good, width: 4.5, head: 16 });
+    T(morph, '电子转移', { x: 740, y: 306, size: 19, fill: SP_COL.good, weight: 700, anchor: 'middle' });
+    T(morph, 'EF 对齐', { x: 740, y: 334, size: 19, fill: SP_COL.good, weight: 700, anchor: 'middle' });
+    show(morph, m('b'), 0.5);
+
+    // Right: after contact — bent bands, one flat EF, qVD bracket at 'c'.
+    const after = G(p, { o: 0 });
+    show(after, m('b') + 0.3, 0.5);
+    T(after, '平衡后', { x: 1180, y: 172, size: 23, fill: SP_COL.good, weight: 700, anchor: 'middle' });
+    mk('rect', { x: 830, y: 200, width: 700, height: 330, fill: SP_COL.card, stroke: SP_COL.dim, 'stroke-width': 2, 'stroke-opacity': 0.55 }, after);
+    const ecA = path(after, 'M865 300 H1090 Q1180 300 1215 368 H1495', { stroke: SP_COL.beam, 'stroke-width': 4.5, fill: 'none', 'stroke-linecap': 'round' }, { d: 0 });
+    const evA = path(after, 'M865 460 H1090 Q1180 460 1215 528 H1495', { stroke: SP_COL.warm, 'stroke-width': 4.5, fill: 'none', 'stroke-linecap': 'round' }, { d: 0 });
+    draw(ecA, m('b') + 0.5, 1.2); draw(evA, m('b') + 0.8, 1.2);
+    const efA = path(after, 'M865 432 H1495', { stroke: SP_COL.light, 'stroke-width': 2.8, 'stroke-dasharray': '9 7', fill: 'none' }, { d: 0 });
+    draw(efA, m('b') + 1.1, 0.9);
+    T(after, 'Ec', { x: 1502, y: 374, size: 19, fill: SP_COL.beam, weight: 700 });
+    T(after, 'EF', { x: 1502, y: 438, size: 19, fill: SP_COL.light, weight: 700 });
+    T(after, 'Ev', { x: 1502, y: 534, size: 19, fill: SP_COL.warm, weight: 700 });
+    T(after, 'p 区', { x: 960, y: 238, size: 22, fill: SP_COL.warm, weight: 700, anchor: 'middle' });
+    T(after, 'n 区', { x: 1400, y: 238, size: 22, fill: SP_COL.beam, weight: 700, anchor: 'middle' });
+    // Carriers face the slope
+    const climber = chElectron(after, 1420, 352, 10);
+    prog(q => {
+      climber.setAttribute('cx', (1420 - q * 210).toFixed(1));
+      climber.setAttribute('cy', (352 - q * q * 62).toFixed(1));
+    }, m('c') + 6, chDur(m('c') + 6, 3.2, D), io);
+    chText(after, '电子去 p 区要爬坡', 1305, 322, m('c') + 6.4, { size: 19, fill: SP_COL.beam, anchor: 'middle', weight: 600 });
+    const bracket = G(after, { o: 0 });
+    mk('line', { x1: 1180, y1: 300, x2: 1180, y2: 368, stroke: SP_COL.good, 'stroke-width': 3 }, bracket);
+    mk('line', { x1: 1166, y1: 300, x2: 1194, y2: 300, stroke: SP_COL.good, 'stroke-width': 3 }, bracket);
+    mk('line', { x1: 1166, y1: 368, x2: 1194, y2: 368, stroke: SP_COL.good, 'stroke-width': 3 }, bracket);
+    show(bracket, m('c'), 0.45);
+    chTex(after, String.raw`qV_D = E_{Fn} - E_{Fp}`, 1180, 282, m('c'), { size: 29, fill: SP_COL.good, anchor: 'middle' });
+
+    const note = chCard(p, 300, 612, 1000, 84, SP_COL.light, Math.min(D - 8, m('c') + 9));
+    T(note, 'VD 是结内部的势垒高度，不是电压表能测到的电池电压（引线接触电势会抵消它）',
+      { x: 800, y: 664, size: 22, fill: SP_COL.chalk, weight: 600, anchor: 'middle' });
+  }],
+
+  ['vdformula', '势垒高度由掺杂决定', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '04 · 势垒高度', 'VD 的对数公式：掺杂升十倍，只增约 60 mV');
+
+    // Left derivation board, steps land on a / b / c.
+    const board = chCard(p, 84, 158, 600, 512, SP_COL.beam, 0.15);
+    T(board, '推导板书', { x: 120, y: 208, size: 22, fill: SP_COL.dim, weight: 700 });
+    chTex(board, String.raw`V_D=\frac{k_BT}{q}\ln\frac{N_AN_D}{n_i^2}`, 120, 282, m('a'), { size: 37 });
+    chText(board, '前提：非简并、室温杂质全电离', 120, 332, m('a') + 1.2, { size: 21, fill: SP_COL.dim });
+    chText(board, 'kB 为玻尔兹曼常数（课件记作 k0）', 120, 370, m('a') + 2.2, { size: 21, fill: SP_COL.dim });
+    const step2 = G(board, { o: 0 });
+    mk('line', { x1: 120, y1: 404, x2: 640, y2: 404, stroke: SP_COL.dim, 'stroke-opacity': 0.3, 'stroke-width': 1.6 }, step2);
+    T(step2, '对数标度：乘积每 ×10', { x: 120, y: 448, size: 22, fill: SP_COL.good, weight: 700 });
+    show(step2, m('b'), 0.45);
+    chTex(board, String.raw`\Delta V_D = \frac{k_BT}{q}\ln 10 \approx 60\ \mathrm{mV}`, 120, 508, m('b') + 0.6, { size: 30, fill: SP_COL.good });
+    const step3 = G(board, { o: 0 });
+    mk('line', { x1: 120, y1: 540, x2: 640, y2: 540, stroke: SP_COL.dim, 'stroke-opacity': 0.3, 'stroke-width': 1.6 }, step3);
+    T(step3, '带隙越宽 → ni 越小 → VD 越高', { x: 120, y: 584, size: 22, fill: SP_COL.warm, weight: 700 });
+    T(step3, '升温 ni 暴涨 → VD 明显下降', { x: 120, y: 626, size: 21, fill: SP_COL.dim, weight: 600 });
+    show(step3, m('c'), 0.45);
+
+    // Right: VD vs doping for three materials, slider sweeps with narration.
+    const fig = spVdExplorer(p, { x: 724, y: 158, w: 792, h: 512, title: 'VD 随掺杂与带隙的对数变化（Ge / Si / GaAs）' });
+    S.fig = fig;
+    prog(q => fig.to(16 + q * 2), m('b'), chDur(m('b'), 5.5, D), io);
+    prog(q => fig.to(18 - q * 2), m('c') + 4, chDur(m('c') + 4, 5.5, D), io);
+    chText(p, '量级感：Si 两侧掺杂约 10¹⁶ cm⁻³ 时 VD ≈ 0.8 V（硅结内建电势在 0.7 V 量级）',
+      800, 716, Math.min(D - 6, m('c') + 11), { size: 22, fill: SP_COL.dim, anchor: 'middle', weight: 600 });
+  }],
+
+  ['poisson', '耗尽近似与三联图', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '05 · 耗尽近似', '泊松三联图：矩形 ρ → 三角形 ℰ → 抛物线 V');
+    chTex(p, String.raw`\frac{d^2V}{dx^2}=-\frac{\rho(x)}{\varepsilon_s}`, 1516, 104, 0.3,
+      { size: 29, fill: SP_COL.good, anchor: 'end' });
+
+    const fig = spPnPoisson(p, { x: 230, y: 138, w: 1140, h: 556, title: 'ρ(x) – ℰ(x) – V(x) 上下对齐三联图（拖动看掺杂比）' });
+    S.fig = fig;
+    fig.setStage(1);
+    const note1 = chText(p, '耗尽区内自由载流子忽略，ρ 只剩电离杂质', 800, 724, 0.8,
+      { size: 21, fill: SP_COL.dim, anchor: 'middle', weight: 600 });
+    // Stage 2 (field triangle) lands on 'b', stage 3 (potential parabolas) on 'c'.
+    prog(q => { if (q > 0.02) fig.setStage(2); }, m('b'), 0.4, lin);
+    prog(q => { if (q > 0.02) fig.setStage(3); }, m('c'), 0.4, lin);
+    // After all three are drawn, sweep the doping ratio to show asymmetric split.
+    prog(q => { fig.to(q * 1.5); fig.setStage(3); }, Math.min(D - 12, m('c') + 12), chDur(Math.min(D - 12, m('c') + 12), 5, D), io);
+    prog(q => { fig.to(1.5 - q * 1.5); fig.setStage(3); }, Math.min(D - 6, m('c') + 18), chDur(Math.min(D - 6, m('c') + 18), 5, D), io);
+    hide(note1, Math.min(D - 5.5, m('c') + 7.6), 0.4);
+    chText(p, '读法：ρ 决定 ℰ 的斜率，ℰ 决定 V 的斜率；掺杂重的一侧爬升更陡',
+      800, 724, Math.min(D - 5, m('c') + 8), { size: 21, fill: SP_COL.light, anchor: 'middle', weight: 700 });
+  }],
+
+  ['width', '耗尽宽度与单边结', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '06 · 耗尽宽度', '电荷相等决定分配：轻掺杂侧分得更宽');
+
+    // Interactive section: doping ratio slider drives xp/xn split live.
+    const fig = spPnSection(p, { x: 84, y: 158, w: 880, h: 430, title: 'p⁺–n 单边结剖面（拖动掺杂比）',
+      leftLab: 'p⁺ 区', rightLab: 'n 区',
+      slider: { label: '掺杂比 log₁₀(NA/ND)', min: -2, max: 2, step: 0.25, init: 0, unit: '' } });
+    S.fig = fig;
+    prog(q => fig.to(q * 2), m('b'), chDur(m('b'), 5.5, D), io);
+
+    // Right: charge-equality area bars + width formula.
+    const led = chCard(p, 1004, 158, 512, 430, SP_COL.good, m('a') - 0.3);
+    T(led, '电中性：两侧电荷总量相等', { x: 1260, y: 212, size: 23, fill: SP_COL.good, weight: 700, anchor: 'middle' });
+    chTex(led, String.raw`N_A x_p = N_D x_n`, 1260, 272, m('a'), { size: 34, fill: SP_COL.chalk, anchor: 'middle' });
+    const barP = mk('rect', { x: 1080, y: 316, width: 150, height: 44, fill: SP_COL.warm, 'fill-opacity': 0.6, stroke: SP_COL.warm, 'stroke-width': 2 }, led);
+    const barN = mk('rect', { x: 1290, y: 316, width: 150, height: 44, fill: SP_COL.beam, 'fill-opacity': 0.6, stroke: SP_COL.beam, 'stroke-width': 2 }, led);
+    put(barP, { o: 0 }); put(barN, { o: 0 });
+    show(barP, m('a') + 0.8, 0.45); show(barN, m('a') + 0.8, 0.45);
+    T(led, 'p 侧电荷', { x: 1155, y: 420, size: 18, fill: SP_COL.warm, weight: 700, anchor: 'middle' });
+    T(led, 'n 侧电荷', { x: 1365, y: 420, size: 18, fill: SP_COL.beam, weight: 700, anchor: 'middle' });
+    T(led, '面积相等', { x: 1260, y: 420, size: 18, fill: SP_COL.dim, weight: 600, anchor: 'middle' });
+    prog(q => {
+      barP.setAttribute('width', (150 - q * 95).toFixed(1));
+      barP.setAttribute('height', (44 + q * 30).toFixed(1));
+      barN.setAttribute('width', (150 + q * 60).toFixed(1));
+      barN.setAttribute('height', (44 - q * 16).toFixed(1));
+    }, m('b'), chDur(m('b'), 5.5, D), io);
+    chText(led, '掺杂轻 → 密度低 → 要更宽来凑电荷', 1260, 482, m('b') + 1, { size: 20, fill: SP_COL.chalk, anchor: 'middle', weight: 600 });
+    chTex(led, String.raw`X_D=\left[\frac{2\varepsilon_s}{q}\frac{N_A+N_D}{N_AN_D}V_D\right]^{1/2}`,
+      1260, 540, m('c'), { size: 27, anchor: 'middle' });
+
+    const strip = chCard(p, 84, 622, 1432, 88, SP_COL.light, Math.min(D - 9, m('c') + 7));
+    T(strip, '单边结：XD 几乎全由轻掺杂侧决定（量级 0.1–几 μm）；反偏时 VD → VD + Vr，XD ∝ √(VD + Vr)',
+      { x: 800, y: 676, size: 22, fill: SP_COL.chalk, weight: 600, anchor: 'middle' });
+  }],
+
+  ['q1', '随堂测验', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '随堂测验', '方向与宽度：先想固定电荷，再作答');
+    const fig = spPnSection(p, { x: 724, y: 158, w: 792, h: 512, title: 'p⁺–n 单边结（参考图）',
+      leftLab: 'p⁺ 区', rightLab: 'n 区',
+      slider: { label: '掺杂比 log₁₀(NA/ND)', min: -2, max: 2, step: 0.25, init: 2, unit: '' } });
+    S.fig = fig;
+    chText(p, '想想固定电荷的正负，再作答', 360, 700, m('a'), { size: 21, fill: SP_COL.dim, anchor: 'middle', weight: 600 });
+  }, {
+    ask: done => quiz({ x: 48, y: 155, w: 635, cls: 'side' }, [
+      {
+        id: 'c-ch19-1',
+        prompt: ['平衡 pn 结内建电场 ℰ 的方向是？'],
+        build: choice(
+          [['由 n 区指向 p 区'], ['由 p 区指向 n 区'], ['平衡时电场为零']],
+          0,
+          'n 侧留正电离施主、p 侧留负电离受主，电场由正指向负，即 n 指向 p。',
+          [null, '方向反了：那是多子扩散方向，内建场恰与之对抗。', '净电流为零不等于电场为零，势垒正是电场积分的结果。']
+        ),
+      },
+      {
+        id: 'c-ch19-2',
+        prompt: ['p+–n 单边结的耗尽区主要伸入哪一侧？'],
+        build: choice(
+          [['p+ 重掺杂侧'], ['n 轻掺杂侧'], ['两侧严格等宽']],
+          1,
+          '两侧电荷总量相等，轻掺杂侧需要更宽区域凑电荷。',
+          ['重掺杂侧电荷密度大，只需很窄一层。', null, '只有两侧掺杂相等时才近似等宽。']
+        ),
+      },
+    ], done, '随堂测验'),
+  }],
+
+  ['wrap', '本章小结', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '本章核心回顾', 'pn 结的诞生：势垒与耗尽区');
+    const cells = [
+      ['内建场 n 指向 p', '多子扩散留下固定电荷', SP_COL.warm, 'w1'],
+      ['EF 拉平、弯曲 qVD', '平衡时扩散等于漂移', SP_COL.light, 'w2'],
+      ['VD 对数依赖掺杂', '掺杂升十倍只增约 60 mV', SP_COL.beam, 'w3'],
+      ['三联图与单边结', '矩形 ρ、三角形 ℰ、抛物线 V', SP_COL.good, 'w4'],
+    ];
+    cells.forEach(([head, sub, col, mark], i) => {
+      const x = 110 + (i % 2) * 710, y = 190 + Math.floor(i / 2) * 240;
+      const g = G(p, { o: 0, y: 14 });
+      mk('rect', { x, y, width: 670, height: 200, rx: 16, fill: SP_COL.card, stroke: col, 'stroke-width': 2.4, 'stroke-opacity': 0.65 }, g);
+      mk('circle', { cx: x + 62, cy: y + 62, r: 27, fill: col }, g);
+      T(g, String(i + 1), { x: x + 62, y: y + 73, size: 29, fill: COL.board, weight: 700, anchor: 'middle' });
+      T(g, head, { x: x + 116, y: y + 76, size: 31, fill: SP_COL.chalk, weight: 700 });
+      T(g, sub, { x: x + 116, y: y + 130, size: 23, fill: SP_COL.dim, weight: 550 });
+      tw(g, { o: 1, y: 0 }, m(mark), 0.55, out);
+    });
+  }],
+
+  ['final', '章节综合练习', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '章节综合练习', 'pn 结的诞生：势垒与耗尽区');
+  }, {
+    ask: done => quiz(SCREEN, [
+      {
+        id: 'p-ch19-1',
+        prompt: ['两侧掺杂各提高 10 倍，VD 约增加多少（室温）？'],
+        build: choice(
+          [['约 60 mV'], ['约 120 mV'], ['约 600 mV']],
+          1,
+          '乘积提高 100 倍，对数增加 ln100，乘热电压约 26 mV 得约 120 mV。',
+          ['60 mV 只对应乘积提高 10 倍，这里两侧各升十倍。', null, 'VD 是对数依赖，不会随掺杂线性暴涨。']
+        ),
+      },
+      {
+        id: 'p-ch19-2',
+        prompt: ['关于耗尽区，下列说法正确的是？'],
+        build: choice(
+          [['是绝缘层，无载流子运动'], ['平衡时扩散与漂移抵消'], ['电场在耗尽边缘最强']],
+          1,
+          '平衡是动态平衡，净电流为零但扩散与漂移都在进行。',
+          ['耗尽不等于绝缘，偏压下大量载流子穿过。', null, '电场在结面最强、边缘为零。']
+        ),
+      },
+      {
+        id: 'p-ch19-3',
+        prompt: ['突变结电势分布的形状是？'],
+        build: choice(
+          [['线性'], ['抛物线'], ['指数']],
+          1,
+          '常数电荷密度两次积分得到抛物线电势。',
+          ['线性电势对应恒定电场，这里电场是三角形。', null, '指数的是载流子浓度沿势垒的分布。']
+        ),
+      },
+    ], done, '章节综合练习'),
+  }],
+
+  ['finish', '完成成绩单', (m, D) => { panel(0); }, { ask: finishCard }],
+].map(([id, title, run, extra]) => ({ id, title, run, ...extra }));
+
+boot();
+</script>
+</body>
+</html>

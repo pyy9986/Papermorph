@@ -1,0 +1,263 @@
+<!doctype html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>第 11 章：漂移与迁移率</title>
+<link rel="icon" href="../../assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../lib/engine.css">
+<link rel="expect" href="#bar" blocking="render">
+</head>
+<body>
+<script src="../lib/engine.js"></script>
+<script src="../lib/mathjax.js"></script>
+<script src="../lib/semi.js"></script>
+<script src="audio/zh/timings.js"></script>
+<script>
+'use strict';
+const CHAPTER = { number: 11, title: '漂移与迁移率', minutes: 7, language: 'zh', next: '../ch12/' };
+const chDur = (t0, want, D) => Math.max(0.35, Math.min(want, (D || 10) - t0 - 0.15));
+const chHeader = (p, kicker, titleStr, t0 = 0.08) => {
+  const g = G(p, { o: 0, y: -8 });
+  T(g, kicker, { x: 84, y: 64, size: 19, fill: SP_COL.dim, weight: 600 });
+  T(g, titleStr, { x: 84, y: 106, size: 35, fill: SP_COL.chalk, weight: 700 });
+  tw(g, { o: 1, y: 0 }, t0, 0.42, out);
+  return g;
+};
+const chCard = (p, x, y, w, h, stroke, t0 = 0.18) => {
+  const g = G(p, { o: 0, y: 10 });
+  mk('rect', { x, y, width: w, height: h, rx: 14, fill: SP_COL.card, stroke: stroke || SP_COL.dim, 'stroke-width': 2.2, 'stroke-opacity': 0.62 }, g);
+  tw(g, { o: 1, y: 0 }, t0, 0.42, out);
+  return g;
+};
+const chText = (p, str, x, y, t0, { size = 23, fill = SP_COL.chalk, anchor = 'start', weight = 550 } = {}) => {
+  const e = T(p, str, { x, y, size, fill, anchor, weight, o: 0 });
+  show(e, t0, 0.45);
+  return e;
+};
+const chTex = (p, tex, x, y, t0, { size = 30, fill = SP_COL.light, anchor = 'start' } = {}) => {
+  const e = M(p, [TX(tex)], { x, y, size, fill, anchor, o: 0 });
+  show(e, t0, 0.45);
+  return e;
+};
+const chWrap = (p, m, cells) => {
+  cells.forEach(([head, sub, col, mark], i) => {
+    const x = 110 + (i % 2) * 710, y = 190 + Math.floor(i / 2) * 240;
+    const g = G(p, { o: 0, y: 14 });
+    mk('rect', { x, y, width: 670, height: 200, rx: 16, fill: SP_COL.card, stroke: col, 'stroke-width': 2.4, 'stroke-opacity': 0.65 }, g);
+    mk('circle', { cx: x + 62, cy: y + 62, r: 27, fill: col }, g);
+    T(g, String(i + 1), { x: x + 62, y: y + 73, size: 29, fill: COL.board, weight: 700, anchor: 'middle' });
+    T(g, head, { x: x + 116, y: y + 76, size: 31, fill: SP_COL.chalk, weight: 700 });
+    T(g, sub, { x: x + 116, y: y + 130, size: 23, fill: SP_COL.dim, weight: 550 });
+    tw(g, { o: 1, y: 0 }, m(mark), 0.55, out);
+  });
+};
+// Band frame with Ec/Ev blocks; returns geometry.
+function chBands(p, x, y, w, gapH = 150) {
+  const g = G(p);
+  mk('rect', { x, y, width: w, height: 92, fill: SP_COL.beam, 'fill-opacity': 0.26, stroke: SP_COL.beam, 'stroke-width': 2.4 }, g);
+  T(g, '导带 Ec', { x: x + w / 2, y: y + 58, size: 24, fill: SP_COL.chalk, weight: 700, anchor: 'middle' });
+  mk('rect', { x, y: y + 92 + gapH, width: w, height: 92, fill: SP_COL.warm, 'fill-opacity': 0.26, stroke: SP_COL.warm, 'stroke-width': 2.4 }, g);
+  T(g, '价带 Ev', { x: x + w / 2, y: y + 92 + gapH + 58, size: 24, fill: SP_COL.chalk, weight: 700, anchor: 'middle' });
+  return { g, ecY: y + 92, evY: y + 92 + gapH };
+}
+
+const BEATS = [
+  ['intro', '开场', (m, D) => {
+    const p = panel(0);
+    const g = G(p, { o: 0, y: 16 });
+    T(g, 'UNIT 3 · 第 11 章', { x: 800, y: 158, size: 25, fill: SP_COL.good, weight: 700, anchor: 'middle' });
+    T(g, '漂移与迁移率', { x: 800, y: 232, size: 54, fill: SP_COL.chalk, weight: 700, anchor: 'middle' });
+    tw(g, { o: 1, y: 0 }, 0.1, 0.55, out);
+    const c1 = chCard(p, 300, 350, 460, 200, SP_COL.beam, m('a'));
+    T(c1, '无电场', { x: 530, y: 436, size: 29, fill: SP_COL.beam, weight: 700, anchor: 'middle' });
+    T(c1, '热运动随机，平均为零', { x: 530, y: 490, size: 23, fill: SP_COL.dim, weight: 600, anchor: 'middle' });
+    const c2 = chCard(p, 840, 350, 460, 200, SP_COL.warm, m('b'));
+    T(c2, '加电场', { x: 1070, y: 436, size: 29, fill: SP_COL.warm, weight: 700, anchor: 'middle' });
+    T(c2, '多出一份定向平均速度', { x: 1070, y: 490, size: 23, fill: SP_COL.dim, weight: 600, anchor: 'middle' });
+  }],
+
+  ['drift', '加速与散射的平衡', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '01 · 漂移', '随机热运动 + 定向小偏置');
+    const dia = G(p, { o: 0 });
+    show(dia, 0.12, 0.45);
+    // Random walk (no field) top, drift-biased walk bottom
+    T(dia, '无电场：随机行走，平均位移为零', { x: 800, y: 208, size: 22, fill: SP_COL.dim, weight: 700, anchor: 'middle' });
+    const rand = path(dia, 'M300 320 L430 260 L520 350 L660 270 L760 340 L900 280 L1020 350 L1160 290 L1300 330',
+      { stroke: SP_COL.dim, 'stroke-width': 3.4, fill: 'none', 'stroke-linejoin': 'round' }, { d: 0 });
+    draw(rand, 0.4, 2);
+    const fld = G(dia, { o: 0 });
+    spArrow(fld, 560, 448, 1040, 448, { color: SP_COL.light, width: 3.6, head: 13 });
+    T(fld, '电场 ℰ', { x: 800, y: 432, size: 21, fill: SP_COL.light, weight: 700, anchor: 'middle' });
+    show(fld, m('a'), 0.45);
+    T(dia, '有电场：锯齿轨迹整体向左偏置（电子）', { x: 800, y: 512, size: 22, fill: SP_COL.beam, weight: 700, anchor: 'middle' });
+    const drift = path(dia, 'M1320 620 L1180 560 L1260 640 L1100 570 L1180 650 L1020 580 L1100 660 L940 590',
+      { stroke: SP_COL.beam, 'stroke-width': 4, fill: 'none', 'stroke-linejoin': 'round' }, { d: 0 });
+    draw(drift, m('a') + 0.6, 2.4);
+    const avg = G(dia, { o: 0 });
+    spArrow(avg, 1240, 700, 940, 700, { color: SP_COL.good, width: 4.4, head: 15 });
+    T(avg, '漂移速度 vd（平均）', { x: 1090, y: 736, size: 21, fill: SP_COL.good, weight: 700, anchor: 'middle' });
+    show(avg, m('b'), 0.5);
+    chTex(p, String.raw`\mathbf{v}_{dn}=-\mu_n\boldsymbol{\mathcal{E}},\quad \mathbf{v}_{dp}=+\mu_p\boldsymbol{\mathcal{E}}`,
+      430, 700, m('c'), { size: 27, anchor: 'middle' });
+  }],
+
+  ['ohm', '微分欧姆定律', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '02 · 微分欧姆定律', '剥掉几何，只剩材料本身');
+    const board = chCard(p, 300, 230, 1000, 280, SP_COL.beam, 0.15);
+    chTex(board, String.raw`\mathbf{J}=\sigma\boldsymbol{\mathcal{E}},\qquad \rho=\dfrac{1}{\sigma}`,
+      800, 356, m('a'), { size: 42, anchor: 'middle' });
+    chText(board, '逐点成立：不均匀材料每点由该点 ℰ 与 σ 决定', 800, 440, m('c') + 4,
+      { size: 22, fill: SP_COL.dim, anchor: 'middle', weight: 600 });
+    const two = [
+      ['有多少载流子', '浓度 n / p（Unit 2）', SP_COL.good, 300],
+      ['每个跑多快', '迁移率 μ（本章）', SP_COL.warm, 860],
+    ];
+    two.forEach(([head, sub, col, x], i) => {
+      const g = chCard(p, x, 560, 440, 120, col, m('c') + i * 1.2);
+      T(g, head, { x: x + 220, y: 612, size: 26, fill: col, weight: 700, anchor: 'middle' });
+      T(g, sub, { x: x + 220, y: 656, size: 20, fill: SP_COL.dim, weight: 600, anchor: 'middle' });
+    });
+  }],
+
+  ['sigma', '双载流子电导率', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '03 · 双载流子电导', '电子项 + 空穴项');
+    chTex(p, String.raw`\sigma=q\,(n\mu_n+p\mu_p)`, 800, 252, 0.3, { size: 40, fill: SP_COL.good, anchor: 'middle' });
+    const cases = [
+      ['强 n 型', '只算电子项', 0.92, SP_COL.beam, 'a'],
+      ['强 p 型', '只算空穴项', 0.08, SP_COL.warm, 'b'],
+      ['本征', '两项都保留', 0.72, SP_COL.light, 'c'],
+    ];
+    cases.forEach(([head, sub, frac, col, mark], i) => {
+      const x = 180 + i * 450;
+      const g = G(p, { o: 0, y: 14 });
+      T(g, head, { x: x + 180, y: 340, size: 27, fill: col, weight: 700, anchor: 'middle' });
+      mk('rect', { x, y: 380, width: 360, height: 64, fill: SP_COL.warm, 'fill-opacity': 0.45, stroke: SP_COL.warm, 'stroke-width': 2.2 }, g);
+      mk('rect', { x, y: 380, width: 360 * frac, height: 64, fill: SP_COL.beam, 'fill-opacity': 0.65, stroke: SP_COL.beam, 'stroke-width': 2.2 }, g);
+      T(g, '电子项', { x: x + 180 * frac, y: 422, size: 19, fill: SP_COL.chalk, weight: 700, anchor: 'middle' });
+      T(g, sub, { x: x + 180, y: 496, size: 21, fill: SP_COL.dim, weight: 600, anchor: 'middle' });
+      tw(g, { o: 1, y: 0 }, m(mark), 0.55, out);
+    });
+    chText(p, '测电导只得浓度×迁移率；分开两者要靠霍尔效应（ch18）', 800, 620,
+      Math.min(D - 8, m('c') + 11), { size: 22, fill: SP_COL.light, anchor: 'middle', weight: 600 });
+  }],
+
+  ['tau', '平均自由时间', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '04 · 平均自由时间', '指数分布，平均值 τ = 1/P');
+    const dia = G(p, { o: 0 });
+    show(dia, 0.12, 0.45);
+    mk('path', { d: 'M300 600 V260 H1320', stroke: SP_COL.dim, 'stroke-width': 2.4, fill: 'none' }, dia);
+    T(dia, '未被散射数 N(t)', { x: 300, y: 238, size: 21, fill: SP_COL.chalk, weight: 700 });
+    T(dia, '时间 t', { x: 1320, y: 642, size: 20, fill: SP_COL.dim, anchor: 'end' });
+    const curve = path(dia, spSample(u => u, 0, 3, 80).map(([u], i) =>
+      `${i ? 'L' : 'M'}${(300 + u / 3 * 980).toFixed(1)} ${(600 - Math.exp(-u) * 320).toFixed(1)}`).join(' '),
+      { stroke: SP_COL.good, 'stroke-width': 4.4, fill: 'none' }, { d: 0 });
+    draw(curve, m('a'), 1.6);
+    mk('line', { x1: 300 + 980 / 3, y1: 280, x2: 300 + 980 / 3, y2: 600, stroke: SP_COL.warm, 'stroke-width': 2.2, 'stroke-dasharray': '6 5' }, dia);
+    T(dia, 'τ', { x: 300 + 980 / 3, y: 642, size: 24, fill: SP_COL.warm, weight: 700, anchor: 'middle' });
+    chTex(p, String.raw`N(t)=N_0e^{-Pt}=N_0e^{-t/\tau}`, 800, 712, m('b'), { size: 32, anchor: 'middle' });
+  }],
+
+  ['mu', '迁移率微观式', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '05 · 迁移率微观式', '能加速多久 ÷ 有多重');
+    const board = chCard(p, 300, 220, 1000, 300, SP_COL.good, 0.15);
+    chTex(board, String.raw`\mu_n=\dfrac{q\tau_n}{m_n^*},\qquad \mu_p=\dfrac{q\tau_p}{m_p^*}`,
+      800, 356, 0.4, { size: 40, anchor: 'middle' });
+    chText(board, '分子：自由加速时间 · 分母：有效质量', 800, 440, m('a'),
+      { size: 23, fill: SP_COL.dim, anchor: 'middle', weight: 600 });
+    const two = [
+      ['GaAs μn 特别高', '中心谷 m* 小', SP_COL.good, 300, 'b'],
+      ['散射越强 μ 越小', '方向别搞反', SP_COL.bad, 860, 'c'],
+    ];
+    two.forEach(([head, sub, col, x, mark]) => {
+      const g = chCard(p, x, 560, 440, 120, col, m(mark));
+      T(g, head, { x: x + 220, y: 612, size: 25, fill: col, weight: 700, anchor: 'middle' });
+      T(g, sub, { x: x + 220, y: 656, size: 20, fill: SP_COL.dim, weight: 600, anchor: 'middle' });
+    });
+  }],
+
+  ['valley', '硅的六能谷平均', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '06 · 六能谷平均', '微观各向异性，宏观各向同性');
+    const dia = G(p, { o: 0 });
+    show(dia, 0.12, 0.45);
+    for (let i = 0; i < 6; i++) {
+      const a = i / 6 * Math.PI * 2;
+      const cx = 560 + Math.cos(a) * 190, cy = 430 + Math.sin(a) * 130;
+      mk('ellipse', { cx, cy, rx: 62, ry: 30, fill: SP_COL.beam, 'fill-opacity': 0.45, stroke: SP_COL.beam, 'stroke-width': 2.4,
+        transform: `rotate(${(a * 180 / Math.PI).toFixed(0)} ${cx} ${cy})` }, dia);
+    }
+    T(dia, 'Si 六个等价能谷', { x: 560, y: 216, size: 24, fill: SP_COL.beam, weight: 700, anchor: 'middle' });
+    T(dia, '纵向 ml* / 横向 mt*', { x: 560, y: 640, size: 21, fill: SP_COL.dim, weight: 600, anchor: 'middle' });
+    const board = chCard(p, 940, 260, 560, 340, SP_COL.good, m('b') - 0.3);
+    T(board, '1 : 2 加权平均', { x: 990, y: 326, size: 23, fill: SP_COL.dim, weight: 700 });
+    chTex(board, String.raw`\dfrac{1}{m_c^*}=\dfrac{1}{3}\left(\dfrac{1}{m_l^*}+\dfrac{2}{m_t^*}\right)`,
+      990, 430, m('b'), { size: 29 });
+    chText(board, '电导有效质量 mc*', 990, 506, m('c'), { size: 22, fill: SP_COL.good, weight: 700 });
+    chText(p, '应变打破等布居调控迁移率——应变硅技术的物理出发点', 800, 716,
+      Math.min(D - 7, m('c') + 10), { size: 21, fill: SP_COL.light, anchor: 'middle', weight: 600 });
+  }],
+
+  ['q1', '随堂测验', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '随堂测验', '找到弱场线性区');
+    const fig = spVdField(p, { x: 724, y: 158, w: 792, h: 512, title: 'vd–ℰ 曲线（参考图）',
+      slider: { label: '电场 ℰ', min: 0, max: 10, step: 0.5, init: 7, unit: 'kV/cm' } });
+    S.fig = fig;
+  }, {
+    ask: done => quiz({ x: 48, y: 155, w: 635, cls: 'side' }, [
+      { id: 'c-ch11-1', prompt: ['把电场调到弱场线性区（约 2 kV/cm）'],
+        build: spSliderTask(S.fig, { getVal: () => S.fig.getVal(), step: 0.5, min: 0, max: 10,
+          format: v => '当前电场 = ' + v + ' kV/cm', predicate: v => v >= 1 && v <= 3,
+          why: '弱场下平均自由时间与电场无关，迁移率是常数，漂移速度正比于电场。',
+          hintMsg: '往小电场方向拖，看曲线近似直线的那一段。', answerVal: 2 }) },
+      { id: 'c-ch11-2', prompt: ['强 p 型半导体的电导率近似为？'],
+        build: choice([['σ≈pqμp'], ['σ≈nqμn'], ['σ≈ni q(μn+μp)']], 0,
+          '强 p 型空穴浓度远大于电子，电导由空穴项主导。',
+          [null, '那是强 n 型的近似。', '那是本征半导体的表达式。']) },
+    ], done, '随堂测验'),
+  }],
+
+  ['wrap', '本章小结', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '本章核心回顾', '漂移与迁移率');
+    chWrap(p, m, [
+      ['漂移是统计平均', '弱场正比于电场', SP_COL.beam, 'w1'],
+      ['σ = q(nμn + pμp)', '浓度 × 迁移率', SP_COL.good, 'w2'],
+      ['μ = qτ/m*', '散射与能带共同决定', SP_COL.warm, 'w3'],
+      ['六能谷平均', '各向同性电导迁移率', SP_COL.light, 'w4'],
+    ]);
+  }],
+
+  ['final', '章节综合练习', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '章节综合练习', '漂移与迁移率');
+  }, {
+    ask: done => quiz(SCREEN, [
+      { id: 'p-ch11-1', prompt: ['平均自由时间减半、有效质量也减半，迁移率怎样变？'],
+        build: choice([['不变'], ['减半'], ['变为四倍']], 0,
+          '迁移率正比于自由时间除以有效质量，分子分母同减半，比值不变。',
+          [null, '只看了自由时间，漏了有效质量也在分母。', '两个因子方向相反，不能同向相乘。']) },
+      { id: 'p-ch11-2', prompt: ['电子在电场中漂移方向与电流方向的关系是？'],
+        build: choice([['漂移与电场反向，电流与电场同向'], ['两者都与电场反向'], ['两者都与电场同向']], 0,
+          '电子带负电，漂移逆电场；负电荷逆向运动等效为正电流顺电场。',
+          [null, '电流方向由负电荷运动方向取反得到。', '那是空穴的情形。']) },
+      { id: 'p-ch11-3', prompt: ['掺杂加重后电导率上升不如浓度快，原因是？'],
+        build: choice([['电离杂质散射使迁移率下降'], ['有效质量变大了'], ['电荷量减小了']], 0,
+          '掺杂同时增加载流子与散射中心，迁移率下降拖慢电导率增长。',
+          [null, '有效质量由能带决定，不随掺杂明显改变。', '元电荷是常数。']) },
+    ], done, '章节综合练习'),
+  }],
+
+  ['finish', '完成成绩单', (m, D) => { panel(0); }, { ask: finishCard }],
+].map(([id, title, run, extra]) => ({ id, title, run, ...extra }));
+
+boot();
+</script>
+</body>
+</html>

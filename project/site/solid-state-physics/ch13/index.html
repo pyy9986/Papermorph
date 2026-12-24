@@ -1,0 +1,499 @@
+<!doctype html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>第 13 章：双原子链——声学支与光学支</title>
+<link rel="icon" href="../../assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../lib/engine.css">
+<link rel="expect" href="#bar" blocking="render">
+</head>
+<body>
+<script src="../lib/engine.js"></script>
+<script src="../lib/mathjax.js"></script>
+<script src="../lib/solid.js"></script>
+<script src="audio/zh/timings.js"></script>
+<script>
+'use strict';
+const CHAPTER = { number: 13, title: '双原子链：声学支与光学支', minutes: 6, language: 'zh', next: '../ch14/' };
+
+/* ---------- chapter helpers (ch_ prefix, hand-tuned for this chapter) ---------- */
+const chText = (p, str, x, y, t0, { size = 24, fill = SS_COL.chalk, anchor = 'start', weight = 500 } = {}) => {
+  const e = T(p, str, { x, y, size, fill, anchor, weight, o: 0 });
+  show(e, t0, 0.45);
+  return e;
+};
+const chHeader = (p, kicker, titleStr, t0 = 0.08) => {
+  const g = G(p, { o: 0, y: -8 });
+  T(g, kicker, { x: 84, y: 66, size: 19, fill: SS_COL.dim, weight: 600 });
+  T(g, titleStr, { x: 84, y: 110, size: 37, fill: SS_COL.chalk, weight: 700 });
+  tw(g, { o: 1, y: 0 }, t0, 0.42, out);
+  return g;
+};
+const chCard = (p, x, y, w, h, stroke = SS_COL.dim, t0 = 0.18) => {
+  const g = G(p, { o: 0, y: 10 });
+  mk('rect', { x, y, width: w, height: h, rx: 14, fill: SS_COL.card, stroke, 'stroke-width': 2.2, 'stroke-opacity': 0.68 }, g);
+  tw(g, { o: 1, y: 0 }, t0, 0.42, out);
+  return g;
+};
+const chFormula = (p, tex, x, y, t0, { size = 30, fill = SS_COL.chalk, anchor = 'middle' } = {}) => {
+  const e = M(p, [TX(tex)], { x, y, size, fill, anchor, o: 0 });
+  show(e, t0, 0.5);
+  return e;
+};
+// A static alternating chain sketch; disp(i) gives each atom's longitudinal offset in px.
+function chChain(p, { x = 140, y = 400, n = 12, spacing = 108, disp = () => 0, still = -1 } = {}) {
+  const g = G(p);
+  const xs = [];
+  for (let i = 0; i < n; i++) xs.push(x + i * spacing + disp(i));
+  for (let i = 0; i < n - 1; i++) {
+    const a = xs[i], b = xs[i + 1], pts = [];
+    for (let s = 0; s <= 6; s++) {
+      const fx = a + (b - a) * (s / 6);
+      const fy = y + (s === 0 || s === 6 ? 0 : (s % 2 ? -8 : 8));
+      pts.push(`${s ? 'L' : 'M'}${fx.toFixed(1)} ${fy}`);
+    }
+    mk('path', { d: pts.join(' '), stroke: SS_COL.dim, 'stroke-width': 2.6, fill: 'none', 'stroke-linejoin': 'round' }, g);
+  }
+  for (let i = 0; i < n; i++) {
+    const light = i % 2 === 0;
+    const ghost = still >= 0 && (i % 2 === still);
+    mk('circle', {
+      cx: xs[i], cy: y, r: light ? 17 : 24,
+      fill: ghost ? SS_COL.si : (light ? SS_COL.beam : SS_COL.warm),
+      'fill-opacity': ghost ? 0.45 : 0.92,
+      stroke: SS_COL.board, 'stroke-width': 2.5,
+    }, g);
+    if (ghost) T(g, '静止', { x: xs[i], y: y - 40, size: 16, fill: SS_COL.dim, anchor: 'middle', weight: 600 });
+  }
+  return g;
+}
+// Drive a ssChainLab through a scripted state path on the beat clock (deterministic replay).
+function chDrive(fig, from, to, t0, dur, cycles = 3) {
+  prog(q => {
+    fig.to({
+      u: from.u + (to.u - from.u) * q,
+      ratio: from.ratio + (to.ratio - from.ratio) * q,
+      branch: q < 0.5 ? from.branch : to.branch,
+      phase: q * cycles * Math.PI * 2,
+    });
+  }, t0, dur, lin);
+}
+
+const Q1_CARD = { x: 48, y: 170, w: 452, cls: 'side' };
+const FINAL_GAP_ROWS = [
+  {
+    parts: [TX(String.raw`\omega_{-,\max} = \sqrt{2\beta/M} = `), { box: '0.71' }, TX(String.raw`\ \sqrt{\beta/m}`)],
+    why: 'M = 4m 时 √(2β/4m) = √(1/2)·√(β/m) ≈ 0.71√(β/m)。',
+    hint: '把 M = 4m 代入 √(2β/M)，再化成 √(β/m) 的倍数。',
+  },
+  {
+    parts: [TX(String.raw`\omega_{+,\min} = \sqrt{2\beta/m} = `), { box: '1.41' }, TX(String.raw`\ \sqrt{\beta/m}`)],
+    why: '光学支最低点在布区边界，√2 ≈ 1.41，与 M 无关。',
+    hint: '光学支在布区边界只有轻原子振动，频率 √(2β/m)。',
+  },
+];
+
+/* ---------- BEATS (14 beats, matching narration.zh.json) ---------- */
+const BEATS = [
+  ['intro', '双原子链：声学支与光学支', (m, D) => {
+    const g = G(scene, { o: 0, y: 18 });
+    T(g, 'UNIT 4 · 第 13 章', { x: 800, y: 150, size: 26, fill: SS_COL.good, weight: 700, anchor: 'middle' });
+    T(g, '双原子链：声学支与光学支', { x: 800, y: 238, size: 66, fill: SS_COL.chalk, weight: 700, anchor: 'middle' });
+    T(g, '原胞多一个原子，色散多一支，中间多一段禁带', { x: 800, y: 306, size: 29, fill: SS_COL.dim, weight: 500, anchor: 'middle' });
+    tw(g, { o: 1, y: 0 }, 0.12, 0.85, out);
+
+    // Hero: the diatomic chain itself, breathing in the optical mode, full width.
+    const hero = G(scene, { o: 0 });
+    show(hero, m('a'), 0.5);
+    const atoms = [], springs = [];
+    const hx = 190, hy = 470, sp = 110, n = 12;
+    for (let i = 0; i < n - 1; i++) springs.push(mk('path', { d: '', stroke: SS_COL.dim, 'stroke-width': 3, fill: 'none', 'stroke-linejoin': 'round' }, hero));
+    for (let i = 0; i < n; i++) {
+      atoms.push(mk('circle', { cx: hx + i * sp, cy: hy, r: i % 2 ? 27 : 19, fill: i % 2 ? SS_COL.warm : SS_COL.beam, stroke: SS_COL.board, 'stroke-width': 3 }, hero));
+    }
+    T(hero, 'm', { x: hx, y: hy - 48, size: 22, fill: SS_COL.beam, weight: 700, anchor: 'middle' });
+    T(hero, 'M', { x: hx + sp, y: hy - 56, size: 22, fill: SS_COL.warm, weight: 700, anchor: 'middle' });
+    prog(q => {
+      const ph = q * Math.PI * 6, xs = [];
+      for (let i = 0; i < n; i++) {
+        const amp = i % 2 ? -15 : 30;   // A/B = -M/m with M = 2m: relative motion, centre of mass still
+        const cx = hx + i * sp + amp * Math.cos(ph);
+        xs.push(cx);
+        atoms[i].setAttribute('cx', cx.toFixed(1));
+      }
+      for (let i = 0; i < springs.length; i++) {
+        const a = xs[i], b = xs[i + 1], pts = [];
+        for (let s = 0; s <= 6; s++) {
+          const fx = a + (b - a) * (s / 6);
+          const fy = hy + (s === 0 || s === 6 ? 0 : (s % 2 ? -9 : 9));
+          pts.push(`${s ? 'L' : 'M'}${fx.toFixed(1)} ${fy}`);
+        }
+        springs[i].setAttribute('d', pts.join(' '));
+      }
+    }, m('a'), ssDur(m('a'), D - m('a') - 0.4, D), lin);
+
+    const tags = G(scene, { o: 0 });
+    show(tags, m('b'), 0.5);
+    T(tags, '声学支 ω₋ · 同向', { x: 470, y: 640, size: 27, fill: SS_COL.good, weight: 700, anchor: 'middle' });
+    T(tags, '频率禁带', { x: 800, y: 640, size: 27, fill: SS_COL.bad, weight: 700, anchor: 'middle' });
+    T(tags, '光学支 ω₊ · 相对', { x: 1130, y: 640, size: 27, fill: SS_COL.purp, weight: 700, anchor: 'middle' });
+    T(tags, '三件事：两支从哪来 · 两种振动长什么样 · 禁带为什么出现', { x: 800, y: 716, size: 24, fill: SS_COL.dim, anchor: 'middle' });
+    tw(g, { o: 0, y: -16 }, D - 0.75, 0.6);
+    hide(hero, D - 0.75, 0.6);
+    hide(tags, D - 0.75, 0.6);
+  }],
+
+  ['recap', '回望单原子链', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '01 · 出发点', '单原子链：只有一支色散');
+    // Left: the monatomic dispersion, drawn stroke by stroke.
+    const plot = { x: 150, y: 230, w: 560, h: 380 };
+    mk('path', { d: `M${plot.x} ${plot.y} V${plot.y + plot.h} H${plot.x + plot.w}`, stroke: SS_COL.chalk, 'stroke-width': 2.6, fill: 'none' }, p);
+    const pts = [];
+    for (let i = 0; i <= 60; i++) {
+      const u = i / 60;
+      pts.push([plot.x + u * plot.w, plot.y + plot.h - Math.sin(u * Math.PI / 2) * plot.h * 0.92]);
+    }
+    const curve = path(p, ssPtsToD(pts, a => a, b => b), { stroke: SS_COL.good, 'stroke-width': 4, fill: 'none', 'stroke-linecap': 'round' }, { d: 0 });
+    draw(curve, m('a'), 1.4);
+    chText(p, 'ω', plot.x - 34, plot.y + 10, m('a'), { size: 26, weight: 700, anchor: 'middle' });
+    chText(p, '0', plot.x, plot.y + plot.h + 34, m('a'), { size: 18, fill: SS_COL.dim, anchor: 'middle' });
+    chText(p, 'π/a', plot.x + plot.w, plot.y + plot.h + 34, m('a'), { size: 18, fill: SS_COL.dim, anchor: 'middle' });
+    chText(p, 'q', plot.x + plot.w + 30, plot.y + plot.h + 8, m('a'), { size: 22, weight: 700 });
+    chFormula(p, String.raw`\omega = 2\sqrt{\beta/m}\,\left|\sin\frac{qa}{2}\right|`, plot.x + 280, plot.y + 115, m('a') + 0.9, { size: 31, fill: SS_COL.good });
+    chText(p, '区边界：相邻原子反相', plot.x + plot.w - 10, plot.y + 44, m('a') + 1.3, { size: 20, fill: SS_COL.dim, anchor: 'end' });
+
+    // Right: two snapshots — long wave in phase, zone edge anti-phase.
+    const snap = chCard(p, 820, 210, 640, 430, SS_COL.beam, m('b'));
+    T(snap, '长波 q → 0：全体同向，ω ∝ q（声波）', { x: 856, y: 262, size: 22, fill: SS_COL.good, weight: 700 });
+    const inPhase = G(snap, { o: 0 });
+    show(inPhase, m('b') + 0.3, 0.5);
+    for (let i = 0; i < 6; i++) {
+      mk('circle', { cx: 900 + i * 92, cy: 330, r: 20, fill: SS_COL.beam, stroke: SS_COL.board, 'stroke-width': 2.5 }, inPhase);
+      ssArrow(inPhase, 900 + i * 92, 292, 936 + i * 92, 292, { color: SS_COL.good, width: 3, head: 11 });
+    }
+    T(snap, '区边界 q = π/a：相邻反相，ω 最大', { x: 856, y: 452, size: 22, fill: SS_COL.light, weight: 700 });
+    const anti = G(snap, { o: 0 });
+    show(anti, m('b') + 1.1, 0.5);
+    for (let i = 0; i < 6; i++) {
+      const dir = i % 2 ? -1 : 1;
+      mk('circle', { cx: 900 + i * 92, cy: 525, r: 20, fill: SS_COL.beam, stroke: SS_COL.board, 'stroke-width': 2.5 }, anti);
+      ssArrow(anti, 900 + i * 92, 487, 900 + i * 92 + dir * 36, 487, { color: SS_COL.light, width: 3, head: 11 });
+    }
+    chText(p, '记住这条曲线——等一下它会分裂成两条。', 800, 760, m('b') + 1.8, { size: 26, fill: SS_COL.light, weight: 600, anchor: 'middle' });
+  }],
+
+  ['model', '双原子链模型', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '02 · 模型', '两种原子交替排队：m 与 M');
+    const chain = G(p, { o: 0 });
+    show(chain, 0.25, 0.5);
+    chChain(chain, { x: 180, y: 330, n: 11, spacing: 124 });
+    T(chain, 'm（轻）', { x: 180, y: 262, size: 23, fill: SS_COL.beam, weight: 700, anchor: 'middle' });
+    T(chain, 'M（重）', { x: 304, y: 252, size: 23, fill: SS_COL.warm, weight: 700, anchor: 'middle' });
+    T(chain, '约定 m < M（课件未明说，这里补上）', { x: 800, y: 220, size: 22, fill: SS_COL.dim, anchor: 'middle' });
+    // spacing a and cell 2a brackets
+    const br = G(p, { o: 0 });
+    show(br, m('a'), 0.5);
+    mk('path', { d: 'M180 392 V404 H304 V392', stroke: SS_COL.beam, 'stroke-width': 2.4, fill: 'none' }, br);
+    T(br, '间距 a', { x: 242, y: 436, size: 20, fill: SS_COL.beam, weight: 600, anchor: 'middle' });
+    mk('path', { d: 'M180 452 V464 H428 V452', stroke: SS_COL.light, 'stroke-width': 2.4, fill: 'none' }, br);
+    T(br, '原胞长度 2a', { x: 304, y: 498, size: 20, fill: SS_COL.light, weight: 600, anchor: 'middle' });
+    chFormula(p, String.raw`\text{恢复力常数 } \beta`, 1180, 436, m('a') + 0.4, { size: 27, fill: SS_COL.dim });
+
+    // Brillouin zone halves: two bars, monatomic vs diatomic.
+    const bz = chCard(p, 180, 545, 1240, 215, SS_COL.purp, m('b'));
+    T(bz, '原胞变长一倍，布里渊区减半', { x: 216, y: 596, size: 24, fill: SS_COL.purp, weight: 700 });
+    T(bz, '单原子', { x: 216, y: 652, size: 20, fill: SS_COL.dim, weight: 600 });
+    mk('rect', { x: 330, y: 626, width: 760, height: 34, rx: 8, fill: SS_COL.good, opacity: 0.3, stroke: SS_COL.good, 'stroke-width': 2 }, bz);
+    T(bz, '−π/a', { x: 330, y: 690, size: 18, fill: SS_COL.dim, anchor: 'middle' });
+    T(bz, '0', { x: 710, y: 690, size: 18, fill: SS_COL.dim, anchor: 'middle' });
+    T(bz, 'π/a', { x: 1090, y: 690, size: 18, fill: SS_COL.dim, anchor: 'middle' });
+    T(bz, '双原子', { x: 216, y: 726, size: 20, fill: SS_COL.chalk, weight: 600 });
+    const half = mk('rect', { x: 710, y: 700, width: 0, height: 34, rx: 8, fill: SS_COL.purp, opacity: 0.4, stroke: SS_COL.purp, 'stroke-width': 2 }, bz);
+    prog(q => {
+      half.setAttribute('x', String(710 - 190 * q));
+      half.setAttribute('width', String(380 * q));
+    }, m('b') + 0.5, 0.9, out);
+    T(bz, '−π/2a', { x: 520, y: 690, size: 18, fill: SS_COL.purp, anchor: 'middle', weight: 700 });
+    T(bz, 'π/2a', { x: 900, y: 690, size: 18, fill: SS_COL.purp, anchor: 'middle', weight: 700 });
+    chText(p, '三个参数定全场：m、M、β。', 800, 818, m('b') + 1.6, { size: 25, fill: SS_COL.light, weight: 600, anchor: 'middle' });
+  }],
+
+  ['equations', '运动方程与试探解', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '03 · 方程', '每个原子被两个异类邻居拉着');
+    // Highlight one light and one heavy atom with force arrows.
+    const chain = G(p, { o: 0 });
+    show(chain, 0.25, 0.5);
+    chChain(chain, { x: 300, y: 280, n: 9, spacing: 125, disp: i => (i === 4 ? 26 : i === 5 ? -14 : 0) });
+    mk('circle', { cx: 300 + 4 * 125 + 26, cy: 280, r: 34, fill: 'none', stroke: SS_COL.light, 'stroke-width': 3, 'stroke-dasharray': '6 5' }, chain);
+    T(chain, '第 2n 个（m）', { x: 300 + 4 * 125 + 26, y: 205, size: 21, fill: SS_COL.light, weight: 700, anchor: 'middle' });
+    mk('circle', { cx: 300 + 5 * 125 - 14, cy: 280, r: 40, fill: 'none', stroke: SS_COL.warm, 'stroke-width': 3, 'stroke-dasharray': '6 5' }, chain);
+    T(chain, '第 2n+1 个（M）', { x: 300 + 5 * 125 - 14, y: 166, size: 21, fill: SS_COL.warm, weight: 700, anchor: 'middle' });
+
+    const eq1 = chCard(p, 110, 390, 660, 150, SS_COL.beam, m('a'));
+    T(eq1, '轻原子方程', { x: 146, y: 440, size: 21, fill: SS_COL.beam, weight: 700 });
+    chFormula(eq1, String.raw`m\ddot{u}_{2n} = \beta\,(u_{2n+1} + u_{2n-1} - 2u_{2n})`, 440, 500, m('a') + 0.3, { size: 30 });
+    const eq2 = chCard(p, 830, 390, 660, 150, SS_COL.warm, m('a') + 0.5);
+    T(eq2, '重原子方程', { x: 866, y: 440, size: 21, fill: SS_COL.warm, weight: 700 });
+    chFormula(eq2, String.raw`M\ddot{u}_{2n+1} = \beta\,(u_{2n+2} + u_{2n} - 2u_{2n+1})`, 1160, 500, m('a') + 0.8, { size: 30 });
+
+    const trial = chCard(p, 260, 585, 1080, 185, SS_COL.good, m('b'));
+    T(trial, '试探解：格波——同频、振幅可不同、相位差由 q 锁定', { x: 800, y: 640, size: 23, fill: SS_COL.good, weight: 700, anchor: 'middle' });
+    chFormula(trial, String.raw`u_{2n} = A\,e^{i(2naq - \omega t)}, \qquad u_{2n+1} = B\,e^{i[(2n+1)aq - \omega t]}`, 800, 716, m('b') + 0.4, { size: 32 });
+    chText(p, '未知量只剩 A、B 与 ω。', 800, 812, m('b') + 1.2, { size: 24, fill: SS_COL.dim, anchor: 'middle' });
+  }],
+
+  ['determinant', '行列式给出两支色散', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '04 · 求解', '行列式为零，频率平方有两个根');
+    const mat = chCard(p, 110, 200, 700, 300, SS_COL.beam, 0.25);
+    T(mat, '代入试探解 → 关于 A、B 的齐次方程组', { x: 146, y: 252, size: 22, fill: SS_COL.beam, weight: 700 });
+    chFormula(mat, String.raw`\begin{vmatrix} m\omega^2 - 2\beta & 2\beta\cos qa \\ 2\beta\cos qa & M\omega^2 - 2\beta \end{vmatrix} = 0`, 460, 368, m('a'), { size: 34 });
+    chText(mat, '非零解条件：系数行列式为零', 460, 462, m('a') + 0.7, { size: 21, fill: SS_COL.dim, anchor: 'middle' });
+
+    const quad = chCard(p, 870, 200, 620, 300, SS_COL.light, m('a') + 0.9);
+    T(quad, '展开：ω² 的二次方程', { x: 906, y: 252, size: 22, fill: SS_COL.light, weight: 700 });
+    chFormula(quad, String.raw`mM\omega^4 - 2\beta(m+M)\omega^2 + 4\beta^2\sin^2 qa = 0`, 1180, 340, m('a') + 1.2, { size: 24 });
+    chText(quad, '二次方程 → 两个 ω² 根', 1180, 420, m('b'), { size: 23, fill: SS_COL.chalk, weight: 600, anchor: 'middle' });
+
+    // The two roots branch out below.
+    const root = G(p, { o: 0 });
+    show(root, m('b') + 0.4, 0.5);
+    chFormula(root, String.raw`\omega_{\pm}^2 = \beta\,\frac{m+M}{mM}\left[1 \pm \sqrt{1 - \frac{4mM}{(m+M)^2}\sin^2 qa}\,\right]`, 800, 600, m('b') + 0.5, { size: 33, fill: SS_COL.chalk });
+    const b1 = path(root, 'M620 640 C 540 690, 470 700, 420 730', { stroke: SS_COL.good, 'stroke-width': 3.4, fill: 'none' }, { d: 0 });
+    const b2 = path(root, 'M980 640 C 1060 690, 1130 700, 1180 730', { stroke: SS_COL.purp, 'stroke-width': 3.4, fill: 'none' }, { d: 0 });
+    draw(b1, m('b') + 1.2, 0.7);
+    draw(b2, m('b') + 1.2, 0.7);
+    T(root, '取 − 号：声学支 ω₋', { x: 420, y: 782, size: 26, fill: SS_COL.good, weight: 700, anchor: 'middle' });
+    T(root, '取 + 号：光学支 ω₊', { x: 1180, y: 782, size: 26, fill: SS_COL.purp, weight: 700, anchor: 'middle' });
+  }],
+
+  ['branches', '两支色散与频率禁带', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '05 · 色散全景', '两支曲线，中间一段禁带');
+    const notes = G(p);
+    chText(notes, '声学支 ω₋', 84, 240, m('a'), { size: 27, fill: SS_COL.good, weight: 700 });
+    chText(notes, '从 0 出发，', 84, 288, m('a') + 0.3, { size: 23, fill: SS_COL.chalk });
+    chText(notes, '最高到 √(2β/M)', 84, 328, m('a') + 0.3, { size: 23, fill: SS_COL.chalk });
+    chText(notes, '光学支 ω₊', 84, 430, m('a') + 0.8, { size: 27, fill: SS_COL.purp, weight: 700 });
+    chText(notes, '始终高频，', 84, 478, m('a') + 1.1, { size: 23, fill: SS_COL.chalk });
+    chText(notes, '最低 √(2β/m)', 84, 518, m('a') + 1.1, { size: 23, fill: SS_COL.chalk });
+    const gapCard = chCard(p, 84, 575, 400, 150, SS_COL.bad, m('b'));
+    T(gapCard, '频率禁带', { x: 116, y: 628, size: 24, fill: SS_COL.bad, weight: 700 });
+    T(gapCard, '中间的频率没有任何格波', { x: 116, y: 672, size: 21, fill: SS_COL.chalk });
+    T(gapCard, '质量差越大，禁带越宽', { x: 116, y: 706, size: 21, fill: SS_COL.dim });
+
+    const fig = ssChainLab(p, { x: 530, y: 160, w: 990, h: 580, init: { u: 0.12, ratio: 1.15, branch: 'acoustic' } });
+    // Sweep q across the zone while the mass ratio grows: the gap visibly opens.
+    chDrive(fig, { u: 0.12, ratio: 1.15, branch: 'acoustic' }, { u: 0.92, ratio: 3.2, branch: 'acoustic' },
+      m('a') + 0.4, ssDur(m('a') + 0.4, 9, D), 5);
+    prog(q => { if (q > 0.55) fig.to({ branch: 'optical' }); }, m('b'), ssDur(m('b'), 3.5, D), lin);
+  }],
+
+  ['q1', '随堂测验 1', () => {
+    const p = panel(0);
+    chHeader(p, '随堂测验 1 · 交互实验', '把质量比调回 1，看禁带消失');
+    const fig = ssChainLab(p, { x: 540, y: 160, w: 990, h: 580, init: { u: 0.55, ratio: 3.2, branch: 'acoustic' } });
+    S.q1Fig = fig;
+  }, {
+    ask: done => quiz(Q1_CARD, [
+      {
+        id: 'c-gap-close',
+        prompt: ['拖动右侧「质量比 M/m」滑杆（或聚焦后按 ← / →），把 M/m 调到 ', $tex('1.15'), ' 以下，观察禁带闭合。'],
+        build: ssSliderTask(
+          { live: (on, cb) => S.q1Fig.live(on, cb), to: v => S.q1Fig.to({ ratio: v }) },
+          {
+            getVal: () => S.q1Fig.getRatio(),
+            step: 0.05, min: 1, max: 4,
+            format: v => `当前质量比 M/m = ${v.toFixed(2)}，禁带宽 Δω = ${ssChainGap(v).toFixed(3)} √(β/m)`,
+            predicate: v => v <= 1.15,
+            why: '正确！M = m 时禁带闭合，两支拼回单原子链的色散曲线——双原子链退化为单原子链。',
+            hintMsg: '还不对：M/m 仍偏大，禁带还开着。继续向左拖滑杆，让两种原子质量接近。',
+            answerVal: 1.0,
+            hint: '拖动质量比滑杆或按 ← / → 调整，按 Enter 检查',
+          }),
+      },
+      {
+        id: 'c-gap-why',
+        prompt: ['频率禁带出现的根本原因是：'],
+        build: choice(
+          [
+            ['原胞内两种原子质量不同，区边界两种独舞频率不重合'],
+            ['弹簧恢复力常数 β 太小，振动跟不上'],
+            ['波矢 q 不能取连续值，只能取分立值'],
+          ],
+          0,
+          '正确！区边界声学支停在 √(2β/M)、光学支起于 √(2β/m)，m ≠ M 时两者之间留出禁带。',
+          [
+            null,
+            'β 只整体缩放频率标尺，不决定禁带是否存在；M = m 时无论 β 多大禁带都闭合。',
+            'q 分立是有限尺寸效应，决定模式计数，不产生频率禁带。',
+          ]),
+      },
+    ], done, '随堂测验 1'),
+  }],
+
+  ['acoustic', '声学支：同向振动', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '06 · 声学支', '同向振动：整胞一起晃');
+    const fig = ssChainLab(p, { x: 110, y: 160, w: 990, h: 580, init: { u: 0.65, ratio: 2.5, branch: 'acoustic' } });
+    // Slide q to the long-wave limit while the chain keeps vibrating in phase.
+    chDrive(fig, { u: 0.65, ratio: 2.5, branch: 'acoustic' }, { u: 0.06, ratio: 2.5, branch: 'acoustic' },
+      m('a') + 0.3, ssDur(m('a') + 0.3, 10, D), 6);
+    const side = G(p);
+    chText(side, '振幅比 A/B > 0', 1160, 280, m('a'), { size: 27, fill: SS_COL.good, weight: 700 });
+    chText(side, '两原子同向运动', 1160, 326, m('a') + 0.3, { size: 23, fill: SS_COL.chalk });
+    chFormula(side, String.raw`q \to 0:\ A/B \to 1`, 1330, 420, m('b'), { size: 30, fill: SS_COL.good });
+    chFormula(side, String.raw`\omega_- \approx \sqrt{\frac{2\beta}{m+M}}\;a\,q`, 1330, 510, m('b') + 0.6, { size: 29 });
+    chText(side, '斜率 = 声速', 1160, 580, m('b') + 1.1, { size: 23, fill: SS_COL.light, weight: 600 });
+    chText(side, '这就是普通声波', 1160, 626, m('b') + 1.4, { size: 23, fill: SS_COL.chalk });
+    chText(side, '在晶格里的样子', 1160, 666, m('b') + 1.4, { size: 23, fill: SS_COL.chalk });
+  }],
+
+  ['optical', '光学支：相对振动', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '07 · 光学支', '相对振动：质心不动');
+    const fig = ssChainLab(p, { x: 110, y: 160, w: 990, h: 580, init: { u: 0.6, ratio: 2.5, branch: 'optical' } });
+    chDrive(fig, { u: 0.6, ratio: 2.5, branch: 'optical' }, { u: 0.04, ratio: 2.5, branch: 'optical' },
+      m('a') + 0.3, ssDur(m('a') + 0.3, 10, D), 7);
+    const side = G(p);
+    chText(side, '振幅比 A/B < 0', 1160, 280, m('a'), { size: 27, fill: SS_COL.purp, weight: 700 });
+    chText(side, '一个向右，另一个向左', 1160, 326, m('a') + 0.3, { size: 23, fill: SS_COL.chalk });
+    chFormula(side, String.raw`q \to 0:\ A/B \to -M/m`, 1330, 420, m('b'), { size: 30, fill: SS_COL.purp });
+    chText(side, 'm·A + M·B = 0', 1160, 492, m('b') + 0.6, { size: 24, fill: SS_COL.light, weight: 600 });
+    chText(side, '质心严格不动，', 1160, 540, m('b') + 0.9, { size: 23, fill: SS_COL.chalk });
+    chText(side, '只有相对距离伸缩', 1160, 580, m('b') + 0.9, { size: 23, fill: SS_COL.chalk });
+    const note = chCard(p, 1145, 625, 380, 115, SS_COL.dim, m('b') + 1.5);
+    T(note, '补充：离子晶体中相对振动', { x: 1172, y: 668, size: 19, fill: SS_COL.dim, weight: 600 });
+    T(note, '带电偶极，可与红外光耦合', { x: 1172, y: 700, size: 19, fill: SS_COL.dim, weight: 600 });
+    T(note, '——「光学支」由此得名', { x: 1172, y: 732, size: 19, fill: SS_COL.dim, weight: 600 });
+  }],
+
+  ['zoneedge', '布区边界：两种独舞', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '08 · 布区边界', 'q = π/2a：一种原子静止，另一种独舞');
+    // Left panel: acoustic edge, light atoms still.
+    const left = chCard(p, 84, 190, 700, 470, SS_COL.good, 0.25);
+    T(left, '声学支边界：轻原子静止', { x: 434, y: 252, size: 26, fill: SS_COL.good, weight: 700, anchor: 'middle' });
+    const lg = G(left, { o: 0 });
+    show(lg, m('a'), 0.5);
+    chChain(lg, { x: 150, y: 400, n: 7, spacing: 95, disp: i => (i % 2 ? 22 : 0), still: 0 });
+    chFormula(left, String.raw`A/B \to 0, \qquad \omega_- = \sqrt{2\beta/M}`, 434, 560, m('a') + 0.6, { size: 30, fill: SS_COL.good });
+    T(left, '禁带的下边缘', { x: 434, y: 618, size: 21, fill: SS_COL.dim, anchor: 'middle' });
+    // Right panel: optical edge, heavy atoms still.
+    const right = chCard(p, 816, 190, 700, 470, SS_COL.purp, 0.45);
+    T(right, '光学支边界：重原子静止', { x: 1166, y: 252, size: 26, fill: SS_COL.purp, weight: 700, anchor: 'middle' });
+    const rg = G(right, { o: 0 });
+    show(rg, m('b'), 0.5);
+    chChain(rg, { x: 882, y: 400, n: 7, spacing: 95, disp: i => (i % 2 ? 0 : 26), still: 1 });
+    chFormula(right, String.raw`A/B \to \infty, \qquad \omega_+ = \sqrt{2\beta/m}`, 1166, 560, m('b') + 0.6, { size: 30, fill: SS_COL.purp });
+    T(right, '禁带的上边缘', { x: 1166, y: 618, size: 21, fill: SS_COL.dim, anchor: 'middle' });
+    chText(p, '禁带上下边缘，就是两种原子各自独舞的频率。', 800, 752, m('b') + 1.4,
+      { size: 27, fill: SS_COL.light, weight: 600, anchor: 'middle' });
+  }],
+
+  ['counting', '模式计数：2N 个模式', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '09 · 模式计数', '波恩–卡门条件：模式数 = 自由度数');
+    // q points dropping into the Brillouin zone bar (N = 8 cells shown).
+    const bar = G(p);
+    const bx = 220, bw = 1160, by = 330;
+    mk('rect', { x: bx, y: by, width: bw, height: 64, rx: 12, fill: SS_COL.card, stroke: SS_COL.dim, 'stroke-width': 2.2 }, bar);
+    T(bar, '−π/2a', { x: bx, y: by + 104, size: 20, fill: SS_COL.dim, anchor: 'middle' });
+    T(bar, '0', { x: bx + bw / 2, y: by + 104, size: 20, fill: SS_COL.dim, anchor: 'middle' });
+    T(bar, 'π/2a', { x: bx + bw, y: by + 104, size: 20, fill: SS_COL.dim, anchor: 'middle' });
+    T(bar, '第一布里渊区', { x: 800, y: by - 36, size: 23, fill: SS_COL.dim, weight: 600, anchor: 'middle' });
+    const N = 8;
+    for (let i = 0; i < N; i++) {
+      const qx = bx + bw * ((i + 0.5) / N);
+      const dotA = mk('circle', { cx: qx, cy: by - 90, r: 13, fill: SS_COL.good, stroke: SS_COL.board, 'stroke-width': 2.5, opacity: 0 }, bar);
+      const dotO = mk('circle', { cx: qx, cy: by - 90, r: 13, fill: SS_COL.purp, stroke: SS_COL.board, 'stroke-width': 2.5, opacity: 0 }, bar);
+      const t0 = m('a') + i * 0.22;
+      tw(dotA, { o: 1, y: 108 }, t0, 0.55, out);
+      tw(dotO, { o: 1, y: 140 }, t0 + 0.35, 0.55, out);
+    }
+    chText(p, '每个 q 点落下两个模式：一个声学（绿）、一个光学（紫）', 800, 540, m('a') + 1.6,
+      { size: 24, fill: SS_COL.chalk, anchor: 'middle' });
+    chFormula(p, String.raw`q = \frac{\pi}{a}\cdot\frac{l}{N}\quad (l\ \text{整数})`, 800, 620, m('b'), { size: 31, fill: SS_COL.beam });
+    const tally = chCard(p, 330, 665, 940, 110, SS_COL.light, m('b') + 0.7);
+    T(tally, 'N 个 q  ×  每 q 两支  =  2N 个模式  =  全部 2N 个原子的自由度数 ✓', { x: 800, y: 732, size: 26, fill: SS_COL.light, weight: 700, anchor: 'middle' });
+    chText(p, '推广：原胞里有几个原子，就有几支色散（三维亦然）。', 800, 812, m('b') + 1.6,
+      { size: 23, fill: SS_COL.dim, anchor: 'middle' });
+  }],
+
+  ['wrap', '本章小结', (m) => {
+    const p = panel(0);
+    chHeader(p, '本章核心回顾', '双原子链四要点');
+    const items = [
+      ['声学支 ω₋：两原子同向振动，长波极限是声波，斜率即声速。', 'w1', SS_COL.good],
+      ['光学支 ω₊：两原子相对振动，q → 0 时质心不动、A/B → −M/m。', 'w2', SS_COL.purp],
+      ['两支之间是频率禁带 (√(2β/M), √(2β/m))；M = m 时禁带闭合。', 'w3', SS_COL.bad],
+      ['模式总数 2N，与自由度数严格对账；原胞原子数决定色散支数。', 'w4', SS_COL.light],
+    ];
+    items.forEach(([str, mark, col], i) => {
+      const y = 225 + i * 128;
+      const g = G(p, { x: -18, y, o: 0 });
+      mk('rect', { x: 110, y: -44, width: 1380, height: 96, rx: 14, fill: SS_COL.card, stroke: col, 'stroke-width': 2, 'stroke-opacity': 0.55 }, g);
+      mk('circle', { cx: 168, cy: 4, r: 25, fill: col }, g);
+      T(g, String(i + 1), { x: 168, y: 14, size: 27, fill: SS_COL.board, weight: 700, anchor: 'middle' });
+      T(g, str, { x: 224, y: 14, size: 26, fill: SS_COL.chalk, weight: 600 });
+      tw(g, { o: 1, x: 0 }, m(mark), 0.55, out);
+    });
+  }],
+
+  ['final', '章节综合练习', () => {
+    panel(0);
+  }, {
+    ask: done => quiz(SCREEN, [
+      {
+        id: 'p-gap-edges',
+        prompt: ['双原子链质量比 ', $tex('M = 4m'), '。写出禁带上下边缘频率（以 ', $tex('\\sqrt{\\beta/m}'), ' 为单位，保留两位小数）：'],
+        build: blanks(FINAL_GAP_ROWS),
+      },
+      {
+        id: 'p-amp-sign',
+        prompt: ['某格波的振幅比 ', $tex('A/B < 0'), '，且 ', $tex('q \\to 0'), ' 时质心保持不动。它属于哪一支？'],
+        build: choice(
+          [
+            ['光学支：两原子相对振动'],
+            ['声学支：两原子同向振动'],
+            ['禁带中的模式：频率落在两支之间'],
+          ],
+          0,
+          '正确！A/B 为负即相对运动，q → 0 时 A/B → −M/m、质心不动，是光学支的标志。',
+          [
+            null,
+            '声学支 A/B > 0，两原子同向，q → 0 时 A/B → 1。',
+            '禁带中不存在任何格波模式，谈不上振幅比。',
+          ]),
+      },
+      {
+        id: 'p-mode-count',
+        prompt: ['一维双原子链有 ', $tex('N'), ' 个原胞。格波模式总数是：'],
+        build: choice(
+          [
+            [$tex('2N'), '：N 个 q 值，每 q 两支'],
+            [$tex('N'), '：与单原子链相同'],
+            [$tex('4N'), '：每原子两个自由度'],
+          ],
+          0,
+          '正确！波恩–卡门条件给出 N 个 q，每 q 对应 ω₋、ω₊ 两支，共 2N 个模式，等于自由度数。',
+          [
+            null,
+            '单原子链才是 N 个；双原子原胞多一个原子，模式数翻倍。',
+            '一维振动每原子只有一个自由度，2N 个原子共 2N 个自由度。',
+          ]),
+      },
+    ], done, '章节综合练习'),
+  }],
+
+  ['finish', '完成成绩单', () => { panel(0); }, { ask: finishCard }],
+].map(([id, title, run, extra]) => ({ id, title, run, ...extra }));
+
+boot();
+</script>
+</body>
+</html>

@@ -1,0 +1,264 @@
+<!doctype html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>第 9 章：原子结合、晶格与原胞</title>
+<link rel="icon" href="../../assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../lib/engine.css">
+<link rel="expect" href="#bar" blocking="render">
+</head>
+<body>
+<script src="../lib/engine.js"></script>
+<script src="../lib/mathjax.js"></script>
+<script src="../lib/solid.js"></script>
+<script src="audio/zh/timings.js"></script>
+<script>
+'use strict';
+const CHAPTER = { number: 9, title: '原子结合、晶格与原胞', minutes: 5, language: 'zh', next: '../ch10/' };
+
+const chText = (p, str, x, y, t0, { size = 24, fill = SS_COL.chalk, anchor = 'start', weight = 500 } = {}) => {
+  const e = T(p, str, { x, y, size, fill, anchor, weight, o: 0 });
+  show(e, t0, 0.45);
+  return e;
+};
+const chHeader = (p, kicker, titleStr, t0 = 0.08) => {
+  const g = G(p, { o: 0, y: -8 });
+  T(g, kicker, { x: 84, y: 66, size: 19, fill: SS_COL.dim, weight: 600 });
+  T(g, titleStr, { x: 84, y: 110, size: 37, fill: SS_COL.chalk, weight: 700 });
+  tw(g, { o: 1, y: 0 }, t0, 0.42, out);
+  return g;
+};
+const chCard = (p, x, y, w, h, stroke = SS_COL.dim, t0 = 0.18) => {
+  const g = G(p, { o: 0, y: 10 });
+  mk('rect', { x, y, width: w, height: h, rx: 14, fill: SS_COL.card, stroke, 'stroke-width': 2.2, 'stroke-opacity': 0.68 }, g);
+  tw(g, { o: 1, y: 0 }, t0, 0.42, out);
+  return g;
+};
+const chFormula = (p, tex, x, y, t0, { size = 30, fill = SS_COL.chalk, anchor = 'middle' } = {}) => {
+  const e = M(p, [TX(tex)], { x, y, size, fill, anchor, o: 0 });
+  show(e, t0, 0.5);
+  return e;
+};
+const Q1_CARD = { x: 48, y: 170, w: 452, cls: 'side' };
+
+const BEATS = [
+  ['intro', '原子结合、晶格与原胞', (m, D) => {
+    const g = G(scene, { o: 0, y: 18 });
+    T(g, 'UNIT 3 · 第 9 章', { x: 800, y: 150, size: 26, fill: SS_COL.beam, weight: 700, anchor: 'middle' });
+    T(g, '原子结合、晶格与原胞', { x: 800, y: 240, size: 62, fill: SS_COL.chalk, weight: 700, anchor: 'middle' });
+    T(g, '原子为什么结合，又如何排队？', { x: 800, y: 312, size: 30, fill: SS_COL.dim, anchor: 'middle' });
+    tw(g, { o: 1, y: 0 }, 0.12, 0.85, out);
+    const hero = G(scene, { o: 0 });
+    show(hero, m('a'), 0.5);
+    // Atom grid assembling row by row.
+    for (let rIdx = 0; rIdx < 3; rIdx++) for (let cIdx = 0; cIdx < 7; cIdx++) {
+      const d = mk('circle', { cx: 470 + cIdx * 110 + (rIdx % 2) * 55, cy: 480 + rIdx * 104, r: 30, fill: rIdx % 2 ? SS_COL.beam : SS_COL.warm, stroke: SS_COL.board, 'stroke-width': 3, opacity: 0 }, hero);
+      tw(d, { o: 1 }, m('a') + 0.2 + (rIdx * 7 + cIdx) * 0.07, 0.4, out);
+    }
+    T(hero, '原子排队成晶体', { x: 800, y: 800, size: 25, fill: SS_COL.light, weight: 600, anchor: 'middle' });
+    tw(g, { o: 0, y: -16 }, D - 0.75, 0.6);
+    hide(hero, D - 0.75, 0.6);
+  }],
+
+  ['potential', 'U(r) 势阱', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '01 · 原子间势', '势阱定平衡间距');
+    const fig = ssBondExplorer(p, { x: 300, y: 160, w: 1000, h: 580, init: { bond: 0, r: 1.55 } });
+    prog(q => fig.to({ bond: 0, r: 1.55 - q * 0.55 }), m('a'), ssDur(m('a'), 9, D), io);
+    chText(p, '阱底 = 平衡', 110, 330, m('a') + 0.6, { size: 23, fill: SS_COL.warm, weight: 600 });
+    chText(p, '阱深 = 结合能量级', 110, 430, m('b'), { size: 21, fill: SS_COL.chalk });
+    chText(p, '曲率 = 恢复力常数', 110, 530, m('b') + 0.8, { size: 20, fill: SS_COL.dim });
+  }],
+
+  ['force', '恢复力箭头', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '02 · 恢复力', '太近推开，太远拉回');
+    const fig = ssBondExplorer(p, { x: 300, y: 160, w: 1000, h: 580, init: { bond: 1, r: 0.78 } });
+    prog(q => fig.to({ bond: 1, r: 0.78 + q * 0.85 }), m('a'), ssDur(m('a'), 10, D), io);
+    chFormula(p, String.raw`F(r) = -\frac{dU}{dr} \approx -\beta\,(r-r_0)`, 800, 812, m('b'), { size: 30, fill: SS_COL.bad });
+  }],
+
+  ['bonds', '五种键切换', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '03 · 五种键', '五种电子共享方案');
+    const fig = ssBondExplorer(p, { x: 300, y: 160, w: 1000, h: 580, init: { bond: 0, r: 1 } });
+    prog(q => fig.to({ bond: Math.min(4, Math.floor(q * 5.2)), r: 1 }), m('a'), ssDur(m('a'), 11, D), lin);
+    chText(p, '离子 / 共价', 110, 320, m('a') + 0.6, { size: 22, fill: SS_COL.purp, weight: 600 });
+    chText(p, '金属电子海', 110, 420, m('b'), { size: 22, fill: SS_COL.light, weight: 600 });
+    chText(p, '分子 / 氢键补', 110, 520, m('b') + 0.9, { size: 21, fill: SS_COL.dim });
+  }],
+
+  ['covalent', '共价键方向性', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '04 · 共价键', '饱和性与方向性：四面体键角');
+    const stage = G(p, { o: 0 });
+    show(stage, 0.25, 0.5);
+    const cx = 800, cy = 500;
+    mk('circle', { cx, cy, r: 44, fill: SS_COL.good, stroke: SS_COL.board, 'stroke-width': 3 }, stage);
+    T(stage, 'C/Si', { x: cx, y: cy + 9, size: 23, fill: SS_COL.board, weight: 700, anchor: 'middle' });
+    const dirs = [[-260, -170], [260, -170], [-260, 190], [260, 190]];
+    dirs.forEach(([dx, dy], i) => {
+      const ln = mk('line', { x1: cx, y1: cy, x2: cx + dx, y2: cy + dy, stroke: SS_COL.light, 'stroke-width': 7, 'stroke-linecap': 'round', opacity: 0 }, stage);
+      tw(ln, { o: 1 }, m('a') + i * 0.4, 0.45, out);
+      const d = mk('circle', { cx: cx + dx, cy: cy + dy, r: 34, fill: SS_COL.beam, stroke: SS_COL.board, 'stroke-width': 3, opacity: 0 }, stage);
+      tw(d, { o: 1 }, m('a') + 0.3 + i * 0.4, 0.45, out);
+    });
+    T(stage, '键角 109°28′', { x: cx, y: 252, size: 27, fill: SS_COL.light, weight: 700, anchor: 'middle' });
+    chText(p, '四个键饱和：第 5 个原子无处下键。硅、锗金刚石结构源于此。', 800, 800, m('b'),
+      { size: 25, fill: SS_COL.dim, anchor: 'middle' });
+  }],
+
+  ['q1', '随堂测验 1', () => {
+    const p = panel(0);
+    chHeader(p, '随堂测验 1 · 交互实验', '切换到金属键');
+    const fig = ssBondExplorer(p, { x: 540, y: 160, w: 990, h: 580, init: { bond: 0, r: 1 } });
+    S.q1Fig = fig;
+  }, {
+    ask: done => quiz(Q1_CARD, [
+      {
+        id: 'c-bond-drag',
+        prompt: ['拖动右侧「键类型」滑杆（或聚焦后按 ← / →），切换到', '金属键', '，观察电子海。'],
+        build: ssSliderTask(
+          { live: (on, cb) => S.q1Fig.live(on, cb), to: v => S.q1Fig.to({ bond: v }) },
+          {
+            getVal: () => S.q1Fig.getBond(),
+            step: 1, min: 0, max: 4,
+            format: v => `当前：${['离子键', '共价键', '金属键', '分子键', '氢键'][Math.round(v)]}`,
+            predicate: v => Math.round(v) === 2,
+            why: '正确！金属键中价电子共有化成电子海，故导电导热、延展性好。',
+            hintMsg: '还不对：目标是金属键（滑杆第 3 档）。',
+            answerVal: 2,
+            hint: '拖动键类型滑杆或按 ← / → 调整，按 Enter 检查',
+          }),
+      },
+      {
+        id: 'c-bond-weak',
+        prompt: ['五种键中结合最弱、熔点最低的是：'],
+        build: choice(
+          [['分子键（范德瓦耳斯力）'], ['离子键'], ['共价键']],
+          0,
+          '正确！分子键靠瞬时偶极，惰性元素晶体熔点只有几十 K。',
+          [null, '离子键结合稳定、熔点高。', '共价键熔点高、硬度高。']),
+      },
+    ], done, '随堂测验 1'),
+  }],
+
+  ['lattice', '点阵加基元', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '05 · 晶体结构', '空间点阵 + 基元');
+    const stage = G(p, { o: 0 });
+    show(stage, 0.25, 0.5);
+    // lattice points + two-atom basis stamped on each
+    for (let rIdx = 0; rIdx < 3; rIdx++) for (let cIdx = 0; cIdx < 5; cIdx++) {
+      const gx = 340 + cIdx * 230, gy = 300 + rIdx * 190;
+      mk('circle', { cx: gx, cy: gy, r: 7, fill: SS_COL.dim }, stage);
+      const a1 = mk('circle', { cx: gx - 26, cy: gy - 18, r: 24, fill: SS_COL.warm, stroke: SS_COL.board, 'stroke-width': 2.5, opacity: 0 }, stage);
+      const a2 = mk('circle', { cx: gx + 30, cy: gy + 22, r: 17, fill: SS_COL.beam, stroke: SS_COL.board, 'stroke-width': 2.5, opacity: 0 }, stage);
+      tw(a1, { o: 1 }, m('a') + (rIdx * 5 + cIdx) * 0.12, 0.4, out);
+      tw(a2, { o: 1 }, m('a') + 0.15 + (rIdx * 5 + cIdx) * 0.12, 0.4, out);
+    }
+    chText(p, '每格点放同一基元（此处双原子 → 复式晶格）；单原子基元 → 简单晶格。', 800, 812, m('b'),
+      { size: 24, fill: SS_COL.light, weight: 600, anchor: 'middle' });
+  }],
+
+  ['primitive', '原胞与 WS 原胞', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '06 · 原胞', '最小重复单元与 WS 原胞');
+    const stage = G(p, { o: 0 });
+    show(stage, 0.25, 0.5);
+    // 2D lattice + WS hexagon converging
+    const cx = 800, cy = 500, R = 210;
+    for (let i = -2; i <= 2; i++) for (let j = -2; j <= 2; j++) {
+      mk('circle', { cx: cx + i * R * 0.92 + (j % 2) * R * 0.46, cy: cy + j * R * 0.8, r: i === 0 && j === 0 ? 15 : 10, fill: i === 0 && j === 0 ? SS_COL.light : SS_COL.beam }, stage);
+    }
+    const hexPts = [];
+    for (let i = 0; i < 6; i++) {
+      const ang = (i / 6) * Math.PI * 2 + Math.PI / 6;
+      hexPts.push([cx + Math.cos(ang) * R * 0.54, cy + Math.sin(ang) * R * 0.54]);
+    }
+    const hex = mk('polygon', { points: hexPts.map(pt => pt.join(',')).join(' '), fill: SS_COL.good, 'fill-opacity': 0.18, stroke: SS_COL.good, 'stroke-width': 3.6, opacity: 0 }, stage);
+    tw(hex, { o: 1 }, m('b'), 0.7, out);
+    T(stage, 'WS 原胞：垂直平分面围成', { x: cx, y: 222, size: 26, fill: SS_COL.good, weight: 700, anchor: 'middle' });
+    chText(p, '普通原胞选取不唯一但体积相同；WS 原胞唯一、对称最高、格点在中心。', 800, 812, m('b') + 0.8,
+      { size: 24, fill: SS_COL.dim, anchor: 'middle' });
+  }],
+
+  ['cell', '晶胞', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '07 · 晶胞', '对称性高、体积大的重复单元');
+    const cards = [
+      ['简单立方', '晶胞 = 原胞', '含 1 格点', SS_COL.beam],
+      ['体心立方', '晶胞 = 2 原胞', '含 2 格点', SS_COL.good],
+      ['面心立方', '晶胞 = 4 原胞', '含 4 格点', SS_COL.warm],
+    ];
+    cards.forEach(([title, a, b, col], i) => {
+      const x = 130 + i * 470;
+      const card = chCard(p, x, 280, 420, 320, col, m('a') + i * 0.5);
+      T(card, title, { x: x + 210, y: 372, size: 29, fill: col, weight: 700, anchor: 'middle' });
+      T(card, a, { x: x + 210, y: 462, size: 25, fill: SS_COL.chalk, weight: 600, anchor: 'middle' });
+      T(card, b, { x: x + 210, y: 522, size: 22, fill: SS_COL.dim, anchor: 'middle' });
+    });
+    chText(p, '下一章巡礼结构时，格点数、配位数、致密度一起对照。', 800, 720, m('b'),
+      { size: 25, fill: SS_COL.light, weight: 600, anchor: 'middle' });
+  }],
+  ['wrap', '本章小结', (m) => {
+    const p = panel(0);
+    chHeader(p, '本章核心回顾', '四要点回顾');
+    const items = [
+      ['势阱定平衡间距与恢复力。', 'w1', SS_COL.warm],
+      ['五种键是五种电子共享方案。', 'w2', SS_COL.good],
+      ['晶体结构 = 点阵 + 基元。', 'w3', SS_COL.beam],
+      ['原胞最小，WS 原胞唯一且对称最高。', 'w4', SS_COL.light],
+    ];
+    items.forEach(([str, mark, col], i) => {
+      const y = 225 + i * 128;
+      const g = G(p, { x: -18, y, o: 0 });
+      mk('rect', { x: 110, y: -44, width: 1380, height: 96, rx: 14, fill: SS_COL.card, stroke: col, 'stroke-width': 2, 'stroke-opacity': 0.55 }, g);
+      mk('circle', { cx: 168, cy: 4, r: 25, fill: col }, g);
+      T(g, String(i + 1), { x: 168, y: 14, size: 27, fill: SS_COL.board, weight: 700, anchor: 'middle' });
+      T(g, str, { x: 224, y: 14, size: 26, fill: SS_COL.chalk, weight: 600 });
+      tw(g, { o: 1, x: 0 }, m(mark), 0.55, out);
+    });
+  }],
+
+  ['final', '章节综合练习', () => {
+    panel(0);
+  }, {
+    ask: done => quiz(SCREEN, [
+      {
+        id: 'p-basis',
+        prompt: ['晶体结构 = 空间点阵 + ？'],
+        build: choice(
+          [['基元'], ['原胞'], ['晶胞']],
+          0,
+          '正确！点阵是抽象周期格点，每格点放同一基元。',
+          [null, '原胞是重复单元，不是放置的内容。', '晶胞是结晶学单胞。']),
+      },
+      {
+        id: 'p-ws',
+        prompt: ['WS 原胞的构造方法是：'],
+        build: choice(
+          [['近邻连线垂直平分面围成的区域'], ['体积最大的平行六面体'], ['任意选取的最小平行六面体']],
+          0,
+          '正确！WS 原胞格点在中心、对称最高、选取唯一。',
+          [null, '原胞体积最小。', '那是普通原胞，选取不唯一。']),
+      },
+      {
+        id: 'p-covalent',
+        prompt: ['共价键的基本特征是：'],
+        build: choice(
+          [['饱和性与方向性'], ['电子完全转移'], ['电子海共有化']],
+          0,
+          '正确！如碳四面体键角 109°28′。',
+          [null, '那是离子键。', '那是金属键。']),
+      },
+    ], done, '章节综合练习'),
+  }],
+  ['finish', '完成成绩单', () => { panel(0); }, { ask: finishCard }],
+].map(([id, title, run, extra]) => ({ id, title, run, ...extra }));
+
+boot();
+</script>
+</body>
+</html>

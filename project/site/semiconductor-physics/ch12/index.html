@@ -1,0 +1,239 @@
+<!doctype html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>第 12 章：迁移率/电阻率地图与强电场</title>
+<link rel="icon" href="../../assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../lib/engine.css">
+<link rel="expect" href="#bar" blocking="render">
+</head>
+<body>
+<script src="../lib/engine.js"></script>
+<script src="../lib/mathjax.js"></script>
+<script src="../lib/semi.js"></script>
+<script src="audio/zh/timings.js"></script>
+<script>
+'use strict';
+const CHAPTER = { number: 12, title: '迁移率/电阻率地图与强电场', minutes: 7, language: 'zh', next: '../ch13/' };
+const chDur = (t0, want, D) => Math.max(0.35, Math.min(want, (D || 10) - t0 - 0.15));
+const chHeader = (p, kicker, titleStr, t0 = 0.08) => {
+  const g = G(p, { o: 0, y: -8 });
+  T(g, kicker, { x: 84, y: 64, size: 19, fill: SP_COL.dim, weight: 600 });
+  T(g, titleStr, { x: 84, y: 106, size: 35, fill: SP_COL.chalk, weight: 700 });
+  tw(g, { o: 1, y: 0 }, t0, 0.42, out);
+  return g;
+};
+const chCard = (p, x, y, w, h, stroke, t0 = 0.18) => {
+  const g = G(p, { o: 0, y: 10 });
+  mk('rect', { x, y, width: w, height: h, rx: 14, fill: SP_COL.card, stroke: stroke || SP_COL.dim, 'stroke-width': 2.2, 'stroke-opacity': 0.62 }, g);
+  tw(g, { o: 1, y: 0 }, t0, 0.42, out);
+  return g;
+};
+const chText = (p, str, x, y, t0, { size = 23, fill = SP_COL.chalk, anchor = 'start', weight = 550 } = {}) => {
+  const e = T(p, str, { x, y, size, fill, anchor, weight, o: 0 });
+  show(e, t0, 0.45);
+  return e;
+};
+const chTex = (p, tex, x, y, t0, { size = 30, fill = SP_COL.light, anchor = 'start' } = {}) => {
+  const e = M(p, [TX(tex)], { x, y, size, fill, anchor, o: 0 });
+  show(e, t0, 0.45);
+  return e;
+};
+const chWrap = (p, m, cells) => {
+  cells.forEach(([head, sub, col, mark], i) => {
+    const x = 110 + (i % 2) * 710, y = 190 + Math.floor(i / 2) * 240;
+    const g = G(p, { o: 0, y: 14 });
+    mk('rect', { x, y, width: 670, height: 200, rx: 16, fill: SP_COL.card, stroke: col, 'stroke-width': 2.4, 'stroke-opacity': 0.65 }, g);
+    mk('circle', { cx: x + 62, cy: y + 62, r: 27, fill: col }, g);
+    T(g, String(i + 1), { x: x + 62, y: y + 73, size: 29, fill: COL.board, weight: 700, anchor: 'middle' });
+    T(g, head, { x: x + 116, y: y + 76, size: 31, fill: SP_COL.chalk, weight: 700 });
+    T(g, sub, { x: x + 116, y: y + 130, size: 23, fill: SP_COL.dim, weight: 550 });
+    tw(g, { o: 1, y: 0 }, m(mark), 0.55, out);
+  });
+};
+// Band frame with Ec/Ev blocks; returns geometry.
+function chBands(p, x, y, w, gapH = 150) {
+  const g = G(p);
+  mk('rect', { x, y, width: w, height: 92, fill: SP_COL.beam, 'fill-opacity': 0.26, stroke: SP_COL.beam, 'stroke-width': 2.4 }, g);
+  T(g, '导带 Ec', { x: x + w / 2, y: y + 58, size: 24, fill: SP_COL.chalk, weight: 700, anchor: 'middle' });
+  mk('rect', { x, y: y + 92 + gapH, width: w, height: 92, fill: SP_COL.warm, 'fill-opacity': 0.26, stroke: SP_COL.warm, 'stroke-width': 2.4 }, g);
+  T(g, '价带 Ev', { x: x + w / 2, y: y + 92 + gapH + 58, size: 24, fill: SP_COL.chalk, weight: 700, anchor: 'middle' });
+  return { g, ecY: y + 92, evY: y + 92 + gapH };
+}
+
+const BEATS = [
+  ['intro', '开场', (m, D) => {
+    const p = panel(0);
+    const g = G(p, { o: 0, y: 16 });
+    T(g, 'UNIT 3 · 第 12 章', { x: 800, y: 158, size: 25, fill: SP_COL.good, weight: 700, anchor: 'middle' });
+    T(g, '迁移率/电阻率地图与强电场', { x: 800, y: 232, size: 50, fill: SP_COL.chalk, weight: 700, anchor: 'middle' });
+    tw(g, { o: 1, y: 0 }, 0.1, 0.55, out);
+    const c1 = chCard(p, 280, 350, 500, 200, SP_COL.beam, m('a'));
+    T(c1, '温度 × 掺杂地图', { x: 530, y: 436, size: 29, fill: SP_COL.beam, weight: 700, anchor: 'middle' });
+    T(c1, '两种散射划分势力', { x: 530, y: 490, size: 23, fill: SP_COL.dim, weight: 600, anchor: 'middle' });
+    const c2 = chCard(p, 820, 350, 500, 200, SP_COL.warm, m('b'));
+    T(c2, '强电场奇观', { x: 1070, y: 436, size: 29, fill: SP_COL.warm, weight: 700, anchor: 'middle' });
+    T(c2, '欧姆定律弯曲、电流下降', { x: 1070, y: 490, size: 23, fill: SP_COL.dim, weight: 600, anchor: 'middle' });
+  }],
+
+  ['matthiessen', '多机制合成', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '01 · 多机制合成', '倒数相加，短板主导');
+    const fig = spMuLab(p, { x: 640, y: 158, w: 876, h: 512, title: 'μ(T) 峰形曲线（拖动温度）' });
+    S.fig = fig;
+    prog(q => fig.to(100 + q * 200), m('c'), chDur(m('c'), 6, D), io);
+    prog(q => fig.to(300 + q * 240), Math.min(D - 12, m('c') + 10), 6, io);
+    const board = chCard(p, 84, 220, 500, 380, SP_COL.beam, 0.15);
+    chTex(board, String.raw`\dfrac{1}{\mu}=\sum_i\dfrac{1}{\mu_i}`, 130, 330, m('a'), { size: 36 });
+    chText(board, '几率直接相加', 130, 410, m('a') + 1, { size: 23, fill: SP_COL.dim, weight: 600 });
+    chText(board, '最强散射决定上限', 130, 468, m('b'), { size: 24, fill: SP_COL.good, weight: 700 });
+    chText(board, '优化弱机制几乎没用', 130, 516, m('b') + 3, { size: 21, fill: SP_COL.dim });
+  }],
+
+  ['table', '室温迁移率表', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '02 · 室温迁移率', '选材逻辑写在数字里');
+    const rows = [
+      ['Ge', 3800, 1800, 'a'], ['Si', 1450, 500, 'a'], ['GaAs', 8000, 400, 'b'],
+    ];
+    rows.forEach(([name, mun, mup, mark], i) => {
+      const y = 250 + i * 130;
+      const g = G(p, { o: 0, y: 12 });
+      T(g, name, { x: 260, y: y + 44, size: 28, fill: SP_COL.chalk, weight: 700, anchor: 'end' });
+      mk('rect', { x: 300, y, width: mun / 8000 * 820, height: 44, fill: SP_COL.beam, 'fill-opacity': 0.65, stroke: SP_COL.beam, 'stroke-width': 2.2 }, g);
+      T(g, `μn ${mun}`, { x: 316 + mun / 8000 * 820, y: y + 32, size: 20, fill: SP_COL.beam, weight: 700 });
+      mk('rect', { x: 300, y: y + 56, width: mup / 8000 * 820, height: 36, fill: SP_COL.warm, 'fill-opacity': 0.6, stroke: SP_COL.warm, 'stroke-width': 2.2 }, g);
+      T(g, `μp ${mup}`, { x: 316 + mup / 8000 * 820, y: y + 82, size: 19, fill: SP_COL.warm, weight: 700 });
+      tw(g, { o: 1, y: 0 }, m(mark) + i * 0.7, 0.55, out);
+    });
+    chText(p, '高速电子器件爱 GaAs；Si CMOS 里 p 管做宽补偿空穴劣势', 800, 690,
+      Math.min(D - 8, m('c') + 9), { size: 22, fill: SP_COL.light, anchor: 'middle', weight: 600 });
+  }],
+
+  ['rhoN', '电阻率与掺杂', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '03 · ρ 与掺杂', '下降越来越慢，偏离反比');
+    const dia = G(p, { o: 0 });
+    show(dia, 0.12, 0.45);
+    mk('path', { d: 'M300 620 V260 H1320', stroke: SP_COL.dim, 'stroke-width': 2.4, fill: 'none' }, dia);
+    T(dia, 'log ρ', { x: 300, y: 238, size: 21, fill: SP_COL.chalk, weight: 700 });
+    T(dia, 'log 掺杂浓度 →', { x: 1320, y: 662, size: 20, fill: SP_COL.dim, anchor: 'end' });
+    const ideal = path(dia, 'M340 320 L1280 600', { stroke: SP_COL.dim, 'stroke-width': 2.6, 'stroke-dasharray': '8 6', fill: 'none' }, { d: 0 });
+    draw(ideal, m('a'), 1.4);
+    T(dia, '理想反比（μ 不变）', { x: 700, y: 420, size: 20, fill: SP_COL.dim, weight: 600 });
+    const real = path(dia, 'M340 320 Q760 470 1280 520', { stroke: SP_COL.good, 'stroke-width': 4.4, fill: 'none' }, { d: 0 });
+    draw(real, m('b'), 1.6);
+    T(dia, '实际：μ 下降拖慢', { x: 980, y: 490, size: 21, fill: SP_COL.good, weight: 700 });
+    chTex(p, String.raw`\rho=\dfrac{1}{q(n\mu_n+p\mu_p)}`, 800, 716, m('a') + 1, { size: 30, anchor: 'middle' });
+  }],
+
+  ['rhoT', '电阻率温度三段', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '04 · ρ(T) 三段', '每段主角不同');
+    const fig = spRhoLab(p, { x: 240, y: 158, w: 1120, h: 500, title: '电阻率温度三段（拖动温度）' });
+    S.fig = fig;
+    prog(q => fig.to(80 + q * 220), m('a'), chDur(m('a'), 6, D), io);
+    prog(q => fig.to(300 + q * 180), m('b') + 4, chDur(m('b') + 4, 5.5, D), io);
+    prog(q => fig.to(480 + q * 200), Math.min(D - 12, m('c') + 9), 6, io);
+    chTex(p, String.raw`\rho(T)=\dfrac{1}{q\,n(T)\,\mu(T)}`, 800, 716, m('a') + 1, { size: 29, anchor: 'middle' });
+  }],
+
+  ['sat', '强场速度饱和', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '05 · 速度饱和', '热载流子：欧姆定律弯曲');
+    const fig = spVdField(p, { x: 240, y: 158, w: 1120, h: 500, title: 'vd–ℰ：Si 饱和与 GaAs 负微分（拖动电场）',
+      slider: { label: '电场 ℰ', min: 0, max: 10, step: 0.5, init: 0.5, unit: 'kV/cm' } });
+    S.fig = fig;
+    prog(q => fig.to(0.5 + q * 8.5), m('a'), chDur(m('a'), 9, D), io);
+    chText(p, '短沟道器件不能用低场迁移率外推电流', 800, 716, Math.min(D - 7, m('c') + 9),
+      { size: 22, fill: SP_COL.light, anchor: 'middle', weight: 600 });
+  }],
+
+  ['gunn', '能谷转移与耿氏效应', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '06 · 耿氏效应', '轻谷 → 重谷转移，负微分电导');
+    const dia = G(p, { o: 0 });
+    show(dia, 0.12, 0.45);
+    // Two valleys: centre light, satellite heavy higher
+    const centre = path(dia, 'M300 560 Q470 300 640 560', { stroke: SP_COL.good, 'stroke-width': 4.4, fill: 'none' }, { d: 0 });
+    draw(centre, 0.3, 1.0);
+    T(dia, '中心谷（轻，μ 高）', { x: 470, y: 620, size: 21, fill: SP_COL.good, weight: 700, anchor: 'middle' });
+    const sat = path(dia, 'M820 470 Q1020 300 1220 470', { stroke: SP_COL.warm, 'stroke-width': 4.4, fill: 'none' }, { d: 0 });
+    draw(sat, 0.7, 1.0);
+    T(dia, '卫星谷（重，μ 低）', { x: 1020, y: 530, size: 21, fill: SP_COL.warm, weight: 700, anchor: 'middle' });
+    const dots = [];
+    for (let i = 0; i < 6; i++) {
+      dots.push(mk('circle', { cx: 400 + i * 28, cy: 520 - (i % 3) * 22, r: 12, fill: SP_COL.beam }, dia));
+    }
+    prog(q => dots.forEach((d, i) => {
+      d.setAttribute('cx', (400 + i * 28 + q * 540).toFixed(1));
+      d.setAttribute('cy', (520 - (i % 3) * 22 - q * 60).toFixed(1));
+    }), m('a') + 1, chDur(m('a') + 1, 5.5, D), io);
+    const domain = G(dia, { o: 0 });
+    mk('rect', { x: 380, y: 664, width: 840, height: 52, fill: SP_COL.beam, 'fill-opacity': 0.16, stroke: SP_COL.beam, 'stroke-width': 2.2 }, domain);
+    const dom = mk('rect', { x: 420, y: 664, width: 130, height: 52, fill: SP_COL.bad, 'fill-opacity': 0.65 }, domain);
+    T(domain, '高场畴渡越 → 电流振荡', { x: 800, y: 752, size: 20, fill: SP_COL.bad, weight: 700, anchor: 'middle' });
+    show(domain, m('c'), 0.5);
+    prog(q => dom.setAttribute('x', (420 + q * 660).toFixed(1)), m('c'), chDur(m('c'), 6, D), lin);
+    chTex(p, String.raw`\sigma_d=\dfrac{dJ}{d\mathcal{E}}<0`, 800, 240, m('b'), { size: 32, fill: SP_COL.bad, anchor: 'middle' });
+  }],
+
+  ['q1', '随堂测验', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '随堂测验', '找到 GaAs 速度峰');
+    const fig = spVdField(p, { x: 724, y: 158, w: 792, h: 512, title: 'vd–ℰ（参考图）',
+      slider: { label: '电场 ℰ', min: 0, max: 10, step: 0.5, init: 8, unit: 'kV/cm' } });
+    S.fig = fig;
+  }, {
+    ask: done => quiz({ x: 48, y: 155, w: 635, cls: 'side' }, [
+      { id: 'c-ch12-1', prompt: ['把电场调到镓砷速度峰附近（约 3 kV/cm）'],
+        build: spSliderTask(S.fig, { getVal: () => S.fig.getVal(), step: 0.5, min: 0, max: 10,
+          format: v => '当前电场 = ' + v + ' kV/cm', predicate: v => v >= 2 && v <= 4,
+          why: '阈值场约 3 kV/cm，此后电子大量转入卫星谷，速度峰后下降。',
+          hintMsg: '找曲线由升转降的拐点。', answerVal: 3 }) },
+      { id: 'c-ch12-2', prompt: ['负微分电导区中，静态电流与电场方向关系是？'],
+        build: choice([['电流仍与电场同向，只是增量为负'], ['电流反向流动'], ['电流为零']], 0,
+          '负的是增量比值，电流本身仍为正、与电场同号。',
+          [null, '把微分量误当成静态量了。', '电流只是随电场增大而减小，并不为零。']) },
+    ], done, '随堂测验'),
+  }],
+
+  ['wrap', '本章小结', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '本章核心回顾', '迁移率/电阻率地图与强电场');
+    chWrap(p, m, [
+      ['倒数合成短板主导', 'μ(T) 呈峰形', SP_COL.beam, 'w1'],
+      ['ρ 受 n 与 μ 双支配', '温度三段各有主角', SP_COL.good, 'w2'],
+      ['强场速度饱和', '欧姆定律弯曲', SP_COL.warm, 'w3'],
+      ['谷间转移负微分', '耿氏振荡', SP_COL.light, 'w4'],
+    ]);
+  }],
+
+  ['final', '章节综合练习', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '章节综合练习', '迁移率/电阻率地图与强电场');
+  }, {
+    ask: done => quiz(SCREEN, [
+      { id: 'p-ch12-1', prompt: ['中温饱和区电阻率随温度上升的原因是？'],
+        build: choice([['晶格散射使迁移率下降'], ['载流子浓度下降'], ['杂质停止电离']], 0,
+          '饱和区浓度基本不变，升温增强声子散射，迁移率下降使电阻率上升。',
+          [null, '饱和区杂质已全电离，浓度近似恒定。', '电离只会随温度更完全，不会停止。']) },
+      { id: 'p-ch12-2', prompt: ['速度饱和后继续增大电场，有效迁移率怎样变？'],
+        build: choice([['持续下降'], ['保持不变'], ['持续上升']], 0,
+          '速度近似不变而电场增大，速度除以电场得到的有效迁移率不断下降。',
+          [null, '那是弱场欧姆区的结论。', '饱和意味着速度不再随电场成比例增长。']) },
+      { id: 'p-ch12-3', prompt: ['耿氏振荡的频率主要由什么决定？'],
+        build: choice([['高场畴渡越样品的时间'], ['外加交流信号频率'], ['声子频率']], 0,
+          '畴形成、渡越到阳极、再生构成周期，频率约由渡越时间决定。',
+          [null, '耿氏器件是直流偏压下自发振荡，无需交流驱动。', '声子参与耗能，但不设定振荡周期。']) },
+    ], done, '章节综合练习'),
+  }],
+
+  ['finish', '完成成绩单', (m, D) => { panel(0); }, { ask: finishCard }],
+].map(([id, title, run, extra]) => ({ id, title, run, ...extra }));
+
+boot();
+</script>
+</body>
+</html>

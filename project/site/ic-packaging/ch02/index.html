@@ -1,0 +1,495 @@
+<!doctype html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>第 2 章：电容公式的三种玩法——MLCC、钽与硅沟槽</title>
+<link rel="icon" href="../../assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../lib/engine.css">
+<link rel="expect" href="#bar" blocking="render">
+</head>
+<body>
+<script src="../lib/engine.js"></script>
+<script src="../lib/mathjax.js"></script>
+<script src="../lib/icpkg.js"></script>
+<script src="audio/zh/timings.js"></script>
+<script>
+'use strict';
+const CHAPTER = { number: 2, title: '电容公式的三种玩法：MLCC、钽与硅沟槽', minutes: 6, language: 'zh', next: '../ch03/' };
+
+/* ---------- chapter helpers (hand-tuned for this chapter) ---------- */
+const chText = (p, str, x, y, t0, { size = 24, fill = ICPKG_COL.chalk, anchor = 'start', weight = 500 } = {}) => {
+  const e = T(p, str, { x, y, size, fill, anchor, weight, o: 0 });
+  show(e, t0, 0.45);
+  return e;
+};
+const chHeader = (p, kicker, titleStr, t0 = 0.08) => {
+  const g = G(p, { o: 0, y: -8 });
+  T(g, kicker, { x: 84, y: 66, size: 19, fill: ICPKG_COL.dim, weight: 600 });
+  T(g, titleStr, { x: 84, y: 110, size: 37, fill: ICPKG_COL.chalk, weight: 700 });
+  tw(g, { o: 1, y: 0 }, t0, 0.42, out);
+  return g;
+};
+const chCard = (p, x, y, w, h, stroke = ICPKG_COL.dim, t0 = 0.18) => {
+  const g = G(p, { o: 0, y: 10 });
+  mk('rect', { x, y, width: w, height: h, rx: 14, fill: ICPKG_COL.card, stroke, 'stroke-width': 2.2, 'stroke-opacity': 0.68 }, g);
+  tw(g, { o: 1, y: 0 }, t0, 0.42, out);
+  return g;
+};
+// Parallel-plate section centred at (cx, cy): plates pw wide, dielectric gap px.
+function chPlates(p, cx, cy, pw, gap, dielCol) {
+  const g = G(p);
+  mk('rect', { x: cx - pw / 2, y: cy - gap / 2 - 24, width: pw, height: 24, fill: ICPKG_COL.cu, stroke: ICPKG_COL.board, 'stroke-width': 1.6 }, g);
+  mk('rect', { x: cx - pw / 2, y: cy - gap / 2, width: pw, height: gap, fill: dielCol, opacity: 0.45 }, g);
+  mk('rect', { x: cx - pw / 2, y: cy + gap / 2, width: pw, height: 24, fill: ICPKG_COL.cu, stroke: ICPKG_COL.board, 'stroke-width': 1.6 }, g);
+  return g;
+}
+
+const Q1_CARD = { x: 48, y: 170, w: 452, cls: 'side' };
+const FINAL_ROWS = [
+  {
+    parts: [TX(String.raw`\text{作业：40 层叠层电容 } `), { box: '14.1664' }, TX(String.raw`\ \mu\mathrm{F}`)],
+    why: 'C=N·εᵣε₀A/d=40×4000×8.854×10⁻¹²×10⁻⁴/10⁻⁵=14.1664 μF（L10 p79）。',
+    hint: '公式实验室里作业预设的读数。',
+  },
+  {
+    parts: [TX(String.raw`\text{01005 长 } `), { box: '0.010' }, TX(String.raw`\ \text{in（公制对应 0402）}`)],
+    why: '01005=0.010 in×0.005 in，英制编码，公制 0402 约 0.4×0.2 mm（L10 p27 校正）。',
+    hint: '前两位 01 是长度，单位密尔。',
+  },
+  {
+    parts: [TX(String.raw`\text{硅沟槽电容密度 } `), { box: '0.2' }, TX(String.raw`\ \mu\mathrm{F/mm^2}\text{（击穿约 10 V）}`)],
+    why: '工业级沟道式电容器约 10 V 时达 0.2 μF/mm²（L10 p38）。',
+    hint: 'ALD 那一幕的密度读数。',
+  },
+];
+
+/* ---------- BEATS (15 beats, matching narration.zh.json) ---------- */
+const BEATS = [
+  ['intro', '一条公式管四类', (m, D) => {
+    const g = G(scene, { o: 0, y: 18 });
+    T(g, 'UNIT 1 · 第 2 章 · 电容', { x: 800, y: 112, size: 26, fill: ICPKG_COL.emc, weight: 700, anchor: 'middle' });
+    T(g, '电容公式的三种玩法', { x: 800, y: 192, size: 64, fill: ICPKG_COL.chalk, weight: 700, anchor: 'middle' });
+    T(g, 'MLCC · 钽 · 刻蚀箔 · 硅沟槽', { x: 800, y: 252, size: 32, fill: ICPKG_COL.dim, weight: 600, anchor: 'middle' });
+    tw(g, { o: 1, y: 0 }, 0.12, 0.85, out);
+    const hero = G(scene, { o: 0 });
+    show(hero, m('a'), 0.4);
+    const plates = chPlates(hero, 800, 470, 560, 110, ICPKG_COL.emc);
+    put(plates, { o: 0, y: 24 });
+    tw(plates, { o: 1, y: 0 }, m('a') + 0.3, 0.8, out);
+    for (let k = 0; k < 7; k++) {
+      T(hero, '+', { x: 580 + k * 74, y: 412, size: 26, fill: ICPKG_COL.bump, weight: 700, anchor: 'middle' });
+      T(hero, '−', { x: 580 + k * 74, y: 556, size: 26, fill: ICPKG_COL.si, weight: 700, anchor: 'middle' });
+      icpkgArrow(hero, 580 + k * 74, 432, 580 + k * 74, 508, { color: ICPKG_COL.emc, width: 2.6, head: 10 });
+    }
+    T(hero, 'C = εᵣε₀A / d', { x: 800, y: 652, size: 44, fill: ICPKG_COL.bump, weight: 700, anchor: 'middle' });
+    T(hero, '四类电容器，调的都是这三个参数（L10 p22）', { x: 800, y: 712, size: 24, fill: ICPKG_COL.dim, weight: 600, anchor: 'middle' });
+    const tags = G(scene, { o: 0 });
+    show(tags, m('b'), 0.5);
+    T(tags, '介电常数 εᵣ', { x: 300, y: 470, size: 25, fill: ICPKG_COL.emc, weight: 700, anchor: 'middle' });
+    T(tags, '面积 A', { x: 800, y: 366, size: 25, fill: ICPKG_COL.cu, weight: 700, anchor: 'middle' });
+    T(tags, '间距 d', { x: 1300, y: 470, size: 25, fill: ICPKG_COL.si, weight: 700, anchor: 'middle' });
+    tw(g, { o: 0, y: -16 }, D - 0.75, 0.6);
+    hide(hero, D - 0.75, 0.6);
+    hide(tags, D - 0.75, 0.6);
+  }],
+
+  ['formula', '增容三条路线', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '01 · 电容公式（L10 p22）', '增容只有三条路线');
+    const routes = [
+      ['① 增大 εᵣ', '换高介电常数介质', '钛酸钡 200–2000', ICPKG_COL.emc, m('a')],
+      ['② 增大 A', '叠层 / 多孔 / 刻蚀 / 深槽', '把面积折叠起来', ICPKG_COL.cu, m('a') + 1.2],
+      ['③ 减小 d', '介质做薄', '薄到微米级', ICPKG_COL.si, m('a') + 2.4],
+    ];
+    routes.forEach(([title, l1, l2, col, t0], i) => {
+      const x = 84 + i * 492;
+      const card = chCard(p, x, 196, 460, 430, col, t0);
+      T(card, title, { x: x + 230, y: 262, size: 28, fill: col, weight: 700, anchor: 'middle' });
+      const stage = G(card, { o: 0 });
+      show(stage, t0 + 0.3, 0.5);
+      if (i === 0) {
+        const pl = chPlates(stage, x + 230, 400, 260, 84, ICPKG_COL.emc);
+        prog(q => put(pl, { o: 0.45 + q * 0.55 }), t0 + 0.6, icpkgDur(t0 + 0.6, 4, D), lin);
+        T(stage, '介质越「极化」越能存电荷', { x: x + 230, y: 330, size: 17, fill: ICPKG_COL.dim, weight: 600, anchor: 'middle' });
+      } else if (i === 1) {
+        for (let k = 0; k < 6; k++) {
+          mk('rect', { x: x + 110, y: 330 + k * 26, width: 240, height: 17, fill: k % 2 ? ICPKG_COL.emc : ICPKG_COL.cu, opacity: 0.9 }, stage);
+        }
+        T(stage, '叠层并联增有效面积', { x: x + 230, y: 310, size: 17, fill: ICPKG_COL.dim, weight: 600, anchor: 'middle' });
+      } else {
+        const top = mk('rect', { x: x + 100, y: 330, width: 260, height: 24, fill: ICPKG_COL.cu }, stage);
+        mk('rect', { x: x + 100, y: 452, width: 260, height: 24, fill: ICPKG_COL.cu }, stage);
+        const diel = mk('rect', { x: x + 100, y: 354, width: 260, height: 98, fill: ICPKG_COL.si, opacity: 0.4 }, stage);
+        prog(q => {
+          const gap = 98 - q * 74;
+          diel.setAttribute('height', gap.toFixed(1));
+          diel.setAttribute('y', (452 - gap).toFixed(1));
+          top.setAttribute('y', (452 - gap - 24).toFixed(1));
+        }, t0 + 0.6, icpkgDur(t0 + 0.6, 5, D), io);
+        T(stage, '极板靠拢，d 变小', { x: x + 230, y: 310, size: 17, fill: ICPKG_COL.dim, weight: 600, anchor: 'middle' });
+      }
+      T(card, l1, { x: x + 230, y: 540, size: 21, fill: ICPKG_COL.chalk, weight: 600, anchor: 'middle' });
+      T(card, l2, { x: x + 230, y: 582, size: 20, fill: col, weight: 700, anchor: 'middle' });
+    });
+    chText(p, '符号统一：课件 p22 作 K、p23 表头作 Dk（ε_γ 疑误植）、p37–p38 作高 κ，本课统一 εᵣ。',
+      800, 690, m('b'), { size: 22, fill: ICPKG_COL.bad, weight: 600, anchor: 'middle' });
+    chText(p, '每种电容器都问一句：它主要在调哪一杆？', 800, 736, m('c'),
+      { size: 24, fill: ICPKG_COL.bump, weight: 700, anchor: 'middle' });
+  }],
+
+  ['materials', '介电常数材料表', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '02 · 电介质材料（L10 p23）', 'εᵣ 跨三个数量级');
+    // Log-scale bars for the p23 table; ranges drawn as spans.
+    const rows = [
+      ['氧化硅', 4, 4, ICPKG_COL.si], ['氮化硅', 7, 7, ICPKG_COL.si], ['氧化铝', 9, 9, ICPKG_COL.si],
+      ['氧化铬', 16, 16, ICPKG_COL.emc], ['五氧化二钽', 23, 23, ICPKG_COL.emc], ['氧化锆', 28, 28, ICPKG_COL.emc],
+      ['钛酸钡', 200, 2000, ICPKG_COL.bump], ['锆钛酸钡', 500, 10000, ICPKG_COL.cu],
+    ];
+    const axis = { x: 420, w: 880 };
+    const lx = v => axis.x + Math.log10(v) / 4 * axis.w;
+    [1, 10, 100, 1000, 10000].forEach(v => {
+      mk('line', { x1: lx(v), y1: 210, x2: lx(v), y2: 660, stroke: ICPKG_COL.dim, 'stroke-width': 1.4, 'stroke-dasharray': '4 6', 'stroke-opacity': 0.5 }, p);
+      T(p, String(v), { x: lx(v), y: 696, size: 17, fill: ICPKG_COL.dim, weight: 700, anchor: 'middle' });
+    });
+    T(p, '相对介电常数 εᵣ（对数轴）', { x: axis.x + axis.w, y: 736, size: 18, fill: ICPKG_COL.dim, weight: 600, anchor: 'end' });
+    rows.forEach(([name, lo, hi, col], i) => {
+      const y = 238 + i * 54;
+      const t0 = i < 3 ? m('a') + i * 0.4 : m('b') + (i - 3) * 0.5;
+      const g = G(p, { o: 0 });
+      show(g, t0, 0.45);
+      T(g, name, { x: 396, y: y + 8, size: 21, fill: ICPKG_COL.chalk, weight: 600, anchor: 'end' });
+      const bar = mk('rect', { x: lx(Math.max(1.15, lo)), y: y - 15, width: 0, height: 30, rx: 8, fill: col, opacity: 0.88 }, g);
+      const targetW = Math.max(26, lx(hi) - lx(Math.max(1.15, lo)));
+      prog(q => bar.setAttribute('width', (q * targetW).toFixed(1)), t0 + 0.2, icpkgDur(t0 + 0.2, 2.2, D), out);
+      T(g, lo === hi ? String(lo) : `${lo}–${hi}`, { x: lx(hi) + 18, y: y + 8, size: 19, fill: col, weight: 700 });
+    });
+    chText(p, '高 εᵣ 陶瓷是 MLCC 体积做小的底气', 84, 736, m('c'),
+      { size: 21, fill: ICPKG_COL.bump, weight: 700 });
+  }],
+
+  ['lab', '电容公式实验室', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '03 · 公式实验室（L10 p22 / p79）', '四根滑杆，一键复现作业');
+    const fig = icpkgCapLabExplorer(p, { x: 84, y: 170, w: 1010, h: 570, init: { eps: 23, area: 1, dUm: 10, layers: 1 } });
+    prog(q => fig.to({ layers: Math.round(1 + q * 39) }), m('b'), icpkgDur(m('b'), 6, D), io);
+    prog(q => fig.to({ eps: 4000, area: 1, dUm: 10, layers: q < 0.55 ? 40 : 80 }), m('c'), icpkgDur(m('c'), 7, D), lin);
+    const side = G(p);
+    chText(side, '材料预设取 p23 表值', 1130, 260, m('a'), { size: 22, fill: ICPKG_COL.dim, weight: 700 });
+    chText(side, '层数 = 叠层并联', 1130, 330, m('b'), { size: 23, fill: ICPKG_COL.si, weight: 700 });
+    chText(side, '有效面积成倍放大', 1130, 374, m('b') + 0.4, { size: 21, fill: ICPKG_COL.chalk });
+    chText(side, '作业预设（p77）', 1130, 460, m('c'), { size: 23, fill: ICPKG_COL.bump, weight: 700 });
+    chText(side, '40 层 → 14.1664 μF', 1130, 506, m('c') + 0.4, { size: 22, fill: ICPKG_COL.chalk, weight: 700 });
+    chText(side, '80 层 → 28.3328 μF', 1130, 550, m('c') + 0.9, { size: 22, fill: ICPKG_COL.chalk, weight: 700 });
+    chText(side, '层数翻倍，电容翻倍', 1130, 620, m('c') + 1.4, { size: 21, fill: ICPKG_COL.emc, weight: 700 });
+  }],
+
+  ['q1', '随堂测验 1', () => {
+    const p = panel(0);
+    chHeader(p, '随堂测验 1 · 交互实验', '复现作业题二的 14.1664 μF');
+    const fig = icpkgCapLabExplorer(p, { x: 540, y: 170, w: 990, h: 570, init: { eps: 23, area: 1, dUm: 10, layers: 1 } });
+    S.q1Fig = fig;
+  }, {
+    ask: done => quiz(Q1_CARD, [
+      {
+        id: 'c-cap-lab',
+        prompt: ['在右侧实验室点「作业 εᵣ4000」预设（或手动调 εᵣ=4000、A=1 cm²、d=10 μm、N=40），把电容调到 14.1664 μF 附近（±2%）。'],
+        build: icpkgSliderTask(
+          { live: (on, cb) => S.q1Fig.live(on, cb), to: v => S.q1Fig.to(v) },
+          {
+            getVal: () => S.q1Fig.getCap(),
+            step: 1, min: 0, max: 100,
+            format: v => `当前 C = ${v.toFixed(4)} μF（目标 14.1664 μF）`,
+            predicate: v => Math.abs(v - 14.1664) / 14.1664 < 0.02,
+            why: '正确！C=40×4000×8.854×10⁻¹²×(1×10⁻⁴)/(10×10⁻⁶)=14.1664 μF；80 层即 28.3328 μF（p79）。',
+            hintMsg: '还没到：点「作业 εᵣ4000」预设，或核对四杆——εᵣ4000 不对，是 4000；A=1、d=10、N=40。',
+            answerVal: { eps: 4000, area: 1, dUm: 10, layers: 40 },
+            hint: '点预设按钮或拖滑杆，调好按 Enter 检查',
+          }),
+      },
+      {
+        id: 'c-cap-route',
+        prompt: ['MLCC 主要靠哪两杆把电容做大？'],
+        build: choice(
+          [
+            ['高 εᵣ 陶瓷介质 + 叠层并联增面积'],
+            ['把极板间距做到零'],
+            ['靠液体电解质导电'],
+          ],
+          0,
+          '正确！钛酸钡类高 εᵣ 介质（p23）叠几十上百层并联（p24–p25），d 只做到微米级。',
+          [
+            null,
+            'd=0 就短路了；介质厚是微米量级（作业 d=10 μm）。',
+            '液体电解质是刻蚀铝箔电容的对电极（p36），不是 MLCC。',
+          ]),
+      },
+    ], done, '随堂测验 1'),
+  }],
+
+  ['mlcc', 'MLCC 十三步工艺', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '04 · MLCC 工艺（L10 p24–p25）', '十三步叠出一颗电容');
+    const fig = icpkgMlccExplorer(p, { x: 84, y: 170, w: 1010, h: 570, init: { step: 0 } });
+    prog(q => fig.to({ step: Math.round(q * 12) }), m('b'), icpkgDur(m('b'), 13, D), lin);
+    const side = G(p);
+    chText(side, '正文三步（p25）', 1130, 260, m('a'), { size: 22, fill: ICPKG_COL.dim, weight: 700 });
+    chText(side, '流延成型', 1130, 312, m('a') + 0.3, { size: 23, fill: ICPKG_COL.chalk, weight: 600 });
+    chText(side, '丝网印刷电极', 1130, 358, m('a') + 0.6, { size: 23, fill: ICPKG_COL.chalk, weight: 600 });
+    chText(side, '介质与电极共烧', 1130, 404, m('a') + 0.9, { size: 23, fill: ICPKG_COL.chalk, weight: 600 });
+    chText(side, '流程图细化为十三步', 1130, 490, m('b'), { size: 22, fill: ICPKG_COL.emc, weight: 700 });
+    chText(side, '电极左右交替引出两端', 1130, 560, m('c'), { size: 22, fill: ICPKG_COL.bump, weight: 700 });
+    chText(side, '几十上百层并联', 1130, 604, m('c') + 0.4, { size: 21, fill: ICPKG_COL.chalk });
+    chText(side, '这就是层数那一杆的实物', 1130, 648, m('c') + 0.8, { size: 21, fill: ICPKG_COL.chalk });
+  }],
+
+  ['size', '尺寸编码解码', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '05 · 尺寸编码（L10 p26–p27）', '1206 到 01005：小了 57 倍面积');
+    const fig = icpkgSizeExplorer(p, { x: 84, y: 170, w: 1010, h: 570, init: { code: '1206' } });
+    prog(q => fig.to({ code: q < 0.5 ? '1206' : '01005' }), m('b'), icpkgDur(m('b'), 6, D), lin);
+    const side = G(p);
+    chText(side, 'EIA 四位数字编码', 1130, 260, m('a'), { size: 22, fill: ICPKG_COL.dim, weight: 700 });
+    chText(side, '1206 = 0.120×0.060 in', 1130, 330, m('a') + 0.3, { size: 23, fill: ICPKG_COL.cu, weight: 700 });
+    chText(side, '01005 = 0.010×0.005 in', 1130, 410, m('b'), { size: 23, fill: ICPKG_COL.si, weight: 700 });
+    chText(side, '约 0.4×0.2 mm', 1130, 454, m('b') + 0.4, { size: 22, fill: ICPKG_COL.chalk });
+    chText(side, '校正：01005 是英制编码', 1130, 540, m('c'), { size: 22, fill: ICPKG_COL.bad, weight: 700 });
+    chText(side, '公制对应 0402', 1130, 584, m('c') + 0.4, { size: 22, fill: ICPKG_COL.chalk });
+    chText(side, '越小，贴装成本越高', 1130, 656, m('c') + 0.9, { size: 21, fill: ICPKG_COL.bump, weight: 700 });
+  }],
+
+  ['tantalum', '钽多孔与自修复', (m) => {
+    const p = panel(0);
+    chHeader(p, '06 · 钽电容器（L10 p29–p31）', '海绵一样的内表面');
+    // Left: porous tantalum pellet cross-section with oxide-lined pores.
+    const left = chCard(p, 84, 196, 700, 500, ICPKG_COL.bump, m('a'));
+    T(left, '多孔钽块剖面（放大示意）', { x: 124, y: 262, size: 24, fill: ICPKG_COL.bump, weight: 700 });
+    const pellet = G(left, { o: 0 });
+    show(pellet, m('a') + 0.3, 0.5);
+    mk('rect', { x: 174, y: 310, width: 520, height: 260, rx: 26, fill: ICPKG_COL.bump, opacity: 0.3, stroke: ICPKG_COL.bump, 'stroke-width': 2.6 }, pellet);
+    for (let r = 0; r < 4; r++) for (let c = 0; c < 7; c++) {
+      const cx = 230 + c * 68 + (r % 2) * 30, cy = 356 + r * 56;
+      mk('circle', { cx, cy, r: 24, fill: ICPKG_COL.board, opacity: 0.85 }, pellet);
+      mk('circle', { cx, cy, r: 24, fill: 'none', stroke: ICPKG_COL.emc, 'stroke-width': 5 }, pellet);
+      mk('circle', { cx, cy, r: 9, fill: ICPKG_COL.si, opacity: 0.8 }, pellet);
+    }
+    T(left, '孔壁 Ta₂O₅ 介质 · 孔内阴极材料', { x: 434, y: 624, size: 19, fill: ICPKG_COL.emc, weight: 700, anchor: 'middle' });
+    T(left, '孔道互连并通到外表面（p29）', { x: 434, y: 660, size: 18, fill: ICPKG_COL.dim, weight: 600, anchor: 'middle' });
+    const right = G(p);
+    chText(right, '微米级钽粉烧压成多孔块', 840, 270, m('a'), { size: 23, fill: ICPKG_COL.chalk, weight: 600 });
+    chText(right, '阳极氧化生成 Ta₂O₅ 介质', 840, 316, m('a') + 0.5, { size: 23, fill: ICPKG_COL.chalk, weight: 600 });
+    chText(right, '烧结 >1400℃', 840, 400, m('b'), { size: 27, fill: ICPKG_COL.bad, weight: 700 });
+    chText(right, '与硅 / 有机封装不兼容', 840, 446, m('b') + 0.4, { size: 22, fill: ICPKG_COL.chalk });
+    chText(right, '只能做分立器件', 840, 490, m('b') + 0.8, { size: 22, fill: ICPKG_COL.chalk });
+    chText(right, '有极性 · 反接破坏介质', 840, 574, m('c'), { size: 23, fill: ICPKG_COL.cu, weight: 700 });
+    chText(right, '失效易着火 · ESR 偏高', 840, 620, m('c') + 0.4, { size: 22, fill: ICPKG_COL.chalk });
+    chText(right, '导电聚合物替代 MnO₂ + 自修复', 840, 666, m('c') + 0.8, { size: 22, fill: ICPKG_COL.emc, weight: 700 });
+  }],
+
+  ['etch', '湿法 vs 干法刻蚀', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '07 · 刻蚀铝箔与刻蚀工艺（L10 p33–p36）', '各向同性对各向异性');
+    // Two etch cross-sections: wet rounds out, dry digs straight.
+    const mkEtch = (x, title, col, t0) => {
+      const card = chCard(p, x, 196, 560, 430, col, t0);
+      T(card, title, { x: x + 280, y: 262, size: 26, fill: col, weight: 700, anchor: 'middle' });
+      mk('rect', { x: x + 80, y: 330, width: 400, height: 230, fill: ICPKG_COL.substrate, opacity: 0.75 }, card);
+      mk('rect', { x: x + 80, y: 306, width: 400, height: 24, fill: ICPKG_COL.dim }, card);
+      T(card, '掩膜', { x: x + 140, y: 324, size: 15, fill: ICPKG_COL.board, weight: 700, anchor: 'middle' });
+      return card;
+    };
+    const wet = mkEtch(84, '湿法刻蚀（电化学）', ICPKG_COL.si, m('a'));
+    const wetHole = mk('ellipse', { cx: 364, cy: 330, rx: 30, ry: 6, fill: ICPKG_COL.board }, wet);
+    prog(q => {
+      wetHole.setAttribute('rx', (30 + q * 95).toFixed(1));
+      wetHole.setAttribute('ry', (6 + q * 105).toFixed(1));
+      wetHole.setAttribute('cy', (330 + q * 60).toFixed(1));
+    }, m('a') + 0.5, icpkgDur(m('a') + 0.5, 6, D), io);
+    T(wet, '各向同性：四面一起扩', { x: 364, y: 600, size: 20, fill: ICPKG_COL.si, weight: 700, anchor: 'middle' });
+    const dry = mkEtch(696, '干法刻蚀（等离子体）', ICPKG_COL.emc, m('b'));
+    const dryHole = mk('rect', { x: 936, y: 330, width: 80, height: 6, fill: ICPKG_COL.board }, dry);
+    prog(q => dryHole.setAttribute('height', (6 + q * 200).toFixed(1)), m('b') + 0.5, icpkgDur(m('b') + 0.5, 6, D), io);
+    [0, 1, 2].forEach(k => icpkgArrow(dry, 946 + k * 30, 282, 946 + k * 30, 322, { color: ICPKG_COL.emc, width: 3, head: 10 }));
+    T(dry, '各向异性：垂直深挖', { x: 976, y: 600, size: 20, fill: ICPKG_COL.emc, weight: 700, anchor: 'middle' });
+    const side = G(p);
+    chText(side, '刻蚀铝箔电容（p36）', 1310, 270, m('c'), { size: 22, fill: ICPKG_COL.dim, weight: 700 });
+    chText(side, '0.1~3 μF · 5~700 V', 1310, 326, m('c') + 0.3, { size: 23, fill: ICPKG_COL.bump, weight: 700 });
+    chText(side, '液体电解质浸入蚀孔', 1310, 392, m('c') + 0.6, { size: 21, fill: ICPKG_COL.chalk });
+    chText(side, '电导率低、热不稳定', 1310, 436, m('c') + 0.9, { size: 21, fill: ICPKG_COL.bad, weight: 600 });
+    chText(side, '高阻抗 · 易泄漏', 1310, 480, m('c') + 1.2, { size: 21, fill: ICPKG_COL.chalk });
+    chText(p, '湿法：化学反应生成可溶产物（p34）；干法：自由基反应 + 离子轰击，调比例得各向异性（p35）。',
+      800, 700, m('c') + 1.5, { size: 21, fill: ICPKG_COL.chalk, weight: 600, anchor: 'middle' });
+  }],
+
+  ['trench', '硅沟槽与 ALD', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '08 · 硅沟槽电容器（L10 p37–p38）', '深槽折叠面积，ALD 保形沉积');
+    // Deep trench array: ALD layers coat the walls conformally, step by step.
+    const stage = G(p, { o: 0 });
+    show(stage, m('a'), 0.5);
+    mk('rect', { x: 140, y: 300, width: 860, height: 330, fill: ICPKG_COL.si, opacity: 0.32, stroke: ICPKG_COL.si, 'stroke-width': 2.4 }, stage);
+    T(stage, '硅基', { x: 190, y: 348, size: 19, fill: ICPKG_COL.si, weight: 700 });
+    const trenches = [];
+    for (let i = 0; i < 6; i++) {
+      const tx = 240 + i * 128;
+      mk('rect', { x: tx, y: 300, width: 64, height: 280, fill: ICPKG_COL.board }, stage);
+      const dielL = mk('rect', { x: tx, y: 300, width: 0, height: 280, fill: ICPKG_COL.emc, opacity: 0.9 }, stage);
+      const dielR = mk('rect', { x: tx + 64, y: 300, width: 0, height: 280, fill: ICPKG_COL.emc, opacity: 0.9 }, stage);
+      const elec = mk('rect', { x: tx + 16, y: 300, width: 32, height: 0, fill: ICPKG_COL.cu, opacity: 0.9 }, stage);
+      trenches.push({ dielL, dielR, elec, tx });
+    }
+    prog(q => {
+      trenches.forEach(({ dielL, dielR, elec, tx }) => {
+        const dw = Math.min(16, q * 32);
+        dielL.setAttribute('width', dw.toFixed(1));
+        dielR.setAttribute('x', (tx + 64 - dw).toFixed(1));
+        dielR.setAttribute('width', dw.toFixed(1));
+        elec.setAttribute('height', (Math.max(0, q - 0.5) * 2 * 280).toFixed(1));
+      });
+    }, m('b'), icpkgDur(m('b'), 9, D), io);
+    T(stage, '深槽阵列：槽壁即被折叠的面积', { x: 570, y: 272, size: 20, fill: ICPKG_COL.si, weight: 700, anchor: 'middle' });
+    T(stage, '高 κ 介质（绿）+ TiN 电极（铜色）逐层保形生长', { x: 570, y: 672, size: 19, fill: ICPKG_COL.emc, weight: 600, anchor: 'middle' });
+    const side = G(p);
+    chText(side, '为处理器去耦电容微型化', 1060, 290, m('a'), { size: 22, fill: ICPKG_COL.chalk, weight: 600 });
+    chText(side, '校正 p37：「去电容器」漏耦', 1060, 334, m('a') + 0.5, { size: 20, fill: ICPKG_COL.bad, weight: 600 });
+    chText(side, 'ALD 原子层沉积', 1060, 420, m('b'), { size: 25, fill: ICPKG_COL.emc, weight: 700 });
+    chText(side, '厚度均匀 · 台阶覆盖好', 1060, 466, m('b') + 0.4, { size: 21, fill: ICPKG_COL.chalk });
+    chText(side, '温度相对较低', 1060, 510, m('b') + 0.8, { size: 21, fill: ICPKG_COL.chalk });
+    chText(side, '0.2 μF/mm² @ 约 10 V', 1060, 596, m('c'), { size: 25, fill: ICPKG_COL.bump, weight: 700 });
+    chText(side, '代价：设备/前体昂贵', 1060, 650, m('c') + 0.5, { size: 21, fill: ICPKG_COL.bad, weight: 600 });
+    chText(side, '成本随容量成比例涨', 1060, 694, m('c') + 0.9, { size: 21, fill: ICPKG_COL.chalk });
+  }],
+
+  ['compare', '三类电容对比', (m) => {
+    const p = panel(0);
+    chHeader(p, '09 · 三类对比（L10 p40）', '按场景选型');
+    const cards = [
+      ['MLCC', ICPKG_COL.si, m('a'), ['体积小 · 无极性', '高频特性好 · 可靠性高', '缺点：直流偏压效应'], '射频 / 芯片去耦 / 电源滤波'],
+      ['钽电容', ICPKG_COL.bump, m('b'), ['体积效率极高', '稳定性好', '缺点：有极性/短路风险/高温工艺'], '消费电子电源管理'],
+      ['硅沟槽', ICPKG_COL.emc, m('c'), ['电容密度最高', '与硅工艺完美集成', '缺点：工艺复杂昂贵'], '高端 DRAM / 处理器内部'],
+    ];
+    cards.forEach(([title, col, t0, rows, use], i) => {
+      const x = 84 + i * 492;
+      const card = chCard(p, x, 196, 460, 500, col, t0);
+      T(card, title, { x: x + 230, y: 266, size: 30, fill: col, weight: 700, anchor: 'middle' });
+      const stage = G(card, { o: 0 });
+      show(stage, t0 + 0.3, 0.5);
+      if (i === 0) {
+        for (let k = 0; k < 5; k++) mk('rect', { x: x + 130, y: 310 + k * 24, width: 200, height: 15, fill: k % 2 ? ICPKG_COL.emc : ICPKG_COL.cu, opacity: 0.9 }, stage);
+      } else if (i === 1) {
+        mk('rect', { x: x + 150, y: 306, width: 160, height: 120, rx: 20, fill: ICPKG_COL.bump, opacity: 0.35, stroke: ICPKG_COL.bump, 'stroke-width': 2.4 }, stage);
+        for (let r = 0; r < 3; r++) for (let c = 0; c < 4; c++) mk('circle', { cx: x + 186 + c * 36, cy: 338 + r * 36, r: 12, fill: ICPKG_COL.board, opacity: 0.8 }, stage);
+        T(stage, '+', { x: x + 330, y: 330, size: 26, fill: ICPKG_COL.bad, weight: 700 });
+      } else {
+        mk('rect', { x: x + 110, y: 310, width: 240, height: 116, fill: ICPKG_COL.si, opacity: 0.3, stroke: ICPKG_COL.si, 'stroke-width': 2.2 }, stage);
+        for (let k = 0; k < 4; k++) mk('rect', { x: x + 140 + k * 54, y: 310, width: 26, height: 96, fill: ICPKG_COL.board }, stage);
+      }
+      rows.forEach((s, k) => {
+        T(card, s, { x: x + 230, y: 492 + k * 46, size: 20, fill: k === 2 ? ICPKG_COL.bad : ICPKG_COL.chalk, weight: 600, anchor: 'middle' });
+      });
+      mk('rect', { x: x + 40, y: 626, width: 380, height: 48, rx: 12, fill: col, opacity: 0.2, stroke: col, 'stroke-width': 1.8 }, card);
+      T(card, use, { x: x + 230, y: 657, size: 19, fill: col, weight: 700, anchor: 'middle' });
+    });
+  }],
+
+  ['q2', '随堂测验 2', () => {
+    const p = panel(0);
+    chHeader(p, '随堂测验 2', '按场景对号入座');
+    const fig = icpkgSizeExplorer(p, { x: 540, y: 170, w: 990, h: 570, init: { code: '1206' } });
+    S.q2Fig = fig;
+  }, {
+    ask: done => quiz(Q1_CARD, [
+      {
+        id: 'c-cap-scene',
+        prompt: ['手机电源管理要体积效率极高、稳定性好，选哪类？（p40）'],
+        build: choice(
+          [
+            ['钽电容'],
+            ['硅沟槽电容'],
+            ['刻蚀铝箔电容'],
+          ],
+          0,
+          '正确！钽体积效率极高、稳定性好，用于消费电子电源管理；代价是有极性与高温工艺（p40）。',
+          [
+            null,
+            '硅沟槽密度最高但工艺昂贵，主要在芯片内部（p40）。',
+            '液体电解质高阻抗、易泄漏（p36），不适合手机电源。',
+          ]),
+      },
+      {
+        id: 'c-cap-size',
+        prompt: ['右侧解码器切到 01005 后，它的公制编码是？'],
+        build: choice(
+          [
+            ['0402（约 0.4×0.2 mm）'],
+            ['01005 本身就是公制'],
+            ['1206 的一半，叫 0603'],
+          ],
+          0,
+          '正确！01005 是英制 0.010×0.005 in，公制对应 0402（p27 校正）。',
+          [
+            null,
+            '课件原稿说法有误：给的仍是英寸（p27 校对）。',
+            '0603 是另一档英制尺寸，不是 01005 的公制名。',
+          ]),
+      },
+    ], done, '随堂测验 2'),
+  }],
+
+  ['wrap', '本章小结', (m) => {
+    const p = panel(0);
+    chHeader(p, '本章核心回顾', '一条公式四句话');
+    const items = [
+      ['公式：C=εᵣε₀A/d，三条路线是 εᵣ、A、d（p22）；K/Dk/κ 统一 εᵣ。', 'a', ICPKG_COL.bump],
+      ['MLCC：高 εᵣ + 叠层并联，十三步工艺，尺寸到 01005（p23–p27）。', 'b', ICPKG_COL.si],
+      ['钽：多孔增面积，>1400℃ 与硅封装不兼容（p29）。', 'c', ICPKG_COL.cu],
+      ['硅沟槽：深槽折叠面积 + ALD，0.2 μF/mm² @ 约 10 V（p38）。', 'd', ICPKG_COL.emc],
+    ];
+    items.forEach(([str, mark, col], i) => {
+      const y = 235 + i * 128;
+      const g = G(p, { x: -18, y, o: 0 });
+      mk('rect', { x: 110, y: -44, width: 1380, height: 96, rx: 14, fill: ICPKG_COL.card, stroke: col, 'stroke-width': 2, 'stroke-opacity': 0.55 }, g);
+      mk('circle', { cx: 168, cy: 4, r: 25, fill: col }, g);
+      T(g, String(i + 1), { x: 168, y: 14, size: 27, fill: ICPKG_COL.board, weight: 700, anchor: 'middle' });
+      T(g, str, { x: 224, y: 14, size: 25, fill: ICPKG_COL.chalk, weight: 600 });
+      tw(g, { o: 1, x: 0 }, m(mark), 0.55, out);
+    });
+  }],
+
+  ['final', '章节综合练习', () => {
+    panel(0);
+  }, {
+    ask: done => quiz(SCREEN, [
+      {
+        id: 'p-cap-numbers',
+        prompt: ['填三个关键数值（课件定值）：'],
+        build: blanks(FINAL_ROWS),
+      },
+      {
+        id: 'p-cap-etch',
+        prompt: ['要刻高宽比深沟槽并精确转移图形，选哪种刻蚀？'],
+        build: choice(
+          [
+            ['干法刻蚀：调物理/化学比例得各向异性'],
+            ['湿法刻蚀：各向同性扩得更均匀'],
+            ['激光修调：逐条刻槽'],
+          ],
+          0,
+          '正确！干法靠自由基 + 离子轰击实现各向异性（p35）；湿法通常各向同性（p34）。',
+          [
+            null,
+            '各向同性会把孔口一起扩宽，做不出高宽比（p34）。',
+            '激光修调是厚膜电阻的招（p18），不是沟槽刻蚀。',
+          ]),
+      },
+    ], done, '章节综合练习'),
+  }],
+
+  ['finish', '完成成绩单', () => { panel(0); }, { ask: finishCard }],
+].map(([id, title, run, extra]) => ({ id, title, run, ...extra }));
+
+boot();
+</script>
+</body>
+</html>

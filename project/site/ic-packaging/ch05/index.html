@@ -1,0 +1,535 @@
+<!doctype html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>第 5 章：把芯片埋进塑料、把引脚扇出去：EFO 是什么</title>
+<link rel="icon" href="../../assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../lib/engine.css">
+<link rel="expect" href="#bar" blocking="render">
+</head>
+<body>
+<script src="../lib/engine.js"></script>
+<script src="../lib/mathjax.js"></script>
+<script src="../lib/icpkg.js"></script>
+<script src="audio/zh/timings.js"></script>
+<script>
+'use strict';
+const CHAPTER = { number: 5, title: '把芯片埋进塑料、把引脚扇出去：EFO 是什么', minutes: 6, language: 'zh', next: '../ch06/' };
+
+/* ---------- chapter helpers (hand-tuned for this chapter) ---------- */
+const chText = (p, str, x, y, t0, { size = 24, fill = ICPKG_COL.chalk, anchor = 'start', weight = 500 } = {}) => {
+  const e = T(p, str, { x, y, size, fill, anchor, weight, o: 0 });
+  show(e, t0, 0.45);
+  return e;
+};
+const chHeader = (p, kicker, titleStr, t0 = 0.08) => {
+  const g = G(p, { o: 0, y: -8 });
+  T(g, kicker, { x: 84, y: 66, size: 19, fill: ICPKG_COL.dim, weight: 600 });
+  T(g, titleStr, { x: 84, y: 110, size: 37, fill: ICPKG_COL.chalk, weight: 700 });
+  tw(g, { o: 1, y: 0 }, t0, 0.42, out);
+  return g;
+};
+const chCard = (p, x, y, w, h, stroke = ICPKG_COL.dim, t0 = 0.18) => {
+  const g = G(p, { o: 0, y: 10 });
+  mk('rect', { x, y, width: w, height: h, rx: 14, fill: ICPKG_COL.card, stroke, 'stroke-width': 2.2, 'stroke-opacity': 0.68 }, g);
+  tw(g, { o: 1, y: 0 }, t0, 0.42, out);
+  return g;
+};
+// Mini cross-section: same die, same ball pitch; pkgW/ballSpan tell the story.
+function chSection(p, cx, baseY, pkgW, opts = {}) {
+  const { emc = false, substrate = false, rdl = false, balls = 5, ballSpan = null, dieW = 150 } = opts;
+  const g = G(p);
+  if (substrate) mk('rect', { x: cx - pkgW / 2, y: baseY - 58, width: pkgW, height: 34, rx: 7, fill: ICPKG_COL.substrate, opacity: 0.85 }, g);
+  if (emc) mk('rect', { x: cx - pkgW / 2, y: baseY - 118, width: pkgW, height: 94, rx: 9, fill: ICPKG_COL.emc, opacity: 0.3, stroke: ICPKG_COL.emc, 'stroke-width': 2.2 }, g);
+  mk('rect', { x: cx - dieW / 2, y: baseY - 108, width: dieW, height: 62, rx: 7, fill: ICPKG_COL.si, opacity: 0.85, stroke: ICPKG_COL.board, 'stroke-width': 1.8 }, g);
+  T(g, '芯片', { x: cx, y: baseY - 70, size: 17, fill: ICPKG_COL.board, weight: 700, anchor: 'middle' });
+  if (rdl) {
+    mk('rect', { x: cx - pkgW / 2, y: baseY - 40, width: pkgW, height: 16, fill: ICPKG_COL.emc, opacity: 0.6 }, g);
+    for (let i = 0; i < balls; i++) {
+      const bx = cx - (ballSpan || pkgW - 60) / 2 + i * ((ballSpan || pkgW - 60) / (balls - 1));
+      mk('path', { d: `M${cx + (i - (balls - 1) / 2) * 26} ${baseY - 46} L${bx} ${baseY - 32}`, stroke: ICPKG_COL.cu, 'stroke-width': 3, fill: 'none' }, g);
+    }
+  }
+  const span = ballSpan || (balls - 1) * 34;
+  for (let i = 0; i < balls; i++) {
+    const bx = cx - span / 2 + i * (span / (balls - 1));
+    mk('circle', { cx: bx, cy: baseY + 4, r: 13, fill: ICPKG_COL.bump, stroke: ICPKG_COL.board, 'stroke-width': 1.8 }, g);
+  }
+  mk('line', { x1: cx - pkgW / 2 - 26, y1: baseY + 30, x2: cx + pkgW / 2 + 26, y2: baseY + 30, stroke: ICPKG_COL.dim, 'stroke-width': 2.4, 'stroke-dasharray': '7 6' }, g);
+  return g;
+}
+
+const Q1_CARD = { x: 48, y: 170, w: 452, cls: 'side' };
+const FINAL_ROWS = [
+  {
+    parts: [TX(String.raw`\text{WLP 通常仅限小于 } `), { box: '6' }, TX(String.raw`\ \mathrm{mm}\times 6\ \mathrm{mm}\text{ 的小型 IC}`)],
+    why: 'WLP 芯片尺寸封装，通常仅限 <6 mm×6 mm，I/O 有限（L11 p5）。',
+    hint: '四格剖面第一格的虚线框。',
+  },
+  {
+    parts: [TX(String.raw`\text{1 GHz 下 eWLB 阻抗较 FC-BGA 降低 } `), { box: '68' }, TX(String.raw`\ \%`)],
+    why: '1 GHz 下阻抗降 68%、电感降 66%、电容降 39%（L11 p15）。',
+    hint: '柱状图第一组。',
+  },
+  {
+    parts: [TX(String.raw`\text{嵌入重构晶圆直径 } `), { box: '200' }, TX(String.raw`\sim 300\ \mathrm{mm}`)],
+    why: 'EMC 将 IC 模塑在 200~300 mm 圆形晶圆上再做 RDL（L11 p7）。',
+    hint: '工艺流程带第二站。',
+  },
+];
+
+/* ---------- BEATS (15 beats, matching narration.zh.json) ---------- */
+const BEATS = [
+  ['intro', '埋芯片、扇引脚', (m, D) => {
+    const g = G(scene, { o: 0, y: 18 });
+    T(g, 'UNIT 2 · 第 5 章 · 嵌入与扇出型封装', { x: 800, y: 104, size: 26, fill: ICPKG_COL.bump, weight: 700, anchor: 'middle' });
+    T(g, '把芯片埋进塑料', { x: 800, y: 182, size: 62, fill: ICPKG_COL.chalk, weight: 700, anchor: 'middle' });
+    T(g, '把引脚扇出去：EFO 是什么', { x: 800, y: 252, size: 40, fill: ICPKG_COL.dim, weight: 600, anchor: 'middle' });
+    tw(g, { o: 1, y: 0 }, 0.12, 0.85, out);
+    const hero = G(scene, { o: 0 });
+    show(hero, m('a'), 0.4);
+    chSection(hero, 800, 560, 760, { emc: true, rdl: true, balls: 9, ballSpan: 680, dieW: 260 });
+    T(hero, '模塑区也长出焊球：引脚不再被芯片面积锁死', { x: 800, y: 692, size: 27, fill: ICPKG_COL.emc, weight: 700, anchor: 'middle' });
+    tw(g, { o: 0, y: -16 }, D - 0.75, 0.6);
+    hide(hero, D - 0.75, 0.6);
+  }],
+
+  ['four', '四种封装剖面', (m) => {
+    const p = panel(0);
+    chHeader(p, '01 · 单芯片封装四分类（L11 p3）', '同芯片、同节距，焊球铺多开');
+    const kinds = [
+      ['晶圆级 WLP', '焊球困在芯片内', ICPKG_COL.si, { balls: 4, ballSpan: 120 }, m('a')],
+      ['嵌入式', '芯片埋进基板/模塑料', ICPKG_COL.emc, { emc: true, balls: 4, ballSpan: 120 }, m('a') + 0.8],
+      ['扇出型', 'RDL 引脚到芯片两侧外', ICPKG_COL.cu, { substrate: true, rdl: true, balls: 7, ballSpan: 270 }, m('b')],
+      ['嵌入+扇出 EFO', '埋芯片 + 扇引脚合体', ICPKG_COL.bump, { emc: true, rdl: true, balls: 7, ballSpan: 270 }, m('c')],
+    ];
+    kinds.forEach(([title, sub, col, opts, t0], i) => {
+      const x = 64 + i * 376;
+      const card = chCard(p, x, 196, 352, 460, col, t0);
+      T(card, title, { x: x + 176, y: 262, size: 26, fill: col, weight: 700, anchor: 'middle' });
+      const stage = G(card, { o: 0 });
+      show(stage, t0 + 0.3, 0.5);
+      chSection(stage, x + 176, 500, 300, opts);
+      T(card, sub, { x: x + 176, y: 604, size: 19, fill: ICPKG_COL.chalk, weight: 600, anchor: 'middle' });
+    });
+    chText(p, '差别只在：焊球能铺多开、芯片埋不埋。', 800, 730, m('c') + 0.8, { size: 23, fill: ICPKG_COL.bump, weight: 700, anchor: 'middle' });
+  }],
+
+  ['wlp', 'WLP 的本事与天花板', (m) => {
+    const p = panel(0);
+    chHeader(p, '02 · 晶圆级封装 WLP（L11 p4–p5）', '整片晶圆一起封装，再切割');
+    const stage = G(p, { o: 0 });
+    show(stage, m('a'), 0.5);
+    mk('circle', { cx: 360, cy: 452, r: 218, fill: ICPKG_COL.si, opacity: 0.16, stroke: ICPKG_COL.si, 'stroke-width': 3 }, stage);
+    for (let r = -3; r <= 3; r++) for (let c = -3; c <= 3; c++) {
+      if (Math.hypot(r, c) > 3.4) continue;
+      mk('rect', { x: 360 + c * 58 - 25, y: 452 + r * 58 - 25, width: 50, height: 50, rx: 6, fill: ICPKG_COL.si, opacity: 0.55, stroke: ICPKG_COL.board, 'stroke-width': 1.4 }, stage);
+    }
+    T(stage, '晶圆上同时封装 + 测试', { x: 360, y: 716, size: 20, fill: ICPKG_COL.si, weight: 700, anchor: 'middle' });
+    icpkgArrow(stage, 610, 452, 700, 452, { color: ICPKG_COL.bump, width: 4, head: 15 });
+    T(stage, '切割', { x: 655, y: 420, size: 19, fill: ICPKG_COL.bump, weight: 700, anchor: 'middle' });
+    const one = G(p, { o: 0 });
+    show(one, m('b'), 0.5);
+    chSection(one, 960, 540, 330, { balls: 5, ballSpan: 190, dieW: 300 });
+    mk('rect', { x: 795, y: 372, width: 330, height: 198, fill: 'none', stroke: ICPKG_COL.bad, 'stroke-width': 2.6, 'stroke-dasharray': '8 6' }, one);
+    T(one, '封装 ≈ 芯片（CSP）', { x: 960, y: 346, size: 21, fill: ICPKG_COL.chalk, weight: 700, anchor: 'middle' });
+    chText(p, '微型化 · 短互连 · 高电学性能', 960, 640, m('b') + 0.4, { size: 22, fill: ICPKG_COL.emc, weight: 700, anchor: 'middle' });
+    chText(p, '但通常仅限 < 6 mm × 6 mm，I/O 数量有限（p5）', 960, 690, m('c'), { size: 23, fill: ICPKG_COL.bad, weight: 700, anchor: 'middle' });
+  }],
+
+  ['define', '扇出与嵌入是两个动作', (m) => {
+    const p = panel(0);
+    chHeader(p, '03 · 两个定义（L11 p6–p7）', '扇出扩引脚，嵌入埋芯片');
+    const left = chCard(p, 84, 196, 700, 500, ICPKG_COL.cu, m('a'));
+    T(left, '扇出 Fan-Out', { x: 434, y: 262, size: 27, fill: ICPKG_COL.cu, weight: 700, anchor: 'middle' });
+    const ls = G(left, { o: 0 });
+    show(ls, m('a') + 0.3, 0.5);
+    chSection(ls, 434, 500, 560, { substrate: true, rdl: true, balls: 7, ballSpan: 500 });
+    T(left, '模塑延伸芯片尺寸 → 更多板级 I/O', { x: 434, y: 596, size: 20, fill: ICPKG_COL.chalk, weight: 600, anchor: 'middle' });
+    T(left, 'BGA 是广义扇出的例子；除 WLP 外绝大部分封装可看作扇出（p6）', { x: 434, y: 640, size: 17, fill: ICPKG_COL.dim, weight: 600, anchor: 'middle' });
+    const right = chCard(p, 816, 196, 700, 500, ICPKG_COL.emc, m('b'));
+    T(right, '嵌入 Embedding', { x: 1166, y: 262, size: 27, fill: ICPKG_COL.emc, weight: 700, anchor: 'middle' });
+    const rs = G(right, { o: 0 });
+    show(rs, m('b') + 0.3, 0.5);
+    mk('circle', { cx: 1166, cy: 430, r: 118, fill: ICPKG_COL.emc, opacity: 0.22, stroke: ICPKG_COL.emc, 'stroke-width': 2.6 }, rs);
+    [[-56, -40], [56, -40], [-56, 44], [56, 44], [0, 2]].forEach(([dx, dy]) =>
+      mk('rect', { x: 1166 + dx - 34, y: 430 + dy - 22, width: 68, height: 44, rx: 6, fill: ICPKG_COL.si, opacity: 0.85, stroke: ICPKG_COL.board, 'stroke-width': 1.6 }, rs));
+    T(rs, '200~300 mm 重构晶圆', { x: 1166, y: 580, size: 18, fill: ICPKG_COL.emc, weight: 700, anchor: 'middle' });
+    T(right, 'EMC 模塑 IC → RDL 直接沉积在重构晶圆上', { x: 1166, y: 624, size: 20, fill: ICPKG_COL.chalk, weight: 600, anchor: 'middle' });
+    T(right, '互连极短 · 不需要芯片组装 Assembly（p7）', { x: 1166, y: 664, size: 18, fill: ICPKG_COL.dim, weight: 600, anchor: 'middle' });
+  }],
+
+  ['why', '不缺引脚也受益', (m) => {
+    const p = panel(0);
+    chHeader(p, '04 · 结合方式（L11 p8）', '晶圆级 FO-WLP / 板级 PLP');
+    const routes = [
+      ['晶圆厂 · 晶圆级结合', 'FO-WLP', ICPKG_COL.si, m('b'), '在重构晶圆上做 RDL'],
+      ['封装厂 · 板级结合', 'PLP 面板级', ICPKG_COL.emc, m('b') + 0.7, '在大面板上做 RDL（ch08）'],
+    ];
+    routes.forEach(([who, name, col, t0, sub], i) => {
+      const x = 84 + i * 736;
+      const card = chCard(p, x, 300, 700, 300, col, t0);
+      T(card, who, { x: x + 350, y: 372, size: 21, fill: ICPKG_COL.dim, weight: 700, anchor: 'middle' });
+      T(card, name, { x: x + 350, y: 446, size: 44, fill: col, weight: 700, anchor: 'middle' });
+      T(card, sub, { x: x + 350, y: 512, size: 20, fill: ICPKG_COL.chalk, weight: 600, anchor: 'middle' });
+    });
+    chText(p, '电源 / 射频不需更多 I/O，也受益于更短的电源与信号路径（p8）', 800, 240, m('a'), { size: 24, fill: ICPKG_COL.bump, weight: 700, anchor: 'middle' });
+    const apps = ['数字', '射频与毫米波', '低功率', '高功率'];
+    apps.forEach((a, i) => {
+      const g = G(p, { o: 0, y: 14 });
+      mk('rect', { x: 240 + i * 290, y: 652, width: 250, height: 58, rx: 29, fill: ICPKG_COL.bump, opacity: 0.18, stroke: ICPKG_COL.bump, 'stroke-width': 2 }, g);
+      T(g, a, { x: 365 + i * 290, y: 690, size: 21, fill: ICPKG_COL.bump, weight: 700, anchor: 'middle' });
+      tw(g, { o: 1, y: 0 }, m('c') + i * 0.35, 0.5, out);
+    });
+  }],
+
+  ['efo', 'EFO 演化与七大优势', (m) => {
+    const p = panel(0);
+    chHeader(p, '05 · EFO 的来历（L11 p9–p11）', '为更多板级 I/O 而演化');
+    const stage = G(p, { o: 0 });
+    show(stage, m('a'), 0.5);
+    chSection(stage, 300, 420, 280, { balls: 4, ballSpan: 150, dieW: 240 });
+    T(stage, 'WLP：无基板、无组装', { x: 300, y: 300, size: 19, fill: ICPKG_COL.si, weight: 700, anchor: 'middle' });
+    T(stage, '焊球局限于芯片区域', { x: 300, y: 492, size: 17, fill: ICPKG_COL.bad, weight: 600, anchor: 'middle' });
+    icpkgArrow(stage, 490, 400, 590, 400, { color: ICPKG_COL.bump, width: 4.4, head: 16 });
+    T(stage, '需要更多 I/O', { x: 540, y: 368, size: 18, fill: ICPKG_COL.bump, weight: 700, anchor: 'middle' });
+    chSection(stage, 820, 420, 400, { emc: true, rdl: true, balls: 7, ballSpan: 340 });
+    T(stage, 'EFO：扇出 + 嵌入', { x: 820, y: 300, size: 19, fill: ICPKG_COL.bump, weight: 700, anchor: 'middle' });
+    T(stage, 'BGA 大焊球从器件区外扇出（p10）', { x: 820, y: 492, size: 17, fill: ICPKG_COL.dim, weight: 600, anchor: 'middle' });
+    const adv = ['最短互连 / 最高信号速度', '无需基板：减工艺与成本', '无芯片到基板一级组装', '超薄芯片 → 超薄封装体', '模塑料高 CTE 低模量 → 板级可靠', '比 WLP 可封装更大 IC', '比倒装/引线键合面积更小'];
+    adv.forEach((a, i) => {
+      const col = i < 4 ? 0 : 1, row = i < 4 ? i : i - 4;
+      const x = 1080 + col * 0, y = 216 + i * 66;
+      const g = G(p, { o: 0, x: 24 });
+      mk('circle', { cx: 1112, cy: y - 8, r: 17, fill: ICPKG_COL.emc }, g);
+      T(g, String(i + 1), { x: 1112, y: y, size: 18, fill: ICPKG_COL.board, weight: 700, anchor: 'middle' });
+      T(g, a, { x: 1146, y: y, size: 19, fill: ICPKG_COL.chalk, weight: 600 });
+      tw(g, { o: 1, x: 0 }, (i < 3 ? m('a') + 0.6 + i * 0.5 : i < 6 ? m('b') + (i - 3) * 0.5 : m('c')), 0.5, out);
+    });
+    chText(p, '七大优势（p11）', 1300, 176, m('a') + 0.3, { size: 20, fill: ICPKG_COL.emc, weight: 700, anchor: 'middle' });
+  }],
+
+  ['section', 'FO-WLP 分层剖面', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '06 · FO-WLP 剖面组成（L11 p12）', '逐层点亮：芯片到焊球');
+    const stage = G(p);
+    const layers = [
+      ['嵌入的 IC', '信号的源头', ICPKG_COL.si],
+      ['环氧模塑料 EMC', '埋芯片、扩面积', ICPKG_COL.emc],
+      ['Al / Cu 焊盘', 'BEOL 制备', ICPKG_COL.bump],
+      ['铜电路 RDL', '把 I/O 引到模塑区', ICPKG_COL.cu],
+      ['介电层 ×2+', '层间绝缘与支撑', ICPKG_COL.emc],
+      ['无铅焊球', '到 PCB 的互连', ICPKG_COL.bump],
+    ];
+    // Section drawing (left), layer list (right) highlighted in sync.
+    const cx = 560;
+    const emcBox = mk('rect', { x: cx - 380, y: 300, width: 760, height: 210, rx: 12, fill: ICPKG_COL.emc, opacity: 0.26, stroke: ICPKG_COL.emc, 'stroke-width': 2.6 }, stage);
+    const dieBox = mk('rect', { x: cx - 170, y: 330, width: 340, height: 130, rx: 9, fill: ICPKG_COL.si, opacity: 0.85, stroke: ICPKG_COL.board, 'stroke-width': 2 }, stage);
+    T(stage, 'IC', { x: cx, y: 406, size: 26, fill: ICPKG_COL.board, weight: 700, anchor: 'middle' });
+    const pads = [-120, -40, 40, 120].map(dx => mk('rect', { x: cx + dx - 26, y: 460, width: 52, height: 18, fill: ICPKG_COL.bump, stroke: ICPKG_COL.board, 'stroke-width': 1.4 }, stage));
+    const diel = mk('rect', { x: cx - 380, y: 510, width: 760, height: 58, fill: ICPKG_COL.emc, opacity: 0.5 }, stage);
+    const rdlLines = [-300, -180, -60, 60, 180, 300].map((dx, i) =>
+      mk('path', { d: `M${cx + (i - 2.5) * 52} 478 L${cx + dx} 540`, stroke: ICPKG_COL.cu, 'stroke-width': 4.4, fill: 'none' }, stage));
+    const balls = [-300, -180, -60, 60, 180, 300].map(dx =>
+      mk('circle', { cx: cx + dx, cy: 606, r: 24, fill: ICPKG_COL.bump, stroke: ICPKG_COL.board, 'stroke-width': 2 }, stage));
+    mk('line', { x1: cx - 420, y1: 648, x2: cx + 420, y2: 648, stroke: ICPKG_COL.dim, 'stroke-width': 2.6, 'stroke-dasharray': '7 6' }, stage);
+    T(stage, 'PCB', { x: cx, y: 690, size: 19, fill: ICPKG_COL.dim, weight: 700, anchor: 'middle' });
+    const targets = [dieBox, emcBox, pads[1], rdlLines[2], diel, balls[2]];
+    const rows = layers.map(([name, sub, col], i) => {
+      const y = 230 + i * 82;
+      const g = G(p, { o: 0.35 });
+      mk('rect', { x: 1060, y: y - 34, width: 440, height: 68, rx: 12, fill: ICPKG_COL.card, stroke: col, 'stroke-width': 2, 'stroke-opacity': 0.6 }, g);
+      T(g, name, { x: 1092, y: y - 2, size: 22, fill: col, weight: 700 });
+      T(g, sub, { x: 1092, y: y + 26, size: 17, fill: ICPKG_COL.dim, weight: 600 });
+      const hit = mk('rect', { x: 1060, y: y - 34, width: 440, height: 68, rx: 12, fill: 'transparent', class: 'icpkg-knob-hit' }, g);
+      hit.addEventListener('pointerdown', () => highlight(i));
+      return g;
+    });
+    let current = -1;
+    function highlight(i) {
+      if (i === current) return;
+      current = i;
+      rows.forEach((g, k) => put(g, { o: k === i ? 1 : 0.35 }));
+      targets.forEach((el, k) => el.setAttribute('stroke-width', k === i ? '5' : '2'));
+    }
+    prog(q => highlight(Math.min(5, Math.floor(q * 6))), m('a'), icpkgDur(m('a'), 13, D), lin);
+  }],
+
+  ['process', 'FO-WLP 工艺流程带', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '07 · 典型工艺流程（L11 p13）', '拾放 → 模塑 → 翻转 → RDL → 植球 → 划片');
+    const steps = [
+      ['拾放', '200/300 mm 载体\n硅/玻璃 + 黏合带', ICPKG_COL.si],
+      ['模塑', 'EMC 成型重构晶圆\n扩展表面放凸点', ICPKG_COL.emc],
+      ['翻转', '移除载体、倒置\n露出有源面', ICPKG_COL.bump],
+      ['RDL', '沉积再布线层\n铜电路扇出', ICPKG_COL.cu],
+      ['植球', '模板置球、回流\n清洗助焊剂', ICPKG_COL.bump],
+      ['划片', '研磨、激光打标\n分离成单颗', ICPKG_COL.si],
+    ];
+    const cards = steps.map(([name, sub, col], i) => {
+      const x = 64 + i * 248;
+      const card = chCard(p, x, 280, 224, 330, col, m('a') + i * 0.25);
+      T(card, name, { x: x + 112, y: 352, size: 30, fill: col, weight: 700, anchor: 'middle' });
+      const stage = G(card);
+      // Mini icon per station.
+      if (i === 0) {
+        mk('rect', { x: x + 32, y: 470, width: 160, height: 20, fill: ICPKG_COL.substrate }, stage);
+        [-52, 0, 52].forEach(dx => mk('rect', { x: x + 112 + dx - 20, y: 428, width: 40, height: 34, rx: 5, fill: ICPKG_COL.si, opacity: 0.85 }, stage));
+        icpkgArrow(stage, x + 112, 392, x + 112, 420, { color: ICPKG_COL.bump, width: 3.4, head: 11 });
+      } else if (i === 1) {
+        mk('rect', { x: x + 32, y: 420, width: 160, height: 70, rx: 9, fill: ICPKG_COL.emc, opacity: 0.4, stroke: ICPKG_COL.emc, 'stroke-width': 2.2 }, stage);
+        [-52, 0, 52].forEach(dx => mk('rect', { x: x + 112 + dx - 20, y: 440, width: 40, height: 34, rx: 5, fill: ICPKG_COL.si, opacity: 0.85 }, stage));
+      } else if (i === 2) {
+        mk('path', { d: `M${x + 52} 478 A 66 66 0 0 1 ${x + 172} 478`, stroke: ICPKG_COL.bump, 'stroke-width': 4, fill: 'none' }, stage);
+        icpkgArrow(stage, x + 172, 478, x + 150, 500, { color: ICPKG_COL.bump, width: 3.6, head: 12 });
+        mk('rect', { x: x + 72, y: 428, width: 80, height: 30, rx: 6, fill: ICPKG_COL.si, opacity: 0.85 }, stage);
+      } else if (i === 3) {
+        [-60, -20, 20, 60].forEach((dx, k) => mk('path', { d: `M${x + 112 + dx * 0.4} 420 L${x + 112 + dx} 478`, stroke: ICPKG_COL.cu, 'stroke-width': 4, fill: 'none' }, stage));
+        mk('rect', { x: x + 62, y: 392, width: 100, height: 28, rx: 6, fill: ICPKG_COL.si, opacity: 0.85 }, stage);
+      } else if (i === 4) {
+        [-66, -22, 22, 66].forEach(dx => mk('circle', { cx: x + 112 + dx, cy: 462, r: 17, fill: ICPKG_COL.bump, stroke: ICPKG_COL.board, 'stroke-width': 1.8 }, stage));
+        mk('rect', { x: x + 32, y: 412, width: 160, height: 22, fill: ICPKG_COL.emc, opacity: 0.55 }, stage);
+      } else {
+        [-56, 0, 56].forEach(dx => {
+          mk('rect', { x: x + 112 + dx - 24, y: 420, width: 48, height: 40, rx: 6, fill: ICPKG_COL.si, opacity: 0.8 }, stage);
+          mk('circle', { cx: x + 112 + dx, cy: 482, r: 11, fill: ICPKG_COL.bump }, stage);
+        });
+        mk('line', { x1: x + 84, y1: 404, x2: x + 84, y2: 500, stroke: ICPKG_COL.bad, 'stroke-width': 2.6, 'stroke-dasharray': '6 5' }, stage);
+        mk('line', { x1: x + 140, y1: 404, x2: x + 140, y2: 500, stroke: ICPKG_COL.bad, 'stroke-width': 2.6, 'stroke-dasharray': '6 5' }, stage);
+      }
+      sub.split('\n').forEach((line, k) =>
+        T(card, line, { x: x + 112, y: 544 + k * 32, size: 17, fill: ICPKG_COL.chalk, weight: 600, anchor: 'middle' }));
+      if (i < 5) icpkgArrow(p, x + 228, 445, x + 246, 445, { color: ICPKG_COL.bump, width: 3.6, head: 11 });
+      return card;
+    });
+    const marker = mk('rect', { x: 64, y: 640, width: 224, height: 12, rx: 6, fill: ICPKG_COL.bump }, p);
+    prog(q => {
+      const idx = Math.min(5, Math.floor(q * 6));
+      put(marker, { x: 64 + idx * 248, y: 640 });
+      cards.forEach((c, k) => put(c, { o: k <= idx ? 1 : 0.45 }));
+    }, m('a'), icpkgDur(m('a'), 13, D), lin);
+    chText(p, '成品：最薄 · 信号路径短 · 电性能高（p13）', 800, 716, m('c'), { size: 23, fill: ICPKG_COL.emc, weight: 700, anchor: 'middle' });
+  }],
+
+  ['q1', '随堂测验 1', () => {
+    const p = panel(0);
+    chHeader(p, '随堂测验 1 · 交互实验', '把封装推进扇出区');
+    const fig = icpkgFanoutExplorer(p, { x: 540, y: 170, w: 990, h: 570, init: { pkg: 5 } });
+    S.q1Fig = fig;
+  }, {
+    ask: done => quiz(Q1_CARD, [
+      {
+        id: 'c-fanout-slider',
+        prompt: ['拖动右侧封装边长滑杆（或聚焦后按 ← / →），让焊球 I/O 数达到 100 以上。'],
+        build: icpkgSliderTask(
+          { live: (on, cb) => S.q1Fig.live(on, cb), to: v => S.q1Fig.to(v) },
+          {
+            getVal: () => S.q1Fig.getPkg(),
+            step: 0.1, min: 5, max: 12,
+            format: v => `封装边长 = ${v.toFixed(1)} mm，I/O = ${S.q1Fig.getIo()}`,
+            predicate: () => S.q1Fig.getIo() >= 100,
+            why: '正确！模塑区长出焊球，I/O 突破 WLP 的面积锁（p5–p6；节距为示意）。',
+            hintMsg: '还没够：继续把封装外框往外推，越过 6 mm 虚线。',
+            answerVal: 9,
+            hint: '拖动边长滑杆或按 ← / → 调整，按 Enter 检查',
+          }),
+      },
+      {
+        id: 'c-wlp-limit',
+        prompt: ['WLP 的 I/O 为什么有限？'],
+        build: choice(
+          [
+            ['芯片尺寸封装，焊球只能排在芯片面积内，通常 <6 mm×6 mm'],
+            ['焊球材料太贵，不能多放'],
+            ['晶圆太小，切不出大芯片'],
+          ],
+          0,
+          '正确！封装≈芯片大小，面积锁死 I/O（p5）。',
+          [
+            null,
+            '限制来自面积，不是材料价格（p5）。',
+            '晶圆 200/300 mm 不小，瓶颈在单颗封装面积（p5）。',
+          ]),
+      },
+    ], done, '随堂测验 1'),
+  }],
+
+  ['elec', '电性能定量对比', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '08 · 电性能（L11 p14–p15）', '1 GHz 下 eWLB vs FC-BGA');
+    const groups = [
+      ['阻抗（电阻）', 68, ICPKG_COL.dim],
+      ['电感', 66, ICPKG_COL.si],
+      ['电容', 39, ICPKG_COL.cu],
+    ];
+    const baseY = 640, maxH = 360;
+    mk('line', { x1: 200, y1: baseY, x2: 1400, y2: baseY, stroke: ICPKG_COL.dim, 'stroke-width': 2.6 }, p);
+    const bars = [];
+    groups.forEach(([label, drop, col], i) => {
+      const gx = 320 + i * 400;
+      const fc = mk('rect', { x: gx - 130, y: baseY, width: 110, height: 0, rx: 8, fill: ICPKG_COL.bad, opacity: 0.75 }, p);
+      const ew = mk('rect', { x: gx + 20, y: baseY, width: 110, height: 0, rx: 8, fill: col, opacity: 0.95 }, p);
+      T(p, 'FC-BGA', { x: gx - 75, y: baseY + 38, size: 18, fill: ICPKG_COL.bad, weight: 700, anchor: 'middle' });
+      T(p, 'eWLB', { x: gx + 75, y: baseY + 38, size: 18, fill: col, weight: 700, anchor: 'middle' });
+      T(p, label, { x: gx, y: baseY + 76, size: 21, fill: ICPKG_COL.chalk, weight: 700, anchor: 'middle' });
+      const dropTxt = T(p, `-${drop}%`, { x: gx + 75, y: 0, size: 30, fill: ICPKG_COL.emc, weight: 700, anchor: 'middle', o: 0 });
+      bars.push({ fc, ew, drop, dropTxt, gx });
+    });
+    prog(q => {
+      bars.forEach(({ fc, ew, drop, dropTxt }, i) => {
+        const local = Math.max(0, Math.min(1, q * 3 - i * 0.55));
+        const fh = maxH * local, eh = maxH * (1 - drop / 100) * local;
+        fc.setAttribute('height', fh.toFixed(1)); fc.setAttribute('y', (baseY - fh).toFixed(1));
+        ew.setAttribute('height', eh.toFixed(1)); ew.setAttribute('y', (baseY - eh).toFixed(1));
+        put(dropTxt, { x: 320 + i * 400 + 75, y: baseY - eh - 22, o: local > 0.85 ? 1 : 0 });
+      });
+    }, m('b'), icpkgDur(m('b'), 9, D), io);
+    chText(p, '互连短于引线键合与倒装，R / L / C 寄生小于倒装 BGA（p14）', 800, 216, m('a'), { size: 23, fill: ICPKG_COL.chalk, weight: 600, anchor: 'middle' });
+    chText(p, '柱高按降幅归一化（FC-BGA = 100），降幅为课件定值（p15）', 800, 262, m('c'), { size: 19, fill: ICPKG_COL.dim, weight: 600, anchor: 'middle' });
+  }],
+
+  ['mech', '机械与热性能', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '09 · 机械 / 热性能（L11 p16）', '无一级组装，薄就是散热');
+    const stage = G(p, { o: 0 });
+    show(stage, m('a'), 0.5);
+    chSection(stage, 560, 560, 720, { emc: true, rdl: true, balls: 8, ballSpan: 640, dieW: 280 });
+    T(stage, '无引线键合 / 无内部焊球一级组装（FLA）', { x: 560, y: 330, size: 21, fill: ICPKG_COL.emc, weight: 700, anchor: 'middle' });
+    const heat = [0, 1, 2, 3].map(() => mk('circle', { r: 10, fill: ICPKG_COL.cu, stroke: ICPKG_COL.board, 'stroke-width': 2 }, stage));
+    prog(q => {
+      heat.forEach((el, i) => {
+        const cyc = (q * 2 + i / 4) % 1;
+        el.setAttribute('cx', String(380 + i * 120));
+        el.setAttribute('cy', (470 + cyc * 150).toFixed(1));
+        el.setAttribute('opacity', String(Math.sin(cyc * Math.PI) * 0.95));
+      });
+    }, m('b'), icpkgDur(m('b'), 9, D), lin);
+    const side = G(p);
+    chText(side, '互连应力 ↓', 1040, 300, m('a') + 0.4, { size: 24, fill: ICPKG_COL.emc, weight: 700 });
+    chText(side, '介电层不易开裂分层', 1040, 346, m('a') + 0.8, { size: 21, fill: ICPKG_COL.chalk });
+    chText(side, '模塑料 CTE > Si、模量更低', 1040, 424, m('a') + 1.4, { size: 21, fill: ICPKG_COL.chalk });
+    chText(side, '→ 板级可靠性改善', 1040, 468, m('a') + 1.8, { size: 21, fill: ICPKG_COL.emc, weight: 700 });
+    chText(side, '超薄 + 低垂直热阻', 1040, 546, m('b'), { size: 23, fill: ICPKG_COL.cu, weight: 700 });
+    chText(side, '→ 热耗散提高', 1040, 590, m('b') + 0.4, { size: 21, fill: ICPKG_COL.chalk });
+    chText(side, '设计规则如晶圆厂：更薄更小', 1040, 668, m('c'), { size: 21, fill: ICPKG_COL.bump, weight: 700 });
+  }],
+
+  ['q2', '随堂测验 2', () => {
+    const p = panel(0);
+    chHeader(p, '随堂测验 2', '性能账对不对');
+    const stage = G(p, { o: 0 });
+    show(stage, 0.3, 0.5);
+    chSection(stage, 1060, 540, 640, { emc: true, rdl: true, balls: 8, ballSpan: 560, dieW: 240 });
+    T(stage, '1 GHz 定量对比（p15）', { x: 1060, y: 340, size: 22, fill: ICPKG_COL.bump, weight: 700, anchor: 'middle' });
+  }, {
+    ask: done => quiz(Q1_CARD, [
+      {
+        id: 'c-ewlb-drops',
+        prompt: ['1 GHz 下 eWLB 相对 FC-BGA，电感与电容分别降低多少？'],
+        build: choice(
+          [
+            ['电感 -66%，电容 -39%'],
+            ['电感 -39%，电容 -66%'],
+            ['两者都 -68%'],
+          ],
+          0,
+          '正确！阻抗 -68%、电感 -66%、电容 -39%（p15）。',
+          [
+            null,
+            '记反了：电感降幅大，电容降幅小（p15）。',
+            '-68% 是阻抗的降幅（p15）。',
+          ]),
+      },
+      {
+        id: 'c-efo-adv',
+        prompt: ['下列哪项不是 EFO 七大优势之一（p11）？'],
+        build: choice(
+          [
+            ['需要厚基板来支撑大芯片'],
+            ['无需基板，减工艺与成本'],
+            ['模塑料高 CTE 低模量提高板级可靠性'],
+          ],
+          0,
+          '正确！EFO 恰恰无基板，这是它的核心优势（p11）。',
+          [
+            null,
+            '这是优势第 2 条（p11）。',
+            '这是优势第 5 条（p11）。',
+          ]),
+      },
+    ], done, '随堂测验 2'),
+  }],
+
+  ['wrap', '本章收束', (m) => {
+    const p = panel(0);
+    chHeader(p, '10 · 总结', '面积锁、埋芯片、扇引脚');
+    const items = [
+      ['WLP 的瓶颈：封装≈芯片，<6 mm×6 mm 锁死 I/O（p5）。', 'a', ICPKG_COL.si],
+      ['嵌入埋芯片、扇出扩引脚，合体 EFO 无基板、无一级组装（p6–p11）。', 'b', ICPKG_COL.emc],
+      ['FO-WLP：重构晶圆上做 RDL，1 GHz 寄生大降 68%/66%/39%（p13、p15）。', 'c', ICPKG_COL.bump],
+    ];
+    items.forEach(([str, mark, col], i) => {
+      const y = 280 + i * 150;
+      const g = G(p, { x: -18, y, o: 0 });
+      mk('rect', { x: 110, y: -52, width: 1380, height: 108, rx: 14, fill: ICPKG_COL.card, stroke: col, 'stroke-width': 2, 'stroke-opacity': 0.55 }, g);
+      mk('circle', { cx: 168, cy: 2, r: 26, fill: col }, g);
+      T(g, String(i + 1), { x: 168, y: 12, size: 28, fill: ICPKG_COL.board, weight: 700, anchor: 'middle' });
+      T(g, str, { x: 224, y: 12, size: 25, fill: ICPKG_COL.chalk, weight: 600 });
+      tw(g, { o: 1, x: 0 }, m(mark), 0.55, out);
+    });
+  }],
+
+  ['final', '章节综合练习', () => {
+    panel(0);
+  }, {
+    ask: done => quiz(SCREEN, [
+      {
+        id: 'p-efo-numbers',
+        prompt: ['填三个关键数值（课件定值）：'],
+        build: blanks(FINAL_ROWS),
+      },
+      {
+        id: 'p-homework1',
+        prompt: ['（作业题 1，p88）EFO 的定义与来源是？'],
+        build: choice(
+          [
+            ['芯片嵌入模塑材料、RDL 把 I/O 扇出到模塑区，源于 WLP'],
+            ['把芯片贴在厚基板上再引线键合，源于 BGA'],
+            ['只扇出不嵌入，源于倒装'],
+          ],
+          0,
+          '正确！EFO = 嵌入 + 扇出，由 WLP 演化而来（p9–p10、答案 p89）。',
+          [
+            null,
+            'EFO 无基板、无引线键合一级组装（p11）。',
+            '扇出与嵌入两者合体才是 EFO（p3、p10）。',
+          ]),
+      },
+      {
+        id: 'p-process-order',
+        prompt: ['FO-WLP 典型工艺流程的正确顺序是？'],
+        build: choice(
+          [
+            ['拾放 → 模塑重构 → 去载体翻转 → RDL → 植球回流 → 划片'],
+            ['RDL → 拾放 → 植球 → 模塑 → 划片'],
+            ['模塑 → 植球 → 拾放 → RDL → 翻转'],
+          ],
+          0,
+          '正确！与课件流程图一致（p13、答案 p89）。',
+          [
+            null,
+            'RDL 在模塑重构、去载体之后才沉积（p13）。',
+            '先拾放定位，再模塑固定（p13）。',
+          ]),
+      },
+    ], done, '章节综合练习'),
+  }],
+
+  ['finish', '完成成绩单', () => { panel(0); }, { ask: finishCard }],
+].map(([id, title, run, extra]) => ({ id, title, run, ...extra }));
+
+boot();
+</script>
+</body>
+</html>

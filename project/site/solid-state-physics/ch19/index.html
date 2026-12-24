@@ -1,0 +1,235 @@
+<!doctype html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>第 19 章：填充判据与实际能带</title>
+<link rel="icon" href="../../assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../lib/engine.css">
+<link rel="expect" href="#bar" blocking="render">
+</head>
+<body>
+<script src="../lib/engine.js"></script>
+<script src="../lib/mathjax.js"></script>
+<script src="../lib/solid.js"></script>
+<script src="audio/zh/timings.js"></script>
+<script>
+'use strict';
+const CHAPTER = { number: 19, title: '填充判据与实际能带', minutes: 5, language: 'zh', next: '../ch20/' };
+
+const chText = (p, str, x, y, t0, { size = 24, fill = SS_COL.chalk, anchor = 'start', weight = 500 } = {}) => {
+  const e = T(p, str, { x, y, size, fill, anchor, weight, o: 0 });
+  show(e, t0, 0.45);
+  return e;
+};
+const chHeader = (p, kicker, titleStr, t0 = 0.08) => {
+  const g = G(p, { o: 0, y: -8 });
+  T(g, kicker, { x: 84, y: 66, size: 19, fill: SS_COL.dim, weight: 600 });
+  T(g, titleStr, { x: 84, y: 110, size: 37, fill: SS_COL.chalk, weight: 700 });
+  tw(g, { o: 1, y: 0 }, t0, 0.42, out);
+  return g;
+};
+const chCard = (p, x, y, w, h, stroke = SS_COL.dim, t0 = 0.18) => {
+  const g = G(p, { o: 0, y: 10 });
+  mk('rect', { x, y, width: w, height: h, rx: 14, fill: SS_COL.card, stroke, 'stroke-width': 2.2, 'stroke-opacity': 0.68 }, g);
+  tw(g, { o: 1, y: 0 }, t0, 0.42, out);
+  return g;
+};
+const chFormula = (p, tex, x, y, t0, { size = 30, fill = SS_COL.chalk, anchor = 'middle' } = {}) => {
+  const e = M(p, [TX(tex)], { x, y, size, fill, anchor, o: 0 });
+  show(e, t0, 0.5);
+  return e;
+};
+const Q1_CARD = { x: 48, y: 170, w: 452, cls: 'side' };
+
+const BEATS = [
+  ['intro', '填充判据与实际能带', (m, D) => {
+    const g = G(scene, { o: 0, y: 18 });
+    T(g, 'UNIT 6 · 第 19 章', { x: 800, y: 150, size: 26, fill: SS_COL.beam, weight: 700, anchor: 'middle' });
+    T(g, '填充判据与实际能带', { x: 800, y: 240, size: 62, fill: SS_COL.chalk, weight: 700, anchor: 'middle' });
+    T(g, '满带不导电，不满带导电', { x: 800, y: 312, size: 30, fill: SS_COL.dim, anchor: 'middle' });
+    tw(g, { o: 1, y: 0 }, 0.12, 0.85, out);
+    const hero = G(scene, { o: 0 });
+    show(hero, m('a'), 0.5);
+    const bands = [['导体：不满带', 0.5, SS_COL.good], ['半导体：窄禁带', 1, SS_COL.light], ['绝缘体：宽禁带', 1, SS_COL.dim]];
+    bands.forEach(([label, frac, col], i) => {
+      const cx = 420 + i * 380;
+      mk('rect', { x: cx - 130, y: 560, width: 260, height: 110, fill: SS_COL.beam, 'fill-opacity': 0.2, stroke: SS_COL.beam, 'stroke-width': 2.6 }, hero);
+      mk('rect', { x: cx - 130, y: 560 + 110 * (1 - frac), width: 260, height: 110 * frac, fill: SS_COL.beam, 'fill-opacity': 0.75 }, hero);
+      mk('rect', { x: cx - 130, y: i === 2 ? 360 : 420, width: 260, height: 90, fill: SS_COL.warm, 'fill-opacity': 0.15, stroke: SS_COL.warm, 'stroke-width': 2.6 }, hero);
+      T(hero, label, { x: cx, y: 730, size: 23, fill: col, weight: 700, anchor: 'middle' });
+    });
+    tw(g, { o: 0, y: -16 }, D - 0.75, 0.6);
+    hide(hero, D - 0.75, 0.6);
+  }],
+
+  ['criterion', '填充判据', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '01 · 判据', '看有没有不满带');
+      const card0 = chCard(p, 130, 280, 420, 320, SS_COL.good, m('a') + 0.0);
+      T(card0, '导体', { x: 340, y: 400, size: 27, fill: SS_COL.good, weight: 700, anchor: 'middle' });
+      T(card0, '有不满带', { x: 340, y: 478, size: 22, fill: SS_COL.chalk, weight: 600, anchor: 'middle' });
+      T(card0, '费米面附近有空态', { x: 340, y: 536, size: 20, fill: SS_COL.dim, anchor: 'middle' });
+      const card1 = chCard(p, 600, 280, 420, 320, SS_COL.dim, m('a') + 0.5);
+      T(card1, '绝缘体', { x: 810, y: 400, size: 27, fill: SS_COL.dim, weight: 700, anchor: 'middle' });
+      T(card1, '满带 + 空带', { x: 810, y: 478, size: 22, fill: SS_COL.chalk, weight: 600, anchor: 'middle' });
+      T(card1, '宽禁带', { x: 810, y: 536, size: 20, fill: SS_COL.dim, anchor: 'middle' });
+      const card2 = chCard(p, 1070, 280, 420, 320, SS_COL.light, m('a') + 1.0);
+      T(card2, '半导体', { x: 1280, y: 400, size: 27, fill: SS_COL.light, weight: 700, anchor: 'middle' });
+      T(card2, '满带 + 空带', { x: 1280, y: 478, size: 22, fill: SS_COL.chalk, weight: 600, anchor: 'middle' });
+      T(card2, '窄禁带（传统 <2 eV）', { x: 1280, y: 536, size: 20, fill: SS_COL.dim, anchor: 'middle' });
+
+    chText(p, '宽禁带半导体已突破 2 eV 旧口径，此处加注。', 800, 720, m('b'), { size: 25, fill: SS_COL.light, weight: 600, anchor: 'middle' });
+  }],
+
+  ['counting', '填充计数', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '02 · 计数', 'Na / Mg / Si 数一数');
+    const fig = ssFillJudge(p, { x: 300, y: 160, w: 1000, h: 580, init: { mat: 0, fix: 0 } });
+    prog(q => fig.to({ mat: Math.min(2, Math.floor(q * 3.2)), fix: 0 }), m('a'), ssDur(m('a'), 10, D), lin);
+    chText(p, 'Na 半满导体', 110, 320, m('a') + 0.6, { size: 21, fill: SS_COL.good, weight: 600 });
+    chText(p, 'Mg/Si 计数误判', 110, 430, m('b'), { size: 21, fill: SS_COL.bad, weight: 600 });
+  }],
+
+  ['correction', '交叠与杂化修正', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '03 · 修正', '结论翻转');
+    const fig = ssFillJudge(p, { x: 300, y: 160, w: 1000, h: 580, init: { mat: 1, fix: 0 } });
+    prog(q => fig.to({ mat: q < 0.5 ? 1 : 2, fix: q < 0.25 ? 0 : 1 }), m('a'), ssDur(m('a'), 10, D), lin);
+    chText(p, 'Mg 带交叠', 110, 320, m('a') + 0.6, { size: 21, fill: SS_COL.good, weight: 600 });
+    chText(p, 'Si sp³ 杂化', 110, 430, m('b'), { size: 21, fill: SS_COL.light, weight: 600 });
+  }],
+
+  ['q1', '随堂测验 1', () => {
+    const p = panel(0);
+    chHeader(p, '随堂测验 1 · 交互实验', '切换材料并开修正');
+    const fig = ssFillJudge(p, { x: 540, y: 160, w: 990, h: 580, init: { mat: 2, fix: 0 } });
+    S.q1Fig = fig;
+    
+  }, {
+    ask: done => quiz(Q1_CARD, [
+      {
+        id: 'c-fill-drag',
+        prompt: ['拖动右侧「交叠/杂化修正」滑杆（或聚焦后按 ← / →），打开修正，看 Si 判定翻转为半导体。'],
+        build: ssSliderTask(
+          { live: (on, cb) => S.q1Fig.live(on, cb), to: v => S.q1Fig.to({ fix: v }) },
+          {
+            getVal: () => S.q1Fig.getState().fix,
+            step: 1, min: 0, max: 1,
+            format: v => v >= 0.5 ? '修正：开' : '修正：关',
+            predicate: v => v >= 0.5,
+            why: '正确！sp³ 杂化后价带填满、导带为空，Si 是半导体。',
+            hintMsg: '还不对：把修正滑杆拖到开。',
+            answerVal: 1,
+            hint: '拖动修正滑杆或按 ← / → 调整，按 Enter 检查',
+          }),
+      },
+      {
+        id: 'c-mg',
+        prompt: ['Mg 是导体而非绝缘体，因为：'],
+        build: choice(
+          [['3s/3p 能带交叠成导带'],['3s 带半满'],['禁带为零的半导体']],
+          0,
+          '正确！计数满带被能带交叠修正。',
+          [null,'计数是满带。','交叠使之成导体。']),
+      },
+    ], done, '随堂测验 1'),
+  }],
+
+  ['realbands', '实际能带读图', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '04 · 读图', 'Ge / Si / GaAs 直接与间接');
+      const card0 = chCard(p, 130, 280, 420, 320, SS_COL.beam, m('a') + 0.0);
+      T(card0, 'Ge', { x: 340, y: 400, size: 27, fill: SS_COL.beam, weight: 700, anchor: 'middle' });
+      T(card0, '导带底在 L', { x: 340, y: 478, size: 22, fill: SS_COL.chalk, weight: 600, anchor: 'middle' });
+      T(card0, '间接带隙', { x: 340, y: 536, size: 20, fill: SS_COL.dim, anchor: 'middle' });
+      const card1 = chCard(p, 600, 280, 420, 320, SS_COL.good, m('a') + 0.5);
+      T(card1, 'Si', { x: 810, y: 400, size: 27, fill: SS_COL.good, weight: 700, anchor: 'middle' });
+      T(card1, '导带底近 X', { x: 810, y: 478, size: 22, fill: SS_COL.chalk, weight: 600, anchor: 'middle' });
+      T(card1, '间接带隙', { x: 810, y: 536, size: 20, fill: SS_COL.dim, anchor: 'middle' });
+      const card2 = chCard(p, 1070, 280, 420, 320, SS_COL.warm, m('a') + 1.0);
+      T(card2, 'GaAs', { x: 1280, y: 400, size: 27, fill: SS_COL.warm, weight: 700, anchor: 'middle' });
+      T(card2, '导带底在 Γ', { x: 1280, y: 478, size: 22, fill: SS_COL.chalk, weight: 600, anchor: 'middle' });
+      T(card2, '直接带隙', { x: 1280, y: 536, size: 20, fill: SS_COL.dim, anchor: 'middle' });
+
+    chText(p, '课件一图疑似 Si 误标 Ge，按三图对照校正。', 800, 720, m('b'), { size: 25, fill: SS_COL.light, weight: 600, anchor: 'middle' });
+  }],
+
+  ['gap', '禁带典型值', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '05 · Eg 典型值（补充）', '读图量级与标准值');
+      const card0 = chCard(p, 130, 280, 420, 320, SS_COL.beam, m('a') + 0.0);
+      T(card0, 'Ge', { x: 340, y: 400, size: 27, fill: SS_COL.beam, weight: 700, anchor: 'middle' });
+      T(card0, 'Eg ≈ 0.66 eV', { x: 340, y: 478, size: 22, fill: SS_COL.chalk, weight: 600, anchor: 'middle' });
+      T(card0, '间接', { x: 340, y: 536, size: 20, fill: SS_COL.dim, anchor: 'middle' });
+      const card1 = chCard(p, 600, 280, 420, 320, SS_COL.good, m('a') + 0.5);
+      T(card1, 'Si', { x: 810, y: 400, size: 27, fill: SS_COL.good, weight: 700, anchor: 'middle' });
+      T(card1, 'Eg ≈ 1.12 eV', { x: 810, y: 478, size: 22, fill: SS_COL.chalk, weight: 600, anchor: 'middle' });
+      T(card1, '间接', { x: 810, y: 536, size: 20, fill: SS_COL.dim, anchor: 'middle' });
+      const card2 = chCard(p, 1070, 280, 420, 320, SS_COL.warm, m('a') + 1.0);
+      T(card2, 'GaAs', { x: 1280, y: 400, size: 27, fill: SS_COL.warm, weight: 700, anchor: 'middle' });
+      T(card2, 'Eg ≈ 1.42 eV', { x: 1280, y: 478, size: 22, fill: SS_COL.chalk, weight: 600, anchor: 'middle' });
+      T(card2, '直接 · 发光高效', { x: 1280, y: 536, size: 20, fill: SS_COL.dim, anchor: 'middle' });
+
+    chText(p, '课件图未标数值，以上为补充标准典型值。', 800, 720, m('b'), { size: 25, fill: SS_COL.light, weight: 600, anchor: 'middle' });
+  }],
+  ['wrap', '本章小结', (m) => {
+    const p = panel(0);
+    chHeader(p, '本章核心回顾', '四要点回顾');
+    const items = [
+      ['不满带导电，满带不导电。', 'w1', SS_COL.good],
+      ['Mg 交叠、Si 杂化修正结论。', 'w2', SS_COL.light],
+      ['Ge/Si 间接，GaAs 直接带隙。', 'w3', SS_COL.warm],
+      ['下一章波包与准动量。', 'w4', SS_COL.beam],
+    ];
+    items.forEach(([str, mark, col], i) => {
+      const y = 225 + i * 128;
+      const g = G(p, { x: -18, y, o: 0 });
+      mk('rect', { x: 110, y: -44, width: 1380, height: 96, rx: 14, fill: SS_COL.card, stroke: col, 'stroke-width': 2, 'stroke-opacity': 0.55 }, g);
+      mk('circle', { cx: 168, cy: 4, r: 25, fill: col }, g);
+      T(g, String(i + 1), { x: 168, y: 14, size: 27, fill: SS_COL.board, weight: 700, anchor: 'middle' });
+      T(g, str, { x: 224, y: 14, size: 26, fill: SS_COL.chalk, weight: 600 });
+      tw(g, { o: 1, x: 0 }, m(mark), 0.55, out);
+    });
+  }],
+
+  ['final', '章节综合练习', () => {
+    panel(0);
+  }, {
+    ask: done => quiz(SCREEN, [
+      {
+        id: 'p-full-band',
+        prompt: ['满带不导电的原因是：'],
+        build: choice(
+          [['外场下电子无空态可去'],['电子太重'],['没有电子']],
+          0,
+          '正确！不满带才有费米面附近空态。',
+          [null,'与质量无关。','满带电子最多。']),
+      },
+      {
+        id: 'p-si',
+        prompt: ['Si 是半导体而非导体，因为：'],
+        build: choice(
+          [['sp³ 杂化后价带满、导带空'],['3p 带半满'],['禁带为零']],
+          0,
+          '正确！计数须加杂化修正。',
+          [null,'那是未修正计数。','禁带约 1.12 eV。']),
+      },
+      {
+        id: 'p-direct',
+        prompt: ['直接带隙材料是：'],
+        build: choice(
+          [['GaAs'],['Si'],['Ge']],
+          0,
+          '正确！GaAs 导带底与价带顶同在 Γ。',
+          [null,'Si 间接。','Ge 间接。']),
+      },
+    ], done, '章节综合练习'),
+  }],
+  ['finish', '完成成绩单', () => { panel(0); }, { ask: finishCard }],
+].map(([id, title, run, extra]) => ({ id, title, run, ...extra }));
+
+boot();
+</script>
+</body>
+</html>

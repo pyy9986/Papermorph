@@ -1,0 +1,694 @@
+<!doctype html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>第 11 章：叠得上、连得通——组装、键合与三种堆叠方式</title>
+<link rel="icon" href="../../assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../lib/engine.css">
+<link rel="expect" href="#bar" blocking="render">
+</head>
+<body>
+<script src="../lib/engine.js"></script>
+<script src="../lib/mathjax.js"></script>
+<script src="../lib/icpkg.js"></script>
+<script src="audio/zh/timings.js"></script>
+<script>
+'use strict';
+const CHAPTER = { number: 11, title: '叠得上、连得通：组装、键合与三种堆叠方式', minutes: 6, language: 'zh', next: '../ch12/' };
+
+/* ---------- chapter helpers (hand-tuned for ch11) ---------- */
+const chText = (p, str, x, y, t0, { size = 24, fill = ICPKG_COL.chalk, anchor = 'start', weight = 500 } = {}) => {
+  const e = T(p, str, { x, y, size, fill, anchor, weight, o: 0 });
+  show(e, t0, 0.45);
+  return e;
+};
+const chHeader = (p, kicker, titleStr, t0 = 0.08) => {
+  const g = G(p, { o: 0, y: -8 });
+  T(g, kicker, { x: 84, y: 66, size: 19, fill: ICPKG_COL.dim, weight: 600 });
+  T(g, titleStr, { x: 84, y: 110, size: 37, fill: ICPKG_COL.chalk, weight: 700 });
+  tw(g, { o: 1, y: 0 }, t0, 0.42, out);
+  return g;
+};
+const chCard = (p, x, y, w, h, stroke = ICPKG_COL.dim, t0 = 0.18) => {
+  const g = G(p, { o: 0, y: 10 });
+  mk('rect', { x, y, width: w, height: h, rx: 14, fill: ICPKG_COL.card, stroke, 'stroke-width': 2.2, 'stroke-opacity': 0.68 }, g);
+  tw(g, { o: 1, y: 0 }, t0, 0.42, out);
+  return g;
+};
+// One die in cross-section; active layer = copper stripe on top (flip=true puts it at bottom).
+function chDie(p, { x, y, w = 340, h = 56, label = '', flip = false, tsv = 0, col = ICPKG_COL.si } = {}) {
+  const g = G(p, { x, y });
+  mk('rect', { x: 0, y: 0, width: w, height: h, rx: 7, fill: col, opacity: 0.42, stroke: col, 'stroke-width': 2.2 }, g);
+  mk('rect', { x: 0, y: flip ? h - 16 : 0, width: w, height: 16, fill: ICPKG_COL.cu, opacity: 0.9 }, g);
+  for (let i = 0; i < tsv; i++) {
+    const px = 44 + i * ((w - 88) / Math.max(1, tsv - 1));
+    mk('rect', { x: px - 6, y: -3, width: 12, height: h + 6, fill: ICPKG_COL.cu, stroke: ICPKG_COL.board, 'stroke-width': 1.3 }, g);
+  }
+  if (label) T(g, label, { x: w / 2, y: h / 2 + (flip ? -2 : 16), size: 17, fill: ICPKG_COL.chalk, weight: 700, anchor: 'middle' });
+  return g;
+}
+// Wafer top view: circle with deterministic die grid; bad = Set of "r,c" keys.
+function chWafer(p, { cx, cy, r = 150, bad = new Set(), placed = null } = {}) {
+  const g = G(p);
+  mk('circle', { cx, cy, r, fill: ICPKG_COL.si, opacity: 0.16, stroke: ICPKG_COL.si, 'stroke-width': 2.6 }, g);
+  const n = 5, cell = (r * 2 - 36) / n;
+  for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) {
+    const x = cx - r + 18 + j * cell, y = cy - r + 18 + i * cell;
+    const dx = x + cell / 2 - cx, dy = y + cell / 2 - cy;
+    if (dx * dx + dy * dy > (r - 26) * (r - 26)) continue;
+    const isBad = bad.has(i + ',' + j);
+    const isPlaced = placed && placed.has(i + ',' + j);
+    mk('rect', { x: x + 3, y: y + 3, width: cell - 6, height: cell - 6, rx: 5,
+      fill: isBad ? ICPKG_COL.bad : (isPlaced ? ICPKG_COL.bump : ICPKG_COL.emc),
+      opacity: isPlaced ? 0.95 : 0.55, stroke: ICPKG_COL.board, 'stroke-width': 1.4 }, g);
+    if (isBad) T(g, '✕', { x: x + cell / 2, y: y + cell / 2 + 7, size: 19, fill: ICPKG_COL.board, weight: 700, anchor: 'middle' });
+  }
+  return g;
+}
+const Q1_CARD = { x: 48, y: 170, w: 452, cls: 'side' };
+const FINAL_ROWS = [
+  {
+    parts: [TX(String.raw`\text{C4 节距下限区间：}\quad `), { box: '60' }, TX(String.raw`\text{–}80\ \mu\mathrm{m}`)],
+    why: '课件 p62：节距小至 60–80 μm 以下时，回流凸点间短路、良率降低。',
+    hint: '临界区下限是 60 μm，上限 80 μm。',
+  },
+  {
+    parts: [TX(String.raw`\text{大马士革铜种子层厚度} \approx `), { box: '200' }, TX(String.raw`\ \mathrm{nm}`)],
+    why: '课件 p75：PVD 先沉积 Ti/Ta 阻挡层，再沉积约 200 nm 薄铜种子层。',
+    hint: '种子层是百纳米量级，不是微米量级。',
+  },
+];
+
+/* ---------- BEATS (15 beats, matching narration.zh.json) ---------- */
+const BEATS = [
+  ['intro', '叠得上、连得通', (m, D) => {
+    const g = G(scene, { o: 0, y: 18 });
+    T(g, 'UNIT 3 · 第 11 章 · 三维封装', { x: 800, y: 116, size: 26, fill: ICPKG_COL.emc, weight: 700, anchor: 'middle' });
+    T(g, '叠得上、连得通', { x: 800, y: 196, size: 64, fill: ICPKG_COL.chalk, weight: 700, anchor: 'middle' });
+    T(g, '组装、键合与三种堆叠方式（L12 p58–p76）', { x: 800, y: 254, size: 29, fill: ICPKG_COL.dim, anchor: 'middle' });
+    tw(g, { o: 1, y: 0 }, 0.12, 0.85, out);
+    // Hero: three dies descending onto a substrate, one question tag per interface.
+    const hero = G(scene, { o: 0 });
+    show(hero, m('a'), 0.4);
+    mk('rect', { x: 540, y: 684, width: 520, height: 38, rx: 8, fill: ICPKG_COL.substrate, opacity: 0.85 }, hero);
+    T(hero, '封装基板', { x: 800, y: 710, size: 17, fill: ICPKG_COL.chalk, weight: 700, anchor: 'middle' });
+    for (let i = 0; i < 8; i++) mk('circle', { cx: 592 + i * 60, cy: 742, r: 13, fill: ICPKG_COL.bump, stroke: ICPKG_COL.board, 'stroke-width': 1.6 }, hero);
+    const tags = [['组装：怎样摆到一起？', ICPKG_COL.si], ['键合：靠什么连？', ICPKG_COL.bump], ['堆叠：面朝哪边？', ICPKG_COL.cu]];
+    for (let i = 0; i < 3; i++) {
+      const dy = 596 - i * 92;
+      const die = chDie(hero, { x: 610, y: dy - 120, w: 380, h: 56, tsv: 4, label: i === 2 ? '逻辑芯片' : '存储芯片' });
+      put(die, { o: 0 });
+      tw(die, { o: 1, y: dy }, m('a') + 0.5 + i * 1.0, 0.75, out);
+      const tag = G(hero, { o: 0 });
+      show(tag, m('b') + i * 0.7, 0.45);
+      const tx = i % 2 ? 1120 : 480, anchor = i % 2 ? 'start' : 'end';
+      T(tag, tags[i][0], { x: tx, y: dy + 36, size: 25, fill: tags[i][1], weight: 700, anchor });
+      mk('line', { x1: i % 2 ? 996 : 604, y1: dy + 28, x2: i % 2 ? 1112 : 488, y2: dy + 28, stroke: tags[i][1], 'stroke-width': 2, 'stroke-dasharray': '5 5' }, tag);
+    }
+    tw(g, { o: 0, y: -16 }, D - 0.75, 0.6);
+    hide(hero, D - 0.75, 0.6);
+  }],
+
+  ['framework', '三分类框架', (m) => {
+    const p = panel(0);
+    chHeader(p, '01 · 分类框架（L12 p58）', '组装、键合、堆叠：三问拆开答');
+    const cols = [
+      ['组装技术', '芯片间怎样组装制造', '逐颗？上晶圆？整片？', ICPKG_COL.si, 'a'],
+      ['键合技术', '形成互连的材料与工艺', '室温？180 ℃？300–400 ℃？', ICPKG_COL.bump, 'b'],
+      ['堆叠技术', '芯片堆叠的方向类型', '面对面？面对背？', ICPKG_COL.cu, 'c'],
+    ];
+    cols.forEach(([title, what, ask, col, mark], i) => {
+      const x = 84 + i * 492;
+      const card = chCard(p, x, 196, 460, 440, col, m(mark));
+      T(card, title, { x: x + 230, y: 262, size: 32, fill: col, weight: 700, anchor: 'middle' });
+      const stage = G(card, { o: 0 });
+      show(stage, m(mark) + 0.35, 0.5);
+      if (i === 0) { // pick arm lowering a die onto another
+        chDie(stage, { x: x + 90, y: 470, w: 280, h: 46, label: '下层芯片' });
+        const arm = G(stage, { y: -26 });
+        mk('line', { x1: x + 230, y1: 300, x2: x + 230, y2: 368, stroke: ICPKG_COL.dim, 'stroke-width': 5 }, arm);
+        mk('rect', { x: x + 150, y: 368, width: 160, height: 14, rx: 6, fill: ICPKG_COL.dim }, arm);
+        chDie(arm, { x: x + 130, y: 382, w: 200, h: 40, label: '拾放' });
+        tw(arm, { y: 22 }, m(mark) + 0.8, 1.3, io);
+      } else if (i === 1) { // two faces, glowing interface
+        chDie(stage, { x: x + 80, y: 316, w: 300, h: 52, flip: true, label: '上层芯片' });
+        chDie(stage, { x: x + 80, y: 448, w: 300, h: 52, label: '下层芯片' });
+        for (let j = 0; j < 5; j++) mk('circle', { cx: x + 128 + j * 52, cy: 408, r: 15, fill: ICPKG_COL.bump, stroke: ICPKG_COL.board, 'stroke-width': 1.8 }, stage);
+        const glow = mk('rect', { x: x + 80, y: 392, width: 300, height: 32, fill: ICPKG_COL.bump, opacity: 0 }, stage);
+        prog(q => glow.setAttribute('opacity', String(0.12 + 0.2 * Math.abs(Math.sin(q * Math.PI * 3)))), m(mark) + 0.8, 4.5, lin);
+      } else { // face-to-face vs face-to-back mini pair
+        chDie(stage, { x: x + 60, y: 330, w: 160, h: 40, flip: true });
+        chDie(stage, { x: x + 60, y: 386, w: 160, h: 40 });
+        T(stage, '面对面', { x: x + 140, y: 462, size: 18, fill: ICPKG_COL.emc, weight: 700, anchor: 'middle' });
+        chDie(stage, { x: x + 244, y: 330, w: 160, h: 40 });
+        chDie(stage, { x: x + 244, y: 386, w: 160, h: 40 });
+        T(stage, '面对背', { x: x + 324, y: 462, size: 18, fill: ICPKG_COL.si, weight: 700, anchor: 'middle' });
+      }
+      T(card, what, { x: x + 230, y: 562, size: 23, fill: ICPKG_COL.chalk, weight: 600, anchor: 'middle' });
+      T(card, ask, { x: x + 230, y: 604, size: 21, fill: col, weight: 700, anchor: 'middle' });
+      if (i < 2) icpkgArrow(p, x + 466, 416, x + 488, 416, { color: ICPKG_COL.dim, width: 3.4, head: 12 });
+    });
+    chText(p, '芯片间互连 = 堆叠中一颗 IC 与另一颗 IC 之间的垂直互连（p58）。', 800, 716, m('c') + 2.4,
+      { size: 25, fill: ICPKG_COL.bump, weight: 600, anchor: 'middle' });
+  }],
+
+  ['assembly', '三种组装方式', (m) => {
+    const p = panel(0);
+    chHeader(p, '02 · 组装技术（L12 p59–p60）', '逐颗拾放、拾放到晶圆、整片对压');
+    const bad = new Set(['0,2', '1,4', '2,1', '3,3', '4,0']);
+    const cols = [
+      ['D2D 芯片-芯片', '灵活 · 全部 KGD', '薄芯片难处理 · 产量低 · 成本高', ICPKG_COL.si, 'a'],
+      ['D2W 芯片-晶圆', '灵活 · KGD 单侧 · 成品率高', '仍需处理薄芯片 · 产量中等', ICPKG_COL.emc, 'b'],
+      ['W2W 晶圆-晶圆', '整片组装 · 低成本', '需高成品率 · 受尺寸匹配限制', ICPKG_COL.cu, 'c'],
+    ];
+    cols.forEach(([title, good, cost, col, mark], i) => {
+      const x = 84 + i * 492, cx = x + 230;
+      const card = chCard(p, x, 196, 460, 470, col, m(mark));
+      T(card, title, { x: cx, y: 254, size: 27, fill: col, weight: 700, anchor: 'middle' });
+      const stage = G(card, { o: 0 });
+      show(stage, m(mark) + 0.35, 0.5);
+      if (i === 0) { // top view: dies landing one by one on a carrier grid
+        for (let r2 = 0; r2 < 3; r2++) for (let c2 = 0; c2 < 3; c2++) {
+          mk('rect', { x: cx - 138 + c2 * 96, y: 306 + r2 * 78, width: 84, height: 66, rx: 7, fill: 'none', stroke: ICPKG_COL.dim, 'stroke-width': 1.6, 'stroke-dasharray': '5 5' }, stage);
+        }
+        const order = [[0, 0], [0, 1], [0, 2], [1, 0], [1, 1], [1, 2], [2, 0], [2, 1], [2, 2]];
+        order.forEach(([r2, c2], k) => {
+          const d = G(stage, { o: 0, y: -34 });
+          mk('rect', { x: cx - 138 + c2 * 96, y: 306 + r2 * 78, width: 84, height: 66, rx: 7, fill: ICPKG_COL.si, opacity: 0.75, stroke: ICPKG_COL.board, 'stroke-width': 1.6 }, d);
+          tw(d, { o: 1, y: 0 }, m(mark) + 0.7 + k * 0.42, 0.45, out);
+        });
+      } else if (i === 1) { // known-good dies placed onto wafer sites
+        chWafer(stage, { cx, cy: 428, r: 138, placed: new Set(['1,1', '1,3', '2,2', '3,1', '3,3']) });
+        const incoming = G(stage, { o: 0, y: -40 });
+        mk('rect', { x: cx - 34, y: 300, width: 68, height: 54, rx: 7, fill: ICPKG_COL.bump, stroke: ICPKG_COL.board, 'stroke-width': 1.8 }, incoming);
+        T(incoming, 'KGD', { x: cx, y: 334, size: 17, fill: ICPKG_COL.board, weight: 700, anchor: 'middle' });
+        tw(incoming, { o: 1, y: 66 }, m(mark) + 0.8, 1.4, io);
+      } else { // two whole wafers pressing together
+        const top = G(stage, { o: 0, y: -30 });
+        chWafer(top, { cx, cy: 392, r: 118, bad });
+        tw(top, { o: 0.92, y: 26 }, m(mark) + 0.8, 1.5, io);
+        chWafer(stage, { cx, cy: 452, r: 118, bad: new Set(['1,2', '3,0', '4,3']) });
+        icpkgArrow(stage, cx - 168, 330, cx - 168, 420, { color: ICPKG_COL.cu, width: 4, head: 14 });
+        icpkgArrow(stage, cx + 168, 330, cx + 168, 420, { color: ICPKG_COL.cu, width: 4, head: 14 });
+      }
+      T(card, good, { x: cx, y: 604, size: 20, fill: ICPKG_COL.emc, weight: 700, anchor: 'middle' });
+      T(card, cost, { x: cx, y: 640, size: 19, fill: ICPKG_COL.bad, weight: 600, anchor: 'middle' });
+    });
+    chText(p, '关键指标：产量与可制造性——良率、对齐、互连密度、测试能力共同决定（p59–p60）。', 800, 742, m('c') + 2.6,
+      { size: 24, fill: ICPKG_COL.bump, weight: 600, anchor: 'middle' });
+  }],
+
+  ['kgd', 'KGD 与良率（定性）', (m) => {
+    const p = panel(0);
+    chHeader(p, '02 · 组装技术（L12 p59–p60）', '已知良品芯片：先筛，再叠');
+    const bad = new Set(['0,2', '1,4', '2,1', '3,3', '4,0', '2,4']);
+    const left = chCard(p, 84, 196, 520, 470, ICPKG_COL.emc, m('a'));
+    T(left, '一片晶圆：好 / 坏芯片（定性示意）', { x: 344, y: 252, size: 23, fill: ICPKG_COL.chalk, weight: 700, anchor: 'middle' });
+    const wstage = G(left, { o: 0 });
+    show(wstage, m('a') + 0.35, 0.5);
+    chWafer(wstage, { cx: 344, cy: 452, r: 168, bad });
+    T(left, '绿：已知良品 KGD', { x: 150, y: 640, size: 19, fill: ICPKG_COL.emc, weight: 700 });
+    T(left, '红 ✕：坏芯片', { x: 400, y: 640, size: 19, fill: ICPKG_COL.bad, weight: 700 });
+    // Middle: pick only green.
+    const mid = chCard(p, 636, 196, 420, 470, ICPKG_COL.si, m('b'));
+    T(mid, '逐颗组装：只挑绿的', { x: 846, y: 252, size: 23, fill: ICPKG_COL.si, weight: 700, anchor: 'middle' });
+    const mstage = G(mid, { o: 0 });
+    show(mstage, m('b') + 0.35, 0.5);
+    for (let k = 0; k < 3; k++) {
+      const d = G(mstage, { o: 0, y: -30 });
+      mk('rect', { x: 726, y: 300 + k * 92, width: 240, height: 64, rx: 8, fill: ICPKG_COL.emc, opacity: 0.8, stroke: ICPKG_COL.board, 'stroke-width': 1.8 }, d);
+      T(d, 'KGD ✓', { x: 846, y: 341 + k * 92, size: 21, fill: ICPKG_COL.board, weight: 700, anchor: 'middle' });
+      tw(d, { o: 1, y: 0 }, m('b') + 0.7 + k * 0.7, 0.55, out);
+    }
+    T(mid, '坏芯片组装前筛掉', { x: 846, y: 612, size: 20, fill: ICPKG_COL.emc, weight: 700, anchor: 'middle' });
+    // Right: whole-wafer pairing, bad sites pair up; size mismatch sketch.
+    const right = chCard(p, 1088, 196, 428, 470, ICPKG_COL.bad, m('c'));
+    T(right, '整片对压：没得挑', { x: 1302, y: 252, size: 23, fill: ICPKG_COL.bad, weight: 700, anchor: 'middle' });
+    const rstage = G(right, { o: 0 });
+    show(rstage, m('c') + 0.35, 0.5);
+    chWafer(rstage, { cx: 1302, cy: 400, r: 118, bad });
+    T(right, '坏位置一起键合', { x: 1302, y: 556, size: 20, fill: ICPKG_COL.bad, weight: 700, anchor: 'middle' });
+    // size-mismatch: two grids offset
+    mk('rect', { x: 1172, y: 586, width: 260, height: 30, fill: ICPKG_COL.si, opacity: 0.4, stroke: ICPKG_COL.si, 'stroke-width': 2 }, rstage);
+    [1204, 1268, 1332, 1396].forEach(x => mk('line', { x1: x, y1: 586, x2: x, y2: 616, stroke: ICPKG_COL.board, 'stroke-width': 2.4 }, rstage));
+    mk('rect', { x: 1196, y: 622, width: 260, height: 30, fill: ICPKG_COL.cu, opacity: 0.4, stroke: ICPKG_COL.cu, 'stroke-width': 2 }, rstage);
+    [1228, 1292, 1356, 1420].forEach(x => mk('line', { x1: x, y1: 622, x2: x, y2: 652, stroke: ICPKG_COL.board, 'stroke-width': 2.4 }, rstage));
+    chText(p, '整片受芯片尺寸与布局匹配限制；本页只作定性演示，不编造良率数值。', 800, 742, m('c') + 2.2,
+      { size: 24, fill: ICPKG_COL.bump, weight: 600, anchor: 'middle' });
+  }],
+
+  ['bonding', '三种键合与温度标尺', (m) => {
+    const p = panel(0);
+    chHeader(p, '03 · 键合技术（L12 p61–p62）', '直接键合、C4、热压：温度差很多');
+    const cols = [
+      ['直接键合', '室温 · 固体', '范德华力弱键合 → 退火加强', '对准要求高', ICPKG_COL.emc, 'a'],
+      ['C4 倒装键合', '180 ℃ · 黏性焊料', '焊料熔化 · 界面湿润性连接', '对准要求低 · 节距受限', ICPKG_COL.bump, 'b'],
+      ['热压键合', '铜 300–400 ℃', '高温高压金属键合 · 扩散慢', '对准超高 · 产量较低', ICPKG_COL.cu, 'c'],
+    ];
+    cols.forEach(([title, temp, how, note, col, mark], i) => {
+      const x = 84 + i * 492, cx = x + 230;
+      const card = chCard(p, x, 196, 460, 396, col, m(mark));
+      T(card, title, { x: cx, y: 252, size: 28, fill: col, weight: 700, anchor: 'middle' });
+      T(card, temp, { x: cx, y: 292, size: 21, fill: ICPKG_COL.chalk, weight: 700, anchor: 'middle' });
+      const stage = G(card, { o: 0 });
+      show(stage, m(mark) + 0.35, 0.5);
+      const top = G(stage, { o: 0, y: -34 });
+      chDie(top, { x: x + 80, y: 330, w: 300, h: 50, flip: true, label: '上层' });
+      tw(top, { o: 1, y: i === 1 ? -6 : 0 }, m(mark) + 0.7, 1.1, io);
+      chDie(stage, { x: x + 80, y: 430, w: 300, h: 50, label: '下层' });
+      if (i === 0) { // flat oxide interface, dashed attraction marks
+        mk('rect', { x: x + 80, y: 380, width: 300, height: 50, fill: ICPKG_COL.emc, opacity: 0.28 }, stage);
+        for (let j = 0; j < 6; j++) T(stage, '⌒', { x: x + 116 + j * 46, y: 414, size: 22, fill: ICPKG_COL.emc, weight: 700, anchor: 'middle' });
+        T(stage, '氧化物融合界面', { x: cx, y: 518, size: 18, fill: ICPKG_COL.emc, weight: 700, anchor: 'middle' });
+      } else if (i === 1) { // molten solder balls wetting both pads
+        for (let j = 0; j < 5; j++) {
+          const bx = x + 128 + j * 52;
+          mk('ellipse', { cx: bx, cy: 405, rx: 19, ry: 24, fill: ICPKG_COL.bump, stroke: ICPKG_COL.board, 'stroke-width': 1.8 }, stage);
+        }
+        T(stage, '焊球湿润上下焊盘', { x: cx, y: 518, size: 18, fill: ICPKG_COL.bump, weight: 700, anchor: 'middle' });
+      } else { // copper pillars pressed, pressure arrows, heat tint
+        for (let j = 0; j < 5; j++) mk('rect', { x: x + 112 + j * 52, y: 380, width: 30, height: 50, fill: ICPKG_COL.cu, stroke: ICPKG_COL.board, 'stroke-width': 1.6 }, stage);
+        icpkgArrow(stage, x + 110, 306, x + 110, 336, { color: ICPKG_COL.bad, width: 4, head: 13 });
+        icpkgArrow(stage, x + 350, 306, x + 350, 336, { color: ICPKG_COL.bad, width: 4, head: 13 });
+        T(stage, '铜-铜界面在压力下结合', { x: cx, y: 518, size: 18, fill: ICPKG_COL.cu, weight: 700, anchor: 'middle' });
+      }
+      T(card, how, { x: cx, y: 552, size: 19, fill: ICPKG_COL.chalk, weight: 600, anchor: 'middle' });
+      T(card, note, { x: cx, y: 586, size: 19, fill: col, weight: 700, anchor: 'middle' });
+    });
+    // Temperature scale 0-450 C, self-drawn, markers land with each column.
+    const scale = G(p, { o: 0 });
+    show(scale, m('a') + 0.4, 0.5);
+    const sx0 = 220, sx1 = 1380, sy = 682, tx = t => sx0 + (t / 450) * (sx1 - sx0);
+    mk('line', { x1: sx0, y1: sy, x2: sx1, y2: sy, stroke: ICPKG_COL.dim, 'stroke-width': 3.4, 'stroke-linecap': 'round' }, scale);
+    [0, 100, 200, 300, 400].forEach(t => {
+      mk('line', { x1: tx(t), y1: sy - 9, x2: tx(t), y2: sy + 9, stroke: ICPKG_COL.dim, 'stroke-width': 2.4 }, scale);
+      T(scale, t + ' ℃', { x: tx(t), y: sy + 40, size: 17, fill: ICPKG_COL.dim, anchor: 'middle' });
+    });
+    const marks = [[25, '直接键合 室温', ICPKG_COL.emc, 'a'], [180, 'C4 180 ℃', ICPKG_COL.bump, 'b'], [350, '热压铜 300–400 ℃', ICPKG_COL.cu, 'c']];
+    marks.forEach(([t, label, col, mark]) => {
+      const g = G(scale, { o: 0 });
+      show(g, m(mark) + 0.9, 0.45);
+      if (t === 350) mk('rect', { x: tx(300), y: sy - 8, width: tx(400) - tx(300), height: 16, rx: 8, fill: col, opacity: 0.55 }, g);
+      mk('circle', { cx: tx(t), cy: sy, r: 12, fill: col, stroke: ICPKG_COL.board, 'stroke-width': 3 }, g);
+      T(g, label, { x: tx(t), y: sy - 30, size: 19, fill: col, weight: 700, anchor: 'middle' });
+    });
+    chText(p, '温度标尺为课件定值锚点（p61）；选哪种键合，还看 I/O 节距、成本与成品率（p62）。', 800, 778, m('c') + 2.2,
+      { size: 22, fill: ICPKG_COL.dim, anchor: 'middle' });
+  }],
+
+  ['pitch', 'C4 节距界限', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '03 · 键合技术（L12 p62）', '节距越小，C4 越容易短路');
+    const fig = icpkgPitchExplorer(p, { x: 84, y: 170, w: 1010, h: 570, init: { pitch: 150 } });
+    prog(q => fig.to({ pitch: 150 - 70 * q }), m('b'), icpkgDur(m('b'), 6, D), io);
+    prog(q => fig.to({ pitch: 80 - 38 * q }), m('b') + 6.5, icpkgDur(m('b') + 6.5, 5, D), io);
+    const side = G(p);
+    chText(side, '课件界限（p62）', 1130, 250, m('a'), { size: 22, fill: ICPKG_COL.dim, weight: 700 });
+    chText(side, '≥ 80 μm：安全区', 1130, 304, m('a') + 0.3, { size: 24, fill: ICPKG_COL.emc, weight: 700 });
+    chText(side, '60–80 μm：临界区', 1130, 352, m('b'), { size: 24, fill: ICPKG_COL.bump, weight: 700 });
+    chText(side, '回流粘连风险上升', 1130, 392, m('b') + 0.4, { size: 20, fill: ICPKG_COL.dim });
+    chText(side, '< 60 μm：短路', 1130, 452, m('c'), { size: 24, fill: ICPKG_COL.bad, weight: 700 });
+    chText(side, '改用热压键合', 1130, 512, m('c') + 0.5, { size: 22, fill: ICPKG_COL.cu, weight: 700 });
+    chText(side, '或室温直接键合', 1130, 552, m('c') + 0.8, { size: 22, fill: ICPKG_COL.emc, weight: 700 });
+    chText(side, '焊球尺寸为示意', 1130, 640, m('c') + 1.4, { size: 19, fill: ICPKG_COL.dim });
+  }],
+
+  ['q1', '随堂测验 1', () => {
+    const p = panel(0);
+    chHeader(p, '随堂测验 1 · 交互实验', '把 C4 节距调回安全区');
+    const fig = icpkgPitchExplorer(p, { x: 540, y: 170, w: 990, h: 570, init: { pitch: 45 } });
+    S.q1Fig = fig;
+  }, {
+    ask: done => quiz(Q1_CARD, [
+      {
+        id: 'c-pitch-safe',
+        prompt: ['拖动右侧节距滑杆（或聚焦后按 ← / →），把 I/O 节距调到 C4 安全区（≥ 80 μm）。'],
+        build: icpkgSliderTask(
+          { live: (on, cb) => S.q1Fig.live(on, cb), to: v => S.q1Fig.to(v) },
+          {
+            getVal: () => S.q1Fig.getPitch(),
+            step: 2, min: 30, max: 160,
+            format: v => `当前节距 = ${Math.round(v)} μm（${icpkgPitchVerdict(v) === 'c4-ok' ? '安全区' : icpkgPitchVerdict(v) === 'c4-marginal' ? '临界区' : '短路区'}）`,
+            predicate: v => v >= 80,
+            why: '正确！节距 ≥ 80 μm 时 C4 回流焊球互不粘连（L12 p62）。',
+            hintMsg: '还在危险区：60–80 μm 是临界区、< 60 μm 会短路。继续向右拖。',
+            answerVal: 110,
+            hint: '拖动节距滑杆或按 ← / → 调整，按 Enter 检查',
+          }),
+      },
+      {
+        id: 'c-pitch-why',
+        prompt: ['若设计要求节距只有 40 μm，合理的键合路线是：'],
+        build: choice(
+          [
+            ['改用热压键合或直接键合'],
+            ['继续 C4，把回流温度再升高'],
+            ['继续 C4，焊球做得更大'],
+          ],
+          0,
+          '正确！40 μm 已低于 60–80 μm 界限，C4 回流必然短路；热压（铜 300–400 ℃）或直接键合（室温）才能走细间距（p61–p62）。',
+          [
+            null,
+            '温度更高焊料更易摊开粘连，短路更严重。',
+            '焊球越大相邻间隙越小，粘连更严重。',
+          ]),
+      },
+    ], done, '随堂测验 1'),
+  }],
+
+  ['stacking', '三种堆叠方式', (m) => {
+    const p = panel(0);
+    chHeader(p, '04 · 堆叠技术（L12 p63–p69）', '间距差两个数量级的三种堆叠');
+    const cols = [
+      ['SOI 面对背', '约 0.4 μm', 0.4, ICPKG_COL.emc, 'a', '玻璃临时载板：需要', '对准：亚微米级精确', '扩展 >2 层：可以'],
+      ['面对面', '约 10 μm', 10, ICPKG_COL.bump, 'b', '玻璃临时载板：不需要', '对准：几微米级', '扩展 >2 层：不可以'],
+      ['体硅面对背', '20–50 μm', 35, ICPKG_COL.si, 'c', '玻璃临时载板：需要', '对准：最为宽松', '扩展 >2 层：可以'],
+    ];
+    cols.forEach(([title, gapTxt, gap, col, mark, carrier, align, expand], i) => {
+      const x = 84 + i * 492, cx = x + 230;
+      const card = chCard(p, x, 196, 460, 486, col, m(mark));
+      T(card, title, { x: cx, y: 250, size: 27, fill: col, weight: 700, anchor: 'middle' });
+      const stage = G(card, { o: 0 });
+      show(stage, m(mark) + 0.35, 0.5);
+      const visualGap = i === 0 ? 8 : i === 1 ? 34 : 62; // log-scaled, labelled below
+      const lowY = 428, dieH = 48;
+      if (i === 0) { // SOI: substrate removed, glass carrier on top
+        mk('rect', { x: x + 90, y: 340, width: 280, height: 22, rx: 5, fill: ICPKG_COL.si, opacity: 0.3, stroke: ICPKG_COL.si, 'stroke-width': 2, 'stroke-dasharray': '6 4' }, stage);
+        T(stage, '玻璃临时载板', { x: cx, y: 356, size: 15, fill: ICPKG_COL.si, weight: 700, anchor: 'middle' });
+        chDie(stage, { x: x + 90, y: lowY - visualGap - dieH, w: 280, h: dieH, flip: true, label: '器件层（衬底已去除）' });
+        chDie(stage, { x: x + 90, y: lowY, w: 280, h: dieH, label: '器件层' });
+      } else if (i === 1) { // face-to-face Cu-Cu, deep via out
+        chDie(stage, { x: x + 90, y: lowY - visualGap - dieH, w: 280, h: dieH, flip: true, label: '器件层' });
+        chDie(stage, { x: x + 90, y: lowY, w: 280, h: dieH, label: '器件层' });
+        for (let j = 0; j < 5; j++) mk('rect', { x: x + 124 + j * 48, y: lowY - visualGap, width: 22, height: visualGap, fill: ICPKG_COL.cu, stroke: ICPKG_COL.board, 'stroke-width': 1.4 }, stage);
+        mk('rect', { x: cx + 96, y: lowY - visualGap - dieH, width: 16, height: dieH + visualGap + dieH, fill: ICPKG_COL.cu, opacity: 0.85 }, stage);
+        T(stage, '深通孔引出信号', { x: cx, y: 330, size: 16, fill: ICPKG_COL.cu, weight: 700, anchor: 'middle' });
+      } else { // bulk: thick substrates stay, big vias
+        mk('rect', { x: x + 90, y: 292, width: 280, height: 30, rx: 5, fill: ICPKG_COL.si, opacity: 0.3, stroke: ICPKG_COL.si, 'stroke-width': 2, 'stroke-dasharray': '6 4' }, stage);
+        T(stage, '玻璃临时载板', { x: cx, y: 313, size: 15, fill: ICPKG_COL.si, weight: 700, anchor: 'middle' });
+        chDie(stage, { x: x + 90, y: lowY - visualGap - dieH, w: 280, h: dieH, flip: true, tsv: 3, label: '体硅（不可去除）' });
+        chDie(stage, { x: x + 90, y: lowY, w: 280, h: dieH, label: '器件层' });
+      }
+      // log-scale gap bar: length ~ log10(gap/0.4)
+      const barW = 36 + Math.log10(gap / 0.4) * 128;
+      mk('rect', { x: x + 70, y: 506, width: barW, height: 20, rx: 10, fill: col, opacity: 0.85 }, stage);
+      T(stage, '最小间距 ' + gapTxt, { x: x + 70, y: 500, size: 19, fill: col, weight: 700 });
+      T(card, carrier, { x: x + 70, y: 566, size: 19, fill: ICPKG_COL.chalk, weight: 600 });
+      T(card, align, { x: x + 70, y: 602, size: 19, fill: ICPKG_COL.chalk, weight: 600 });
+      T(card, expand, { x: x + 70, y: 638, size: 19, fill: ICPKG_COL.chalk, weight: 600 });
+    });
+    chText(p, '间距条为对数缩放（数值 p69）；课件表头「圈对背 / 圈对圈」为笔误，校正为面对背 / 面对面。', 800, 742, m('c') + 2.4,
+      { size: 23, fill: ICPKG_COL.bump, weight: 600, anchor: 'middle' });
+  }],
+
+  ['role', '封装作用演变与中介层', (m) => {
+    const p = panel(0);
+    chHeader(p, '05 · 封装的角色（L12 p70）', '从测试帮手到间距过渡层');
+    const stages = [
+      ['传统观点', '帮助 3D 堆叠中 IC 测试', ICPKG_COL.dim, 'a'],
+      ['凸点间距减小', '封装作中间过渡层', ICPKG_COL.si, 'b'],
+      ['间距进一步减小', '加入中介层再过渡', ICPKG_COL.emc, 'c'],
+      ['多芯片 / 3D IC', '缩短芯片间互连 · 性能大涨', ICPKG_COL.cu, 'c'],
+    ];
+    stages.forEach(([title, note, col, mark], i) => {
+      const x = 84 + i * 372, cx = x + 170;
+      const card = chCard(p, x, 216, 340, 400, col, m(mark) + (i === 3 ? 1.6 : 0));
+      T(card, title, { x: cx, y: 272, size: 24, fill: col, weight: 700, anchor: 'middle' });
+      const stage = G(card, { o: 0 });
+      show(stage, m(mark) + 0.35 + (i === 3 ? 1.6 : 0), 0.5);
+      if (i === 0) { // probe needles testing a stack
+        chDie(stage, { x: x + 60, y: 420, w: 220, h: 42, label: '堆叠芯片' });
+        chDie(stage, { x: x + 60, y: 366, w: 220, h: 42 });
+        [110, 170, 230].forEach(dx => {
+          icpkgArrow(stage, x + dx, 300, x + dx, 356, { color: ICPKG_COL.bump, width: 3, head: 11 });
+        });
+        T(stage, '测试探针', { x: cx, y: 500, size: 18, fill: ICPKG_COL.bump, weight: 700, anchor: 'middle' });
+      } else if (i === 1 || i === 2) { // fan-out: fine pitch -> coarse pitch, interposer added in stage 3
+        chDie(stage, { x: x + 70, y: 306, w: 200, h: 42, label: '芯片' });
+        for (let j = 0; j < 7; j++) mk('circle', { cx: x + 92 + j * 26, cy: 360, r: 7, fill: ICPKG_COL.bump }, stage);
+        if (i === 2) {
+          mk('rect', { x: x + 46, y: 384, width: 248, height: 34, rx: 6, fill: ICPKG_COL.si, opacity: 0.5, stroke: ICPKG_COL.si, 'stroke-width': 2.2 }, stage);
+          T(stage, '中介层', { x: cx, y: 407, size: 17, fill: ICPKG_COL.chalk, weight: 700, anchor: 'middle' });
+        }
+        const subY = i === 2 ? 452 : 420;
+        mk('rect', { x: x + 30, y: subY, width: 280, height: 34, rx: 6, fill: ICPKG_COL.substrate, opacity: 0.85 }, stage);
+        T(stage, '封装基板', { x: cx, y: subY + 23, size: 16, fill: ICPKG_COL.chalk, weight: 700, anchor: 'middle' });
+        for (let j = 0; j < 5; j++) {
+          const bx = x + 62 + j * 54;
+          mk('line', { x1: x + 92 + j * 39, y1: 368, x2: bx, y2: subY, stroke: ICPKG_COL.cu, 'stroke-width': 2.4 }, stage);
+          mk('circle', { cx: bx, cy: subY + 52, r: 12, fill: ICPKG_COL.bump, stroke: ICPKG_COL.board, 'stroke-width': 1.6 }, stage);
+        }
+        T(stage, i === 2 ? '细间距 → 中介层 → 粗间距' : '细间距扇出到粗间距', { x: cx, y: 552, size: 17, fill: col, weight: 700, anchor: 'middle' });
+      } else { // two dies, short bright link between them
+        chDie(stage, { x: x + 36, y: 380, w: 128, h: 88, label: '芯片 A' });
+        chDie(stage, { x: x + 176, y: 380, w: 128, h: 88, label: '芯片 B' });
+        const link = path(stage, `M${x + 164} 424 H${x + 176}`, { stroke: ICPKG_COL.bump, 'stroke-width': 7, fill: 'none' }, { d: 0 });
+        draw(link, m('c') + 2.2, 0.6);
+        const pulse = mk('circle', { cx: x + 170, cy: 424, r: 11, fill: ICPKG_COL.bump, opacity: 0 }, stage);
+        prog(q => pulse.setAttribute('opacity', String(0.35 + 0.6 * Math.abs(Math.sin(q * Math.PI * 4)))), m('c') + 2.8, 4, lin);
+        T(stage, '互连越短 · 性能越高', { x: cx, y: 520, size: 18, fill: ICPKG_COL.cu, weight: 700, anchor: 'middle' });
+      }
+      T(card, note, { x: cx, y: 592, size: 18, fill: ICPKG_COL.chalk, weight: 600, anchor: 'middle' });
+      if (i < 3) icpkgArrow(p, x + 346, 416, x + 366, 416, { color: ICPKG_COL.dim, width: 3.2, head: 11 });
+    });
+    chText(p, '一句话：间距一路变小，封装一路接力——基板、中介层，都是间距的翻译官。', 800, 700, m('c') + 3.4,
+      { size: 25, fill: ICPKG_COL.bump, weight: 600, anchor: 'middle' });
+  }],
+
+  ['bga', '有机 BGA 层构剖面', (m) => {
+    const p = panel(0);
+    chHeader(p, '06 · 有机 BGA 封装（L12 p71–p72）', '剖开一块有机基板');
+    const bx = 300, bw = 760;
+    const stage = G(p, { o: 0 });
+    show(stage, m('a'), 0.5);
+    // Die on top with bumps
+    chDie(stage, { x: bx + 180, y: 206, w: 400, h: 54, label: '芯片' });
+    for (let j = 0; j < 7; j++) mk('circle', { cx: bx + 226 + j * 52, cy: 276, r: 12, fill: ICPKG_COL.bump, stroke: ICPKG_COL.board, 'stroke-width': 1.6 }, stage);
+    // Passivation with openings, Ni/Au pads
+    mk('rect', { x: bx, y: 292, width: bw, height: 26, fill: ICPKG_COL.emc, opacity: 0.75 }, stage);
+    for (let j = 0; j < 7; j++) {
+      const px = bx + 226 + j * 52;
+      mk('rect', { x: px - 17, y: 292, width: 34, height: 10, fill: ICPKG_COL.bump }, stage); // Au
+      mk('rect', { x: px - 17, y: 302, width: 34, height: 16, fill: ICPKG_COL.dim }, stage); // Ni
+    }
+    // Polymer + Cu build-up layers
+    [318, 386].forEach((y, li) => {
+      mk('rect', { x: bx, y, width: bw, height: 68, fill: ICPKG_COL.emc, opacity: 0.2, stroke: ICPKG_COL.emc, 'stroke-width': 1.6 }, stage);
+      for (let j = 0; j < 4; j++) {
+        const tx0 = bx + 70 + j * 180 + li * 60;
+        mk('path', { d: `M${tx0} ${y + 18} h120 v32 h-70`, stroke: ICPKG_COL.cu, 'stroke-width': 9, fill: 'none' }, stage);
+      }
+    });
+    // Core with glass-fibre weave
+    mk('rect', { x: bx, y: 454, width: bw, height: 84, fill: ICPKG_COL.substrate, opacity: 0.75, stroke: ICPKG_COL.substrate, 'stroke-width': 2 }, stage);
+    for (let j = 0; j < 12; j++) {
+      mk('line', { x1: bx + 24 + j * 62, y1: 462, x2: bx + 58 + j * 62, y2: 530, stroke: ICPKG_COL.chalk, 'stroke-width': 2.4, 'stroke-opacity': 0.4 }, stage);
+      mk('line', { x1: bx + 58 + j * 62, y1: 462, x2: bx + 24 + j * 62, y2: 530, stroke: ICPKG_COL.chalk, 'stroke-width': 2.4, 'stroke-opacity': 0.4 }, stage);
+    }
+    // Vias through build-up + core
+    [420, 640, 860].forEach(vx => {
+      mk('rect', { x: vx - 9, y: 318, width: 18, height: 288, fill: ICPKG_COL.cu, opacity: 0.9 }, stage);
+    });
+    // Bottom polymer + pads + BGA balls
+    mk('rect', { x: bx, y: 538, width: bw, height: 68, fill: ICPKG_COL.emc, opacity: 0.2, stroke: ICPKG_COL.emc, 'stroke-width': 1.6 }, stage);
+    mk('rect', { x: bx, y: 606, width: bw, height: 24, fill: ICPKG_COL.emc, opacity: 0.75 }, stage);
+    for (let j = 0; j < 8; j++) {
+      const px = bx + 70 + j * 90;
+      mk('rect', { x: px - 18, y: 606, width: 36, height: 12, fill: ICPKG_COL.dim }, stage);
+      mk('circle', { cx: px, cy: 656, r: 24, fill: ICPKG_COL.bump, stroke: ICPKG_COL.board, 'stroke-width': 2 }, stage);
+    }
+    // Callouts right, leaders to layers (spacing >= 40 px)
+    const calls = [
+      ['钝化层：防焊球桥接', 300, 305, ICPKG_COL.emc, 'c'],
+      ['金（薄）：防氧化 · 保润湿', 348, 297, ICPKG_COL.bump, 'b'],
+      ['镍：隔离铜与焊球', 396, 310, ICPKG_COL.dim, 'b'],
+      ['聚合物绝缘 + 铜导体层', 444, 420, ICPKG_COL.cu, 'a'],
+      ['芯层：环氧 + 玻璃纤维 + 阻燃剂', 496, 496, ICPKG_COL.substrate, 'a'],
+      ['BGA 焊球', 656, 656, ICPKG_COL.bump, 'c'],
+    ];
+    calls.forEach(([label, y, ty, col, mark], i) => {
+      const g = G(p, { o: 0 });
+      show(g, m(mark) + 0.5 + (i % 2) * 0.5, 0.45);
+      T(g, label, { x: 1120, y: y + 7, size: 20, fill: col, weight: 700 });
+      mk('path', { d: `M1112 ${y} L${bx + bw + 14} ${ty}`, stroke: col, 'stroke-width': 2, 'stroke-dasharray': '5 5', fill: 'none' }, g);
+      mk('circle', { cx: bx + bw + 8, cy: ty, r: 5.5, fill: col }, g);
+    });
+    chText(p, '有机材料：高绝缘 · 低模量 · CTE 可调 · 高电阻率 · 低温可加工（p71）。层厚为示意。', 800, 756, m('c') + 2.0,
+      { size: 23, fill: ICPKG_COL.emc, weight: 600, anchor: 'middle' });
+  }],
+
+  ['hbm', '硅中介层与 HBM 互连', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '07 · 硅中介层（L12 p73）', 'HBM 与运算芯片同坐一块中介层');
+    const stage = G(p, { o: 0 });
+    show(stage, m('a'), 0.5);
+    // HBM stack left: 4 memory dies with TSVs on a base die
+    for (let k = 0; k < 4; k++) {
+      const d = chDie(stage, { x: 240, y: 470 - k * 62, w: 360, h: 50, tsv: 5, label: k === 3 ? 'HBM 存储堆叠' : '' });
+      put(d, { o: 0, y: 470 - k * 62 - 60 });
+      tw(d, { o: 1, y: 470 - k * 62 }, m('b') + k * 0.55, 0.6, out);
+    }
+    // Logic die right
+    const logic = chDie(stage, { x: 900, y: 452, w: 420, h: 68, label: '运算芯片', col: ICPKG_COL.cu });
+    put(logic, { o: 0, y: 392 });
+    tw(logic, { o: 1, y: 452 }, m('b') + 1.2, 0.65, out);
+    // Micro-bumps under both
+    for (let j = 0; j < 8; j++) mk('circle', { cx: 272 + j * 44, cy: 534, r: 10, fill: ICPKG_COL.bump, stroke: ICPKG_COL.board, 'stroke-width': 1.5 }, stage);
+    for (let j = 0; j < 9; j++) mk('circle', { cx: 936 + j * 44, cy: 534, r: 10, fill: ICPKG_COL.bump, stroke: ICPKG_COL.board, 'stroke-width': 1.5 }, stage);
+    // Silicon interposer with fine RDL lines; signal pulses run HBM <-> logic
+    mk('rect', { x: 180, y: 548, width: 1200, height: 64, rx: 8, fill: ICPKG_COL.si, opacity: 0.4, stroke: ICPKG_COL.si, 'stroke-width': 2.4 }, stage);
+    for (let li = 0; li < 3; li++) {
+      mk('line', { x1: 216, y1: 566 + li * 16, x2: 1344, y2: 566 + li * 16, stroke: ICPKG_COL.cu, 'stroke-width': 3, 'stroke-opacity': 0.85 }, stage);
+    }
+    T(stage, '硅中介层 · RDL 重布线（与 BEOL 结构类似）', { x: 780, y: 642, size: 20, fill: ICPKG_COL.si, weight: 700, anchor: 'middle' });
+    const pulses = [0, 1, 2].map(li => mk('circle', { cy: 566 + li * 16, r: 8, fill: ICPKG_COL.bump, opacity: 0 }, stage));
+    prog(q => {
+      pulses.forEach((el, li) => {
+        const cyc = (q * 2 + li / 3) % 1;
+        el.setAttribute('cx', String(420 + cyc * 690));
+        el.setAttribute('opacity', String(Math.sin(cyc * Math.PI) * 0.95));
+      });
+    }, m('b') + 1.8, icpkgDur(m('b') + 1.8, 9, D), lin);
+    // Package substrate + BGA below
+    mk('rect', { x: 240, y: 664, width: 1080, height: 38, rx: 8, fill: ICPKG_COL.substrate, opacity: 0.85 }, stage);
+    T(stage, '封装基板', { x: 780, y: 689, size: 17, fill: ICPKG_COL.chalk, weight: 700, anchor: 'middle' });
+    for (let j = 0; j < 11; j++) mk('circle', { cx: 320 + j * 92, cy: 728, r: 15, fill: ICPKG_COL.bump, stroke: ICPKG_COL.board, 'stroke-width': 1.8 }, stage);
+    chText(p, '截至 2015 年硅中介层 I/O 密度最高（p73）；细密 RDL 靠大马士革工艺——下一页拆它。', 800, 782, m('c'),
+      { size: 23, fill: ICPKG_COL.bump, weight: 600, anchor: 'middle' });
+  }],
+
+  ['damascene', '大马士革工艺六步', (m) => {
+    const p = panel(0);
+    chHeader(p, '07 · 大马士革工艺（L12 p74–p76）', '先挖沟槽，再把铜嵌进去');
+    // Six trench cross-sections, 3 x 2, each step changes exactly one thing.
+    const steps = [
+      ['① 沉积绝缘层', 'SiO₂ · 可掺 C/H 降介电常数'],
+      ['② 光刻图形化', '涂胶 · 曝光显影出图形'],
+      ['③ RIE 刻沟槽', '氧等离子体清残余胶'],
+      ['④ 阻挡 + 种子层', 'Ti/Ta + 约 200 nm 铜种子'],
+      ['⑤ 电镀主体铜', '厚度 > 沟槽 · 顶部过厚层'],
+      ['⑥ CMP 抛光', '先去主体铜 · 再去阻挡层'],
+    ];
+    steps.forEach(([title, note], i) => {
+      const x = 84 + (i % 3) * 492, y = 186 + Math.floor(i / 3) * 262, cx = x + 230;
+      const mark = i < 2 ? 'a' : i < 4 ? 'b' : 'c';
+      const card = chCard(p, x, y, 460, 240, i === 5 ? ICPKG_COL.emc : ICPKG_COL.cu, m(mark) + (i % 2) * 1.5);
+      T(card, title, { x: x + 36, y: y + 44, size: 23, fill: ICPKG_COL.chalk, weight: 700 });
+      const stage = G(card, { o: 0 });
+      show(stage, m(mark) + 0.35 + (i % 2) * 1.5, 0.5);
+      const gx = cx - 150, gw = 300, gy = y + 78, gh = 92, trenchW = 120, trenchD = 58;
+      const tx0 = cx - trenchW / 2;
+      // substrate line under dielectric
+      mk('rect', { x: gx, y: gy + gh, width: gw, height: 16, fill: ICPKG_COL.si, opacity: 0.55 }, stage);
+      if (i === 0) { // plain dielectric slab
+        mk('rect', { x: gx, y: gy, width: gw, height: gh, fill: ICPKG_COL.emc, opacity: 0.4, stroke: ICPKG_COL.emc, 'stroke-width': 2 }, stage);
+        T(stage, '绝缘层 SiO₂', { x: cx, y: gy + 56, size: 18, fill: ICPKG_COL.emc, weight: 700, anchor: 'middle' });
+      } else if (i === 1) { // resist with opening
+        mk('rect', { x: gx, y: gy + 34, width: gw, height: gh - 34, fill: ICPKG_COL.emc, opacity: 0.4, stroke: ICPKG_COL.emc, 'stroke-width': 2 }, stage);
+        mk('rect', { x: gx, y: gy, width: tx0 - gx, height: 34, fill: ICPKG_COL.bump, opacity: 0.85 }, stage);
+        mk('rect', { x: tx0 + trenchW, y: gy, width: gx + gw - tx0 - trenchW, height: 34, fill: ICPKG_COL.bump, opacity: 0.85 }, stage);
+        T(stage, '光刻胶', { x: gx + 52, y: gy + 24, size: 16, fill: ICPKG_COL.board, weight: 700, anchor: 'middle' });
+        T(stage, '开口', { x: cx, y: gy + 24, size: 16, fill: ICPKG_COL.bump, weight: 700, anchor: 'middle' });
+      } else { // trench present from step 3 on
+        const d = `M${gx} ${gy} H${tx0} V${gy + trenchD} H${tx0 + trenchW} V${gy} H${gx + gw} V${gy + gh} H${gx} Z`;
+        mk('path', { d, fill: ICPKG_COL.emc, opacity: 0.4, stroke: ICPKG_COL.emc, 'stroke-width': 2 }, stage);
+        if (i === 2) {
+          T(stage, '沟槽', { x: cx, y: gy + 38, size: 18, fill: ICPKG_COL.chalk, weight: 700, anchor: 'middle' });
+        } else if (i === 3) { // barrier + seed lining the trench (thin outline)
+          const lining = `M${tx0} ${gy} V${gy + trenchD} H${tx0 + trenchW} V${gy}`;
+          mk('path', { d: lining, fill: 'none', stroke: ICPKG_COL.dim, 'stroke-width': 9 }, stage);
+          mk('path', { d: lining, fill: 'none', stroke: ICPKG_COL.cu, 'stroke-width': 4 }, stage);
+          mk('line', { x1: gx, y1: gy - 2, x2: tx0, y2: gy - 2, stroke: ICPKG_COL.cu, 'stroke-width': 4 }, stage);
+          mk('line', { x1: tx0 + trenchW, y1: gy - 2, x2: gx + gw, y2: gy - 2, stroke: ICPKG_COL.cu, 'stroke-width': 4 }, stage);
+          T(stage, '阻挡 + 种子', { x: cx, y: gy + 38, size: 16, fill: ICPKG_COL.cu, weight: 700, anchor: 'middle' });
+        } else if (i === 4) { // overfilled copper cap
+          mk('rect', { x: tx0, y: gy, width: trenchW, height: trenchD, fill: ICPKG_COL.cu, opacity: 0.95 }, stage);
+          mk('rect', { x: gx - 8, y: gy - 26, width: gw + 16, height: 26, rx: 8, fill: ICPKG_COL.cu, opacity: 0.95 }, stage);
+          T(stage, '过厚铜层', { x: cx, y: gy - 8, size: 16, fill: ICPKG_COL.board, weight: 700, anchor: 'middle' });
+        } else { // polished flat: copper line inlaid
+          mk('rect', { x: tx0, y: gy, width: trenchW, height: trenchD, fill: ICPKG_COL.cu, opacity: 0.95 }, stage);
+          mk('line', { x1: gx - 8, y1: gy, x2: gx + gw + 8, y2: gy, stroke: ICPKG_COL.chalk, 'stroke-width': 3 }, stage);
+          T(stage, '铜线齐平', { x: cx, y: gy + 38, size: 17, fill: ICPKG_COL.board, weight: 700, anchor: 'middle' });
+        }
+      }
+      T(card, note, { x: cx, y: y + 220, size: 18, fill: ICPKG_COL.dim, weight: 600, anchor: 'middle' });
+      if (i % 3 < 2) icpkgArrow(p, x + 466, y + 120, x + 488, y + 120, { color: ICPKG_COL.dim, width: 3.2, head: 11 });
+    });
+    chText(p, '课件原文「负光刻胶」疑为笔误，本课按行业标准表述（p74）；中介层常三层以上，六步重复（p76）。', 800, 756, m('c') + 3.2,
+      { size: 22, fill: ICPKG_COL.bump, weight: 600, anchor: 'middle' });
+  }],
+
+  ['wrap', '本章小结', (m) => {
+    const p = panel(0);
+    chHeader(p, '本章核心回顾', '摆得对、连得上、叠得密');
+    const items = [
+      ['组装：D2D 灵活但慢，D2W 折中，W2W 便宜但挑良率与尺寸匹配。', 'a', ICPKG_COL.si],
+      ['键合：直接键合室温，C4 180 ℃、节距 ≥ 60–80 μm，热压铜 300–400 ℃。', 'b', ICPKG_COL.bump],
+      ['堆叠：SOI 面对背约 0.4 μm，面对面约 10 μm，体硅面对背 20–50 μm。', 'c', ICPKG_COL.cu],
+      ['基板：封装成间距过渡层，硅中介层靠大马士革六步做出最细 RDL。', 'd', ICPKG_COL.emc],
+    ];
+    items.forEach(([str, mark, col], i) => {
+      const y = 235 + i * 128;
+      const g = G(p, { x: -18, y, o: 0 });
+      mk('rect', { x: 110, y: -44, width: 1380, height: 96, rx: 14, fill: ICPKG_COL.card, stroke: col, 'stroke-width': 2, 'stroke-opacity': 0.55 }, g);
+      mk('circle', { cx: 168, cy: 4, r: 25, fill: col }, g);
+      T(g, String(i + 1), { x: 168, y: 14, size: 27, fill: ICPKG_COL.board, weight: 700, anchor: 'middle' });
+      T(g, str, { x: 224, y: 14, size: 26, fill: ICPKG_COL.chalk, weight: 600 });
+      tw(g, { o: 1, x: 0 }, m(mark), 0.55, out);
+    });
+  }],
+
+  ['final', '章节综合练习', () => {
+    panel(0);
+  }, {
+    ask: done => quiz(SCREEN, [
+      {
+        id: 'p-pitch-seed',
+        prompt: ['填两个本章关键数值（整数）：'],
+        build: blanks(FINAL_ROWS),
+      },
+      {
+        id: 'p-w2w-limit',
+        prompt: ['晶圆-晶圆（W2W）组装的主要限制是：'],
+        build: choice(
+          [
+            ['需高成品率，且受芯片尺寸与布局匹配限制'],
+            ['只能逐颗拾放，产量最低'],
+            ['必须使用 300–400 ℃ 热压键合'],
+          ],
+          0,
+          '正确！W2W 整片对压成本低，但坏位置无法筛除、上下尺寸必须匹配（L12 p59–p60）。',
+          [
+            null,
+            '逐颗拾放是 D2D；W2W 是整片组装。',
+            'W2W 常用直接键合或 C4，并非必须热压。',
+          ]),
+      },
+      {
+        id: 'p-stack-gap',
+        prompt: ['三种堆叠中器件层间距最小的是：'],
+        build: choice(
+          [
+            ['SOI 面对背，约 0.4 μm'],
+            ['面对面，约 10 μm'],
+            ['体硅面对背，20–50 μm'],
+          ],
+          0,
+          '正确！SOI 衬底可减薄甚至去除，间距约 0.4 μm，但需玻璃载板、亚微米级对准（p64–p69）。',
+          [
+            null,
+            '面对面约 10 μm，比 SOI 面对背大一个量级以上。',
+            '体硅衬底不可去除，间距最大、通孔密度最低。',
+          ]),
+      },
+    ], done, '章节综合练习'),
+  }],
+
+  ['finish', '完成成绩单', () => { panel(0); }, { ask: finishCard }],
+].map(([id, title, run, extra]) => ({ id, title, run, ...extra }));
+
+boot();
+</script>
+</body>
+</html>

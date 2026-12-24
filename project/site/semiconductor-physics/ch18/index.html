@@ -1,0 +1,254 @@
+<!doctype html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>第 18 章：磁场控制：霍尔效应与回旋共振</title>
+<link rel="icon" href="../../assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../lib/engine.css">
+<link rel="expect" href="#bar" blocking="render">
+</head>
+<body>
+<script src="../lib/engine.js"></script>
+<script src="../lib/mathjax.js"></script>
+<script src="../lib/semi.js"></script>
+<script src="audio/zh/timings.js"></script>
+<script>
+'use strict';
+const CHAPTER = { number: 18, title: '磁场控制：霍尔效应与回旋共振', minutes: 7, language: 'zh', next: '../ch19/' };
+const chDur = (t0, want, D) => Math.max(0.35, Math.min(want, (D || 10) - t0 - 0.15));
+const chHeader = (p, kicker, titleStr, t0 = 0.08) => {
+  const g = G(p, { o: 0, y: -8 });
+  T(g, kicker, { x: 84, y: 64, size: 19, fill: SP_COL.dim, weight: 600 });
+  T(g, titleStr, { x: 84, y: 106, size: 35, fill: SP_COL.chalk, weight: 700 });
+  tw(g, { o: 1, y: 0 }, t0, 0.42, out);
+  return g;
+};
+const chCard = (p, x, y, w, h, stroke, t0 = 0.18) => {
+  const g = G(p, { o: 0, y: 10 });
+  mk('rect', { x, y, width: w, height: h, rx: 14, fill: SP_COL.card, stroke: stroke || SP_COL.dim, 'stroke-width': 2.2, 'stroke-opacity': 0.62 }, g);
+  tw(g, { o: 1, y: 0 }, t0, 0.42, out);
+  return g;
+};
+const chText = (p, str, x, y, t0, { size = 23, fill = SP_COL.chalk, anchor = 'start', weight = 550 } = {}) => {
+  const e = T(p, str, { x, y, size, fill, anchor, weight, o: 0 });
+  show(e, t0, 0.45);
+  return e;
+};
+const chTex = (p, tex, x, y, t0, { size = 30, fill = SP_COL.light, anchor = 'start' } = {}) => {
+  const e = M(p, [TX(tex)], { x, y, size, fill, anchor, o: 0 });
+  show(e, t0, 0.45);
+  return e;
+};
+const chWrap = (p, m, cells) => {
+  cells.forEach(([head, sub, col, mark], i) => {
+    const x = 110 + (i % 2) * 710, y = 190 + Math.floor(i / 2) * 240;
+    const g = G(p, { o: 0, y: 14 });
+    mk('rect', { x, y, width: 670, height: 200, rx: 16, fill: SP_COL.card, stroke: col, 'stroke-width': 2.4, 'stroke-opacity': 0.65 }, g);
+    mk('circle', { cx: x + 62, cy: y + 62, r: 27, fill: col }, g);
+    T(g, String(i + 1), { x: x + 62, y: y + 73, size: 29, fill: COL.board, weight: 700, anchor: 'middle' });
+    T(g, head, { x: x + 116, y: y + 76, size: 31, fill: SP_COL.chalk, weight: 700 });
+    T(g, sub, { x: x + 116, y: y + 130, size: 23, fill: SP_COL.dim, weight: 550 });
+    tw(g, { o: 1, y: 0 }, m(mark), 0.55, out);
+  });
+};
+// Band frame with Ec/Ev blocks; returns geometry.
+function chBands(p, x, y, w, gapH = 150) {
+  const g = G(p);
+  mk('rect', { x, y, width: w, height: 92, fill: SP_COL.beam, 'fill-opacity': 0.26, stroke: SP_COL.beam, 'stroke-width': 2.4 }, g);
+  T(g, '导带 Ec', { x: x + w / 2, y: y + 58, size: 24, fill: SP_COL.chalk, weight: 700, anchor: 'middle' });
+  mk('rect', { x, y: y + 92 + gapH, width: w, height: 92, fill: SP_COL.warm, 'fill-opacity': 0.26, stroke: SP_COL.warm, 'stroke-width': 2.4 }, g);
+  T(g, '价带 Ev', { x: x + w / 2, y: y + 92 + gapH + 58, size: 24, fill: SP_COL.chalk, weight: 700, anchor: 'middle' });
+  return { g, ecY: y + 92, evY: y + 92 + gapH };
+}
+
+const BEATS = [
+  ['intro', '开场', (m, D) => {
+    const p = panel(0);
+    const g = G(p, { o: 0, y: 16 });
+    T(g, 'UNIT 4 · 第 18 章', { x: 800, y: 158, size: 25, fill: SP_COL.good, weight: 700, anchor: 'middle' });
+    T(g, '磁场控制：霍尔效应与回旋共振', { x: 800, y: 232, size: 50, fill: SP_COL.chalk, weight: 700, anchor: 'middle' });
+    tw(g, { o: 1, y: 0 }, 0.1, 0.55, out);
+    const c1 = chCard(p, 280, 360, 500, 200, SP_COL.beam, m('a'));
+    T(c1, '拐弯方向', { x: 530, y: 446, size: 29, fill: SP_COL.beam, weight: 700, anchor: 'middle' });
+    T(c1, '报出导电类型', { x: 530, y: 500, size: 23, fill: SP_COL.dim, weight: 600, anchor: 'middle' });
+    const c2 = chCard(p, 820, 360, 500, 200, SP_COL.warm, m('b'));
+    T(c2, '拐弯节奏', { x: 1070, y: 446, size: 29, fill: SP_COL.warm, weight: 700, anchor: 'middle' });
+    T(c2, '报出有效质量', { x: 1070, y: 500, size: 23, fill: SP_COL.dim, weight: 600, anchor: 'middle' });
+  }],
+
+  ['lorentz', '洛伦兹偏转', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '01 · 霍尔样品', '电流 ⊥ 磁场，载流子侧向积累');
+    const dia = G(p, { o: 0 });
+    show(dia, 0.12, 0.45);
+    // Pseudo-3D slab: front face + offset back face
+    mk('path', { d: 'M420 340 L1180 340 L1300 260 L540 260 Z', fill: SP_COL.beam, 'fill-opacity': 0.18, stroke: SP_COL.beam, 'stroke-width': 2.4 }, dia);
+    mk('rect', { x: 420, y: 340, width: 760, height: 240, fill: SP_COL.beam, 'fill-opacity': 0.14, stroke: SP_COL.beam, 'stroke-width': 2.6 }, dia);
+    mk('path', { d: 'M1180 340 L1300 260 L1300 500 L1180 580 Z', fill: SP_COL.beam, 'fill-opacity': 0.1, stroke: SP_COL.beam, 'stroke-width': 2.2 }, dia);
+    spArrow(dia, 300, 460, 410, 460, { color: SP_COL.light, width: 4.4, head: 15 });
+    T(dia, '电流 I', { x: 350, y: 430, size: 22, fill: SP_COL.light, weight: 700, anchor: 'middle' });
+    spArrow(dia, 800, 200, 800, 320, { color: SP_COL.bad, width: 4.4, head: 15 });
+    T(dia, '磁场 B（向下）', { x: 800, y: 182, size: 22, fill: SP_COL.bad, weight: 700, anchor: 'middle' });
+    // Deflecting carriers inside
+    for (let i = 0; i < 5; i++) {
+      const dot = mk('circle', { cx: 500 + i * 60, cy: 460, r: 13, fill: SP_COL.beam }, dia);
+      prog(q => {
+        dot.setAttribute('cx', (500 + i * 60 + q * 420).toFixed(1));
+        dot.setAttribute('cy', (460 + q * q * 90).toFixed(1));
+      }, m('a') + i * 0.4, 2.8, io);
+    }
+    const accum = G(dia, { o: 0 });
+    T(accum, '侧面电荷积累 → VH', { x: 800, y: 640, size: 24, fill: SP_COL.good, weight: 700, anchor: 'middle' });
+    show(accum, m('c'), 0.5);
+    chTex(p, String.raw`\vec{F}=-q\,\vec{v}\times\vec{B}\ (\text{电子})`, 800, 716, m('a') + 1,
+      { size: 29, anchor: 'middle' });
+  }],
+
+  ['balance', '霍尔平衡', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '02 · 霍尔平衡', '电场力 = 洛伦兹力');
+    const dia = G(p, { o: 0 });
+    show(dia, 0.12, 0.45);
+    mk('rect', { x: 420, y: 300, width: 760, height: 260, fill: SP_COL.beam, 'fill-opacity': 0.14, stroke: SP_COL.beam, 'stroke-width': 2.6 }, dia);
+    T(dia, '− − − − −', { x: 800, y: 348, size: 30, fill: SP_COL.beam, weight: 700, anchor: 'middle' });
+    T(dia, '+ + + + +', { x: 800, y: 532, size: 30, fill: SP_COL.warm, weight: 700, anchor: 'middle' });
+    const eh = G(dia, { o: 0 });
+    spArrow(eh, 800, 520, 800, 360, { color: SP_COL.good, width: 4.4, head: 15 });
+    T(eh, '霍尔电场 ℰH', { x: 800, y: 640, size: 23, fill: SP_COL.good, weight: 700, anchor: 'middle' });
+    show(eh, m('a'), 0.5);
+    chTex(p, String.raw`q\mathcal{E}_H=qvB,\quad \mathcal{E}_H=R_HJB`, 800, 716, m('b'),
+      { size: 32, fill: SP_COL.good, anchor: 'middle' });
+  }],
+
+  ['type', '判型测浓度', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '03 · 判型测浓度', '符号判型，大小测浓度');
+    const figN = spHallLab(p, { x: 150, y: 200, w: 620, h: 400, title: 'n 型（拖动 B）', type: 'n',
+      slider: { label: '磁场 B', min: 0, max: 1, step: 0.1, init: 0.3, unit: 'T' } });
+    const figP = spHallLab(p, { x: 830, y: 200, w: 620, h: 400, title: 'p 型（拖动 B）', type: 'p',
+      slider: { label: '磁场 B', min: 0, max: 1, step: 0.1, init: 0.3, unit: 'T' } });
+    prog(q => { figN.to(0.3 + q * 0.5); figP.to(0.3 + q * 0.5); }, m('a'), chDur(m('a'), 7, D), io);
+    chTex(p, String.raw`R_H=-\frac{1}{nq}\ (\text{n 型}),\quad R_H=+\frac{1}{pq}\ (\text{p 型})`,
+      800, 700, m('b'), { size: 30, anchor: 'middle' });
+    chText(p, '高温本征双载流子时单载流子公式失效，甚至变号', 800, 752,
+      Math.min(D - 7, m('c') + 10), { size: 20, fill: SP_COL.dim, anchor: 'middle', weight: 600 });
+  }],
+
+  ['device', '霍尔迁移率与器件', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '04 · 霍尔器件', '测浓度、测迁移率、测磁场');
+    const board = chCard(p, 300, 220, 1000, 260, SP_COL.beam, 0.15);
+    chTex(board, String.raw`V_H=R_H\frac{I}{d}B,\quad \mu_H=|R_H|\sigma`, 800, 356, m('a'),
+      { size: 38, anchor: 'middle' });
+    chText(board, '样品做薄（d 小）更灵敏', 800, 434, m('a') + 2,
+      { size: 22, fill: SP_COL.dim, anchor: 'middle', weight: 600 });
+    const uses = [['指南针', SP_COL.beam], ['轮速传感器', SP_COL.good], ['测电流/位移', SP_COL.warm]];
+    uses.forEach(([name, col], i) => {
+      const x = 250 + i * 390;
+      const g = chCard(p, x, 550, 340, 130, col, m('c') + i * 0.8);
+      T(g, name, { x: x + 170, y: 628, size: 26, fill: col, weight: 700, anchor: 'middle' });
+    });
+  }],
+
+  ['spiral', '螺旋运动', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '05 · 螺旋运动', '平行匀速 + 垂直圆周');
+    const dia = G(p, { o: 0 });
+    show(dia, 0.12, 0.45);
+    spArrow(dia, 300, 460, 1400, 460, { color: SP_COL.bad, width: 3.6, head: 14 });
+    T(dia, 'B', { x: 1420, y: 468, size: 26, fill: SP_COL.bad, weight: 700 });
+    const helix = path(dia, spSample(u => u, 0, 1, 160).map(([u], i) =>
+      `${i ? 'L' : 'M'}${(340 + u * 980).toFixed(1)} ${(460 + Math.sin(u * Math.PI * 8) * 110).toFixed(1)}`).join(' '),
+      { stroke: SP_COL.beam, 'stroke-width': 4, fill: 'none' }, { d: 0 });
+    draw(helix, m('a'), 2.6);
+    const dot = mk('circle', { cx: 340, cy: 460, r: 15, fill: SP_COL.light, stroke: COL.board, 'stroke-width': 2.5 }, dia);
+    prog(q => {
+      dot.setAttribute('cx', (340 + q * 980).toFixed(1));
+      dot.setAttribute('cy', (460 + Math.sin(q * Math.PI * 8) * 110).toFixed(1));
+    }, m('a'), chDur(m('a'), 7, D), lin);
+    chTex(p, String.raw`\omega_c=\frac{qB}{m_n^*}`, 800, 700, m('c'), { size: 36, fill: SP_COL.good, anchor: 'middle' });
+    chText(p, '回旋频率与速度无关，只由 B 与 m* 决定', 800, 752, Math.min(D - 7, m('c') + 9),
+      { size: 20, fill: SP_COL.dim, anchor: 'middle', weight: 600 });
+  }],
+
+  ['resonance', '回旋共振', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '06 · 回旋共振', '扫场找吸收峰，反推 m*');
+    const dia = G(p, { o: 0 });
+    show(dia, 0.12, 0.45);
+    mk('path', { d: 'M300 620 V280 H1340', stroke: SP_COL.dim, 'stroke-width': 2.4, fill: 'none' }, dia);
+    T(dia, '吸收', { x: 300, y: 258, size: 21, fill: SP_COL.chalk, weight: 700 });
+    T(dia, '磁场 B →', { x: 1340, y: 662, size: 20, fill: SP_COL.dim, anchor: 'end' });
+    const peak = path(dia, spSample(u => u, 0, 1, 110).map(([u], i) =>
+      `${i ? 'L' : 'M'}${(300 + u * 1000).toFixed(1)} ${(620 - 320 * Math.exp(-Math.pow((u - 0.55) / 0.07, 2))).toFixed(1)}`).join(' '),
+      { stroke: SP_COL.warm, 'stroke-width': 4.4, fill: 'none' }, { d: 0 });
+    draw(peak, m('a'), 1.8);
+    const sweep = mk('line', { x1: 340, y1: 280, x2: 340, y2: 620, stroke: SP_COL.light, 'stroke-width': 2.6, 'stroke-dasharray': '6 5' }, dia);
+    prog(q => {
+      const x = 340 + q * 920;
+      sweep.setAttribute('x1', x.toFixed(1));
+      sweep.setAttribute('x2', x.toFixed(1));
+    }, m('b'), chDur(m('b'), 7, D), io);
+    T(dia, '峰位 ω = ωc', { x: 850, y: 280, size: 22, fill: SP_COL.warm, weight: 700, anchor: 'middle' });
+    chTex(p, String.raw`\omega=\omega_c=\frac{qB}{m^*}`, 800, 716, m('b') + 1, { size: 32, anchor: 'middle' });
+  }],
+
+  ['q1', '霍尔电压调节', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '随堂测验', '霍尔电压调节');
+    const fig = spHallLab(p, { x: 724, y: 158, w: 792, h: 512, title: 'VH–B（参考图，n 型）', type: 'n',
+      slider: { label: '磁场 B', min: 0, max: 1, step: 0.1, init: 0.2, unit: 'T' } });
+    S.fig = fig;
+  }, {
+    ask: done => quiz({ x: 48, y: 155, w: 635, cls: 'side' }, [
+      { id: 'c-ch18-1', prompt: ['把磁场 B 调到 0.5 T。'],
+        build: spSliderTask(S.fig, { getVal: () => S.fig.getVal(), step: 0.1, min: 0, max: 1,
+          format: v => '当前 B = ' + v.toFixed(1) + ' T', predicate: v => v >= 0.4 && v <= 0.6,
+          why: '霍尔电压正比于 B，0.5 T 时电压为 0.2 T 时的 2.5 倍。',
+          hintMsg: '滑杆每格 0.1 T，数到第五格。', answerVal: 0.5 }) },
+      { id: 'c-ch18-2', prompt: ['固定方向约定下测得霍尔系数为负，样品是？'],
+        build: choice([['n 型'], ['p 型'], ['本征且无载流子']], 0,
+          '单载流子近似下 n 型 RH=-1/(nq) 为负。',
+          [null, 'p 型霍尔系数为正。', '本征时双载流子公式需另行处理。']) },
+    ], done, '随堂测验'),
+  }],
+
+  ['wrap', '本章小结', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '本章核心回顾', '磁场控制：霍尔效应与回旋共振');
+    chWrap(p, m, [
+      ['洛伦兹偏转积累', '产生霍尔电压', SP_COL.beam, 'w1'],
+      ['符号判型大小测浓度', 'RH = ∓1/(nq)', SP_COL.good, 'w2'],
+      ['霍尔迁移率与器件', 'μH = |RH|σ', SP_COL.warm, 'w3'],
+      ['回旋共振反推 m*', '吸收峰定 ωc', SP_COL.light, 'w4'],
+    ]);
+  }],
+
+  ['final', '章节综合练习', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '章节综合练习', '磁场控制：霍尔效应与回旋共振');
+  }, {
+    ask: done => quiz(SCREEN, [
+      { id: 'p-ch18-1', prompt: ['霍尔样品做得更薄（沿 B 方向 d 更小），同一 I、B 下 VH 如何变？'],
+        build: choice([['变大'], ['变小'], ['不变']], 0,
+          'VH=RH·I·B/d，d 越小电压越大。',
+          [null, '公式中 d 在分母。', '几何尺寸直接进入测量式。']) },
+      { id: 'p-ch18-2', prompt: ['回旋共振峰位测得 ωc 与 B，可求什么？'],
+        build: choice([['有效质量 m*'], ['掺杂浓度'], ['寿命 τ']], 0,
+          '由 ωc=qB/m* 反推回旋有效质量。',
+          [null, '浓度由霍尔系数测。', '寿命由衰减曲线测。']) },
+      { id: 'p-ch18-3', prompt: ['高温本征时霍尔系数可能变号，原因是？'],
+        build: choice([['电子空穴共同导电，单载流子公式失效'], ['磁场消失'], ['样品变成金属']], 0,
+          '双载流子共同参与时需用双载流子公式。',
+          [null, '磁场仍在，只是公式不适用。', '本征半导体仍是半导体。']) },
+    ], done, '章节综合练习'),
+  }],
+
+  ['finish', '完成成绩单', (m, D) => { panel(0); }, { ask: finishCard }],
+].map(([id, title, run, extra]) => ({ id, title, run, ...extra }));
+
+boot();
+</script>
+</body>
+</html>

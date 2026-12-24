@@ -1,0 +1,253 @@
+<!doctype html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>第 10 章：常见结构与密勒指数</title>
+<link rel="icon" href="../../assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../lib/engine.css">
+<link rel="expect" href="#bar" blocking="render">
+</head>
+<body>
+<script src="../lib/engine.js"></script>
+<script src="../lib/mathjax.js"></script>
+<script src="../lib/solid.js"></script>
+<script src="audio/zh/timings.js"></script>
+<script>
+'use strict';
+const CHAPTER = { number: 10, title: '常见结构与密勒指数', minutes: 5, language: 'zh', next: '../ch11/' };
+
+const chText = (p, str, x, y, t0, { size = 24, fill = SS_COL.chalk, anchor = 'start', weight = 500 } = {}) => {
+  const e = T(p, str, { x, y, size, fill, anchor, weight, o: 0 });
+  show(e, t0, 0.45);
+  return e;
+};
+const chHeader = (p, kicker, titleStr, t0 = 0.08) => {
+  const g = G(p, { o: 0, y: -8 });
+  T(g, kicker, { x: 84, y: 66, size: 19, fill: SS_COL.dim, weight: 600 });
+  T(g, titleStr, { x: 84, y: 110, size: 37, fill: SS_COL.chalk, weight: 700 });
+  tw(g, { o: 1, y: 0 }, t0, 0.42, out);
+  return g;
+};
+const chCard = (p, x, y, w, h, stroke = SS_COL.dim, t0 = 0.18) => {
+  const g = G(p, { o: 0, y: 10 });
+  mk('rect', { x, y, width: w, height: h, rx: 14, fill: SS_COL.card, stroke, 'stroke-width': 2.2, 'stroke-opacity': 0.68 }, g);
+  tw(g, { o: 1, y: 0 }, t0, 0.42, out);
+  return g;
+};
+const chFormula = (p, tex, x, y, t0, { size = 30, fill = SS_COL.chalk, anchor = 'middle' } = {}) => {
+  const e = M(p, [TX(tex)], { x, y, size, fill, anchor, o: 0 });
+  show(e, t0, 0.5);
+  return e;
+};
+const Q1_CARD = { x: 48, y: 170, w: 452, cls: 'side' };
+
+const BEATS = [
+  ['intro', '常见结构与密勒指数', (m, D) => {
+    const g = G(scene, { o: 0, y: 18 });
+    T(g, 'UNIT 3 · 第 10 章', { x: 800, y: 150, size: 26, fill: SS_COL.beam, weight: 700, anchor: 'middle' });
+    T(g, '常见结构与密勒指数', { x: 800, y: 240, size: 62, fill: SS_COL.chalk, weight: 700, anchor: 'middle' });
+    T(g, '堆积、套构与晶面命名', { x: 800, y: 312, size: 30, fill: SS_COL.dim, anchor: 'middle' });
+    tw(g, { o: 1, y: 0 }, 0.12, 0.85, out);
+    const hero = G(scene, { o: 0 });
+    show(hero, m('a'), 0.5);
+    const names = ['SC', 'BCC', 'FCC', 'HCP'];
+    const packs = ['0.52', '0.68', '0.74', '0.74'];
+    names.forEach((nm, i) => {
+      const cx = 380 + i * 280;
+      const d = mk('circle', { cx, cy: 560, r: 74, fill: SS_COL.beam, 'fill-opacity': 0.25, stroke: SS_COL.beam, 'stroke-width': 3, opacity: 0 }, hero);
+      tw(d, { o: 1 }, m('a') + i * 0.35, 0.5, out);
+      T(hero, nm, { x: cx, y: 552, size: 30, fill: SS_COL.chalk, weight: 700, anchor: 'middle' });
+      T(hero, '致密度 ' + packs[i], { x: cx, y: 592, size: 19, fill: SS_COL.dim, anchor: 'middle' });
+    });
+    tw(g, { o: 0, y: -16 }, D - 0.75, 0.6);
+    hide(hero, D - 0.75, 0.6);
+  }],
+
+  ['packing', '配位数与致密度', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '01 · 堆积指标', '配位数与致密度一路涨到密堆');
+    const rows = [
+      ['简单立方 SC', '配位 6', '致密度 0.52', 0.52, SS_COL.dim],
+      ['体心立方 BCC', '配位 8', '致密度 0.68', 0.68, SS_COL.beam],
+      ['面心立方 FCC', '配位 12', '致密度 0.74', 0.74, SS_COL.good],
+      ['六方密堆 HCP', '配位 12', '致密度 0.74', 0.74, SS_COL.warm],
+    ];
+    rows.forEach(([name, coord, pack, frac, col], i) => {
+      const y = 280 + i * 118;
+      T(p, name, { x: 300, y: y + 10, size: 25, fill: col, weight: 700, anchor: 'middle' });
+      T(p, coord, { x: 540, y: y + 10, size: 23, fill: SS_COL.chalk, anchor: 'middle' });
+      mk('rect', { x: 660, y: y - 26, width: 520, height: 44, rx: 10, fill: SS_COL.card, stroke: SS_COL.dim, 'stroke-width': 1.8 }, p);
+      const bar = mk('rect', { x: 660, y: y - 26, width: 0, height: 44, rx: 10, fill: col, opacity: 0.85 }, p);
+      prog(q => bar.setAttribute('width', String(520 * frac * q)), m('a') + i * 0.45, 1.0, out);
+      T(p, pack, { x: 1240, y: y + 10, size: 22, fill: SS_COL.dim });
+    });
+  }],
+
+  ['cubic', '三种立方结构', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '02 · 立方结构', '顶角、体心、面心');
+    const cards = [
+      ['SC', '格点只在顶角', '原胞 = 晶胞', SS_COL.dim],
+      ['BCC', '多 1 个体心', 'Fe、Na、K', SS_COL.beam],
+      ['FCC', '多 6 个面心', 'Cu、Al、Au、Ni', SS_COL.good],
+    ];
+    cards.forEach(([title, a, b, col], i) => {
+      const x = 130 + i * 470;
+      const card = chCard(p, x, 270, 420, 340, col, m('a') + i * 0.5);
+      T(card, title, { x: x + 210, y: 368, size: 38, fill: col, weight: 700, anchor: 'middle' });
+      T(card, a, { x: x + 210, y: 462, size: 24, fill: SS_COL.chalk, weight: 600, anchor: 'middle' });
+      T(card, b, { x: x + 210, y: 524, size: 21, fill: SS_COL.dim, anchor: 'middle' });
+    });
+    chText(p, '校正：Cu 是 FCC，课件 HCP 实例误列 Cu；Mg、Zn、Ti 才是 HCP。', 800, 720, m('b'),
+      { size: 24, fill: SS_COL.warm, weight: 600, anchor: 'middle' });
+  }],
+
+  ['diamond', '金刚石与闪锌矿套构', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '03 · 复式套构', '双 FCC 沿体对角线平移 1/4');
+    const stage = G(p, { o: 0 });
+    show(stage, 0.25, 0.5);
+    const basePts = [[420, 620], [620, 520], [820, 620], [620, 720], [520, 420], [720, 420]];
+    basePts.forEach(([px, py], i) => {
+      const d = mk('circle', { cx: px, cy: py, r: 30, fill: SS_COL.beam, stroke: SS_COL.board, 'stroke-width': 3, opacity: 0 }, stage);
+      tw(d, { o: 1 }, m('a') + i * 0.18, 0.4, out);
+    });
+    const shift = G(stage, { o: 0 });
+    show(shift, m('b'), 0.5);
+    basePts.forEach(([px, py]) => {
+      mk('circle', { cx: px + 130, cy: py - 80, r: 30, fill: SS_COL.warm, stroke: SS_COL.board, 'stroke-width': 3 }, shift);
+      mk('line', { x1: px, y1: py, x2: px + 130, y2: py - 80, stroke: SS_COL.light, 'stroke-width': 3, 'stroke-dasharray': '6 5' }, shift);
+    });
+    T(stage, '第一套 FCC', { x: 420, y: 800, size: 22, fill: SS_COL.beam, weight: 700, anchor: 'middle' });
+    T(stage, '第二套平移 (1/4,1/4,1/4)', { x: 980, y: 800, size: 22, fill: SS_COL.warm, weight: 700, anchor: 'middle' });
+    chText(p, '同种原子 = 金刚石（Si、Ge）；异种原子 = 闪锌矿（GaAs）。', 800, 262, m('b') + 0.7,
+      { size: 25, fill: SS_COL.light, weight: 600, anchor: 'middle' });
+  }],
+
+  ['miller', '密勒指数定义', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '04 · 密勒指数', '截距倒数化互质整数');
+    const fig = ssMillerExplorer(p, { x: 300, y: 160, w: 1000, h: 580, init: { h: 1, k: 0, l: 0 } });
+    prog(q => {
+      const idx = Math.min(2, Math.floor(q * 3.2));
+      fig.to([{ h: 1, k: 0, l: 0 }, { h: 1, k: 1, l: 0 }, { h: 1, k: 1, l: 1 }][idx]);
+    }, m('a'), ssDur(m('a'), 10, D), lin);
+    chText(p, '(100) → (110)', 110, 330, m('a') + 0.6, { size: 22, fill: SS_COL.warm, weight: 600 });
+    chText(p, '→ (111)', 110, 430, m('b'), { size: 22, fill: SS_COL.chalk });
+    chText(p, 'k 只是指数', 110, 530, m('b') + 0.8, { size: 20, fill: SS_COL.dim });
+  }],
+
+  ['q1', '随堂测验 1', () => {
+    const p = panel(0);
+    chHeader(p, '随堂测验 1 · 交互实验', '调出 (111) 晶面');
+    const fig = ssMillerExplorer(p, { x: 540, y: 160, w: 990, h: 580, init: { h: 1, k: 0, l: 0 } });
+    S.q1Fig = fig;
+  }, {
+    ask: done => quiz(Q1_CARD, [
+      {
+        id: 'c-miller-drag',
+        prompt: ['拖动右侧三个指数滑杆（或聚焦后按 ← / →），把晶面调到 ', $tex('(111)'), '。'],
+        build: ssSliderTask(
+          { live: (on, cb) => S.q1Fig.live(on, cb), to: v => S.q1Fig.to({ h: 1, k: v, l: v }) },
+          {
+            getVal: () => S.q1Fig.getState().k,
+            step: 1, min: 0, max: 2,
+            format: v => { const s = S.q1Fig.getState(); return `当前晶面 (${s.h}${s.k}${s.l})`; },
+            predicate: () => { const s = S.q1Fig.getState(); return s.h === 1 && s.k === 1 && s.l === 1; },
+            why: '正确！(111) 截三轴于 1、1、1，是 FCC 密排面。',
+            hintMsg: '还不对：需要 h = k = l = 1。',
+            answerVal: 1,
+            hint: '拖动指数滑杆或按 ← / → 调整，按 Enter 检查',
+          }),
+      },
+      {
+        id: 'c-miller-family',
+        prompt: ['等效晶面族 {110} 共包含几个晶面？'],
+        build: choice(
+          [['12 个'], ['6 个'], ['8 个']],
+          0,
+          '正确！{110} 共 12 个（课件只列 6 个，本课补全）；{100} 6 个、{111} 8 个。',
+          [null, '6 个是 {100} 族。', '8 个是 {111} 族。']),
+      },
+    ], done, '随堂测验 1'),
+  }],
+
+  ['families', '等效晶面与晶向', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '05 · 晶面族与晶向', '大括号晶面族，方括号晶向');
+    const rows = [
+      ['{100}', '6 个面', '[100] 晶向', SS_COL.beam],
+      ['{110}', '12 个面（补全）', '[110] 晶向', SS_COL.good],
+      ['{111}', '8 个面（补全）', '[111] 晶向', SS_COL.warm],
+    ];
+    rows.forEach(([fam, count, dir, col], i) => {
+      const y = 300 + i * 140;
+      const card = chCard(p, 240, y - 56, 1120, 118, col, m('a') + i * 0.5);
+      T(card, fam, { x: 420, y: y + 12, size: 32, fill: col, weight: 700, anchor: 'middle' });
+      T(card, count, { x: 760, y: y + 12, size: 25, fill: SS_COL.chalk, weight: 600, anchor: 'middle' });
+      T(card, dir, { x: 1120, y: y + 12, size: 23, fill: SS_COL.dim, anchor: 'middle' });
+    });
+    chText(p, '等效晶向 ⟨100⟩ 等只适用于立方晶系。', 800, 780, m('b'),
+      { size: 24, fill: SS_COL.dim, anchor: 'middle' });
+  }],
+  ['wrap', '本章小结', (m) => {
+    const p = panel(0);
+    chHeader(p, '本章核心回顾', '四要点回顾');
+    const items = [
+      ['配位与致密度涨到密堆 12 / 0.74。', 'w1', SS_COL.good],
+      ['金刚石/闪锌矿是双 FCC 套构。', 'w2', SS_COL.warm],
+      ['密勒指数用截距倒数命名晶面。', 'w3', SS_COL.beam],
+      ['下一章进入倒空间。', 'w4', SS_COL.light],
+    ];
+    items.forEach(([str, mark, col], i) => {
+      const y = 225 + i * 128;
+      const g = G(p, { x: -18, y, o: 0 });
+      mk('rect', { x: 110, y: -44, width: 1380, height: 96, rx: 14, fill: SS_COL.card, stroke: col, 'stroke-width': 2, 'stroke-opacity': 0.55 }, g);
+      mk('circle', { cx: 168, cy: 4, r: 25, fill: col }, g);
+      T(g, String(i + 1), { x: 168, y: 14, size: 27, fill: SS_COL.board, weight: 700, anchor: 'middle' });
+      T(g, str, { x: 224, y: 14, size: 26, fill: SS_COL.chalk, weight: 600 });
+      tw(g, { o: 1, x: 0 }, m(mark), 0.55, out);
+    });
+  }],
+
+  ['final', '章节综合练习', () => {
+    panel(0);
+  }, {
+    ask: done => quiz(SCREEN, [
+      {
+        id: 'p-fcc',
+        prompt: ['FCC 的配位数与致密度是：'],
+        build: choice(
+          [['12 与 0.74'], ['8 与 0.68'], ['6 与 0.52']],
+          0,
+          '正确！FCC 与 HCP 同为密堆。',
+          [null, '那是 BCC。', '那是简单立方。']),
+      },
+      {
+        id: 'p-diamond',
+        prompt: ['金刚石结构可看作：'],
+        build: choice(
+          [['两套 FCC 沿体对角线平移 1/4 套构'], ['简单立方加体心原子'], ['HCP 加面心原子']],
+          0,
+          '正确！Si、Ge 如此；异种原子则为闪锌矿。',
+          [null, '那接近 CsCl 型。', '不是 HCP 套构。']),
+      },
+      {
+        id: 'p-miller-def',
+        prompt: ['晶面截三轴于 1、2、∞，密勒指数是：'],
+        build: choice(
+          [['(210)'], ['(120)'], ['(12∞)']],
+          0,
+          '正确！截距倒数 1、1/2、0 化互质整数得 (210)。',
+          [null, '要取倒数再化整数。', '指数必须是整数。']),
+      },
+    ], done, '章节综合练习'),
+  }],
+  ['finish', '完成成绩单', () => { panel(0); }, { ask: finishCard }],
+].map(([id, title, run, extra]) => ({ id, title, run, ...extra }));
+
+boot();
+</script>
+</body>
+</html>

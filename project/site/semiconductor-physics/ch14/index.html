@@ -1,0 +1,249 @@
+<!doctype html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>第 14 章：总电流与爱因斯坦关系</title>
+<link rel="icon" href="../../assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../lib/engine.css">
+<link rel="expect" href="#bar" blocking="render">
+</head>
+<body>
+<script src="../lib/engine.js"></script>
+<script src="../lib/mathjax.js"></script>
+<script src="../lib/semi.js"></script>
+<script src="audio/zh/timings.js"></script>
+<script>
+'use strict';
+const CHAPTER = { number: 14, title: '总电流与爱因斯坦关系', minutes: 7, language: 'zh', next: '../ch15/' };
+const chDur = (t0, want, D) => Math.max(0.35, Math.min(want, (D || 10) - t0 - 0.15));
+const chHeader = (p, kicker, titleStr, t0 = 0.08) => {
+  const g = G(p, { o: 0, y: -8 });
+  T(g, kicker, { x: 84, y: 64, size: 19, fill: SP_COL.dim, weight: 600 });
+  T(g, titleStr, { x: 84, y: 106, size: 35, fill: SP_COL.chalk, weight: 700 });
+  tw(g, { o: 1, y: 0 }, t0, 0.42, out);
+  return g;
+};
+const chCard = (p, x, y, w, h, stroke, t0 = 0.18) => {
+  const g = G(p, { o: 0, y: 10 });
+  mk('rect', { x, y, width: w, height: h, rx: 14, fill: SP_COL.card, stroke: stroke || SP_COL.dim, 'stroke-width': 2.2, 'stroke-opacity': 0.62 }, g);
+  tw(g, { o: 1, y: 0 }, t0, 0.42, out);
+  return g;
+};
+const chText = (p, str, x, y, t0, { size = 23, fill = SP_COL.chalk, anchor = 'start', weight = 550 } = {}) => {
+  const e = T(p, str, { x, y, size, fill, anchor, weight, o: 0 });
+  show(e, t0, 0.45);
+  return e;
+};
+const chTex = (p, tex, x, y, t0, { size = 30, fill = SP_COL.light, anchor = 'start' } = {}) => {
+  const e = M(p, [TX(tex)], { x, y, size, fill, anchor, o: 0 });
+  show(e, t0, 0.45);
+  return e;
+};
+const chWrap = (p, m, cells) => {
+  cells.forEach(([head, sub, col, mark], i) => {
+    const x = 110 + (i % 2) * 710, y = 190 + Math.floor(i / 2) * 240;
+    const g = G(p, { o: 0, y: 14 });
+    mk('rect', { x, y, width: 670, height: 200, rx: 16, fill: SP_COL.card, stroke: col, 'stroke-width': 2.4, 'stroke-opacity': 0.65 }, g);
+    mk('circle', { cx: x + 62, cy: y + 62, r: 27, fill: col }, g);
+    T(g, String(i + 1), { x: x + 62, y: y + 73, size: 29, fill: COL.board, weight: 700, anchor: 'middle' });
+    T(g, head, { x: x + 116, y: y + 76, size: 31, fill: SP_COL.chalk, weight: 700 });
+    T(g, sub, { x: x + 116, y: y + 130, size: 23, fill: SP_COL.dim, weight: 550 });
+    tw(g, { o: 1, y: 0 }, m(mark), 0.55, out);
+  });
+};
+// Band frame with Ec/Ev blocks; returns geometry.
+function chBands(p, x, y, w, gapH = 150) {
+  const g = G(p);
+  mk('rect', { x, y, width: w, height: 92, fill: SP_COL.beam, 'fill-opacity': 0.26, stroke: SP_COL.beam, 'stroke-width': 2.4 }, g);
+  T(g, '导带 Ec', { x: x + w / 2, y: y + 58, size: 24, fill: SP_COL.chalk, weight: 700, anchor: 'middle' });
+  mk('rect', { x, y: y + 92 + gapH, width: w, height: 92, fill: SP_COL.warm, 'fill-opacity': 0.26, stroke: SP_COL.warm, 'stroke-width': 2.4 }, g);
+  T(g, '价带 Ev', { x: x + w / 2, y: y + 92 + gapH + 58, size: 24, fill: SP_COL.chalk, weight: 700, anchor: 'middle' });
+  return { g, ecY: y + 92, evY: y + 92 + gapH };
+}
+
+const BEATS = [
+  ['intro', '开场', (m, D) => {
+    const p = panel(0);
+    const g = G(p, { o: 0, y: 16 });
+    T(g, 'UNIT 3 · 第 14 章', { x: 800, y: 158, size: 25, fill: SP_COL.good, weight: 700, anchor: 'middle' });
+    T(g, '总电流与爱因斯坦关系', { x: 800, y: 232, size: 52, fill: SP_COL.chalk, weight: 700, anchor: 'middle' });
+    tw(g, { o: 1, y: 0 }, 0.1, 0.55, out);
+    const c1 = chCard(p, 280, 350, 500, 200, SP_COL.beam, m('a'));
+    T(c1, '四分量合流', { x: 530, y: 436, size: 29, fill: SP_COL.beam, weight: 700, anchor: 'middle' });
+    T(c1, '电子空穴 × 漂移扩散', { x: 530, y: 490, size: 23, fill: SP_COL.dim, weight: 600, anchor: 'middle' });
+    const c2 = chCard(p, 820, 350, 500, 200, SP_COL.warm, m('b'));
+    T(c2, 'D 与 μ 被温度锁定', { x: 1070, y: 436, size: 29, fill: SP_COL.warm, weight: 700, anchor: 'middle' });
+    T(c2, '舞台：不均匀掺杂平衡样品', { x: 1070, y: 490, size: 23, fill: SP_COL.dim, weight: 600, anchor: 'middle' });
+  }],
+
+  ['total', '总电流四分量', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '01 · 四分量对照板', '方向与符号逐项核对');
+    const rows = [
+      ['Jn 漂移', 'qnμnℰ', '电场驱动', SP_COL.beam, 'a'],
+      ['Jn 扩散', '+qDn dn/dx', '梯度驱动，电子正号', SP_COL.beam, 'a'],
+      ['Jp 漂移', 'qpμpℰ', '电场驱动', SP_COL.warm, 'b'],
+      ['Jp 扩散', '−qDp dp/dx', '梯度驱动，空穴负号', SP_COL.warm, 'b'],
+    ];
+    rows.forEach(([head, formula, sub, col, mark], i) => {
+      const y = 270 + i * 112;
+      const g = G(p, { o: 0, x: -16 });
+      mk('rect', { x: 280, y: y - 48, width: 1040, height: 92, rx: 14, fill: SP_COL.card, stroke: col, 'stroke-width': 2.2, 'stroke-opacity': 0.6 }, g);
+      T(g, head, { x: 330, y: y + 10, size: 26, fill: col, weight: 700 });
+      T(g, formula, { x: 560, y: y + 10, size: 26, fill: SP_COL.chalk, weight: 700 });
+      T(g, sub, { x: 960, y: y + 10, size: 21, fill: SP_COL.dim, weight: 600 });
+      tw(g, { o: 1, x: 0 }, m(mark) + (i % 2) * 1.2, 0.5, out);
+    });
+    chText(p, '耗尽层漂移主导，中性区扩散主导——先判区域再化简', 800, 742,
+      Math.min(D - 8, m('c') + 10), { size: 21, fill: SP_COL.light, anchor: 'middle', weight: 600 });
+  }],
+
+  ['builtin', '不均匀掺杂的自建场', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '02 · 自建场平衡', '漂移与扩散精确相消，EF 水平');
+    const dia = G(p, { o: 0 });
+    show(dia, 0.12, 0.45);
+    // Bent bands, flat EF
+    const ec = path(dia, 'M300 300 Q800 380 1300 440', { stroke: SP_COL.beam, 'stroke-width': 4.4, fill: 'none' }, { d: 0 });
+    draw(ec, m('b'), 1.4);
+    T(dia, 'Ec', { x: 270, y: 308, size: 22, fill: SP_COL.beam, weight: 700, anchor: 'end' });
+    const ev = path(dia, 'M300 520 Q800 600 1300 660', { stroke: SP_COL.warm, 'stroke-width': 4.4, fill: 'none' }, { d: 0 });
+    draw(ev, m('b') + 0.4, 1.4);
+    T(dia, 'Ev', { x: 270, y: 528, size: 22, fill: SP_COL.warm, weight: 700, anchor: 'end' });
+    mk('line', { x1: 300, y1: 430, x2: 1300, y2: 430, stroke: SP_COL.light, 'stroke-width': 3.2, 'stroke-dasharray': '10 7' }, dia);
+    T(dia, 'EF 水平（热平衡标志）', { x: 800, y: 408, size: 21, fill: SP_COL.light, weight: 700, anchor: 'middle' });
+    T(dia, '高掺杂侧', { x: 420, y: 248, size: 21, fill: SP_COL.dim, weight: 700, anchor: 'middle' });
+    T(dia, '低掺杂侧', { x: 1180, y: 248, size: 21, fill: SP_COL.dim, weight: 700, anchor: 'middle' });
+    const arrows = G(dia, { o: 0 });
+    spArrow(arrows, 560, 700, 940, 700, { color: SP_COL.warm, width: 4, head: 14 });
+    T(arrows, '扩散', { x: 750, y: 736, size: 20, fill: SP_COL.warm, weight: 700, anchor: 'middle' });
+    show(arrows, m('a'), 0.5);
+    const drift = G(dia, { o: 0 });
+    spArrow(drift, 940, 700, 560, 700, { color: SP_COL.beam, width: 4, head: 14 });
+    T(drift, '漂移（自建场）', { x: 750, y: 676, size: 20, fill: SP_COL.beam, weight: 700, anchor: 'middle' });
+    show(drift, m('c'), 0.5);
+    chTex(p, String.raw`J_{p}^{\mathrm{drift}}+J_{p}^{\mathrm{diff}}=0`, 800, 190, m('c') + 1,
+      { size: 30, fill: SP_COL.good, anchor: 'middle' });
+  }],
+
+  ['derive', '推导的关键一步', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '03 · 推导', '浓度梯度换成电场');
+    const steps = [
+      ['① 平衡浓度', 'p₀ 由 Ev 与 EF 距离指数决定', 'a'],
+      ['② 能带弯曲', 'Ev 随位置走，本质跟电势走', 'b'],
+      ['③ 求导', '梯度 ∝ p₀ × (q/kBT) × ℰ', 'c'],
+    ];
+    steps.forEach(([head, sub, mark], i) => {
+      const y = 280 + i * 140;
+      const g = chCard(p, 330, y - 56, 940, 112, SP_COL.beam, m(mark));
+      T(g, head, { x: 390, y: y + 10, size: 27, fill: SP_COL.beam, weight: 700 });
+      T(g, sub, { x: 660, y: y + 10, size: 23, fill: SP_COL.chalk, weight: 600 });
+      if (i < 2) spArrow(p, 800, y + 62, 800, y + 82, { color: SP_COL.dim, width: 3.4, head: 11 });
+    });
+    chTex(p, String.raw`\dfrac{dp_0}{dx}=p_0\dfrac{q}{k_BT}\mathcal{E}`, 800, 742, m('c') + 1,
+      { size: 31, fill: SP_COL.good, anchor: 'middle' });
+  }],
+
+  ['einstein', '爱因斯坦关系', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '04 · 爱因斯坦关系', '浓度与电场约掉，只剩温度');
+    const board = chCard(p, 280, 220, 1040, 280, SP_COL.good, 0.15);
+    chTex(board, String.raw`\dfrac{D_n}{\mu_n}=\dfrac{D_p}{\mu_p}=\dfrac{k_BT}{q}`,
+      800, 356, m('a') - 4, { size: 44, anchor: 'middle' });
+    chText(board, '300 K：约 25.85 mV（热电压）', 800, 442, m('b'),
+      { size: 26, fill: SP_COL.warm, anchor: 'middle', weight: 700 });
+    chText(p, '扩散与漂移源于同一套热运动与散射；电压每 +60 mV 电流约 ×10', 800, 600,
+      Math.min(D - 9, m('c') + 9), { size: 22, fill: SP_COL.light, anchor: 'middle', weight: 600 });
+  }],
+
+  ['example', '数值换算示例', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '05 · 换算链', 'μ → D → L，天天用');
+    const fig = spThermalLab(p, { x: 640, y: 158, w: 876, h: 512, title: '热电压与 Dn/Dp 换算（拖动温度）',
+      slider: { label: '温度 T', min: 100, max: 500, step: 10, init: 200, unit: 'K' } });
+    S.fig = fig;
+    prog(q => fig.to(200 + q * 100), m('a'), chDur(m('a'), 5.5, D), io);
+    const board = chCard(p, 84, 220, 500, 380, SP_COL.beam, 0.15);
+    chTex(board, String.raw`D_n\approx1450\times0.02585`, 130, 330, m('a'), { size: 28 });
+    chText(board, '≈ 37.5 cm²/s', 130, 392, m('a') + 1, { size: 26, fill: SP_COL.good, weight: 700 });
+    chText(board, 'Dp ≈ 500×0.02585 ≈ 13', 130, 462, m('b'), { size: 23, fill: SP_COL.chalk, weight: 600 });
+    chText(board, 'τ=10 μs → L ≈ 110 μm', 130, 522, m('c'), { size: 22, fill: SP_COL.dim, weight: 600 });
+  }],
+
+  ['limits', '适用条件与展望', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '06 · 适用条件', '非简并前提；四块拼图齐了');
+    const warn = chCard(p, 330, 220, 940, 130, SP_COL.bad, m('a'));
+    T(warn, '简单形式建立在非简并、玻尔兹曼统计之上', { x: 800, y: 282, size: 25, fill: SP_COL.bad, weight: 700, anchor: 'middle' });
+    T(warn, '强简并时费米统计修正比值，不能无条件套用', { x: 800, y: 326, size: 21, fill: SP_COL.dim, weight: 600, anchor: 'middle' });
+    const pieces = [['数量', '浓度', SP_COL.beam], ['寿命', '活多久', SP_COL.warm], ['漂移', 'μ 跑多快', SP_COL.good], ['扩散', 'D 走多远', SP_COL.light]];
+    pieces.forEach(([head, sub, col], i) => {
+      const x = 180 + i * 330;
+      const g = chCard(p, x, 430, 290, 170, col, m('c') + i * 0.8);
+      T(g, head, { x: x + 145, y: 512, size: 30, fill: col, weight: 700, anchor: 'middle' });
+      T(g, sub, { x: x + 145, y: 560, size: 21, fill: SP_COL.dim, weight: 600, anchor: 'middle' });
+    });
+    chText(p, '下一章全部装进连续性方程，真正解器件分布', 800, 690,
+      Math.min(D - 7, m('c') + 11), { size: 22, fill: SP_COL.light, anchor: 'middle', weight: 600 });
+  }],
+
+  ['q1', '随堂测验', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '随堂测验', '读一读热电压');
+    const fig = spThermalLab(p, { x: 724, y: 158, w: 792, h: 512, title: '热电压（参考图）',
+      slider: { label: '温度 T', min: 100, max: 500, step: 10, init: 150, unit: 'K' } });
+    S.fig = fig;
+  }, {
+    ask: done => quiz({ x: 48, y: 155, w: 635, cls: 'side' }, [
+      { id: 'c-ch14-1', prompt: ['把温度调到室温 300 K'],
+        build: spSliderTask(S.fig, { getVal: () => S.fig.getVal(), step: 10, min: 100, max: 500,
+          format: v => '当前温度 = ' + v + ' K', predicate: v => v >= 290 && v <= 310,
+          why: '300 K 时热电压约 25.85 mV，是爱因斯坦关系最常用的数值。',
+          hintMsg: '滑杆停在 300 K 刻度附近。', answerVal: 300 }) },
+      { id: 'c-ch14-2', prompt: ['300 K、空穴迁移率 500 cm²/(V·s) 时，空穴扩散系数约为？'],
+        build: choice([['约 13 cm²/s'], ['约 500 cm²/s'], ['约 0.05 cm²/s']], 0,
+          '扩散系数等于迁移率乘热电压：500 乘 0.02585 约等于 13。',
+          [null, '那是迁移率本身，忘了乘热电压。', '把热电压的单位弄错了，应是约 0.02585 V。']) },
+    ], done, '随堂测验'),
+  }],
+
+  ['wrap', '本章小结', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '本章核心回顾', '总电流与爱因斯坦关系');
+    chWrap(p, m, [
+      ['四分量之和', '漂移扩散 × 电子空穴', SP_COL.beam, 'w1'],
+      ['自建场精确相消', '不均匀掺杂热平衡', SP_COL.good, 'w2'],
+      ['D/μ = kBT/q', '只由温度决定', SP_COL.warm, 'w3'],
+      ['热电压 25.85 mV', '换算链要熟练', SP_COL.light, 'w4'],
+    ]);
+  }],
+
+  ['final', '章节综合练习', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '章节综合练习', '总电流与爱因斯坦关系');
+  }, {
+    ask: done => quiz(SCREEN, [
+      { id: 'p-ch14-1', prompt: ['热平衡不均匀掺杂样品中，电子电流与空穴电流各自为？'],
+        build: choice([['各自为零'], ['只有总和为零'], ['都不为零']], 0,
+          '平衡要求电子、空穴电流分别相消，这是推导爱因斯坦关系的关键。',
+          [null, '若只是总和为零，仍会有净的载流子输运，不合平衡。', '净电流不为零就不是热平衡。']) },
+      { id: 'p-ch14-2', prompt: ['温度升高一倍（非简并），扩散系数与迁移率之比怎样变？'],
+        build: choice([['变为两倍'], ['不变'], ['变为一半']], 0,
+          '比值等于热电压，正比于绝对温度。',
+          [null, '比值含温度因子，并非常数。', '方向反了，比值随温度线性增大。']) },
+      { id: 'p-ch14-3', prompt: ['总电流公式中空穴扩散项的符号是？'],
+        build: choice([['负号：−qDp dp/dx'], ['正号：+qDp dp/dx'], ['没有扩散项']], 0,
+          '空穴粒子流逆梯度、电流与粒子流同向，故保留负号。',
+          [null, '那是电子扩散项的符号。', '空穴同样有扩散电流。']) },
+    ], done, '章节综合练习'),
+  }],
+
+  ['finish', '完成成绩单', (m, D) => { panel(0); }, { ask: finishCard }],
+].map(([id, title, run, extra]) => ({ id, title, run, ...extra }));
+
+boot();
+</script>
+</body>
+</html>

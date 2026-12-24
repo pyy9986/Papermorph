@@ -1,0 +1,275 @@
+<!doctype html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>第 15 章：三重近似与布洛赫定理</title>
+<link rel="icon" href="../../assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../lib/engine.css">
+<link rel="expect" href="#bar" blocking="render">
+</head>
+<body>
+<script src="../lib/engine.js"></script>
+<script src="../lib/mathjax.js"></script>
+<script src="../lib/solid.js"></script>
+<script src="audio/zh/timings.js"></script>
+<script>
+'use strict';
+const CHAPTER = { number: 15, title: '三重近似与布洛赫定理', minutes: 5, language: 'zh', next: '../ch16/' };
+
+const chText = (p, str, x, y, t0, { size = 24, fill = SS_COL.chalk, anchor = 'start', weight = 500 } = {}) => {
+  const e = T(p, str, { x, y, size, fill, anchor, weight, o: 0 });
+  show(e, t0, 0.45);
+  return e;
+};
+const chHeader = (p, kicker, titleStr, t0 = 0.08) => {
+  const g = G(p, { o: 0, y: -8 });
+  T(g, kicker, { x: 84, y: 66, size: 19, fill: SS_COL.dim, weight: 600 });
+  T(g, titleStr, { x: 84, y: 110, size: 37, fill: SS_COL.chalk, weight: 700 });
+  tw(g, { o: 1, y: 0 }, t0, 0.42, out);
+  return g;
+};
+const chCard = (p, x, y, w, h, stroke = SS_COL.dim, t0 = 0.18) => {
+  const g = G(p, { o: 0, y: 10 });
+  mk('rect', { x, y, width: w, height: h, rx: 14, fill: SS_COL.card, stroke, 'stroke-width': 2.2, 'stroke-opacity': 0.68 }, g);
+  tw(g, { o: 1, y: 0 }, t0, 0.42, out);
+  return g;
+};
+const chFormula = (p, tex, x, y, t0, { size = 30, fill = SS_COL.chalk, anchor = 'middle' } = {}) => {
+  const e = M(p, [TX(tex)], { x, y, size, fill, anchor, o: 0 });
+  show(e, t0, 0.5);
+  return e;
+};
+const Q1_CARD = { x: 48, y: 170, w: 452, cls: 'side' };
+
+const BEATS = [
+  ['intro', '三重近似与布洛赫定理', (m, D) => {
+    const g = G(scene, { o: 0, y: 18 });
+    T(g, 'UNIT 5 · 第 15 章', { x: 800, y: 150, size: 26, fill: SS_COL.beam, weight: 700, anchor: 'middle' });
+    T(g, '三重近似与布洛赫定理', { x: 800, y: 240, size: 62, fill: SS_COL.chalk, weight: 700, anchor: 'middle' });
+    T(g, '多体问题削成单电子问题', { x: 800, y: 312, size: 30, fill: SS_COL.dim, anchor: 'middle' });
+    tw(g, { o: 1, y: 0 }, 0.12, 0.85, out);
+    const hero = G(scene, { o: 0 });
+    show(hero, m('a'), 0.5);
+    for (let i = 0; i < 7; i++) {
+      mk('circle', { cx: 440 + i * 120, cy: 620, r: 30, fill: SS_COL.warm, stroke: SS_COL.board, 'stroke-width': 3 }, hero);
+    }
+    const pts = [];
+    for (let i = 0; i <= 200; i++) {
+      const u = i / 200;
+      pts.push([380 + u * 840, 500 - Math.cos(u * 22) * (0.55 + 0.45 * Math.cos(u * Math.PI * 12)) * 95]);
+    }
+    const wave = path(hero, ssPtsToD(pts, a => a, b => b), { stroke: SS_COL.beam, 'stroke-width': 4.2, fill: 'none' }, { d: 0 });
+    draw(wave, m('b'), 1.6);
+    T(hero, '平面波被晶格调幅', { x: 800, y: 760, size: 25, fill: SS_COL.light, weight: 600, anchor: 'middle' });
+    tw(g, { o: 0, y: -16 }, D - 0.75, 0.6);
+    hide(hero, D - 0.75, 0.6);
+  }],
+
+  ['manybody', '多粒子哈密顿量', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '01 · 多体问题', '精确求解不可能');
+      const card0 = chCard(p, 130, 280, 420, 320, SS_COL.warm, m('a') + 0.0);
+      T(card0, '离子动能', { x: 340, y: 400, size: 27, fill: SS_COL.warm, weight: 700, anchor: 'middle' });
+      T(card0, '离子实运动', { x: 340, y: 478, size: 22, fill: SS_COL.chalk, weight: 600, anchor: 'middle' });
+      T(card0, 'M ≫ m_e', { x: 340, y: 536, size: 20, fill: SS_COL.dim, anchor: 'middle' });
+      const card1 = chCard(p, 600, 280, 420, 320, SS_COL.beam, m('a') + 0.5);
+      T(card1, '电子动能', { x: 810, y: 400, size: 27, fill: SS_COL.beam, weight: 700, anchor: 'middle' });
+      T(card1, '全部电子', { x: 810, y: 478, size: 22, fill: SS_COL.chalk, weight: 600, anchor: 'middle' });
+      T(card1, '多电子问题', { x: 810, y: 536, size: 20, fill: SS_COL.dim, anchor: 'middle' });
+      const card2 = chCard(p, 1070, 280, 420, 320, SS_COL.bad, m('a') + 1.0);
+      T(card2, '三类库仑作用', { x: 1280, y: 400, size: 27, fill: SS_COL.bad, weight: 700, anchor: 'middle' });
+      T(card2, '离子-离子 / 电子-电子', { x: 1280, y: 478, size: 22, fill: SS_COL.chalk, weight: 600, anchor: 'middle' });
+      T(card2, '电子-离子吸引', { x: 1280, y: 536, size: 20, fill: SS_COL.dim, anchor: 'middle' });
+
+    chText(p, '课件高斯制记号，本课改 SI 并标注。', 800, 720, m('b'), { size: 25, fill: SS_COL.light, weight: 600, anchor: 'middle' });
+  }],
+
+  ['funnel', '三重近似漏斗', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '02 · 三重近似', '自由度层层塌缩');
+      const card0 = chCard(p, 130, 280, 420, 320, SS_COL.warm, m('a') + 0.0);
+      T(card0, '① 绝热近似', { x: 340, y: 400, size: 27, fill: SS_COL.warm, weight: 700, anchor: 'middle' });
+      T(card0, '固定离子实', { x: 340, y: 478, size: 22, fill: SS_COL.chalk, weight: 600, anchor: 'middle' });
+      T(card0, '多粒子 → 多电子', { x: 340, y: 536, size: 20, fill: SS_COL.dim, anchor: 'middle' });
+      const card1 = chCard(p, 600, 280, 420, 320, SS_COL.beam, m('a') + 0.5);
+      T(card1, '② 平均场近似', { x: 810, y: 400, size: 27, fill: SS_COL.beam, weight: 700, anchor: 'middle' });
+      T(card1, '电子间作用平均化', { x: 810, y: 478, size: 22, fill: SS_COL.chalk, weight: 600, anchor: 'middle' });
+      T(card1, '多电子 → 单电子', { x: 810, y: 536, size: 20, fill: SS_COL.dim, anchor: 'middle' });
+      const card2 = chCard(p, 1070, 280, 420, 320, SS_COL.good, m('a') + 1.0);
+      T(card2, '③ 周期势场', { x: 1280, y: 400, size: 27, fill: SS_COL.good, weight: 700, anchor: 'middle' });
+      T(card2, 'V(r)=V(r+Rn)', { x: 1280, y: 478, size: 22, fill: SS_COL.chalk, weight: 600, anchor: 'middle' });
+      T(card2, '单电子周期势问题', { x: 1280, y: 536, size: 20, fill: SS_COL.dim, anchor: 'middle' });
+
+    chText(p, '最后只剩一个电子在周期势中运动。', 800, 720, m('b'), { size: 25, fill: SS_COL.light, weight: 600, anchor: 'middle' });
+  }],
+
+  ['bloch', '布洛赫定理', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '03 · 布洛赫定理', '平面波 × 周期调幅');
+    const fig = ssBlochWave(p, { x: 300, y: 160, w: 1000, h: 580, init: { k: 0.6 } });
+    prog(q => fig.to({ k: 0.6 + q * 1.1, phase: q * 24 }), m('a'), ssDur(m('a'), 10, D), lin);
+    chText(p, '平移只多相位', 110, 330, m('a') + 0.6, { size: 21, fill: SS_COL.beam, weight: 600 });
+    chText(p, '共有化 + 绕核', 110, 430, m('b'), { size: 21, fill: SS_COL.good, weight: 600 });
+    chFormula(p, String.raw`\psi_{\mathbf{k}}(\mathbf{r}) = e^{i\mathbf{k}\cdot\mathbf{r}}u_{\mathbf{k}}(\mathbf{r})`, 800, 812, m('b'), { size: 30, fill: SS_COL.beam });
+  }],
+
+  ['assemble', '拼装布洛赫波', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '04 · 拼装', '概率密度与晶格同周期');
+    const fig = ssBlochWave(p, { x: 300, y: 160, w: 1000, h: 580, init: { k: 1.8 } });
+    prog(q => fig.to({ k: 1.8 - q * 1.2, phase: q * 24 }), m('a'), ssDur(m('a'), 10, D), lin);
+    chText(p, 'k 变调幅不变', 110, 330, m('a') + 0.6, { size: 21, fill: SS_COL.warm, weight: 600 });
+    chText(p, '每原胞机会均等', 110, 430, m('b'), { size: 21, fill: SS_COL.light, weight: 600 });
+  }],
+
+  ['q1', '随堂测验 1', () => {
+    const p = panel(0);
+    chHeader(p, '随堂测验 1 · 交互实验', '拖动波矢 k');
+    const fig = ssBlochWave(p, { x: 540, y: 160, w: 990, h: 580, init: { k: 0.4 } });
+    S.q1Fig = fig;
+    prog(q => fig.to({ phase: q * 40 }), 0.4, 14, lin);
+  }, {
+    ask: done => quiz(Q1_CARD, [
+      {
+        id: 'c-bloch-drag',
+        prompt: ['拖动右侧「波矢 k」滑杆（或聚焦后按 ← / →），把 k 调到 1.5 以上，观察平面波变密而调幅不变。'],
+        build: ssSliderTask(
+          { live: (on, cb) => S.q1Fig.live(on, cb), to: v => S.q1Fig.to({ k: v }) },
+          {
+            getVal: () => S.q1Fig.getK(),
+            step: 0.05, min: 0.1, max: 2.4,
+            format: v => `当前 k = ${v.toFixed(2)}`,
+            predicate: v => v >= 1.5,
+            why: '正确！k 决定平面波振荡，调幅 u_k 始终与晶格同周期。',
+            hintMsg: '还不对：继续向右拖波矢滑杆。',
+            answerVal: 1.9,
+            hint: '拖动波矢滑杆或按 ← / → 调整，按 Enter 检查',
+          }),
+      },
+      {
+        id: 'c-bloch-form',
+        prompt: ['布洛赫波函数的形式是：'],
+        build: choice(
+          [['平面波 × 周期调幅'],['高斯波包'],['驻波']],
+          0,
+          '正确！ψ_k = e^{ik·r} u_k(r)，u_k 与晶格同周期。',
+          [null,'波包是布洛赫波的叠加（ch20）。','驻波只在区边界出现。']),
+      },
+    ], done, '随堂测验 1'),
+  }],
+
+  ['bands', '能带指标 n', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '05 · 带指标', '原胞内本征问题给出 n');
+      const card0 = chCard(p, 130, 280, 420, 320, SS_COL.beam, m('a') + 0.0);
+      T(card0, 'u_k 方程', { x: 340, y: 400, size: 27, fill: SS_COL.beam, weight: 700, anchor: 'middle' });
+      T(card0, '一个原胞内求解', { x: 340, y: 478, size: 22, fill: SS_COL.chalk, weight: 600, anchor: 'middle' });
+      T(card0, '有限区域本征问题', { x: 340, y: 536, size: 20, fill: SS_COL.dim, anchor: 'middle' });
+      const card1 = chCard(p, 600, 280, 420, 320, SS_COL.good, m('a') + 0.5);
+      T(card1, '无穷多本征值', { x: 810, y: 400, size: 27, fill: SS_COL.good, weight: 700, anchor: 'middle' });
+      T(card1, 'E_n(k) 分立编号', { x: 810, y: 478, size: 22, fill: SS_COL.chalk, weight: 600, anchor: 'middle' });
+      T(card1, 'n = 能带指标', { x: 810, y: 536, size: 20, fill: SS_COL.dim, anchor: 'middle' });
+      const card2 = chCard(p, 1070, 280, 420, 320, SS_COL.warm, m('a') + 1.0);
+      T(card2, '带内连续', { x: 1280, y: 400, size: 27, fill: SS_COL.warm, weight: 700, anchor: 'middle' });
+      T(card2, 'E 随 k 连续变化', { x: 1280, y: 478, size: 22, fill: SS_COL.chalk, weight: 600, anchor: 'middle' });
+      T(card2, '一条带一条曲线', { x: 1280, y: 536, size: 20, fill: SS_COL.dim, anchor: 'middle' });
+
+    chText(p, '课件此页文本近空，已渲染核对补上。', 800, 720, m('b'), { size: 25, fill: SS_COL.light, weight: 600, anchor: 'middle' });
+  }],
+
+  ['symmetry', '对称与周期', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '06 · E(k) 性质', '只需画一个布里渊区');
+      const card0 = chCard(p, 130, 280, 420, 320, SS_COL.beam, m('a') + 0.0);
+      T(card0, '反射对称', { x: 340, y: 400, size: 27, fill: SS_COL.beam, weight: 700, anchor: 'middle' });
+      T(card0, 'E_n(k) = E_n(−k)', { x: 340, y: 478, size: 22, fill: SS_COL.chalk, weight: 600, anchor: 'middle' });
+      T(card0, '取共轭可证', { x: 340, y: 536, size: 20, fill: SS_COL.dim, anchor: 'middle' });
+      const card1 = chCard(p, 600, 280, 420, 320, SS_COL.good, m('a') + 0.5);
+      T(card1, '倒格周期', { x: 810, y: 400, size: 27, fill: SS_COL.good, weight: 700, anchor: 'middle' });
+      T(card1, 'E_n(k) = E_n(k+G)', { x: 810, y: 478, size: 22, fill: SS_COL.chalk, weight: 600, anchor: 'middle' });
+      T(card1, '记号统一用 G', { x: 810, y: 536, size: 20, fill: SS_COL.dim, anchor: 'middle' });
+      const card2 = chCard(p, 1070, 280, 420, 320, SS_COL.light, m('a') + 1.0);
+      T(card2, '简约图像', { x: 1280, y: 400, size: 27, fill: SS_COL.light, weight: 700, anchor: 'middle' });
+      T(card2, '区外折回第一布区', { x: 1280, y: 478, size: 22, fill: SS_COL.chalk, weight: 600, anchor: 'middle' });
+      T(card2, '不增加新状态', { x: 1280, y: 536, size: 20, fill: SS_COL.dim, anchor: 'middle' });
+
+  }],
+
+  ['preview', '能带定性图景', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '07 · 预告', '原子靠近，能级展宽成带');
+      const card0 = chCard(p, 130, 280, 420, 320, SS_COL.dim, m('a') + 0.0);
+      T(card0, '孤立原子', { x: 340, y: 400, size: 27, fill: SS_COL.dim, weight: 700, anchor: 'middle' });
+      T(card0, '分立能级 1s/2s/3s', { x: 340, y: 478, size: 22, fill: SS_COL.chalk, weight: 600, anchor: 'middle' });
+      T(card0, '无交叠', { x: 340, y: 536, size: 20, fill: SS_COL.dim, anchor: 'middle' });
+      const card1 = chCard(p, 600, 280, 420, 320, SS_COL.beam, m('a') + 0.5);
+      T(card1, '原子靠近', { x: 810, y: 400, size: 27, fill: SS_COL.beam, weight: 700, anchor: 'middle' });
+      T(card1, '轨道交叠展宽', { x: 810, y: 478, size: 22, fill: SS_COL.chalk, weight: 600, anchor: 'middle' });
+      T(card1, '外层宽、内层窄', { x: 810, y: 536, size: 20, fill: SS_COL.dim, anchor: 'middle' });
+      const card2 = chCard(p, 1070, 280, 420, 320, SS_COL.bad, m('a') + 1.0);
+      T(card2, '允带与禁带', { x: 1280, y: 400, size: 27, fill: SS_COL.bad, weight: 700, anchor: 'middle' });
+      T(card2, '带间无状态', { x: 1280, y: 478, size: 22, fill: SS_COL.chalk, weight: 600, anchor: 'middle' });
+      T(card2, 'ch17 定量算出', { x: 1280, y: 536, size: 20, fill: SS_COL.dim, anchor: 'middle' });
+
+  }],
+  ['wrap', '本章小结', (m) => {
+    const p = panel(0);
+    chHeader(p, '本章核心回顾', '四要点回顾');
+    const items = [
+      ['三重近似削成单电子周期势问题。', 'w1', SS_COL.warm],
+      ['布洛赫波 = 平面波 × 周期调幅。', 'w2', SS_COL.beam],
+      ['带指标 n 来自原胞内本征问题。', 'w3', SS_COL.good],
+      ['能带只需画一个布里渊区。', 'w4', SS_COL.light],
+    ];
+    items.forEach(([str, mark, col], i) => {
+      const y = 225 + i * 128;
+      const g = G(p, { x: -18, y, o: 0 });
+      mk('rect', { x: 110, y: -44, width: 1380, height: 96, rx: 14, fill: SS_COL.card, stroke: col, 'stroke-width': 2, 'stroke-opacity': 0.55 }, g);
+      mk('circle', { cx: 168, cy: 4, r: 25, fill: col }, g);
+      T(g, String(i + 1), { x: 168, y: 14, size: 27, fill: SS_COL.board, weight: 700, anchor: 'middle' });
+      T(g, str, { x: 224, y: 14, size: 26, fill: SS_COL.chalk, weight: 600 });
+      tw(g, { o: 1, x: 0 }, m(mark), 0.55, out);
+    });
+  }],
+
+  ['final', '章节综合练习', () => {
+    panel(0);
+  }, {
+    ask: done => quiz(SCREEN, [
+      {
+        id: 'p-approx',
+        prompt: ['绝热近似的内容是：'],
+        build: choice(
+          [['固定离子实，多粒子变多电子'],['忽略电子间作用'],['势场取周期']],
+          0,
+          '正确！因 M ≫ m_e，电子看离子不动。',
+          [null,'那是平均场近似。','那是第三重近似。']),
+      },
+      {
+        id: 'p-bloch-trans',
+        prompt: ['布洛赫波平移一个格矢后：'],
+        build: choice(
+          [['只多一个相位因子 e^{ik·Rn}'],['完全不变'],['振幅衰减']],
+          0,
+          '正确！概率密度与晶格同周期。',
+          [null,'波函数多相位，密度不变。','布洛赫波不衰减。']),
+      },
+      {
+        id: 'p-band-index',
+        prompt: ['能带指标 n 来自：'],
+        build: choice(
+          [['u_k 在原胞内的分立本征值编号'],['原子主量子数'],['布区编号']],
+          0,
+          '正确！每个 n 是一条能带。',
+          [null,'与氢 n 不同。','布区是 k 空间区域。']),
+      },
+    ], done, '章节综合练习'),
+  }],
+  ['finish', '完成成绩单', () => { panel(0); }, { ask: finishCard }],
+].map(([id, title, run, extra]) => ({ id, title, run, ...extra }));
+
+boot();
+</script>
+</body>
+</html>

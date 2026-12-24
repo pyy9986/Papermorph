@@ -1,0 +1,303 @@
+<!doctype html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>第 6 章：掺杂：施主、受主、补偿与类氢电离能</title>
+<link rel="icon" href="../../assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../lib/engine.css">
+<link rel="expect" href="#bar" blocking="render">
+</head>
+<body>
+<script src="../lib/engine.js"></script>
+<script src="../lib/mathjax.js"></script>
+<script src="../lib/semi.js"></script>
+<script src="audio/zh/timings.js"></script>
+<script>
+'use strict';
+const CHAPTER = { number: 6, title: '掺杂：施主、受主、补偿与类氢电离能', minutes: 7, language: 'zh', next: '../ch07/' };
+const chDur = (t0, want, D) => Math.max(0.35, Math.min(want, (D || 10) - t0 - 0.15));
+const chHeader = (p, kicker, titleStr, t0 = 0.08) => {
+  const g = G(p, { o: 0, y: -8 });
+  T(g, kicker, { x: 84, y: 64, size: 19, fill: SP_COL.dim, weight: 600 });
+  T(g, titleStr, { x: 84, y: 106, size: 35, fill: SP_COL.chalk, weight: 700 });
+  tw(g, { o: 1, y: 0 }, t0, 0.42, out);
+  return g;
+};
+const chCard = (p, x, y, w, h, stroke, t0 = 0.18) => {
+  const g = G(p, { o: 0, y: 10 });
+  mk('rect', { x, y, width: w, height: h, rx: 14, fill: SP_COL.card, stroke: stroke || SP_COL.dim, 'stroke-width': 2.2, 'stroke-opacity': 0.62 }, g);
+  tw(g, { o: 1, y: 0 }, t0, 0.42, out);
+  return g;
+};
+const chText = (p, str, x, y, t0, { size = 23, fill = SP_COL.chalk, anchor = 'start', weight = 550 } = {}) => {
+  const e = T(p, str, { x, y, size, fill, anchor, weight, o: 0 });
+  show(e, t0, 0.45);
+  return e;
+};
+const chTex = (p, tex, x, y, t0, { size = 30, fill = SP_COL.light, anchor = 'start' } = {}) => {
+  const e = M(p, [TX(tex)], { x, y, size, fill, anchor, o: 0 });
+  show(e, t0, 0.45);
+  return e;
+};
+const chWrap = (p, m, cells) => {
+  cells.forEach(([head, sub, col, mark], i) => {
+    const x = 110 + (i % 2) * 710, y = 190 + Math.floor(i / 2) * 240;
+    const g = G(p, { o: 0, y: 14 });
+    mk('rect', { x, y, width: 670, height: 200, rx: 16, fill: SP_COL.card, stroke: col, 'stroke-width': 2.4, 'stroke-opacity': 0.65 }, g);
+    mk('circle', { cx: x + 62, cy: y + 62, r: 27, fill: col }, g);
+    T(g, String(i + 1), { x: x + 62, y: y + 73, size: 29, fill: COL.board, weight: 700, anchor: 'middle' });
+    T(g, head, { x: x + 116, y: y + 76, size: 31, fill: SP_COL.chalk, weight: 700 });
+    T(g, sub, { x: x + 116, y: y + 130, size: 23, fill: SP_COL.dim, weight: 550 });
+    tw(g, { o: 1, y: 0 }, m(mark), 0.55, out);
+  });
+};
+// Band frame with Ec/Ev blocks; returns geometry.
+function chBands(p, x, y, w, gapH = 150) {
+  const g = G(p);
+  mk('rect', { x, y, width: w, height: 92, fill: SP_COL.beam, 'fill-opacity': 0.26, stroke: SP_COL.beam, 'stroke-width': 2.4 }, g);
+  T(g, '导带 Ec', { x: x + w / 2, y: y + 58, size: 24, fill: SP_COL.chalk, weight: 700, anchor: 'middle' });
+  mk('rect', { x, y: y + 92 + gapH, width: w, height: 92, fill: SP_COL.warm, 'fill-opacity': 0.26, stroke: SP_COL.warm, 'stroke-width': 2.4 }, g);
+  T(g, '价带 Ev', { x: x + w / 2, y: y + 92 + gapH + 58, size: 24, fill: SP_COL.chalk, weight: 700, anchor: 'middle' });
+  return { g, ecY: y + 92, evY: y + 92 + gapH };
+}
+
+const BEATS = [
+  ['intro', '开场', (m, D) => {
+    const p = panel(0);
+    const g = G(p, { o: 0, y: 16 });
+    T(g, 'UNIT 2 · 第 6 章', { x: 800, y: 158, size: 25, fill: SP_COL.good, weight: 700, anchor: 'middle' });
+    T(g, '掺杂：施主、受主、补偿与类氢电离能', { x: 800, y: 232, size: 46, fill: SP_COL.chalk, weight: 700, anchor: 'middle' });
+    tw(g, { o: 1, y: 0 }, 0.1, 0.55, out);
+    const c1 = chCard(p, 260, 340, 500, 210, SP_COL.beam, m('a'));
+    T(c1, '施主送电子 · 受主造空穴', { x: 510, y: 428, size: 27, fill: SP_COL.beam, weight: 700, anchor: 'middle' });
+    T(c1, '补偿互相抵消', { x: 510, y: 482, size: 23, fill: SP_COL.dim, weight: 600, anchor: 'middle' });
+    const c2 = chCard(p, 840, 340, 500, 210, SP_COL.warm, m('b'));
+    T(c2, '电离能为何这么小？', { x: 1090, y: 428, size: 28, fill: SP_COL.warm, weight: 700, anchor: 'middle' });
+    T(c2, '室温基本全电离', { x: 1090, y: 482, size: 23, fill: SP_COL.dim, weight: 600, anchor: 'middle' });
+    chText(p, '掺杂只有原子密度的百万分之一量级，却彻底改变导电类型', 800, 648,
+      Math.min(D - 4, m('b') + 7), { size: 23, fill: SP_COL.light, anchor: 'middle', weight: 600 });
+  }],
+
+  ['donor', '施主杂质', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '01 · 施主', '五族磷替位：多一个电子，弱束缚');
+    // Lattice with substitutional P centre
+    const lat = G(p, { o: 0 });
+    show(lat, 0.12, 0.45);
+    T(lat, '硅晶格中的替位磷', { x: 430, y: 196, size: 23, fill: SP_COL.beam, weight: 700, anchor: 'middle' });
+    const nodes = [[430, 420], [290, 310], [570, 310], [290, 535], [570, 535]];
+    [[0, 1], [0, 2], [0, 3], [0, 4]].forEach(([a, b], i) => {
+      const ln = path(lat, `M${nodes[a][0]} ${nodes[a][1]} L${nodes[b][0]} ${nodes[b][1]}`,
+        { stroke: SP_COL.dim, 'stroke-width': 3.6 }, { d: 0 });
+      draw(ln, m('a') + i * 0.18, 0.5);
+    });
+    nodes.forEach(([x, y], i) => {
+      mk('circle', { cx: x, cy: y, r: i === 0 ? 34 : 27, fill: i === 0 ? SP_COL.good : SP_COL.beam, stroke: COL.board, 'stroke-width': 2.5 }, lat);
+      T(lat, i === 0 ? 'P' : 'Si', { x, y: y + 8, size: 20, fill: COL.board, weight: 700, anchor: 'middle' });
+    });
+    const extra = mk('circle', { cx: 505, cy: 372, r: 13, fill: SP_COL.light, stroke: COL.board, 'stroke-width': 2.4 }, lat);
+    T(lat, '多余电子', { x: 540, y: 356, size: 20, fill: SP_COL.light, weight: 700 });
+    prog(q => {
+      extra.setAttribute('cx', (505 + q * 190).toFixed(1));
+      extra.setAttribute('cy', (372 - q * 130).toFixed(1));
+    }, m('c'), chDur(m('c'), 4, D), io);
+    chText(lat, '四电子成键，第五个弱束缚', 430, 622, m('b'), { size: 21, fill: SP_COL.dim, anchor: 'middle', weight: 600 });
+    // Band diagram right: shallow ED below Ec
+    const dia = G(p, { o: 0 });
+    show(dia, m('b') - 0.3, 0.5);
+    const { ecY, evY } = chBands(dia, 860, 220, 560, 190);
+    mk('line', { x1: 960, y1: ecY + 34, x2: 1280, y2: ecY + 34, stroke: SP_COL.good, 'stroke-width': 4 }, dia);
+    T(dia, 'ED 施主能级（浅）', { x: 1120, y: ecY + 66, size: 21, fill: SP_COL.good, weight: 700, anchor: 'middle' });
+    spArrow(dia, 1120, ecY + 30, 1120, ecY - 44, { color: SP_COL.light, width: 3.4, head: 12 });
+    T(dia, '电离', { x: 1144, y: ecY - 8, size: 19, fill: SP_COL.light, weight: 700 });
+    chTex(p, String.raw`\Delta E_D=E_c-E_D\ll E_g`, 1140, 640, m('b') + 1, { size: 31, anchor: 'middle' });
+    chText(p, '电离后留固定正电中心（不导电），电子进导带 → n 型', 800, 716,
+      Math.min(D - 6, m('c') + 9), { size: 22, fill: SP_COL.light, anchor: 'middle', weight: 600 });
+  }],
+
+  ['acceptor', '受主杂质', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '02 · 受主', '三族硼替位：缺一个电子，造空穴');
+    const lat = G(p, { o: 0 });
+    show(lat, 0.12, 0.45);
+    T(lat, '硅晶格中的替位硼', { x: 430, y: 196, size: 23, fill: SP_COL.warm, weight: 700, anchor: 'middle' });
+    const nodes = [[430, 420], [290, 310], [570, 310], [290, 535], [570, 535]];
+    [[0, 1], [0, 2], [0, 3], [0, 4]].forEach(([a, b], i) => {
+      const ln = path(lat, `M${nodes[a][0]} ${nodes[a][1]} L${nodes[b][0]} ${nodes[b][1]}`,
+        { stroke: SP_COL.dim, 'stroke-width': 3.6, 'stroke-dasharray': i === 3 ? '7 6' : 'none' }, { d: 0 });
+      draw(ln, m('a') + i * 0.18, 0.5);
+    });
+    nodes.forEach(([x, y], i) => {
+      mk('circle', { cx: x, cy: y, r: i === 0 ? 34 : 27, fill: i === 0 ? SP_COL.warm : SP_COL.beam, stroke: COL.board, 'stroke-width': 2.5 }, lat);
+      T(lat, i === 0 ? 'B' : 'Si', { x, y: y + 8, size: 20, fill: COL.board, weight: 700, anchor: 'middle' });
+    });
+    mk('circle', { cx: 505, cy: 488, r: 17, fill: 'none', stroke: SP_COL.light, 'stroke-width': 3.2, 'stroke-dasharray': '5 4' }, lat);
+    T(lat, '缺一个键', { x: 540, y: 522, size: 20, fill: SP_COL.light, weight: 700 });
+    chText(lat, '成键时缺一个位置', 430, 622, m('a') + 1, { size: 21, fill: SP_COL.dim, anchor: 'middle', weight: 600 });
+    const dia = G(p, { o: 0 });
+    show(dia, m('b') - 0.3, 0.5);
+    const { ecY, evY } = chBands(dia, 860, 220, 560, 190);
+    mk('line', { x1: 960, y1: evY - 34, x2: 1280, y2: evY - 34, stroke: SP_COL.warm, 'stroke-width': 4 }, dia);
+    T(dia, 'EA 受主能级（浅）', { x: 1120, y: evY - 52, size: 21, fill: SP_COL.warm, weight: 700, anchor: 'middle' });
+    spArrow(dia, 1120, evY + 44, 1120, evY - 30, { color: SP_COL.beam, width: 3.4, head: 12 });
+    T(dia, '价带电子被接受', { x: 1144, y: evY + 12, size: 19, fill: SP_COL.beam, weight: 700 });
+    const hole = mk('circle', { cx: 1000, cy: evY + 46, r: 15, fill: 'none', stroke: SP_COL.warm, 'stroke-width': 3.4 }, dia);
+    put(hole, { o: 0 });
+    show(hole, m('b') + 1.2, 0.4);
+    prog(q => hole.setAttribute('cx', (1000 + q * 260).toFixed(1)), m('c'), chDur(m('c'), 4, D), io);
+    chTex(p, String.raw`\Delta E_A=E_A-E_v\ll E_g`, 1140, 640, m('b') + 1, { size: 31, anchor: 'middle' });
+    chText(p, '受主从价带取电子、给价带空穴；自身成固定负电中心 → p 型', 800, 716,
+      Math.min(D - 6, m('c') + 9), { size: 22, fill: SP_COL.light, anchor: 'middle', weight: 600 });
+  }],
+
+  ['compensation', '杂质补偿', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '03 · 补偿', '先抵消，再算净值');
+    // Ledger bars: ND vs NA cancel
+    const led = G(p, { o: 0 });
+    show(led, 0.12, 0.45);
+    T(led, '施主 ND = 10¹⁶', { x: 300, y: 252, size: 23, fill: SP_COL.beam, weight: 700 });
+    const barD = mk('rect', { x: 300, y: 278, width: 900, height: 62, fill: SP_COL.beam, 'fill-opacity': 0.5, stroke: SP_COL.beam, 'stroke-width': 2.4 }, led);
+    T(led, '受主 NA = 9×10¹⁵', { x: 300, y: 402, size: 23, fill: SP_COL.warm, weight: 700 });
+    const barA = mk('rect', { x: 300, y: 428, width: 810, height: 62, fill: SP_COL.warm, 'fill-opacity': 0.5, stroke: SP_COL.warm, 'stroke-width': 2.4 }, led);
+    const cancel = mk('rect', { x: 300, y: 278, width: 810, height: 212, fill: SP_COL.dim, 'fill-opacity': 0.28, stroke: SP_COL.dim, 'stroke-width': 2, 'stroke-dasharray': '7 6' }, led);
+    put(cancel, { o: 0 });
+    show(cancel, m('a'), 0.5);
+    T(led, '先抵消', { x: 705, y: 394, size: 26, fill: SP_COL.chalk, weight: 700, anchor: 'middle' });
+    const net = G(led, { o: 0 });
+    mk('rect', { x: 1110, y: 278, width: 90, height: 62, fill: SP_COL.good, 'fill-opacity': 0.75, stroke: SP_COL.good, 'stroke-width': 2.6 }, net);
+    T(net, '净 10¹⁵', { x: 1155, y: 252, size: 22, fill: SP_COL.good, weight: 700, anchor: 'middle' });
+    show(net, m('b'), 0.5);
+    chTex(p, String.raw`n\approx N_D-N_A\quad(N_D\gg N_A)`, 800, 606, m('b') + 0.8, { size: 33, fill: SP_COL.good, anchor: 'middle' });
+    chText(p, '高度补偿：净载流子少、电阻高，但电离杂质总数大 → 迁移率低', 800, 672,
+      m('c'), { size: 22, fill: SP_COL.light, anchor: 'middle', weight: 600 });
+    chText(p, 'pn 结形成 = 局部补偿并反超', 800, 720, Math.min(D - 6, m('c') + 11),
+      { size: 21, fill: SP_COL.dim, anchor: 'middle', weight: 600 });
+  }],
+
+  ['deep', '重掺杂与深能级', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '04 · 特殊掺杂', '重掺杂杂质带 vs 深能级复合中心');
+    const left = G(p, { o: 0 });
+    show(left, m('a') - 0.3, 0.5);
+    T(left, '重掺杂：短线展宽成带', { x: 430, y: 196, size: 24, fill: SP_COL.beam, weight: 700, anchor: 'middle' });
+    const { ecY } = chBands(left, 180, 230, 500, 170);
+    for (let i = 0; i < 6; i++) {
+      const ln = path(left, `M300 ${ecY + 26 + i * 11} H560`, { stroke: SP_COL.good, 'stroke-width': 3 }, { d: 0 });
+      draw(ln, m('a') + i * 0.22, 0.55);
+    }
+    T(left, '杂质能带', { x: 430, y: ecY + 122, size: 21, fill: SP_COL.good, weight: 700, anchor: 'middle' });
+    T(left, '波函数交叠', { x: 430, y: 622, size: 21, fill: SP_COL.dim, weight: 600, anchor: 'middle' });
+    const right = G(p, { o: 0 });
+    show(right, m('b') - 0.3, 0.5);
+    T(right, '深能级：远离带边', { x: 1170, y: 196, size: 24, fill: SP_COL.bad, weight: 700, anchor: 'middle' });
+    const b2 = chBands(right, 920, 230, 500, 170);
+    const midY = (b2.ecY + b2.evY) / 2;
+    mk('line', { x1: 1020, y1: midY, x2: 1320, y2: midY, stroke: SP_COL.bad, 'stroke-width': 4.4 }, right);
+    T(right, 'Et（Au 等）', { x: 1170, y: midY - 20, size: 22, fill: SP_COL.bad, weight: 700, anchor: 'middle' });
+    T(right, '电离能大 · 可多次电离', { x: 1170, y: 622, size: 21, fill: SP_COL.dim, weight: 600, anchor: 'middle' });
+    chText(p, '深能级主要作用不是供载流子，而是做复合中心缩短寿命（ch09）', 800, 700,
+      m('c'), { size: 22, fill: SP_COL.light, anchor: 'middle', weight: 600 });
+  }],
+
+  ['hydrogen', '类氢模型', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '05 · 类氢模型', '介电屏蔽 + 小有效质量，电离能被压小');
+    // Large orbit enclosing many Si atoms
+    const orb = G(p, { o: 0 });
+    show(orb, 0.12, 0.45);
+    for (let i = 0; i < 5; i++) for (let j = 0; j < 4; j++) {
+      const x = 240 + i * 105, y = 280 + j * 92;
+      mk('circle', { cx: x, cy: y, r: 17, fill: SP_COL.beam, 'fill-opacity': 0.75 }, orb);
+    }
+    mk('circle', { cx: 450, cy: 418, r: 30, fill: SP_COL.good, stroke: COL.board, 'stroke-width': 2.5 }, orb);
+    T(orb, 'P⁺', { x: 450, y: 427, size: 20, fill: COL.board, weight: 700, anchor: 'middle' });
+    const orbit = mk('circle', { cx: 450, cy: 418, r: 205, fill: 'none', stroke: SP_COL.light, 'stroke-width': 3, 'stroke-dasharray': '9 7' }, orb);
+    put(orbit, { o: 0 });
+    show(orbit, m('a'), 0.6);
+    const eDot = mk('circle', { cx: 655, cy: 418, r: 14, fill: SP_COL.light, stroke: COL.board, 'stroke-width': 2.4 }, orb);
+    prog(q => {
+      const a = q * Math.PI * 2;
+      eDot.setAttribute('cx', (450 + Math.cos(a) * 205).toFixed(1));
+      eDot.setAttribute('cy', (418 + Math.sin(a) * 205).toFixed(1));
+    }, m('a'), chDur(m('a'), D - m('a') - 2, D), lin);
+    T(orb, '类氢大轨道：包住多颗硅原子', { x: 450, y: 196, size: 23, fill: SP_COL.light, weight: 700, anchor: 'middle' });
+    const board = chCard(p, 830, 200, 686, 430, SP_COL.beam, m('a') - 0.3);
+    chTex(board, String.raw`\Delta E_D=\frac{m_n^*}{m_0}\frac{13.6\ \mathrm{eV}}{\varepsilon_r^2}`, 880, 290, m('a'), { size: 31 });
+    chText(board, '① εr ≈ 12，分母平方压低 100 多倍', 880, 366, m('a') + 1, { size: 23, fill: SP_COL.good, weight: 700 });
+    chText(board, '② 有效质量小，再压低', 880, 424, m('b'), { size: 23, fill: SP_COL.good, weight: 700 });
+    chText(board, 'Si 施主 ΔED ≈ 0.025 eV', 880, 502, m('c'), { size: 25, fill: SP_COL.chalk, weight: 700 });
+    chText(board, '受主 ΔEA ≈ 0.046 eV', 880, 550, m('c') + 0.8, { size: 23, fill: SP_COL.chalk, weight: 600 });
+    chText(p, '与室温 kBT 同量级 → 浅杂质室温基本全电离', 800, 700, Math.min(D - 7, m('c') + 7),
+      { size: 23, fill: SP_COL.light, anchor: 'middle', weight: 700 });
+  }],
+
+  ['ionization', '电离份额', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '06 · 电离份额', '简并因子让三分之一取代二分之一');
+    const fig = spIonizationLab(p, { x: 240, y: 158, w: 1120, h: 500, title: '施主电离份额（gD = 2，拖动 EF）' });
+    S.fig = fig;
+    prog(q => fig.to(-4 + q * 4), m('b'), chDur(m('b'), 5.5, D), io);
+    prog(q => fig.to(q * 3), Math.min(D - 13, m('c') + 9), 5, io);
+    chTex(p, String.raw`n_D^+=\frac{N_D}{1+g_D e^{-(E_D-E_F)/k_BT}},\ g_D=2`, 800, 716, m('a'),
+      { size: 27, anchor: 'middle' });
+  }],
+
+  ['q1', '随堂测验', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '随堂测验', '找到三分之一电离点');
+    const fig = spIonizationLab(p, { x: 724, y: 158, w: 792, h: 512, title: '电离份额（参考图）' });
+    S.fig = fig;
+  }, {
+    ask: done => quiz({ x: 48, y: 155, w: 635, cls: 'side' }, [
+      { id: 'c-ch06-1', prompt: ['把 EF 调到与 ED 重合（EF−ED = 0）'],
+        build: spSliderTask(S.fig, { getVal: () => S.fig.getVal(), step: 0.5, min: -6, max: 6,
+          format: v => '当前 (EF−ED)/kBT = ' + v, predicate: v => v >= -0.5 && v <= 0.5,
+          why: 'EF=ED 时因简并因子 gD=2，电离份额为三分之一。',
+          hintMsg: '滑杆读数回到零就是重合。', answerVal: 0 }) },
+      { id: 'c-ch06-2', prompt: ['ND=10¹⁶、NA=9×10¹⁵ cm⁻³，强电离时材料是？'],
+        build: choice([['n 型，多子约 10¹⁵ cm⁻³'], ['p 型，多子约 9×10¹⁵ cm⁻³'], ['本征型，浓度等于 ni']], 0,
+          '先抵消：净施主 10¹⁵ cm⁻³，n 型多子约等于净浓度。',
+          [null, '受主先被施主抵消，不能按 NA 单独算。', '净浓度远大于 ni，不是本征。']) },
+    ], done, '随堂测验'),
+  }],
+
+  ['wrap', '本章小结', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '本章核心回顾', '掺杂：施主、受主、补偿与类氢电离能');
+    chWrap(p, m, [
+      ['施主 n 型 / 受主 p 型', '电离杂质是固定电荷', SP_COL.beam, 'w1'],
+      ['补偿先抵消', '净浓度定类型，总数影响散射', SP_COL.good, 'w2'],
+      ['类氢压小电离能', '介电屏蔽 + 小有效质量', SP_COL.warm, 'w3'],
+      ['电离带简并因子', 'EF=ED 时只有 1/3 电离', SP_COL.light, 'w4'],
+    ]);
+  }],
+
+  ['final', '章节综合练习', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '章节综合练习', '掺杂：施主、受主、补偿与类氢电离能');
+  }, {
+    ask: done => quiz(SCREEN, [
+      { id: 'p-ch06-1', prompt: ['施主电离后，正电中心的作用是？'],
+        build: choice([['固定电荷，参与电中性不导电'], ['像空穴一样移动导电'], ['立即与电子复合']], 0,
+          '电离施主是固定正电中心，导电的是释放到导带的电子。',
+          [null, '它被晶格束缚，不能移动。', '复合是另一过程，不是电离的必然结果。']) },
+      { id: 'p-ch06-2', prompt: ['室温浅杂质基本全电离的原因是？'],
+        build: choice([['电离能与 kBT 同量级'], ['禁带宽度很小'], ['杂质浓度很高']], 0,
+          'ΔED 约 0.025 eV，与 300 K 的 kBT 约 0.026 eV 相当。',
+          [null, '硅禁带 1.12 eV 并不小。', '浓度高反而可能简并，与电离份额无关。']) },
+      { id: 'p-ch06-3', prompt: ['掺金缩短寿命，利用的是金的什么性质？'],
+        build: choice([['深能级复合中心'], ['浅施主供电子'], ['浅受主造空穴']], 0,
+          '金是深能级杂质，主要作用是复合中心而非提供载流子。',
+          [null, '金不是五族浅施主。', '金也不是三族浅受主。']) },
+    ], done, '章节综合练习'),
+  }],
+
+  ['finish', '完成成绩单', (m, D) => { panel(0); }, { ask: finishCard }],
+].map(([id, title, run, extra]) => ({ id, title, run, ...extra }));
+
+boot();
+</script>
+</body>
+</html>

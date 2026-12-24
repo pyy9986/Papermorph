@@ -1,0 +1,542 @@
+<!doctype html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>第 9 章：为什么要把芯片叠起来——从 SoC、MCM 到 TSV 3D</title>
+<link rel="icon" href="../../assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../lib/engine.css">
+<link rel="expect" href="#bar" blocking="render">
+</head>
+<body>
+<script src="../lib/engine.js"></script>
+<script src="../lib/mathjax.js"></script>
+<script src="../lib/icpkg.js"></script>
+<script src="audio/zh/timings.js"></script>
+<script>
+'use strict';
+const CHAPTER = { number: 9, title: '为什么要把芯片叠起来：从 SoC、MCM 到 TSV 3D', minutes: 7, language: 'zh', next: '../ch10/' };
+
+/* ---------- chapter helpers (ch prefix, hand-tuned for this chapter) ---------- */
+const chText = (p, str, x, y, t0, { size = 24, fill = ICPKG_COL.chalk, anchor = 'start', weight = 500 } = {}) => {
+  const e = T(p, str, { x, y, size, fill, anchor, weight, o: 0 });
+  show(e, t0, 0.45);
+  return e;
+};
+const chHeader = (p, kicker, titleStr, t0 = 0.08) => {
+  const g = G(p, { o: 0, y: -8 });
+  T(g, kicker, { x: 84, y: 66, size: 19, fill: ICPKG_COL.dim, weight: 600 });
+  T(g, titleStr, { x: 84, y: 110, size: 37, fill: ICPKG_COL.chalk, weight: 700 });
+  tw(g, { o: 1, y: 0 }, t0, 0.42, out);
+  return g;
+};
+const chCard = (p, x, y, w, h, stroke = ICPKG_COL.dim, t0 = 0.18) => {
+  const g = G(p, { o: 0, y: 10 });
+  mk('rect', { x, y, width: w, height: h, rx: 14, fill: ICPKG_COL.card, stroke, 'stroke-width': 2.2, 'stroke-opacity': 0.68 }, g);
+  tw(g, { o: 1, y: 0 }, t0, 0.42, out);
+  return g;
+};
+const chFormula = (p, tex, x, y, t0, { size = 30, fill = ICPKG_COL.chalk, anchor = 'middle' } = {}) => {
+  const e = M(p, [TX(tex)], { x, y, size, fill, anchor, o: 0 });
+  show(e, t0, 0.5);
+  return e;
+};
+// One thinned die in cross-section: silicon slab, BEOL wiring on top, copper TSV pillars
+// through it, micro-bumps below. Drawn around its own top-left; place with x/y.
+function chDie(p, { x, y, w = 380, h = 54, label = '', labelFill = ICPKG_COL.chalk, tsv = 4, active = false } = {}) {
+  const g = G(p, { x, y });
+  mk('rect', { x: 0, y: 0, width: w, height: h, rx: 7, fill: active ? ICPKG_COL.cu : ICPKG_COL.si, opacity: active ? 0.62 : 0.42, stroke: active ? ICPKG_COL.cu : ICPKG_COL.si, 'stroke-width': 2.2 }, g);
+  // BEOL wiring stripes on the top face
+  for (let i = 0; i < 3; i++) {
+    mk('line', { x1: 14, y1: 9 + i * 7, x2: w - 14, y2: 9 + i * 7, stroke: ICPKG_COL.cu, 'stroke-width': 2.4, 'stroke-opacity': 0.75 }, g);
+  }
+  for (let i = 0; i < tsv; i++) {
+    const px = 46 + i * ((w - 92) / Math.max(1, tsv - 1));
+    mk('rect', { x: px - 7, y: -4, width: 14, height: h + 8, fill: ICPKG_COL.cu, stroke: ICPKG_COL.board, 'stroke-width': 1.4 }, g);
+    mk('circle', { cx: px, cy: h + 13, r: 9, fill: ICPKG_COL.bump, stroke: ICPKG_COL.board, 'stroke-width': 1.6 }, g);
+  }
+  if (label) T(g, label, { x: w / 2, y: h / 2 + 17, size: 19, fill: labelFill, weight: 700, anchor: 'middle' });
+  return g;
+}
+// Package substrate with BGA balls under a stack.
+function chSubstrate(p, { x, y, w = 560, label = '封装基板' } = {}) {
+  const g = G(p, { x, y });
+  mk('rect', { x: 0, y: 0, width: w, height: 40, rx: 8, fill: ICPKG_COL.substrate, opacity: 0.8 }, g);
+  for (let i = 0; i < 3; i++) {
+    mk('line', { x1: 16, y1: 10 + i * 10, x2: w - 16, y2: 10 + i * 10, stroke: ICPKG_COL.cu, 'stroke-width': 2.2, 'stroke-opacity': 0.7 }, g);
+  }
+  T(g, label, { x: w / 2, y: 27, size: 17, fill: ICPKG_COL.chalk, weight: 700, anchor: 'middle' });
+  for (let i = 0; i < 9; i++) {
+    mk('circle', { cx: 42 + i * ((w - 84) / 8), cy: 58, r: 14, fill: ICPKG_COL.bump, stroke: ICPKG_COL.board, 'stroke-width': 1.8 }, g);
+  }
+  return g;
+}
+
+const Q1_CARD = { x: 48, y: 170, w: 452, cls: 'side' };
+const FINAL_ROWS = [
+  {
+    parts: [TX(String.raw`\varepsilon_r = 11.7\ (\text{硅}):\quad v_t = c/\sqrt{11.7} \approx `), { box: '0.29' }, TX(String.raw`\ c`)],
+    why: '√11.7 ≈ 3.42，1/3.42 ≈ 0.29。硅的介电常数最高，信号在其中最慢（L12 p11、p78）。',
+    hint: '先算 √11.7 ≈ 3.42，再取倒数。',
+  },
+  {
+    parts: [TX(String.raw`\Delta T = 100\,^{\circ}\mathrm{C}:\quad \Delta\alpha\,\Delta T = 14 \times 100 = `), { box: '1400' }, TX(String.raw`\ \mathrm{ppm}`)],
+    why: 'Δα = 17 − 3 = 14 ppm/℃（L12 p20），乘温升 100 ℃ 得失配应变 1400 ppm。',
+    hint: '失配应变 = (17 − 3) ppm/℃ × 温升。',
+  },
+];
+
+/* ---------- BEATS (13 beats, matching narration.zh.json) ---------- */
+const BEATS = [
+  ['intro', '为什么要把芯片叠起来', (m, D) => {
+    const g = G(scene, { o: 0, y: 18 });
+    T(g, 'UNIT 3 · 第 9 章 · 三维封装', { x: 800, y: 128, size: 26, fill: ICPKG_COL.emc, weight: 700, anchor: 'middle' });
+    T(g, '为什么要把芯片叠起来', { x: 800, y: 208, size: 64, fill: ICPKG_COL.chalk, weight: 700, anchor: 'middle' });
+    T(g, '从 SoC、MCM 到 TSV 3D：互连变短的收益与代价', { x: 800, y: 268, size: 29, fill: ICPKG_COL.dim, weight: 500, anchor: 'middle' });
+    tw(g, { o: 1, y: 0 }, 0.12, 0.85, out);
+
+    // Hero: five thinned dies landing one by one on a substrate, TSV columns lighting up.
+    const hero = G(scene, { o: 0 });
+    show(hero, m('a'), 0.4);
+    chSubstrate(hero, { x: 520, y: 692, w: 560 });
+    const labels = ['存储', '存储', '存储', '存储', 'CPU'];
+    for (let i = 0; i < 5; i++) {
+      const dy = 596 - i * 76;
+      const die = chDie(hero, { x: 610, y: i === 4 ? dy : dy - 130, w: 380, h: 52, label: labels[i], active: i === 4 });
+      put(die, { o: 0 });
+      tw(die, { o: 1, y: dy }, m('a') + 0.5 + i * 0.85, 0.7, out);
+    }
+    // Signal pulse climbing the TSV column once the stack is complete.
+    const pulse = mk('circle', { cx: 656, cy: 656, r: 13, fill: ICPKG_COL.bump, stroke: ICPKG_COL.board, 'stroke-width': 3, opacity: 0 }, hero);
+    prog(q => {
+      const cyc = (q * 3) % 1;
+      pulse.setAttribute('cy', (656 - cyc * 360).toFixed(1));
+      pulse.setAttribute('opacity', String(Math.sin(cyc * Math.PI) * 0.95));
+    }, m('b'), icpkgDur(m('b'), 6.5, D), lin);
+    const tags = G(scene, { o: 0 });
+    show(tags, m('b') + 0.4, 0.5);
+    T(tags, '层间互连 50–100 μm', { x: 330, y: 440, size: 26, fill: ICPKG_COL.bump, weight: 700, anchor: 'middle' });
+    T(tags, '铜 TSV 垂直导通', { x: 1270, y: 440, size: 26, fill: ICPKG_COL.cu, weight: 700, anchor: 'middle' });
+    T(tags, '三件事：为什么叠 · 靠什么连 · 代价是什么', { x: 800, y: 784, size: 24, fill: ICPKG_COL.dim, anchor: 'middle' });
+    tw(g, { o: 0, y: -16 }, D - 0.75, 0.6);
+    hide(hero, D - 0.75, 0.6);
+    hide(tags, D - 0.75, 0.6);
+  }],
+
+  ['history', '定义与三阶段', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '01 · 定义与历程', '三维封装：立体堆叠 + 硅通孔互连');
+    chText(p, 'TSV（Through Silicon Via）：穿过硅芯片的垂直互连，内部填充铜等高导电材料', 84, 168, m('a'), { size: 23, fill: ICPKG_COL.cu, weight: 600 });
+
+    // Three eras, same chips, three interconnect styles (L12 p4-p5).
+    const eras = [
+      ['1970 年代', '堆叠封装好的 IC', '增加存储密度', ICPKG_COL.dim],
+      ['2000 年代', '引线键合堆叠裸片', '闪存芯片叠罗汉', ICPKG_COL.si],
+      ['2015 年起', 'TSV 3D 封装', '互连做进裸芯片内部', ICPKG_COL.cu],
+    ];
+    eras.forEach(([year, what, note, col], i) => {
+      const x = 84 + i * 492;
+      const card = chCard(p, x, 220, 460, 470, col, m('b') + i * 2.6);
+      T(card, year, { x: x + 230, y: 282, size: 30, fill: col, weight: 700, anchor: 'middle' });
+      const stage = G(card, { o: 0 });
+      show(stage, m('b') + 0.4 + i * 2.6, 0.5);
+      if (i === 0) {
+        // Two packaged ICs stacked: thick mould bodies with lead frames.
+        [0, 1].forEach(k => {
+          const y = 470 - k * 96;
+          mk('rect', { x: x + 90, y, width: 280, height: 74, rx: 10, fill: ICPKG_COL.emc, opacity: 0.5, stroke: ICPKG_COL.emc, 'stroke-width': 2.2 }, stage);
+          mk('rect', { x: x + 180, y: y + 22, width: 100, height: 30, fill: ICPKG_COL.si, opacity: 0.8 }, stage);
+          for (let j = 0; j < 5; j++) {
+            mk('path', { d: `M${x + 90} ${y + 14 + j * 12} h-34 v16 M${x + 370} ${y + 14 + j * 12} h34 v16`, stroke: ICPKG_COL.dim, 'stroke-width': 2.4, fill: 'none' }, stage);
+          }
+        });
+      } else if (i === 1) {
+        // Bare flash dies, wire bonds arcing down to the substrate.
+        chSubstrate(stage, { x: x + 60, y: 540, w: 340, label: '' });
+        [0, 1, 2].forEach(k => {
+          const y = 486 - k * 58, inset = k * 26;
+          mk('rect', { x: x + 110 + inset, y, width: 240 - inset * 1.4, height: 40, rx: 6, fill: ICPKG_COL.si, opacity: 0.5, stroke: ICPKG_COL.si, 'stroke-width': 2.2 }, stage);
+          mk('path', { d: `M${x + 122 + inset} ${y + 8} C ${x + 70} ${y - 34}, ${x + 84} 512, ${x + 96} 540`, stroke: ICPKG_COL.bump, 'stroke-width': 2.4, fill: 'none' }, stage);
+          mk('path', { d: `M${x + 338 - inset * 0.4} ${y + 8} C ${x + 392} ${y - 34}, ${x + 378} 512, ${x + 366} 540`, stroke: ICPKG_COL.bump, 'stroke-width': 2.4, fill: 'none' }, stage);
+        });
+      } else {
+        chSubstrate(stage, { x: x + 60, y: 540, w: 340, label: '' });
+        for (let k = 0; k < 4; k++) {
+          chDie(stage, { x: x + 105, y: 478 - k * 52, w: 250, h: 34, tsv: 3, active: k === 3 });
+        }
+      }
+      T(card, what, { x: x + 230, y: 632, size: 24, fill: ICPKG_COL.chalk, weight: 700, anchor: 'middle' });
+      T(card, note, { x: x + 230, y: 670, size: 20, fill: ICPKG_COL.dim, anchor: 'middle' });
+      if (i < 2) icpkgArrow(p, x + 466, 455, x + 488, 455, { color: ICPKG_COL.dim, width: 3.4, head: 12 });
+    });
+    chText(p, '本质区别：互连从封装外走到芯片内部，距离从毫米级压到几十微米。', 800, 782, m('c') + 2.2,
+      { size: 26, fill: ICPKG_COL.bump, weight: 600, anchor: 'middle' });
+  }],
+
+  ['threeways', '三种集成方式', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '02 · 三种走法', 'SoC 平铺、MCM 并排、3D 叠高');
+    // Left: SoC, one big die with IP blocks and a long global wire.
+    const soc = chCard(p, 84, 200, 460, 430, ICPKG_COL.si, m('a'));
+    T(soc, 'SoC 片上系统', { x: 314, y: 254, size: 26, fill: ICPKG_COL.si, weight: 700, anchor: 'middle' });
+    const socDie = G(soc, { o: 0 });
+    show(socDie, m('a') + 0.3, 0.5);
+    mk('rect', { x: 134, y: 290, width: 360, height: 230, rx: 10, fill: ICPKG_COL.si, opacity: 0.32, stroke: ICPKG_COL.si, 'stroke-width': 2.4 }, socDie);
+    [['处理器', 152, 308, 150, 84], ['存储', 318, 308, 158, 84], ['模拟 / 射频', 152, 408, 150, 84], ['I/O 接口', 318, 408, 158, 84]].forEach(([t, x, y, w, h]) => {
+      mk('rect', { x, y, width: w, height: h, rx: 8, fill: ICPKG_COL.card, stroke: ICPKG_COL.dim, 'stroke-width': 1.8 }, socDie);
+      T(socDie, t, { x: x + w / 2, y: y + h / 2 + 8, size: 19, fill: ICPKG_COL.chalk, weight: 600, anchor: 'middle' });
+    });
+    const socWire = path(socDie, 'M180 330 H452 V478 H180', { stroke: ICPKG_COL.bad, 'stroke-width': 3.4, fill: 'none' }, { d: 0 });
+    draw(socWire, m('a') + 0.9, 1.6);
+    T(soc, '边长约 20 mm · 最长全局互连达 25 mm', { x: 314, y: 578, size: 19, fill: ICPKG_COL.bad, weight: 600, anchor: 'middle' });
+
+    // Middle: MCM, small dies side by side on a substrate.
+    const mcm = chCard(p, 570, 200, 460, 430, ICPKG_COL.emc, m('b'));
+    T(mcm, 'MCM 多芯片模组', { x: 800, y: 254, size: 26, fill: ICPKG_COL.emc, weight: 700, anchor: 'middle' });
+    const mcmStage = G(mcm, { o: 0 });
+    show(mcmStage, m('b') + 0.3, 0.5);
+    chSubstrate(mcmStage, { x: 610, y: 470, w: 380, label: '水平衬底' });
+    [648, 800].forEach((x, i) => {
+      mk('rect', { x, y: 386, width: 128, height: 62, rx: 8, fill: ICPKG_COL.si, opacity: 0.5, stroke: ICPKG_COL.si, 'stroke-width': 2.2 }, mcmStage);
+      T(mcmStage, i ? '芯片 B' : '芯片 A', { x: x + 64, y: 424, size: 18, fill: ICPKG_COL.chalk, weight: 700, anchor: 'middle' });
+      for (let j = 0; j < 4; j++) mk('circle', { cx: x + 22 + j * 28, cy: 462, r: 7, fill: ICPKG_COL.bump }, mcmStage);
+    });
+    const mcmWire = path(mcmStage, 'M712 448 V492 H864 V448', { stroke: ICPKG_COL.bad, 'stroke-width': 3.4, fill: 'none' }, { d: 0 });
+    draw(mcmWire, m('b') + 0.9, 1.4);
+    T(mcm, '小芯片保良率 · 互连甚至超过 SoC', { x: 800, y: 578, size: 19, fill: ICPKG_COL.bad, weight: 600, anchor: 'middle' });
+
+    // Right: 3D stack, five thin dies.
+    const st = chCard(p, 1056, 200, 460, 430, ICPKG_COL.cu, m('c'));
+    T(st, 'TSV 3D 堆叠', { x: 1286, y: 254, size: 26, fill: ICPKG_COL.cu, weight: 700, anchor: 'middle' });
+    const stStage = G(st, { o: 0 });
+    show(stStage, m('c') + 0.3, 0.5);
+    chSubstrate(stStage, { x: 1106, y: 478, w: 360, label: '' });
+    for (let k = 0; k < 5; k++) {
+      chDie(stStage, { x: 1156, y: 420 - k * 38, w: 260, h: 30, tsv: 3, active: k === 4 });
+    }
+    T(st, '单层 30–50 μm · 层间互连 50–100 μm', { x: 1286, y: 578, size: 19, fill: ICPKG_COL.emc, weight: 600, anchor: 'middle' });
+
+    // Bottom: the two length calibres, stated apart so they never collide (L12 p6 vs p11).
+    const note1 = chText(p, '口径一（L12 p6）：25 mm 是大芯片上最长的跨芯片全局互连。', 800, 706, m('d'), { size: 23, fill: ICPKG_COL.dim, anchor: 'middle' });
+    const note2 = T(p, '口径二（L12 p11）：典型长互连门槛 >2000 μm；五层堆叠总互连约 250 μm。',
+      { x: 800, y: 706, size: 23, fill: ICPKG_COL.bump, weight: 600, anchor: 'middle', o: 0 });
+    hide(note1, m('d') + 3.4, 0.4);
+    show(note2, m('d') + 3.9, 0.45);
+    chText(p, '同一问题、两种问法：最长的一根线 vs 典型长线总量。', 800, 756, m('d') + 4.6,
+      { size: 21, fill: ICPKG_COL.dim, anchor: 'middle' });
+  }],
+
+  ['speed', '信号速度与介电常数', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '03 · 为什么短就快', '信号速度被介电常数拖慢');
+    const fig = icpkgEpsExplorer(p, { x: 84, y: 170, w: 1010, h: 570, init: { eps: 11.7, phase: 0 } });
+    // Scripted sweep: silicon -> glass -> low-k -> air gap, pulse visibly quickening.
+    const t0 = m('b');
+    prog(q => {
+      const stops = [11.7, 5.3, 2.25, 1];
+      const seg = Math.min(2.999, q * 3), i = Math.floor(seg), f = seg - i;
+      fig.to({ eps: stops[i] + (stops[i + 1] - stops[i]) * f, phase: q * 14 });
+    }, t0, icpkgDur(t0, 17, D), lin);
+    const side = G(p);
+    chFormula(side, String.raw`v_t = \dfrac{c}{\sqrt{\varepsilon_r}}`, 1300, 300, m('a'), { size: 44, fill: ICPKG_COL.bump });
+    chText(side, 'εᵣ：相对介电常数', 1130, 368, m('a') + 0.5, { size: 22, fill: ICPKG_COL.chalk, weight: 600 });
+    chText(side, '课件锚点：', 1130, 440, m('b'), { size: 22, fill: ICPKG_COL.dim, weight: 700 });
+    chText(side, '空气隙 ≈ 1', 1130, 484, m('b') + 0.3, { size: 22, fill: ICPKG_COL.emc });
+    chText(side, 'low-k 2.0–2.5', 1130, 528, m('b') + 0.6, { size: 22, fill: ICPKG_COL.emc });
+    chText(side, '玻璃 5.3', 1130, 572, m('b') + 0.9, { size: 22, fill: ICPKG_COL.si });
+    chText(side, '硅 11.7（最高）', 1130, 616, m('b') + 1.2, { size: 22, fill: ICPKG_COL.bad });
+    chText(side, 'εᵣ 1 → 11.7', 1130, 686, m('c'), { size: 23, fill: ICPKG_COL.chalk, weight: 700 });
+    chText(side, '延迟放大约 3.4 倍', 1130, 730, m('c') + 0.4, { size: 23, fill: ICPKG_COL.bad, weight: 700 });
+  }],
+
+  ['q1', '随堂测验 1', () => {
+    const p = panel(0);
+    chHeader(p, '随堂测验 1 · 交互实验', '把信号速度调到 0.6c 以上');
+    const fig = icpkgEpsExplorer(p, { x: 540, y: 170, w: 990, h: 570, init: { eps: 11.7, phase: 2 } });
+    S.q1Fig = fig;
+  }, {
+    ask: done => quiz(Q1_CARD, [
+      {
+        id: 'c-eps-speed',
+        prompt: ['拖动右侧 εᵣ 滑杆（或点材料按钮、聚焦后按 ← / →），把信号速度调到 ', $tex('0.6c'), ' 以上。'],
+        build: icpkgSliderTask(
+          { live: (on, cb) => S.q1Fig.live(on, cb), to: v => S.q1Fig.to(v) },
+          {
+            getVal: () => S.q1Fig.getEps(),
+            step: 0.05, min: 1, max: 12,
+            format: v => `当前 εᵣ = ${v.toFixed(2)}，vₜ ≈ ${icpkgSignalSpeed(v).toFixed(3)} c`,
+            predicate: v => icpkgSignalSpeed(v) >= 0.6,
+            why: '正确！vₜ ≥ 0.6c 需要 εᵣ ≤ 2.78，空气隙与 low-k 都能做到，玻璃与硅不行。',
+            hintMsg: '还不够快：εᵣ 仍偏大。继续向左拖滑杆，或点 low-k / 空气隙按钮。',
+            answerVal: 2.25,
+            hint: '拖动 εᵣ 滑杆或按 ← / → 调整，按 Enter 检查',
+          }),
+      },
+      {
+        id: 'c-eps-why',
+        prompt: ['高性能计算追逐超低介电常数材料，根本原因是：'],
+        build: choice(
+          [
+            ['vₜ = c/√εᵣ，εᵣ 越小信号越快、延迟越低'],
+            ['介电常数小的材料导热更好'],
+            ['介电常数小的材料更便宜'],
+          ],
+          0,
+          '正确！课件 p11 的公式直接给出：速度只由 εᵣ 决定，εᵣ 从 11.7 降到 1，延迟缩小约 3.4 倍。',
+          [
+            null,
+            '导热是热学账的问题；这里的公式只含 εᵣ。',
+            '成本不是这条物理规律的来源。',
+          ]),
+      },
+    ], done, '随堂测验 1'),
+  }],
+
+  ['anatomy', '堆叠全剖面与六大核心技术', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '04 · 结构解析', '把一座堆叠剖开：六项核心技术');
+    // Centre: exploded stack that assembles as the narration walks the layers (L12 p14).
+    const cx = 560, dw = 480;
+    chSubstrate(p, { x: cx - 60, y: 664, w: dw + 120 });
+    const layers = [];
+    for (let k = 0; k < 3; k++) {
+      const die = chDie(p, { x: cx, y: 0, w: dw, h: 62, tsv: 5, active: k === 2, label: k === 2 ? 'CPU' : '存储芯片' });
+      put(die, { o: 0, y: 560 - k * 118 - 90 });
+      layers.push(die);
+    }
+    layers.forEach((die, k) => {
+      tw(die, { o: 1, y: 560 - k * 118 }, m('a') + 0.4 + k * 0.8, 0.8, out);
+    });
+    // Underfill fillets creeping between dies.
+    const uf = G(p, { o: 0 });
+    show(uf, m('b') + 1.2, 0.6);
+    [560, 442, 324].forEach(y => {
+      mk('path', { d: `M${cx - 26} ${y + 62} q26 -34 52 0 Z M${cx + dw - 26} ${y + 62} q26 -34 52 0 Z`, fill: ICPKG_COL.emc, opacity: 0.75 }, uf);
+    });
+    // Callouts left and right, each tied to its layer with a leader line.
+    const calls = [
+      ['① 硅通孔 TSV', '通孔成型 · 金属化填充 · 可靠性', 84, 300, cx + 70, 356, ICPKG_COL.cu, m('b')],
+      ['② 减薄芯片', '堆叠变矮的前提', 84, 430, cx + 40, 474, ICPKG_COL.si, m('b') + 0.8],
+      ['③ 后道重布线 RDL', 'BEOL 横向走线', 1130, 300, cx + dw - 60, 330, ICPKG_COL.cu, m('b') + 1.6],
+      ['④ 芯片间微凸点', '层间连接', 1130, 430, cx + dw - 70, 554, ICPKG_COL.bump, m('b') + 2.4],
+      ['⑤ 底部填充', '保护焊点 · 助散热', 1130, 560, cx + dw + 10, 604, ICPKG_COL.emc, m('c')],
+      ['⑥ 封装基板', '有机 / 硅 / 玻璃，引出到电路板', 84, 560, cx - 30, 680, ICPKG_COL.substrate, m('c') + 0.8],
+    ];
+    calls.forEach(([title, note, x, y, tx, ty, col, t0]) => {
+      const g = G(p, { o: 0 });
+      show(g, t0, 0.5);
+      const anchor = x < 800 ? 'start' : 'start';
+      T(g, title, { x, y, size: 25, fill: col, weight: 700, anchor });
+      T(g, note, { x, y: y + 38, size: 19, fill: ICPKG_COL.dim, anchor });
+      const sx = x < 800 ? x + 330 : x - 24;
+      mk('path', { d: `M${sx} ${y - 8} L${tx} ${ty}`, stroke: col, 'stroke-width': 2, 'stroke-dasharray': '5 5', 'stroke-opacity': 0.75, fill: 'none' }, g);
+      mk('circle', { cx: tx, cy: ty, r: 6, fill: col }, g);
+    });
+    chText(p, '记住这张地图——后面每一节都在放大其中一处。', 800, 782, m('c') + 2.4,
+      { size: 24, fill: ICPKG_COL.bump, weight: 600, anchor: 'middle' });
+  }],
+
+  ['electrical', '电学设计：供电网络', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '05 · 设计四笔账之电学', '九成凸点在送电：一根 TSV 养多个凸点');
+    chText(p, '设计总纲：电学 · 力学 · 热学 · 工艺，整体平衡（L12 p15）', 84, 166, m('a'), { size: 22, fill: ICPKG_COL.dim, weight: 600 });
+    // Left: bump array top view, 90% coloured as power (L12 p16).
+    const arr = chCard(p, 84, 210, 640, 500, ICPKG_COL.bump, m('a') + 0.4);
+    T(arr, '二维 CPU 互连凸点俯视图', { x: 116, y: 262, size: 23, fill: ICPKG_COL.chalk, weight: 700 });
+    const dots = G(arr, { o: 0 });
+    show(dots, m('a') + 0.9, 0.5);
+    for (let r = 0; r < 8; r++) {
+      for (let c = 0; c < 12; c++) {
+        const isSignal = (r * 12 + c) % 10 === 4;   // deterministic 10% signal
+        mk('circle', {
+          cx: 140 + c * 48, cy: 312 + r * 44, r: 13,
+          fill: isSignal ? ICPKG_COL.si : ICPKG_COL.bump, opacity: 0.92,
+          stroke: ICPKG_COL.board, 'stroke-width': 1.8,
+        }, dots);
+      }
+    }
+    T(arr, '黄：电源传输（约 90%）', { x: 116, y: 682, size: 20, fill: ICPKG_COL.bump, weight: 700 });
+    T(arr, '蓝：信号（约 10%）', { x: 430, y: 682, size: 20, fill: ICPKG_COL.si, weight: 700 });
+
+    // Right: naive 1:1 TSV replacement vs PDN fan-out (L12 p18).
+    const pdn = chCard(p, 780, 210, 736, 500, ICPKG_COL.cu, m('b'));
+    T(pdn, '供电网络 PDN：厚金属层分发', { x: 812, y: 262, size: 23, fill: ICPKG_COL.chalk, weight: 700 });
+    const pdnStage = G(pdn, { o: 0 });
+    show(pdnStage, m('b') + 0.4, 0.5);
+    // One fat TSV in the middle, thick metal plane, drops to many bumps.
+    mk('rect', { x: 1118, y: 300, width: 44, height: 190, fill: ICPKG_COL.cu, stroke: ICPKG_COL.board, 'stroke-width': 2 }, pdnStage);
+    T(pdnStage, '1 根 TSV', { x: 1140, y: 292, size: 18, fill: ICPKG_COL.cu, weight: 700, anchor: 'middle' });
+    mk('rect', { x: 846, y: 490, width: 588, height: 26, fill: ICPKG_COL.cu, opacity: 0.9 }, pdnStage);
+    T(pdnStage, '厚金属分发层', { x: 1140, y: 508, size: 16, fill: ICPKG_COL.board, weight: 700, anchor: 'middle' });
+    for (let i = 0; i < 8; i++) {
+      const bx = 880 + i * 74;
+      mk('line', { x1: bx, y1: 516, x2: bx, y2: 566, stroke: ICPKG_COL.cu, 'stroke-width': 3 }, pdnStage);
+      mk('circle', { cx: bx, cy: 582, r: 13, fill: ICPKG_COL.bump, stroke: ICPKG_COL.board, 'stroke-width': 1.8 }, pdnStage);
+    }
+    const warn = G(pdn, { o: 0 });
+    show(warn, m('c'), 0.5);
+    T(warn, '若 1:1 替代微凸点：2000 TSV/cm²，版图被占满', { x: 812, y: 652, size: 20, fill: ICPKG_COL.bad, weight: 700 });
+    T(warn, '直径折中：粗扛电流 · 细传信号', { x: 812, y: 690, size: 20, fill: ICPKG_COL.dim, weight: 600 });
+    chText(p, '互连从上千微米缩到数百微米以内，RC 延迟与功耗一起降（L12 p17）。', 800, 782, m('c') + 1.6,
+      { size: 24, fill: ICPKG_COL.emc, weight: 600, anchor: 'middle' });
+  }],
+
+  ['mech', '力学设计：CTE 失配与翘曲', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '06 · 设计四笔账之力学', '铜与硅的热膨胀失配');
+    const fig = icpkgWarpageExplorer(p, { x: 84, y: 170, w: 1010, h: 570, init: { dT: 10 } });
+    prog(q => fig.to({ dT: 10 + 170 * q }), m('b'), icpkgDur(m('b'), 16, D), io);
+    const side = G(p);
+    chText(side, 'CTE（热膨胀系数）', 1130, 250, m('a'), { size: 23, fill: ICPKG_COL.dim, weight: 700 });
+    chText(side, '铜 Cu：17 ppm/℃', 1130, 300, m('a') + 0.3, { size: 25, fill: ICPKG_COL.cu, weight: 700 });
+    chText(side, '硅 Si：3 ppm/℃', 1130, 346, m('a') + 0.6, { size: 25, fill: ICPKG_COL.si, weight: 700 });
+    chText(side, '本课统一 ppm/℃', 1130, 400, m('a') + 1.1, { size: 20, fill: ICPKG_COL.dim });
+    chText(side, '与 ppm/K 数值等价', 1130, 436, m('a') + 1.1, { size: 20, fill: ICPKG_COL.dim });
+    chText(side, '铜想伸长约为硅的', 1130, 510, m('b'), { size: 22, fill: ICPKG_COL.chalk });
+    chText(side, '五倍多 → 孔边应力', 1130, 550, m('b') + 0.3, { size: 22, fill: ICPKG_COL.bad, weight: 700 });
+    chText(side, '铜柱顶出 · 芯片翘曲', 1130, 606, m('c'), { size: 22, fill: ICPKG_COL.bad, weight: 700 });
+    chText(side, '凸点变脆性化合物', 1130, 652, m('c') + 0.5, { size: 22, fill: ICPKG_COL.chalk });
+    chText(side, '小应力下易断裂', 1130, 692, m('c') + 0.8, { size: 22, fill: ICPKG_COL.chalk });
+  }],
+
+  ['thermal', '热学设计：CPU 位置', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '07 · 设计四笔账之热学', '散热与供能的拉锯');
+    const fig = icpkgThermalExplorer(p, { x: 84, y: 170, w: 1010, h: 570, init: { pos: 'bottom', phase: 0 } });
+    // Bottom first (heat crosses memory), then flip to top at mark b.
+    prog(q => fig.to({ phase: q * 6 }), m('a'), icpkgDur(m('a'), 9, D), lin);
+    prog(q => fig.to({ pos: q < 0.5 ? 'bottom' : 'top', phase: 6 + q * 6 }), m('b'), icpkgDur(m('b'), 8, D), lin);
+    prog(q => fig.to({ pos: 'bottom', phase: 12 + q * 5 }), m('c') + 3.5, icpkgDur(m('c') + 3.5, 7, D), lin);
+    const side = G(p);
+    chText(side, '二维倒装：背面直达散热器', 1130, 250, m('a'), { size: 21, fill: ICPKG_COL.dim, weight: 600 });
+    chText(side, '三维堆叠：一颗芯片的功率', 1130, 306, m('a') + 0.5, { size: 22, fill: ICPKG_COL.chalk });
+    chText(side, '会加热相邻芯片', 1130, 346, m('a') + 0.8, { size: 22, fill: ICPKG_COL.bad, weight: 700 });
+    chText(side, '置顶：散热最佳', 1130, 430, m('b'), { size: 23, fill: ICPKG_COL.emc, weight: 700 });
+    chText(side, '供能穿过存储层', 1130, 472, m('b') + 0.4, { size: 21, fill: ICPKG_COL.dim });
+    chText(side, '置底：供能最短', 1130, 540, m('c'), { size: 23, fill: ICPKG_COL.bump, weight: 700 });
+    chText(side, '热量加热存储芯片', 1130, 582, m('c') + 0.4, { size: 21, fill: ICPKG_COL.dim });
+    chText(side, '变通：大 CPU 边缘金属盖导热', 1130, 656, m('c') + 2.2, { size: 20, fill: ICPKG_COL.chalk });
+    chText(side, '底填导热仅为硅的 1/15', 1130, 700, m('c') + 3.0, { size: 20, fill: ICPKG_COL.bad, weight: 600 });
+  }],
+
+  ['stacking', '面对面与面对背', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '08 · 堆叠方式', '有源层相对，还是相对着背面');
+    // Left: face-to-face, active layers touching, short path.
+    const ff = chCard(p, 84, 210, 700, 470, ICPKG_COL.emc, m('a'));
+    T(ff, '面对面 face-to-face', { x: 434, y: 266, size: 27, fill: ICPKG_COL.emc, weight: 700, anchor: 'middle' });
+    const ffStage = G(ff, { o: 0 });
+    show(ffStage, m('a') + 0.3, 0.5);
+    // lower die: active layer on top; upper die flipped: active layer at bottom
+    mk('rect', { x: 214, y: 470, width: 440, height: 74, rx: 8, fill: ICPKG_COL.si, opacity: 0.42, stroke: ICPKG_COL.si, 'stroke-width': 2.2 }, ffStage);
+    mk('rect', { x: 214, y: 470, width: 440, height: 20, fill: ICPKG_COL.cu, opacity: 0.9 }, ffStage);
+    T(ffStage, '有源层', { x: 434, y: 486, size: 16, fill: ICPKG_COL.board, weight: 700, anchor: 'middle' });
+    T(ffStage, '硅衬底', { x: 434, y: 528, size: 17, fill: ICPKG_COL.chalk, weight: 600, anchor: 'middle' });
+    const ffTop = G(ffStage, { o: 0, y: -46 });
+    mk('rect', { x: 214, y: 356, width: 440, height: 74, rx: 8, fill: ICPKG_COL.si, opacity: 0.42, stroke: ICPKG_COL.si, 'stroke-width': 2.2 }, ffTop);
+    mk('rect', { x: 214, y: 410, width: 440, height: 20, fill: ICPKG_COL.cu, opacity: 0.9 }, ffTop);
+    T(ffTop, '硅衬底', { x: 434, y: 392, size: 17, fill: ICPKG_COL.chalk, weight: 600, anchor: 'middle' });
+    T(ffTop, '有源层', { x: 434, y: 426, size: 16, fill: ICPKG_COL.board, weight: 700, anchor: 'middle' });
+    tw(ffTop, { o: 1, y: 0 }, m('a') + 0.9, 0.9, out);
+    for (let i = 0; i < 6; i++) mk('circle', { cx: 262 + i * 69, cy: 450, r: 10, fill: ICPKG_COL.bump, stroke: ICPKG_COL.board, 'stroke-width': 1.6 }, ffStage);
+    T(ff, '互连最短 · 高带宽场景 · 散热器可贴处理器顶', { x: 434, y: 612, size: 20, fill: ICPKG_COL.chalk, weight: 600, anchor: 'middle' });
+
+    // Right: face-to-back, signal crosses the whole upper die.
+    const fb = chCard(p, 816, 210, 700, 470, ICPKG_COL.si, m('b'));
+    T(fb, '面对背 face-to-back', { x: 1166, y: 266, size: 27, fill: ICPKG_COL.si, weight: 700, anchor: 'middle' });
+    const fbStage = G(fb, { o: 0 });
+    show(fbStage, m('b') + 0.3, 0.5);
+    mk('rect', { x: 946, y: 470, width: 440, height: 74, rx: 8, fill: ICPKG_COL.si, opacity: 0.42, stroke: ICPKG_COL.si, 'stroke-width': 2.2 }, fbStage);
+    mk('rect', { x: 946, y: 470, width: 440, height: 20, fill: ICPKG_COL.cu, opacity: 0.9 }, fbStage);
+    T(fbStage, '有源层', { x: 1166, y: 486, size: 16, fill: ICPKG_COL.board, weight: 700, anchor: 'middle' });
+    const fbTop = G(fbStage, { o: 0, y: -46 });
+    mk('rect', { x: 946, y: 356, width: 440, height: 74, rx: 8, fill: ICPKG_COL.si, opacity: 0.42, stroke: ICPKG_COL.si, 'stroke-width': 2.2 }, fbTop);
+    mk('rect', { x: 946, y: 356, width: 440, height: 20, fill: ICPKG_COL.cu, opacity: 0.9 }, fbTop);
+    T(fbTop, '有源层', { x: 1166, y: 372, size: 16, fill: ICPKG_COL.board, weight: 700, anchor: 'middle' });
+    T(fbTop, '背面', { x: 1166, y: 418, size: 17, fill: ICPKG_COL.chalk, weight: 600, anchor: 'middle' });
+    // TSV columns carrying the signal through the upper die
+    [1010, 1166, 1322].forEach(x => {
+      mk('rect', { x: x - 7, y: 356, width: 14, height: 96, fill: ICPKG_COL.cu, stroke: ICPKG_COL.board, 'stroke-width': 1.4 }, fbTop);
+    });
+    tw(fbTop, { o: 1, y: 0 }, m('b') + 0.9, 0.9, out);
+    for (let i = 0; i < 6; i++) mk('circle', { cx: 994 + i * 69, cy: 450, r: 10, fill: ICPKG_COL.bump, stroke: ICPKG_COL.board, 'stroke-width': 1.6 }, fbStage);
+    const sig = path(fbStage, 'M1166 366 V450', { stroke: ICPKG_COL.bump, 'stroke-width': 4, fill: 'none' }, { d: 0 });
+    draw(sig, m('b') + 2.0, 1.0);
+    T(fb, '信号穿过整个垂直结构 · 存储堆叠典型', { x: 1166, y: 612, size: 20, fill: ICPKG_COL.chalk, weight: 600, anchor: 'middle' });
+    chText(p, 'CPU 可置顶 / 中 / 底——散热与电力传输永远在拉锯（L12 p27–p28）。', 800, 762, m('c'),
+      { size: 25, fill: ICPKG_COL.bump, weight: 600, anchor: 'middle' });
+  }],
+
+  ['wrap', '本章小结', (m) => {
+    const p = panel(0);
+    chHeader(p, '本章核心回顾', '叠芯片的收益与代价');
+    const items = [
+      ['收益：互连从毫米量级压到 50–100 μm，延迟与功耗一起降。', 'a', ICPKG_COL.emc],
+      ['物理：vₜ = c/√εᵣ，介电常数决定信号速度（硅 11.7 最慢）。', 'b', ICPKG_COL.bump],
+      ['代价一：铜 17 vs 硅 3 ppm/℃ 的 CTE 失配 → 应力、顶出与翘曲。', 'c', ICPKG_COL.bad],
+      ['代价二：CPU 位置在散热与供能之间权衡，没有免费的午餐。', 'd', ICPKG_COL.cu],
+    ];
+    items.forEach(([str, mark, col], i) => {
+      const y = 235 + i * 128;
+      const g = G(p, { x: -18, y, o: 0 });
+      mk('rect', { x: 110, y: -44, width: 1380, height: 96, rx: 14, fill: ICPKG_COL.card, stroke: col, 'stroke-width': 2, 'stroke-opacity': 0.55 }, g);
+      mk('circle', { cx: 168, cy: 4, r: 25, fill: col }, g);
+      T(g, String(i + 1), { x: 168, y: 14, size: 27, fill: ICPKG_COL.board, weight: 700, anchor: 'middle' });
+      T(g, str, { x: 224, y: 14, size: 26, fill: ICPKG_COL.chalk, weight: 600 });
+      tw(g, { o: 1, x: 0 }, m(mark), 0.55, out);
+    });
+  }],
+
+  ['final', '章节综合练习', () => {
+    panel(0);
+  }, {
+    ask: done => quiz(SCREEN, [
+      {
+        id: 'p-speed-strain',
+        prompt: ['用本章公式算两个数（保留两位小数 / 整数）：'],
+        build: blanks(FINAL_ROWS),
+      },
+      {
+        id: 'p-cpu-pos',
+        prompt: ['只考虑热管理，CPU 在三维堆叠中最好放在：'],
+        build: choice(
+          [
+            ['顶层：直接贴散热器散热'],
+            ['底层：离基板最近'],
+            ['中间：上下都有芯片保护'],
+          ],
+          0,
+          '正确！置顶热量直达散热器（L12 p24）；代价是供能要穿过存储层、需要大量 TSV（p28）。',
+          [
+            null,
+            '置底供能最短，但热量要穿过存储芯片并加热它们。',
+            '中间层两面受热，散热最差。',
+          ]),
+      },
+      {
+        id: 'p-length-calibre',
+        prompt: ['课件说 SoC 互连「达 25 mm」、又说「超过 2000 μm」，两者关系是：'],
+        build: choice(
+          [
+            ['口径不同：前者是最长全局互连，后者是典型长互连门槛'],
+            ['必有一处是笔误，应删去一个'],
+            ['25 mm 指芯片边长，与互连无关'],
+          ],
+          0,
+          '正确！25 mm 说最长的一根跨芯片全局线（p6），2000 μm 说典型长互连的门槛（p11），五层堆叠总互连约 250 μm。',
+          [
+            null,
+            '两个数各有语境，不必删；本课按语境区分说明。',
+            '芯片边长约 20 mm；25 mm 明确指内部互连长度。',
+          ]),
+      },
+    ], done, '章节综合练习'),
+  }],
+
+  ['finish', '完成成绩单', () => { panel(0); }, { ask: finishCard }],
+].map(([id, title, run, extra]) => ({ id, title, run, ...extra }));
+
+boot();
+</script>
+</body>
+</html>

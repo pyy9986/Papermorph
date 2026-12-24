@@ -1,0 +1,271 @@
+<!doctype html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>第 5 章：本征半导体与 ni(T)</title>
+<link rel="icon" href="../../assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../lib/engine.css">
+<link rel="expect" href="#bar" blocking="render">
+</head>
+<body>
+<script src="../lib/engine.js"></script>
+<script src="../lib/mathjax.js"></script>
+<script src="../lib/semi.js"></script>
+<script src="audio/zh/timings.js"></script>
+<script>
+'use strict';
+const CHAPTER = { number: 5, title: '本征半导体与 ni(T)', minutes: 7, language: 'zh', next: '../ch06/' };
+const chDur = (t0, want, D) => Math.max(0.35, Math.min(want, (D || 10) - t0 - 0.15));
+const chHeader = (p, kicker, titleStr, t0 = 0.08) => {
+  const g = G(p, { o: 0, y: -8 });
+  T(g, kicker, { x: 84, y: 64, size: 19, fill: SP_COL.dim, weight: 600 });
+  T(g, titleStr, { x: 84, y: 106, size: 35, fill: SP_COL.chalk, weight: 700 });
+  tw(g, { o: 1, y: 0 }, t0, 0.42, out);
+  return g;
+};
+const chCard = (p, x, y, w, h, stroke, t0 = 0.18) => {
+  const g = G(p, { o: 0, y: 10 });
+  mk('rect', { x, y, width: w, height: h, rx: 14, fill: SP_COL.card, stroke: stroke || SP_COL.dim, 'stroke-width': 2.2, 'stroke-opacity': 0.62 }, g);
+  tw(g, { o: 1, y: 0 }, t0, 0.42, out);
+  return g;
+};
+const chText = (p, str, x, y, t0, { size = 23, fill = SP_COL.chalk, anchor = 'start', weight = 550 } = {}) => {
+  const e = T(p, str, { x, y, size, fill, anchor, weight, o: 0 });
+  show(e, t0, 0.45);
+  return e;
+};
+const chTex = (p, tex, x, y, t0, { size = 30, fill = SP_COL.light, anchor = 'start' } = {}) => {
+  const e = M(p, [TX(tex)], { x, y, size, fill, anchor, o: 0 });
+  show(e, t0, 0.45);
+  return e;
+};
+const chWrap = (p, m, cells) => {
+  cells.forEach(([head, sub, col, mark], i) => {
+    const x = 110 + (i % 2) * 710, y = 190 + Math.floor(i / 2) * 240;
+    const g = G(p, { o: 0, y: 14 });
+    mk('rect', { x, y, width: 670, height: 200, rx: 16, fill: SP_COL.card, stroke: col, 'stroke-width': 2.4, 'stroke-opacity': 0.65 }, g);
+    mk('circle', { cx: x + 62, cy: y + 62, r: 27, fill: col }, g);
+    T(g, String(i + 1), { x: x + 62, y: y + 73, size: 29, fill: COL.board, weight: 700, anchor: 'middle' });
+    T(g, head, { x: x + 116, y: y + 76, size: 31, fill: SP_COL.chalk, weight: 700 });
+    T(g, sub, { x: x + 116, y: y + 130, size: 23, fill: SP_COL.dim, weight: 550 });
+    tw(g, { o: 1, y: 0 }, m(mark), 0.55, out);
+  });
+};
+// Band frame with Ec/Ev blocks; returns geometry.
+function chBands(p, x, y, w, gapH = 150) {
+  const g = G(p);
+  mk('rect', { x, y, width: w, height: 92, fill: SP_COL.beam, 'fill-opacity': 0.26, stroke: SP_COL.beam, 'stroke-width': 2.4 }, g);
+  T(g, '导带 Ec', { x: x + w / 2, y: y + 58, size: 24, fill: SP_COL.chalk, weight: 700, anchor: 'middle' });
+  mk('rect', { x, y: y + 92 + gapH, width: w, height: 92, fill: SP_COL.warm, 'fill-opacity': 0.26, stroke: SP_COL.warm, 'stroke-width': 2.4 }, g);
+  T(g, '价带 Ev', { x: x + w / 2, y: y + 92 + gapH + 58, size: 24, fill: SP_COL.chalk, weight: 700, anchor: 'middle' });
+  return { g, ecY: y + 92, evY: y + 92 + gapH };
+}
+
+const BEATS = [
+  ['intro', '开场', (m, D) => {
+    const p = panel(0);
+    const g = G(p, { o: 0, y: 16 });
+    T(g, 'UNIT 2 · 第 5 章', { x: 800, y: 158, size: 25, fill: SP_COL.good, weight: 700, anchor: 'middle' });
+    T(g, '本征半导体与 ni(T)', { x: 800, y: 232, size: 54, fill: SP_COL.chalk, weight: 700, anchor: 'middle' });
+    tw(g, { o: 1, y: 0 }, 0.1, 0.55, out);
+    const c1 = chCard(p, 300, 340, 460, 210, SP_COL.beam, m('a'));
+    T(c1, '没有掺杂', { x: 530, y: 428, size: 30, fill: SP_COL.beam, weight: 700, anchor: 'middle' });
+    T(c1, '电子空穴成对出生', { x: 530, y: 482, size: 23, fill: SP_COL.dim, weight: 600, anchor: 'middle' });
+    const c2 = chCard(p, 840, 340, 460, 210, SP_COL.warm, m('b'));
+    T(c2, '有多少？EF 在哪？', { x: 1070, y: 428, size: 28, fill: SP_COL.warm, weight: 700, anchor: 'middle' });
+    T(c2, '升温为何暴涨', { x: 1070, y: 482, size: 23, fill: SP_COL.dim, weight: 600, anchor: 'middle' });
+    chText(p, '本章数字是判断工作温区与掺杂是否有效的标尺', 800, 648, Math.min(D - 4, m('b') + 7),
+      { size: 23, fill: SP_COL.light, anchor: 'middle', weight: 600 });
+  }],
+
+  ['pair', '成对出生', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '01 · 热激发', '电子空穴成对出生、数量相等');
+    const dia = G(p, { o: 0 });
+    show(dia, 0.12, 0.45);
+    const { ecY, evY } = chBands(dia, 380, 220, 840, 170);
+    // Valence electrons row (full at T=0)
+    const row = [];
+    for (let i = 0; i < 9; i++) {
+      const x = 500 + i * 78;
+      row.push({ c: mk('circle', { cx: x, cy: evY + 46, r: 17, fill: SP_COL.beam }, dia), x });
+    }
+    chText(dia, 'T = 0：价带填满，导带全空，像绝缘体', 800, 196, m('a'), { size: 22, fill: SP_COL.dim, anchor: 'middle', weight: 600 });
+    // Three electrons thermally jump up at 'b', leaving holes
+    const jumpers = [2, 4, 6].map(i => row[i]);
+    jumpers.forEach((j, k) => {
+      prog(q => {
+        j.c.setAttribute('cy', (evY + 46 - q * (evY - ecY + 46)).toFixed(1));
+      }, m('b') + k * 0.9, 1.6, io);
+      const hole = mk('circle', { cx: j.x, cy: evY + 46, r: 19, fill: 'none', stroke: SP_COL.warm, 'stroke-width': 3.4 }, dia);
+      put(hole, { o: 0 });
+      show(hole, m('b') + k * 0.9 + 1.2, 0.4);
+    });
+    const heat = G(dia, { o: 0 });
+    T(heat, '热运动', { x: 800, y: 420, size: 24, fill: SP_COL.good, weight: 700, anchor: 'middle' });
+    spArrow(heat, 800, 448, 800, 348, { color: SP_COL.good, width: 3.6, head: 13 });
+    show(heat, m('b') - 0.4, 0.45);
+    chText(p, '离开的位置留下一个空穴：成对出现、数量相等', 800, 668, m('c'),
+      { size: 24, fill: SP_COL.light, anchor: 'middle', weight: 700 });
+    chText(p, '复合是逆过程；平衡时产生与复合速率相等', 800, 716, Math.min(D - 6, m('c') + 11),
+      { size: 21, fill: SP_COL.dim, anchor: 'middle', weight: 600 });
+  }],
+
+  ['neutral', '电中性锁定', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '02 · 电中性', 'n₀ = p₀ = ni，被电中性锁定');
+    // Charge ledger: only electrons (-) and holes (+)
+    const led = G(p, { o: 0 });
+    show(led, 0.12, 0.45);
+    const neg = chCard(p, 220, 240, 500, 300, SP_COL.beam, m('a'));
+    T(neg, '负电荷', { x: 470, y: 306, size: 26, fill: SP_COL.beam, weight: 700, anchor: 'middle' });
+    T(neg, '只有电子 n₀', { x: 470, y: 380, size: 30, fill: SP_COL.chalk, weight: 700, anchor: 'middle' });
+    T(neg, '无杂质离子', { x: 470, y: 440, size: 22, fill: SP_COL.dim, weight: 600, anchor: 'middle' });
+    const pos = chCard(p, 880, 240, 500, 300, SP_COL.warm, m('a') + 0.7);
+    T(pos, '正电荷', { x: 1130, y: 306, size: 26, fill: SP_COL.warm, weight: 700, anchor: 'middle' });
+    T(pos, '只有空穴 p₀', { x: 1130, y: 380, size: 30, fill: SP_COL.chalk, weight: 700, anchor: 'middle' });
+    T(pos, '无固定电荷', { x: 1130, y: 440, size: 22, fill: SP_COL.dim, weight: 600, anchor: 'middle' });
+    T(p, '=', { x: 800, y: 412, size: 52, fill: SP_COL.good, weight: 700, anchor: 'middle' });
+    chTex(p, String.raw`n_0=p_0=n_i,\quad n_0p_0=n_i^2`, 800, 640, m('c'), { size: 38, fill: SP_COL.good, anchor: 'middle' });
+    chText(p, 'ni 只由材料与温度决定；掺杂只能重新分配比例', 800, 700, Math.min(D - 6, m('c') + 8),
+      { size: 22, fill: SP_COL.dim, anchor: 'middle', weight: 600 });
+  }],
+
+  ['ei', '本征费米能级', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '03 · 本征费米能级', 'Ei 基本在禁带中央');
+    const dia = G(p, { o: 0 });
+    show(dia, 0.12, 0.45);
+    const { ecY, evY } = chBands(dia, 300, 210, 700, 210);
+    const midY = (ecY + evY) / 2;
+    mk('line', { x1: 300, y1: midY, x2: 1000, y2: midY, stroke: SP_COL.dim, 'stroke-width': 2, 'stroke-dasharray': '6 6' }, dia);
+    T(dia, '禁带中点', { x: 290, y: midY + 7, size: 19, fill: SP_COL.dim, anchor: 'end', weight: 600 });
+    const ei = mk('line', { x1: 300, y1: midY, x2: 1000, y2: midY, stroke: SP_COL.light, 'stroke-width': 3.4, 'stroke-dasharray': '10 7' }, dia);
+    const eiLab = T(dia, 'Ei', { x: 1030, y: midY + 8, size: 26, fill: SP_COL.light, weight: 700 });
+    prog(q => {
+      const y = midY - q * 16;
+      ei.setAttribute('y1', y.toFixed(1));
+      ei.setAttribute('y2', y.toFixed(1));
+      eiLab.setAttribute('y', (y + 8).toFixed(1));
+    }, m('a'), chDur(m('a'), 4, D), io);
+    chText(dia, '修正 < 0.04 eV ≪ Eg', 650, midY - 44, m('b'), { size: 21, fill: SP_COL.good, anchor: 'middle', weight: 700 });
+    const board = chCard(p, 1080, 210, 440, 404, SP_COL.beam, m('a') - 0.3);
+    T(board, '由电中性解出', { x: 1120, y: 266, size: 22, fill: SP_COL.dim, weight: 700 });
+    chTex(board, String.raw`E_i=\frac{E_c+E_v}{2}`, 1120, 336, m('a'), { size: 32 });
+    chTex(board, String.raw`+\frac{3k_BT}{4}\ln\frac{m_p^*}{m_n^*}`, 1120, 412, m('a') + 1, { size: 30 });
+    chText(board, '修正来自有效质量不同', 1120, 478, m('b'), { size: 21, fill: SP_COL.dim, weight: 600 });
+    chText(board, 'kB 课件记作 k0，同一常数', 1120, 524, m('c') + 4, { size: 20, fill: SP_COL.dim });
+    chText(p, '把 Ei 当参照中线：EF 偏离它多少，决定电子空穴谁多谁少', 800, 700,
+      Math.min(D - 7, m('c') + 8), { size: 22, fill: SP_COL.light, anchor: 'middle', weight: 600 });
+  }],
+
+  ['ni', 'ni 公式', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '04 · ni 公式', '指数暴涨，斜率测禁带');
+    const board = chCard(p, 84, 158, 560, 512, SP_COL.beam, 0.15);
+    chTex(board, String.raw`n_i=\sqrt{N_cN_v}\,e^{-E_g/2k_BT}`, 120, 262, m('a'), { size: 33 });
+    chText(board, '指数里的 1/2：成对产生', 120, 340, m('a') + 2, { size: 22, fill: SP_COL.dim, weight: 600 });
+    chText(board, '能量成本由一对共同承担', 120, 384, m('a') + 3, { size: 21, fill: SP_COL.dim });
+    chText(board, '先抓指数项，抓住主要矛盾', 120, 462, m('b') + 2, { size: 22, fill: SP_COL.good, weight: 700 });
+    chText(board, '态密度幂次变化相对很慢', 120, 506, m('b') + 3, { size: 21, fill: SP_COL.dim });
+    const fig = spNiLab(p, { x: 684, y: 158, w: 832, h: 512, title: 'ni(T) 对数暴涨（三材料）' });
+    S.fig = fig;
+    prog(q => fig.to(300 + q * 260), m('b'), chDur(m('b'), 6, D), io);
+    prog(q => fig.to(560 - q * 260), Math.min(D - 11, m('c') + 9), 5.5, io);
+    chText(p, 'ln ni 对 1/T 作图近似直线，斜率由 Eg 决定——经典测禁带方法', 800, 724,
+      Math.min(D - 5, m('c') + 7), { size: 21, fill: SP_COL.dim, anchor: 'middle', weight: 600 });
+  }],
+
+  ['materials', '三种材料', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '05 · 三种材料', '禁带差 0.几 eV，ni 差上千倍');
+    const items = [
+      ['Ge 锗', 'Eg = 0.67 eV', 'ni ≈ 2.4×10¹³', 13.38, SP_COL.warm, 'a'],
+      ['Si 硅', 'Eg = 1.12 eV', 'ni ≈ 1.5×10¹⁰', 10.18, SP_COL.beam, 'b'],
+      ['GaAs 镓砷', 'Eg = 1.42 eV', 'ni ≈ 1.1×10⁷', 7.04, SP_COL.good, 'c'],
+    ];
+    items.forEach(([name, eg, ni, logNi, col, mark], i) => {
+      const x = 180 + i * 460;
+      const g = G(p, { o: 0, y: 14 });
+      T(g, name, { x: x + 150, y: 212, size: 28, fill: col, weight: 700, anchor: 'middle' });
+      T(g, eg, { x: x + 150, y: 254, size: 21, fill: SP_COL.dim, weight: 600, anchor: 'middle' });
+      const barH = (logNi - 5) / 9 * 300;
+      mk('rect', { x: x + 55, y: 590 - barH, width: 190, height: barH, fill: col, 'fill-opacity': 0.5, stroke: col, 'stroke-width': 2.4 }, g);
+      T(g, ni, { x: x + 150, y: 632, size: 21, fill: SP_COL.chalk, weight: 700, anchor: 'middle' });
+      T(g, 'cm⁻³ (300 K)', { x: x + 150, y: 664, size: 17, fill: SP_COL.dim, anchor: 'middle' });
+      tw(g, { o: 1, y: 0 }, m(mark), 0.55, out);
+    });
+    chText(p, '硅原子密度约 5×10²² cm⁻³，本征载流子只占约 10⁻¹²——纯硅室温接近绝缘体', 800, 724,
+      Math.min(D - 6, m('c') + 11), { size: 21, fill: SP_COL.light, anchor: 'middle', weight: 600 });
+  }],
+
+  ['limit', '极限温度', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '06 · 极限温度', 'ni 涨过掺杂，器件失去控制');
+    const fig = spNiLab(p, { x: 180, y: 158, w: 1240, h: 500, title: '极限工作温度标尺（红线 ni = 5×10¹⁴ cm⁻³）' });
+    S.fig = fig;
+    prog(q => fig.to(300 + q * 70), m('b'), chDur(m('b'), 4.5, D), io);
+    prog(q => fig.to(370 + q * 150), m('b') + 5, chDur(m('b') + 5, 4.5, D), io);
+    prog(q => fig.to(520 + q * 200), m('c'), chDur(m('c'), 5, D), io);
+    chText(p, 'Ge 约 370 K · Si 约 520 K · GaAs 约 720 K（高温半导体）', 800, 712,
+      Math.min(D - 6, m('c') + 8), { size: 23, fill: SP_COL.light, anchor: 'middle', weight: 700 });
+  }],
+
+  ['q1', '随堂测验', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '随堂测验', '找硅的极限温度');
+    const fig = spNiLab(p, { x: 724, y: 158, w: 792, h: 512, title: 'ni(T)（参考图）' });
+    S.fig = fig;
+  }, {
+    ask: done => quiz({ x: 48, y: 155, w: 635, cls: 'side' }, [
+      { id: 'c-ch05-1', prompt: ['把温度调到硅的极限工作温度附近（约 520 K）'],
+        build: spSliderTask(S.fig, { getVal: () => S.fig.getVal(), step: 10, min: 200, max: 800,
+          format: v => '当前温度 = ' + v + ' K', predicate: v => v >= 500 && v <= 540,
+          why: '以 ni 小于 5×10¹⁴ cm⁻³ 为限，硅的极限工作温度约 520 K。',
+          hintMsg: '室温 300 K 远未到限，往高温方向拖。', answerVal: 520 }) },
+      { id: 'c-ch05-2', prompt: ['300 K 时 Ge、Si、GaAs 的 ni 从大到小是？'],
+        build: choice([['Ge 最大、Si 居中、GaAs 最小'], ['Si 最大、Ge 居中、GaAs 最小'], ['GaAs 最大、Si 居中、Ge 最小']], 0,
+          '禁带越窄指数衰减越弱：Ge 的 Eg 最小，ni 最大；GaAs 的 Eg 最大，ni 最小。',
+          [null, 'Si 的禁带比 Ge 宽，ni 低约三个数量级。', '顺序反了：禁带越宽，ni 越小。']) },
+    ], done, '随堂测验'),
+  }],
+
+  ['wrap', '本章小结', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '本章核心回顾', '本征半导体与 ni(T)');
+    chWrap(p, m, [
+      ['成对产生', '电中性锁定 n₀ = p₀ = ni', SP_COL.beam, 'w1'],
+      ['Ei 在禁带中央', '全课的参照中线', SP_COL.good, 'w2'],
+      ['ni 指数暴涨', '量级由禁带宽度决定', SP_COL.warm, 'w3'],
+      ['极限工作温度', 'ni 涨过掺杂器件失效', SP_COL.light, 'w4'],
+    ]);
+  }],
+
+  ['final', '章节综合练习', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '章节综合练习', '本征半导体与 ni(T)');
+  }, {
+    ask: done => quiz(SCREEN, [
+      { id: 'p-ch05-1', prompt: ['本征半导体升温时，n0 与 p0 怎样变化？'],
+        build: choice([['两者一起增大且始终相等'], ['电子增大、空穴减小'], ['两者都不变']], 0,
+          '成对产生加电中性，n0=p0=ni 随温度一起指数增大。',
+          [null, '那是掺杂改变比例的情形，本征时两者锁定。', 'ni 对温度极敏感，不会不变。']) },
+      { id: 'p-ch05-2', prompt: ['Ei 为什么基本在禁带中央？'],
+        build: choice([['修正项远小于 Eg'], ['禁带中没有电子态'], ['有效质量严格相等']], 0,
+          '修正项室温下小于约 0.039 eV，远小于约 1 eV 的禁带。',
+          [null, '这解释 EF 可落在禁带，但不决定 Ei 的位置。', '有效质量并不相等，只是修正很小。']) },
+      { id: 'p-ch05-3', prompt: ['掺杂后热平衡下 n0 增大 100 倍，p0 怎样？'],
+        build: choice([['减小为原来的百分之一'], ['也增大 100 倍'], ['保持不变']], 0,
+          '非简并热平衡 n0p0=ni² 不变，多子多了少子必少。',
+          [null, '乘积由 ni 锁定，不能同增。', '乘积恒定要求 p0 反向变化。']) },
+    ], done, '章节综合练习'),
+  }],
+
+  ['finish', '完成成绩单', (m, D) => { panel(0); }, { ask: finishCard }],
+].map(([id, title, run, extra]) => ({ id, title, run, ...extra }));
+
+boot();
+</script>
+</body>
+</html>

@@ -1,0 +1,264 @@
+<!doctype html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>第 22 章：异质结：用带隙差做工程</title>
+<link rel="icon" href="../../assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../lib/engine.css">
+<link rel="expect" href="#bar" blocking="render">
+</head>
+<body>
+<script src="../lib/engine.js"></script>
+<script src="../lib/mathjax.js"></script>
+<script src="../lib/semi.js"></script>
+<script src="audio/zh/timings.js"></script>
+<script>
+'use strict';
+const CHAPTER = { number: 22, title: '异质结：用带隙差做工程', minutes: 7, language: 'zh', next: '../ch23/' };
+const chDur = (t0, want, D) => Math.max(0.35, Math.min(want, (D || 10) - t0 - 0.15));
+const chHeader = (p, kicker, titleStr, t0 = 0.08) => {
+  const g = G(p, { o: 0, y: -8 });
+  T(g, kicker, { x: 84, y: 64, size: 19, fill: SP_COL.dim, weight: 600 });
+  T(g, titleStr, { x: 84, y: 106, size: 35, fill: SP_COL.chalk, weight: 700 });
+  tw(g, { o: 1, y: 0 }, t0, 0.42, out);
+  return g;
+};
+const chCard = (p, x, y, w, h, stroke, t0 = 0.18) => {
+  const g = G(p, { o: 0, y: 10 });
+  mk('rect', { x, y, width: w, height: h, rx: 14, fill: SP_COL.card, stroke: stroke || SP_COL.dim, 'stroke-width': 2.2, 'stroke-opacity': 0.62 }, g);
+  tw(g, { o: 1, y: 0 }, t0, 0.42, out);
+  return g;
+};
+const chText = (p, str, x, y, t0, { size = 23, fill = SP_COL.chalk, anchor = 'start', weight = 550 } = {}) => {
+  const e = T(p, str, { x, y, size, fill, anchor, weight, o: 0 });
+  show(e, t0, 0.45);
+  return e;
+};
+const chTex = (p, tex, x, y, t0, { size = 30, fill = SP_COL.light, anchor = 'start' } = {}) => {
+  const e = M(p, [TX(tex)], { x, y, size, fill, anchor, o: 0 });
+  show(e, t0, 0.45);
+  return e;
+};
+const chWrap = (p, m, cells) => {
+  cells.forEach(([head, sub, col, mark], i) => {
+    const x = 110 + (i % 2) * 710, y = 190 + Math.floor(i / 2) * 240;
+    const g = G(p, { o: 0, y: 14 });
+    mk('rect', { x, y, width: 670, height: 200, rx: 16, fill: SP_COL.card, stroke: col, 'stroke-width': 2.4, 'stroke-opacity': 0.65 }, g);
+    mk('circle', { cx: x + 62, cy: y + 62, r: 27, fill: col }, g);
+    T(g, String(i + 1), { x: x + 62, y: y + 73, size: 29, fill: COL.board, weight: 700, anchor: 'middle' });
+    T(g, head, { x: x + 116, y: y + 76, size: 31, fill: SP_COL.chalk, weight: 700 });
+    T(g, sub, { x: x + 116, y: y + 130, size: 23, fill: SP_COL.dim, weight: 550 });
+    tw(g, { o: 1, y: 0 }, m(mark), 0.55, out);
+  });
+};
+// Band frame with Ec/Ev blocks; returns geometry.
+function chBands(p, x, y, w, gapH = 150) {
+  const g = G(p);
+  mk('rect', { x, y, width: w, height: 92, fill: SP_COL.beam, 'fill-opacity': 0.26, stroke: SP_COL.beam, 'stroke-width': 2.4 }, g);
+  T(g, '导带 Ec', { x: x + w / 2, y: y + 58, size: 24, fill: SP_COL.chalk, weight: 700, anchor: 'middle' });
+  mk('rect', { x, y: y + 92 + gapH, width: w, height: 92, fill: SP_COL.warm, 'fill-opacity': 0.26, stroke: SP_COL.warm, 'stroke-width': 2.4 }, g);
+  T(g, '价带 Ev', { x: x + w / 2, y: y + 92 + gapH + 58, size: 24, fill: SP_COL.chalk, weight: 700, anchor: 'middle' });
+  return { g, ecY: y + 92, evY: y + 92 + gapH };
+}
+
+const BEATS = [
+  ['intro', '开场', (m, D) => {
+    const p = panel(0);
+    const g = G(p, { o: 0, y: 16 });
+    T(g, 'UNIT 5 · 第 22 章', { x: 800, y: 158, size: 25, fill: SP_COL.good, weight: 700, anchor: 'middle' });
+    T(g, '异质结：用带隙差做工程', { x: 800, y: 232, size: 52, fill: SP_COL.chalk, weight: 700, anchor: 'middle' });
+    tw(g, { o: 1, y: 0 }, 0.1, 0.55, out);
+    const c1 = chCard(p, 280, 360, 500, 200, SP_COL.dim, m('a'));
+    T(c1, '同质结：只能调掺杂', { x: 530, y: 446, size: 27, fill: SP_COL.dim, weight: 700, anchor: 'middle' });
+    T(c1, '带隙相同', { x: 530, y: 500, size: 23, fill: SP_COL.dim, weight: 600, anchor: 'middle' });
+    const c2 = chCard(p, 820, 360, 500, 200, SP_COL.good, m('a') + 1);
+    T(c2, '异质结：多一个自由度', { x: 1070, y: 446, size: 27, fill: SP_COL.good, weight: 700, anchor: 'middle' });
+    T(c2, '带隙差 ΔEg', { x: 1070, y: 500, size: 23, fill: SP_COL.dim, weight: 600, anchor: 'middle' });
+    chText(p, '带阶在哪里、势垒朝哪边、谁被限制住', 800, 640, m('b'),
+      { size: 23, fill: SP_COL.light, anchor: 'middle', weight: 600 });
+  }],
+
+  ['align', '能带对齐的量', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '01 · 真空能级对齐', '亲和能定导带，功函数定费米');
+    const dia = G(p, { o: 0 });
+    show(dia, 0.12, 0.45);
+    mk('line', { x1: 300, y1: 280, x2: 1300, y2: 280, stroke: SP_COL.light, 'stroke-width': 3, 'stroke-dasharray': '10 7' }, dia);
+    T(dia, '真空能级 E0（共同标尺）', { x: 800, y: 252, size: 22, fill: SP_COL.light, weight: 700, anchor: 'middle' });
+    // Wide-gap left, narrow-gap right
+    mk('path', { d: 'M340 400 H740', stroke: SP_COL.beam, 'stroke-width': 4.4 }, dia);
+    mk('path', { d: 'M340 660 H740', stroke: SP_COL.warm, 'stroke-width': 4.4 }, dia);
+    T(dia, '宽带隙 Ec', { x: 540, y: 378, size: 21, fill: SP_COL.beam, weight: 700, anchor: 'middle' });
+    T(dia, '宽带隙 Ev', { x: 540, y: 700, size: 21, fill: SP_COL.warm, weight: 700, anchor: 'middle' });
+    mk('path', { d: 'M860 470 H1260', stroke: SP_COL.beam, 'stroke-width': 4.4 }, dia);
+    mk('path', { d: 'M860 600 H1260', stroke: SP_COL.warm, 'stroke-width': 4.4 }, dia);
+    T(dia, '窄带隙 Ec', { x: 1060, y: 448, size: 21, fill: SP_COL.beam, weight: 700, anchor: 'middle' });
+    T(dia, '窄带隙 Ev', { x: 1060, y: 640, size: 21, fill: SP_COL.warm, weight: 700, anchor: 'middle' });
+    const chi = G(dia, { o: 0 });
+    spArrow(chi, 400, 288, 400, 392, { color: SP_COL.good, width: 3.6, head: 12 });
+    T(chi, 'χ = E0−Ec', { x: 420, y: 348, size: 20, fill: SP_COL.good, weight: 700 });
+    show(chi, m('a'), 0.5);
+    const wf = G(dia, { o: 0 });
+    mk('line', { x1: 860, y1: 520, x2: 1260, y2: 520, stroke: SP_COL.light, 'stroke-width': 2.6, 'stroke-dasharray': '8 6' }, wf);
+    T(wf, 'EF，W = E0−EF', { x: 1060, y: 552, size: 20, fill: SP_COL.light, weight: 700, anchor: 'middle' });
+    show(wf, m('b'), 0.5);
+    chText(p, '亲和能不同 → 界面导带不连续，出现能带阶', 800, 752,
+      Math.min(D - 8, m('c') + 10), { size: 21, fill: SP_COL.light, anchor: 'middle', weight: 600 });
+  }],
+
+  ['spike', '尖峰与凹口', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '02 · 尖峰与凹口', 'ΔEc + ΔEv = ΔEg，可设计的势垒');
+    const dia = G(p, { o: 0 });
+    show(dia, 0.12, 0.45);
+    // Ec with spike + notch at interface
+    const ec = path(dia, 'M280 340 H620 Q740 340 790 280 L820 470 Q860 520 960 500 H1320',
+      { stroke: SP_COL.beam, 'stroke-width': 4.4, fill: 'none' }, { d: 0 });
+    draw(ec, m('b'), 1.8);
+    T(dia, 'Ec', { x: 252, y: 348, size: 22, fill: SP_COL.beam, weight: 700, anchor: 'end' });
+    const ev = path(dia, 'M280 600 H700 Q820 640 1320 700', { stroke: SP_COL.warm, 'stroke-width': 4.4, fill: 'none' }, { d: 0 });
+    draw(ev, m('b') + 0.4, 1.6);
+    T(dia, 'Ev', { x: 252, y: 608, size: 22, fill: SP_COL.warm, weight: 700, anchor: 'end' });
+    mk('line', { x1: 820, y1: 240, x2: 820, y2: 760, stroke: SP_COL.dim, 'stroke-width': 2, 'stroke-dasharray': '7 6' }, dia);
+    T(dia, '界面', { x: 820, y: 224, size: 20, fill: SP_COL.dim, weight: 700, anchor: 'middle' });
+    const notes = G(dia, { o: 0 });
+    T(notes, '尖峰：小坝挡电子', { x: 700, y: 252, size: 22, fill: SP_COL.bad, weight: 700, anchor: 'middle' });
+    T(notes, '凹口：洼地汇聚电子', { x: 1010, y: 560, size: 22, fill: SP_COL.good, weight: 700, anchor: 'middle' });
+    T(notes, 'ΔEc', { x: 860, y: 420, size: 20, fill: SP_COL.beam, weight: 700 });
+    show(notes, m('c'), 0.5);
+    chText(p, '组分渐变可抹平尖峰；凹口困电子要留意', 800, 776,
+      Math.min(D - 8, m('c') + 11), { size: 20, fill: SP_COL.dim, anchor: 'middle', weight: 600 });
+  }],
+
+  ['isotype', '同型异质结', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '03 · 同型异质结', '一侧积累、一侧耗尽，势垒墙');
+    const dia = G(p, { o: 0 });
+    show(dia, 0.12, 0.45);
+    const ec = path(dia, 'M280 360 H680 Q800 430 920 470 H1320', { stroke: SP_COL.beam, 'stroke-width': 4.4, fill: 'none' }, { d: 0 });
+    draw(ec, 0.3, 1.4);
+    T(dia, 'Ec（带阶仍在）', { x: 1100, y: 442, size: 21, fill: SP_COL.beam, weight: 700, anchor: 'middle' });
+    mk('line', { x1: 280, y1: 500, x2: 1320, y2: 500, stroke: SP_COL.light, 'stroke-width': 3, 'stroke-dasharray': '9 6' }, dia);
+    T(dia, 'EF 拉平', { x: 800, y: 540, size: 21, fill: SP_COL.light, weight: 700, anchor: 'middle' });
+    const acc = G(dia, { o: 0 });
+    for (let i = 0; i < 8; i++) mk('circle', { cx: 960 + (i % 4) * 70, cy: 492, r: 12, fill: SP_COL.beam }, acc);
+    T(acc, '积累层（高电导）', { x: 1070, y: 600, size: 21, fill: SP_COL.beam, weight: 700, anchor: 'middle' });
+    T(acc, '耗尽侧（大电阻）', { x: 480, y: 600, size: 21, fill: SP_COL.dim, weight: 700, anchor: 'middle' });
+    show(acc, m('a'), 0.5);
+    chText(p, '分别控制电子与空穴——同质结一道势垒管两种载流子', 800, 700,
+      Math.min(D - 8, m('c') + 11), { size: 21, fill: SP_COL.light, anchor: 'middle', weight: 600 });
+  }],
+
+  ['injection', '注入比指数提升', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '04 · 注入比', '带隙差进指数：0.3 eV 约十万倍');
+    const fig = spInjectionRatio(p, { x: 240, y: 158, w: 1120, h: 500, title: '注入比提升（拖动 ΔEg）' });
+    S.fig = fig;
+    prog(q => fig.to(q * 0.35), m('b'), chDur(m('b'), 7, D), io);
+    chTex(p, String.raw`\frac{J_n}{J_p}\propto e^{\Delta E_g/k_BT}`, 800, 716, m('a') + 1,
+      { size: 30, anchor: 'middle' });
+  }],
+
+  ['window', '窗口效应', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '05 · 窗口效应', '宽带隙层透明，窄带隙区吸收');
+    const dia = G(p, { o: 0 });
+    show(dia, 0.12, 0.45);
+    mk('rect', { x: 420, y: 300, width: 300, height: 320, fill: SP_COL.light, 'fill-opacity': 0.14, stroke: SP_COL.light, 'stroke-width': 2.6 }, dia);
+    mk('rect', { x: 720, y: 300, width: 460, height: 320, fill: SP_COL.warm, 'fill-opacity': 0.28, stroke: SP_COL.warm, 'stroke-width': 2.6 }, dia);
+    T(dia, '宽带隙窗口层', { x: 570, y: 348, size: 23, fill: SP_COL.light, weight: 700, anchor: 'middle' });
+    T(dia, 'hν < Eg，不吸收', { x: 570, y: 396, size: 20, fill: SP_COL.dim, weight: 600, anchor: 'middle' });
+    T(dia, '窄带隙有源区', { x: 950, y: 348, size: 23, fill: SP_COL.warm, weight: 700, anchor: 'middle' });
+    T(dia, '吸收 / 发光', { x: 950, y: 396, size: 20, fill: SP_COL.dim, weight: 600, anchor: 'middle' });
+    for (let i = 0; i < 3; i++) {
+      const ray = path(dia, `M300 ${420 + i * 70} L980 ${420 + i * 70}`,
+        { stroke: SP_COL.light, 'stroke-width': 3.4 }, { d: 0 });
+      draw(ray, m('a') + i * 0.5, 1.4);
+    }
+    chText(p, '太阳能电池让光进来，LED 让光出去；判据：带隙比光子能量宽', 800, 700,
+      Math.min(D - 8, m('c') + 11), { size: 21, fill: SP_COL.light, anchor: 'middle', weight: 600 });
+  }],
+
+  ['confinement', '光波导与载流子限制', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '06 · 双异质结', '载流子与光子同关一处');
+    const dia = G(p, { o: 0 });
+    show(dia, 0.12, 0.45);
+    const layers = [
+      ['AlGaAs 宽带隙', SP_COL.beam, 280], ['GaAs 有源区', SP_COL.warm, 440], ['AlGaAs 宽带隙', SP_COL.beam, 600],
+    ];
+    layers.forEach(([name, col, y]) => {
+      mk('rect', { x: 420, y, width: 760, height: 140, fill: col, 'fill-opacity': 0.24, stroke: col, 'stroke-width': 2.6 }, dia);
+      T(dia, name, { x: 800, y: y + 82, size: 24, fill: col, weight: 700, anchor: 'middle' });
+    });
+    const conf = G(dia, { o: 0 });
+    for (let i = 0; i < 10; i++) {
+      mk('circle', { cx: 560 + i * 55, cy: 500 + (i % 2) * 36, r: 12, fill: i % 2 ? SP_COL.beam : SP_COL.warm }, conf);
+    }
+    const wave = path(conf, spSample(u => u, 0, 1, 120).map(([u], i) =>
+      `${i ? 'L' : 'M'}${(460 + u * 680).toFixed(1)} ${(510 + Math.sin(u * Math.PI * 10) * 34).toFixed(1)}`).join(' '),
+      { stroke: SP_COL.light, 'stroke-width': 3.4, fill: 'none' }, { d: 0 });
+    draw(wave, m('b'), 1.8);
+    show(conf, m('a'), 0.5);
+    chText(p, '势垒限载流子、折射率差限光子 → 激光器低阈值', 800, 800 - 24,
+      Math.min(D - 8, m('c') + 11), { size: 21, fill: SP_COL.light, anchor: 'middle', weight: 600 });
+  }],
+
+  ['q1', '随堂测验', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '随堂测验', '感受指数的威力');
+    const fig = spInjectionRatio(p, { x: 724, y: 158, w: 792, h: 512, title: '注入比（参考图）' });
+    S.fig = fig;
+  }, {
+    ask: done => quiz({ x: 48, y: 155, w: 635, cls: 'side' }, [
+      { id: 'c-ch22-1', prompt: ['把带隙差调到约 0.30 eV'],
+        build: spSliderTask(S.fig, { getVal: () => S.fig.getVal(), step: 0.05, min: 0, max: 0.5,
+          format: v => '当前 ΔEg = ' + v.toFixed(2) + ' eV', predicate: v => v >= 0.25 && v <= 0.35,
+          why: 'exp(0.30/0.026) 约为十万，带隙差进指数带来巨大注入比。',
+          hintMsg: '滑杆单位电子伏，目标在零点三附近。', answerVal: 0.3 }) },
+      { id: 'c-ch22-2', prompt: ['窗口层应选什么材料？'],
+        build: choice([['窄带隙材料'], ['宽带隙材料'], ['金属']], 1,
+          '宽带隙对工作光子透明，光穿过窗口在有源区吸收或发光。',
+          ['窄带隙会先吸收光子，窗口就不透明了。', null, '金属不透光且会短路结区。']) },
+    ], done, '随堂测验'),
+  }],
+
+  ['wrap', '本章小结', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '本章核心回顾', '异质结：用带隙差做工程');
+    chWrap(p, m, [
+      ['真空能级对齐', '亲和能定能带阶', SP_COL.beam, 'w1'],
+      ['尖峰与凹口', '可设计的势垒形状', SP_COL.bad, 'w2'],
+      ['注入比指数提升', '0.3 eV 约十万倍', SP_COL.good, 'w3'],
+      ['窗口与双异质结', '光电器件高效工作', SP_COL.light, 'w4'],
+    ]);
+  }],
+
+  ['final', '章节综合练习', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '章节综合练习', '异质结：用带隙差做工程');
+  }, {
+    ask: done => quiz(SCREEN, [
+      { id: 'p-ch22-1', prompt: ['同质结注入比难以无限提高的原因是？'],
+        build: choice([['只能靠掺杂比且有上限'], ['带隙差太小'], ['耗尽区太宽']], 0,
+          '同质结指数因子为一，只剩掺杂比，掺杂受简并等限制。',
+          [null, '同质结带隙差为零，这正是它只能靠掺杂的原因表述不完整。', '耗尽宽度不决定注入比上限。']) },
+      { id: 'p-ch22-2', prompt: ['双异质结激光器效率高的原因是？'],
+        build: choice([['只限制载流子'], ['只限制光子'], ['同时限制载流子与光子']], 2,
+          '势垒限制载流子、折射率差限制光子，两者同处有源区。',
+          ['还漏了光波导对光子的限制。', '还漏了势垒对载流子的限制。', null]) },
+      { id: 'p-ch22-3', prompt: ['异质结命名约定是？'],
+        build: choice([['宽带隙写前面'], ['窄带隙写前面'], ['掺杂重写前面']], 1,
+          '课件约定把窄带隙材料写在前面。',
+          ['顺序反了，窄带隙在前。', null, '命名按带隙宽窄，不按掺杂。']) },
+    ], done, '章节综合练习'),
+  }],
+
+  ['finish', '完成成绩单', (m, D) => { panel(0); }, { ask: finishCard }],
+].map(([id, title, run, extra]) => ({ id, title, run, ...extra }));
+
+boot();
+</script>
+</body>
+</html>

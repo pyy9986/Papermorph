@@ -1,0 +1,228 @@
+<!doctype html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>第 12 章：一维单原子链与格波</title>
+<link rel="icon" href="../../assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../lib/engine.css">
+<link rel="expect" href="#bar" blocking="render">
+</head>
+<body>
+<script src="../lib/engine.js"></script>
+<script src="../lib/mathjax.js"></script>
+<script src="../lib/solid.js"></script>
+<script src="audio/zh/timings.js"></script>
+<script>
+'use strict';
+const CHAPTER = { number: 12, title: '一维单原子链与格波', minutes: 5, language: 'zh', next: '../ch13/' };
+
+const chText = (p, str, x, y, t0, { size = 24, fill = SS_COL.chalk, anchor = 'start', weight = 500 } = {}) => {
+  const e = T(p, str, { x, y, size, fill, anchor, weight, o: 0 });
+  show(e, t0, 0.45);
+  return e;
+};
+const chHeader = (p, kicker, titleStr, t0 = 0.08) => {
+  const g = G(p, { o: 0, y: -8 });
+  T(g, kicker, { x: 84, y: 66, size: 19, fill: SS_COL.dim, weight: 600 });
+  T(g, titleStr, { x: 84, y: 110, size: 37, fill: SS_COL.chalk, weight: 700 });
+  tw(g, { o: 1, y: 0 }, t0, 0.42, out);
+  return g;
+};
+const chCard = (p, x, y, w, h, stroke = SS_COL.dim, t0 = 0.18) => {
+  const g = G(p, { o: 0, y: 10 });
+  mk('rect', { x, y, width: w, height: h, rx: 14, fill: SS_COL.card, stroke, 'stroke-width': 2.2, 'stroke-opacity': 0.68 }, g);
+  tw(g, { o: 1, y: 0 }, t0, 0.42, out);
+  return g;
+};
+const chFormula = (p, tex, x, y, t0, { size = 30, fill = SS_COL.chalk, anchor = 'middle' } = {}) => {
+  const e = M(p, [TX(tex)], { x, y, size, fill, anchor, o: 0 });
+  show(e, t0, 0.5);
+  return e;
+};
+const Q1_CARD = { x: 48, y: 170, w: 452, cls: 'side' };
+
+const BEATS = [
+  ['intro', '一维单原子链与格波', (m, D) => {
+    const g = G(scene, { o: 0, y: 18 });
+    T(g, 'UNIT 4 · 第 12 章', { x: 800, y: 150, size: 26, fill: SS_COL.beam, weight: 700, anchor: 'middle' });
+    T(g, '一维单原子链与格波', { x: 800, y: 240, size: 62, fill: SS_COL.chalk, weight: 700, anchor: 'middle' });
+    T(g, '弹簧链的集体振动', { x: 800, y: 312, size: 30, fill: SS_COL.dim, anchor: 'middle' });
+    tw(g, { o: 1, y: 0 }, 0.12, 0.85, out);
+    const hero = G(scene, { o: 0 });
+    show(hero, m('a'), 0.5);
+    for (let i = 0; i < 11; i++) {
+      const d = mk('circle', { cx: 420 + i * 76, cy: 560 + Math.sin(i * 0.9) * 46, r: 26, fill: SS_COL.beam, stroke: SS_COL.board, 'stroke-width': 3, opacity: 0 }, hero);
+      tw(d, { o: 1 }, m('a') + i * 0.14, 0.4, out);
+      if (i < 10) mk('line', { x1: 420 + i * 76, y1: 560 + Math.sin(i * 0.9) * 46, x2: 420 + (i + 1) * 76, y2: 560 + Math.sin((i + 1) * 0.9) * 46, stroke: SS_COL.dim, 'stroke-width': 3.4 }, hero);
+    }
+    T(hero, '弹簧链的集体行波', { x: 800, y: 760, size: 25, fill: SS_COL.light, weight: 600, anchor: 'middle' });
+    tw(g, { o: 0, y: -16 }, D - 0.75, 0.6);
+    hide(hero, D - 0.75, 0.6);
+  }],
+
+  ['equation', '振动方程', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '01 · 方程', '只受近邻弹簧力');
+    const stage = G(p, { o: 0 });
+    show(stage, 0.25, 0.5);
+    const xs = [420, 650, 880, 1110];
+    xs.forEach((px, i) => {
+      mk('circle', { cx: px, cy: 470, r: 38, fill: i === 2 ? SS_COL.light : SS_COL.beam, stroke: SS_COL.board, 'stroke-width': 3 }, stage);
+      T(stage, i === 2 ? 'n' : String(i - 2), { x: px, y: 480, size: 22, fill: SS_COL.board, weight: 700, anchor: 'middle' });
+      if (i < 3) mk('path', { d: `M${px + 40} 470 l26 -18 l26 36 l26 -36 l26 36 l26 -18`, stroke: SS_COL.dim, 'stroke-width': 3.4, fill: 'none' }, stage);
+    });
+    ssArrow(stage, 880, 380, 760, 380, { color: SS_COL.good, width: 5, head: 16 });
+    ssArrow(stage, 880, 380, 1000, 380, { color: SS_COL.warm, width: 5, head: 16 });
+    T(stage, '左邻拉力', { x: 760, y: 348, size: 20, fill: SS_COL.good, anchor: 'middle' });
+    T(stage, '右邻拉力', { x: 1000, y: 348, size: 20, fill: SS_COL.warm, anchor: 'middle' });
+    chFormula(p, String.raw`m\ddot{u}_n = \beta\,(u_{n+1} + u_{n-1} - 2u_n)`, 800, 700, m('b'), { size: 36, fill: SS_COL.light });
+  }],
+
+  ['wave', '格波试探解', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '02 · 格波', '相邻相位差恒定');
+    const fig = ssChainWave(p, { x: 300, y: 160, w: 1000, h: 580, init: { qa: 0.5 } });
+    prog(q => fig.to({ qa: 0.5 + q * 1.6, phase: q * 26 }), m('a'), ssDur(m('a'), 10, D), lin);
+    chFormula(p, String.raw`u_n = A\,e^{i(qna-\omega t)}`, 800, 812, m('b'), { size: 32, fill: SS_COL.beam });
+  }],
+
+  ['dispersion', '色散关系', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '03 · 色散', '长波线性，区边界最高');
+    const fig = ssChainWave(p, { x: 300, y: 160, w: 1000, h: 580, init: { qa: 0.15 } });
+    prog(q => fig.to({ qa: 0.15 + q * 2.85, phase: q * 30 }), m('a'), ssDur(m('a'), 11, D), lin);
+    chText(p, '斜率 = 声速', 110, 330, m('a') + 0.6, { size: 22, fill: SS_COL.good, weight: 600 });
+    chText(p, '区边界群速零', 110, 430, m('b'), { size: 21, fill: SS_COL.light });
+  }],
+
+  ['q1', '随堂测验 1', () => {
+    const p = panel(0);
+    chHeader(p, '随堂测验 1 · 交互实验', '拖到区边界');
+    const fig = ssChainWave(p, { x: 540, y: 160, w: 990, h: 580, init: { qa: 0.6 } });
+    S.q1Fig = fig;
+    prog(q => fig.to({ phase: q * 40 }), 0.4, 14, lin);
+  }, {
+    ask: done => quiz(Q1_CARD, [
+      {
+        id: 'c-chain-drag',
+        prompt: ['拖动右侧「波矢 qa」滑杆（或聚焦后按 ← / →），把 qa 调到区边界 ', $tex('\\pi'), ' 附近，看相邻反相。'],
+        build: ssSliderTask(
+          { live: (on, cb) => S.q1Fig.live(on, cb), to: v => S.q1Fig.to({ qa: v }) },
+          {
+            getVal: () => S.q1Fig.getQa(),
+            step: 0.05, min: 0, max: Math.PI,
+            format: v => `当前 qa = ${(v / Math.PI).toFixed(2)}π`,
+            predicate: v => v >= 2.85,
+            why: '正确！qa = π 时相邻原子反相，ω 最大、群速度为零。',
+            hintMsg: '还不对：继续向右拖波矢滑杆到 π 附近。',
+            answerVal: Math.PI,
+            hint: '拖动波矢滑杆或按 ← / → 调整，按 Enter 检查',
+          }),
+      },
+      {
+        id: 'c-chain-long',
+        prompt: ['长波极限 q → 0 时格波的特征是：'],
+        build: choice(
+          [['ω ∝ q，近同相，似连续介质弹性波'], ['ω 最大'], ['相邻反相']],
+          0,
+          '正确！长波色散线性，斜率即声速。',
+          [null, 'ω 最大在区边界。', '反相在 qa = π。']),
+      },
+    ], done, '随堂测验 1'),
+  }],
+
+  ['zone', 'q 限于第一布区', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '04 · 布区限制', '区外图案与区内重复');
+    const stage = G(p, { o: 0 });
+    show(stage, 0.25, 0.5);
+    const pts = [];
+    for (let i = 0; i <= 160; i++) {
+      const qa = -Math.PI * 1.8 + (i / 160) * Math.PI * 3.6;
+      pts.push([260 + (i / 160) * 1080, 640 - Math.abs(Math.sin(qa / 2)) * 330]);
+    }
+    const curve = path(stage, ssPtsToD(pts, a => a, b => b), { stroke: SS_COL.good, 'stroke-width': 4, fill: 'none' }, { d: 0 });
+    draw(curve, m('a'), 1.5);
+    mk('rect', { x: 560, y: 270, width: 480, height: 380, fill: SS_COL.beam, 'fill-opacity': 0.12, stroke: SS_COL.beam, 'stroke-width': 2.6 }, stage);
+    T(stage, '第一布区 [-π/a, π/a]', { x: 800, y: 238, size: 24, fill: SS_COL.beam, weight: 700, anchor: 'middle' });
+    T(stage, '区外重复', { x: 400, y: 420, size: 21, fill: SS_COL.dim, anchor: 'middle' });
+    T(stage, '区外重复', { x: 1200, y: 420, size: 21, fill: SS_COL.dim, anchor: 'middle' });
+    chFormula(p, String.raw`\omega(q) = \omega(-q), \qquad \omega\left(q+\frac{2\pi}{a}\right) = \omega(q)`, 800, 780, m('b'), { size: 30, fill: SS_COL.light });
+  }],
+
+  ['bornkarman', '波恩–卡门条件', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '05 · 周期边界', 'q 取 N 个分立值');
+    const stage = G(p, { o: 0 });
+    show(stage, 0.25, 0.5);
+    const cx = 800, cy = 500, R = 210;
+    mk('circle', { cx, cy, r: R, fill: 'none', stroke: SS_COL.dim, 'stroke-width': 3, 'stroke-dasharray': '8 7' }, stage);
+    for (let i = 0; i < 12; i++) {
+      const ang = (i / 12) * Math.PI * 2;
+      const d = mk('circle', { cx: cx + Math.cos(ang) * R, cy: cy + Math.sin(ang) * R, r: 24, fill: SS_COL.beam, stroke: SS_COL.board, 'stroke-width': 2.6, opacity: 0 }, stage);
+      tw(d, { o: 1 }, m('a') + i * 0.16, 0.4, out);
+    }
+    T(stage, '链首尾相接成环', { x: cx, y: cy + 8, size: 24, fill: SS_COL.light, weight: 700, anchor: 'middle' });
+    chFormula(p, String.raw`q = \frac{2\pi}{a}\cdot\frac{l}{N}, \qquad l = 0, \pm1, \dots`, 800, 812, m('b'), { size: 32, fill: SS_COL.good });
+  }],
+  ['wrap', '本章小结', (m) => {
+    const p = panel(0);
+    chHeader(p, '本章核心回顾', '四要点回顾');
+    const items = [
+      ['弹簧链集体振动是格波。', 'w1', SS_COL.beam],
+      ['色散正弦形，长波线性。', 'w2', SS_COL.good],
+      ['q 限于第一布区、取 N 个值。', 'w3', SS_COL.light],
+      ['下一章双原子链多一支光学波。', 'w4', SS_COL.warm],
+    ];
+    items.forEach(([str, mark, col], i) => {
+      const y = 225 + i * 128;
+      const g = G(p, { x: -18, y, o: 0 });
+      mk('rect', { x: 110, y: -44, width: 1380, height: 96, rx: 14, fill: SS_COL.card, stroke: col, 'stroke-width': 2, 'stroke-opacity': 0.55 }, g);
+      mk('circle', { cx: 168, cy: 4, r: 25, fill: col }, g);
+      T(g, String(i + 1), { x: 168, y: 14, size: 27, fill: SS_COL.board, weight: 700, anchor: 'middle' });
+      T(g, str, { x: 224, y: 14, size: 26, fill: SS_COL.chalk, weight: 600 });
+      tw(g, { o: 1, x: 0 }, m(mark), 0.55, out);
+    });
+  }],
+
+  ['final', '章节综合练习', () => {
+    panel(0);
+  }, {
+    ask: done => quiz(SCREEN, [
+      {
+        id: 'p-dispersion',
+        prompt: ['单原子链色散关系是：'],
+        build: choice(
+          [['ω = 2√(β/m)|sin(qa/2)|'], ['ω = √(β/m)·qa（全区）'], ['ω 与 q 无关']],
+          0,
+          '正确！长波才近似线性。',
+          [null, '那只是长波近似。', '格波有色散。']),
+      },
+      {
+        id: 'p-modes',
+        prompt: ['N 个原胞单原子链的格波模式数是：'],
+        build: choice(
+          [['N'], ['2N'], ['无穷多']],
+          0,
+          '正确！q 取 N 个值，模式数 = 自由度数。',
+          [null, '2N 是双原子链。', '周期边界使 q 分立有限。']),
+      },
+      {
+        id: 'p-zone-edge',
+        prompt: ['qa = π 时相邻原子：'],
+        build: choice(
+          [['反相振动'], ['同相振动'], ['静止']],
+          0,
+          '正确！相位差 π，ω 最大、群速度为零。',
+          [null, '同相是 q = 0。', '振幅不为零。']),
+      },
+    ], done, '章节综合练习'),
+  }],
+  ['finish', '完成成绩单', () => { panel(0); }, { ask: finishCard }],
+].map(([id, title, run, extra]) => ({ id, title, run, ...extra }));
+
+boot();
+</script>
+</body>
+</html>

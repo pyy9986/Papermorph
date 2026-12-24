@@ -1,0 +1,238 @@
+<!doctype html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>第 10 章：散射的本质与温度拉锯</title>
+<link rel="icon" href="../../assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../lib/engine.css">
+<link rel="expect" href="#bar" blocking="render">
+</head>
+<body>
+<script src="../lib/engine.js"></script>
+<script src="../lib/mathjax.js"></script>
+<script src="../lib/semi.js"></script>
+<script src="audio/zh/timings.js"></script>
+<script>
+'use strict';
+const CHAPTER = { number: 10, title: '散射的本质与温度拉锯', minutes: 7, language: 'zh', next: '../ch11/' };
+const chDur = (t0, want, D) => Math.max(0.35, Math.min(want, (D || 10) - t0 - 0.15));
+const chHeader = (p, kicker, titleStr, t0 = 0.08) => {
+  const g = G(p, { o: 0, y: -8 });
+  T(g, kicker, { x: 84, y: 64, size: 19, fill: SP_COL.dim, weight: 600 });
+  T(g, titleStr, { x: 84, y: 106, size: 35, fill: SP_COL.chalk, weight: 700 });
+  tw(g, { o: 1, y: 0 }, t0, 0.42, out);
+  return g;
+};
+const chCard = (p, x, y, w, h, stroke, t0 = 0.18) => {
+  const g = G(p, { o: 0, y: 10 });
+  mk('rect', { x, y, width: w, height: h, rx: 14, fill: SP_COL.card, stroke: stroke || SP_COL.dim, 'stroke-width': 2.2, 'stroke-opacity': 0.62 }, g);
+  tw(g, { o: 1, y: 0 }, t0, 0.42, out);
+  return g;
+};
+const chText = (p, str, x, y, t0, { size = 23, fill = SP_COL.chalk, anchor = 'start', weight = 550 } = {}) => {
+  const e = T(p, str, { x, y, size, fill, anchor, weight, o: 0 });
+  show(e, t0, 0.45);
+  return e;
+};
+const chTex = (p, tex, x, y, t0, { size = 30, fill = SP_COL.light, anchor = 'start' } = {}) => {
+  const e = M(p, [TX(tex)], { x, y, size, fill, anchor, o: 0 });
+  show(e, t0, 0.45);
+  return e;
+};
+const chWrap = (p, m, cells) => {
+  cells.forEach(([head, sub, col, mark], i) => {
+    const x = 110 + (i % 2) * 710, y = 190 + Math.floor(i / 2) * 240;
+    const g = G(p, { o: 0, y: 14 });
+    mk('rect', { x, y, width: 670, height: 200, rx: 16, fill: SP_COL.card, stroke: col, 'stroke-width': 2.4, 'stroke-opacity': 0.65 }, g);
+    mk('circle', { cx: x + 62, cy: y + 62, r: 27, fill: col }, g);
+    T(g, String(i + 1), { x: x + 62, y: y + 73, size: 29, fill: COL.board, weight: 700, anchor: 'middle' });
+    T(g, head, { x: x + 116, y: y + 76, size: 31, fill: SP_COL.chalk, weight: 700 });
+    T(g, sub, { x: x + 116, y: y + 130, size: 23, fill: SP_COL.dim, weight: 550 });
+    tw(g, { o: 1, y: 0 }, m(mark), 0.55, out);
+  });
+};
+// Band frame with Ec/Ev blocks; returns geometry.
+function chBands(p, x, y, w, gapH = 150) {
+  const g = G(p);
+  mk('rect', { x, y, width: w, height: 92, fill: SP_COL.beam, 'fill-opacity': 0.26, stroke: SP_COL.beam, 'stroke-width': 2.4 }, g);
+  T(g, '导带 Ec', { x: x + w / 2, y: y + 58, size: 24, fill: SP_COL.chalk, weight: 700, anchor: 'middle' });
+  mk('rect', { x, y: y + 92 + gapH, width: w, height: 92, fill: SP_COL.warm, 'fill-opacity': 0.26, stroke: SP_COL.warm, 'stroke-width': 2.4 }, g);
+  T(g, '价带 Ev', { x: x + w / 2, y: y + 92 + gapH + 58, size: 24, fill: SP_COL.chalk, weight: 700, anchor: 'middle' });
+  return { g, ecY: y + 92, evY: y + 92 + gapH };
+}
+
+const BEATS = [
+  ['intro', '开场', (m, D) => {
+    const p = panel(0);
+    const g = G(p, { o: 0, y: 16 });
+    T(g, 'UNIT 3 · 第 10 章', { x: 800, y: 158, size: 25, fill: SP_COL.good, weight: 700, anchor: 'middle' });
+    T(g, '散射的本质与温度拉锯', { x: 800, y: 232, size: 52, fill: SP_COL.chalk, weight: 700, anchor: 'middle' });
+    tw(g, { o: 1, y: 0 }, 0.1, 0.55, out);
+    const c1 = chCard(p, 300, 350, 460, 200, SP_COL.beam, m('a'));
+    T(c1, '完美晶体里', { x: 530, y: 436, size: 29, fill: SP_COL.beam, weight: 700, anchor: 'middle' });
+    T(c1, '电子不会被原子撞停', { x: 530, y: 490, size: 23, fill: SP_COL.dim, weight: 600, anchor: 'middle' });
+    const c2 = chCard(p, 840, 350, 460, 200, SP_COL.warm, m('b'));
+    T(c2, '周期性被破坏处', { x: 1070, y: 436, size: 29, fill: SP_COL.warm, weight: 700, anchor: 'middle' });
+    T(c2, '才发生散射', { x: 1070, y: 490, size: 23, fill: SP_COL.dim, weight: 600, anchor: 'middle' });
+  }],
+
+  ['ideal', '理想晶体无散射', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '01 · 理想晶体', '周期势已被有效质量吸收');
+    const lat = G(p, { o: 0 });
+    show(lat, 0.12, 0.45);
+    for (let i = 0; i < 8; i++) for (let j = 0; j < 4; j++) {
+      mk('circle', { cx: 260 + i * 150, cy: 280 + j * 105, r: 24, fill: SP_COL.beam, 'fill-opacity': 0.55 }, lat);
+    }
+    const eDot = mk('circle', { cx: 240, cy: 437, r: 15, fill: SP_COL.light, stroke: COL.board, 'stroke-width': 2.5 }, lat);
+    const trail = path(lat, 'M240 437 H1360', { stroke: SP_COL.light, 'stroke-width': 3.4, 'stroke-dasharray': '8 6' }, { d: 0 });
+    draw(trail, m('b'), 2.2);
+    prog(q => eDot.setAttribute('cx', (240 + q * 1120).toFixed(1)), m('b'), chDur(m('b'), 4.5, D), io);
+    chTex(p, String.raw`a=\dfrac{F_{\mathrm{ext}}}{m_n^*}`, 800, 688, m('a'), { size: 34, anchor: 'middle' });
+    chText(p, '像自由粒子飞行；杂质或原子振动破坏整齐，才叫散射', 800, 740,
+      Math.min(D - 7, m('c') + 8), { size: 21, fill: SP_COL.dim, anchor: 'middle', weight: 600 });
+  }],
+
+  ['what', '散射改变什么', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '02 · 散射改变什么', '改方向不消灭：与复合的根本区别');
+    const dia = G(p, { o: 0 });
+    show(dia, 0.12, 0.45);
+    const zig = path(dia, 'M240 480 L480 360 L700 500 L940 350 L1180 480 L1400 380',
+      { stroke: SP_COL.light, 'stroke-width': 4, fill: 'none', 'stroke-linejoin': 'round' }, { d: 0 });
+    draw(zig, m('a'), 2.4);
+    [[480, 360], [700, 500], [940, 350], [1180, 480]].forEach(([x, y], i) => {
+      const c = mk('circle', { cx: x, cy: y, r: 13, fill: SP_COL.bad }, dia);
+      put(c, { o: 0 });
+      show(c, m('a') + 0.5 + i * 0.5, 0.35);
+    });
+    T(dia, '每次拐弯 = 一次散射，载流子还在', { x: 800, y: 268, size: 24, fill: SP_COL.chalk, weight: 700, anchor: 'middle' });
+    const board = chCard(p, 430, 580, 740, 110, SP_COL.good, m('b') - 0.3);
+    chTex(board, String.raw`P\ [\mathrm{s^{-1}}],\qquad \tau=\dfrac{1}{P}`, 800, 650, m('b'),
+      { size: 31, anchor: 'middle' });
+    chText(p, '统计本质：整群平均被打乱方向的快慢', 800, 740, Math.min(D - 6, m('c') + 10),
+      { size: 21, fill: SP_COL.dim, anchor: 'middle', weight: 600 });
+  }],
+
+  ['impurity', '电离杂质散射', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '03 · 电离杂质散射', '库仑拉偏：低温主导，升温减弱');
+    const dia = G(p, { o: 0 });
+    show(dia, 0.12, 0.45);
+    mk('circle', { cx: 800, cy: 430, r: 36, fill: SP_COL.warm, stroke: COL.board, 'stroke-width': 2.5 }, dia);
+    T(dia, 'P⁺', { x: 800, y: 440, size: 24, fill: COL.board, weight: 700, anchor: 'middle' });
+    const slow = path(dia, 'M260 330 Q700 330 780 415 Q850 490 1180 560',
+      { stroke: SP_COL.beam, 'stroke-width': 4.2, fill: 'none' }, { d: 0 });
+    draw(slow, m('a'), 1.6);
+    T(dia, '慢电子：大幅偏转', { x: 420, y: 300, size: 21, fill: SP_COL.beam, weight: 700 });
+    const fast = path(dia, 'M260 540 Q760 500 1340 470', { stroke: SP_COL.good, 'stroke-width': 4.2, fill: 'none' }, { d: 0 });
+    draw(fast, m('c'), 1.4);
+    T(dia, '快电子：掠过，偏转小', { x: 1080, y: 610, size: 21, fill: SP_COL.good, weight: 700 });
+    chTex(p, String.raw`P_I\propto N_I T^{-3/2}`, 800, 700, m('b'), { size: 34, fill: SP_COL.beam, anchor: 'middle' });
+    chText(p, '掺杂不只送载流子，也送散射中心；高度补偿迁移率照样低', 800, 750,
+      Math.min(D - 8, m('c') + 11), { size: 20, fill: SP_COL.dim, anchor: 'middle', weight: 600 });
+  }],
+
+  ['phonon', '晶格振动与声子', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '04 · 声子', '晶格振动的能量量子');
+    const lat = G(p, { o: 0 });
+    show(lat, 0.12, 0.45);
+    const atoms = [];
+    for (let i = 0; i < 9; i++) {
+      atoms.push(mk('circle', { cx: 280 + i * 130, cy: 400, r: 26, fill: SP_COL.beam, 'fill-opacity': 0.7 }, lat));
+    }
+    prog(q => atoms.forEach((a, i) => {
+      a.setAttribute('cy', (400 + Math.sin(q * Math.PI * 6 + i * 0.9) * 34).toFixed(1));
+    }), m('a'), chDur(m('a'), D - m('a') - 2, D), lin);
+    T(lat, '格波：TA / LA / TO / LO 四支', { x: 800, y: 268, size: 24, fill: SP_COL.chalk, weight: 700, anchor: 'middle' });
+    const packet = G(lat, { o: 0 });
+    mk('circle', { cx: 800, cy: 540, r: 30, fill: SP_COL.warm, 'fill-opacity': 0.85 }, packet);
+    T(packet, '声子', { x: 800, y: 549, size: 19, fill: COL.board, weight: 700, anchor: 'middle' });
+    show(packet, m('b'), 0.5);
+    chTex(p, String.raw`E_{\mathrm{ph}}=\hbar\omega_q`, 800, 668, m('b'), { size: 34, fill: SP_COL.warm, anchor: 'middle' });
+    chText(p, '电子与声子碰撞：吸收或发射一个声子；温度越高声子越多', 800, 724,
+      Math.min(D - 7, m('c') + 9), { size: 21, fill: SP_COL.dim, anchor: 'middle', weight: 600 });
+  }],
+
+  ['lattice', '声子散射标度', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '05 · 声子散射标度', '与杂质支正好相反，拉锯形成');
+    const fig = spScatterLab(p, { x: 240, y: 158, w: 1120, h: 500, title: '两支散射的温度拉锯（拖动温度）',
+      slider: { label: '温度 T', min: 50, max: 600, step: 10, init: 120, unit: 'K' } });
+    S.fig = fig;
+    prog(q => fig.to(120 + q * 380), m('a'), chDur(m('a'), 7, D), io);
+    chTex(p, String.raw`P_s\propto T^{3/2}`, 800, 716, m('a') + 1, { size: 32, fill: SP_COL.warm, anchor: 'middle' });
+  }],
+
+  ['tug', '温度拉锯全图', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '06 · 拉锯全图', '总散射中间最弱 → 迁移率峰值伏笔');
+    const fig = spScatterLab(p, { x: 240, y: 158, w: 1120, h: 500, title: '总散射几率 P = PI + PL（拖动温度）',
+      slider: { label: '温度 T', min: 50, max: 600, step: 10, init: 90, unit: 'K' } });
+    S.fig = fig;
+    prog(q => fig.to(90 + q * 210), m('a'), chDur(m('a'), 6, D), io);
+    prog(q => fig.to(300 + q * 240), Math.min(D - 13, m('b') + 8), 6, io);
+    chText(p, '存在输运条件最好的温度窗口；下一章迁移率先升后降', 800, 716,
+      Math.min(D - 6, m('c') + 9), { size: 22, fill: SP_COL.light, anchor: 'middle', weight: 600 });
+  }],
+
+  ['q1', '随堂测验', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '随堂测验', '找到杂质散射主导区');
+    const fig = spScatterLab(p, { x: 724, y: 158, w: 792, h: 512, title: '散射拉锯（参考图）',
+      slider: { label: '温度 T', min: 50, max: 600, step: 10, init: 300, unit: 'K' } });
+    S.fig = fig;
+  }, {
+    ask: done => quiz({ x: 48, y: 155, w: 635, cls: 'side' }, [
+      { id: 'c-ch10-1', prompt: ['把温度调到电离杂质散射主导的低温区（约 100 K）'],
+        build: spSliderTask(S.fig, { getVal: () => S.fig.getVal(), step: 10, min: 50, max: 600,
+          format: v => '当前温度 = ' + v + ' K', predicate: v => v >= 50 && v <= 150,
+          why: '低温时载流子跑得慢、易被带电杂质偏转，电离杂质散射支高于晶格支。',
+          hintMsg: '往低温方向拖，看哪条曲线在上面。', answerVal: 100 }) },
+      { id: 'c-ch10-2', prompt: ['温度升高时，电离杂质散射几率怎样变？'],
+        build: choice([['减小'], ['增大'], ['不变']], 0,
+          '载流子热速度增大、更快掠过库仑中心，偏转减小，几率按 T 的负二分之三次方下降。',
+          [null, '那是晶格振动散射的趋势，两者正好相反。', '它有明确的温度标度，并非常数。']) },
+    ], done, '随堂测验'),
+  }],
+
+  ['wrap', '本章小结', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '本章核心回顾', '散射的本质与温度拉锯');
+    chWrap(p, m, [
+      ['周期势不产生散射', '已被有效质量吸收', SP_COL.beam, 'w1'],
+      ['杂质散射低温主导', '∝ NI，随温度下降', SP_COL.good, 'w2'],
+      ['声子散射高温主导', '随温度增强', SP_COL.warm, 'w3'],
+      ['总散射中间最弱', '迁移率峰值的来源', SP_COL.light, 'w4'],
+    ]);
+  }],
+
+  ['final', '章节综合练习', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '章节综合练习', '散射的本质与温度拉锯');
+  }, {
+    ask: done => quiz(SCREEN, [
+      { id: 'p-ch10-1', prompt: ['电离杂质浓度增大 8 倍、温度升高 4 倍，电离杂质散射几率变为原来的几倍？'],
+        build: choice([['1 倍'], ['8 倍'], ['32 倍']], 0,
+          '几率正比于浓度乘温度负二分之三次方：8 除以 4 的二分之三次方等于 8 除以 8，等于 1。',
+          [null, '只算了浓度，漏了温度升高的削弱作用。', '温度因子方向用反了，应在分母。']) },
+      { id: 'p-ch10-2', prompt: ['高度补偿样品净载流子很少，为什么迁移率仍可能很低？'],
+        build: choice([['电离杂质总数仍很多'], ['载流子太少测不出'], ['声子散射消失了']], 0,
+          '补偿使施主受主同时电离，散射中心总数大，净浓度小并不等于杂质少。',
+          [null, '迁移率是单个载流子的输运能力，与数目多少无关。', '晶格振动与补偿无关，声子散射照常存在。']) },
+      { id: 'p-ch10-3', prompt: ['散射与复合的根本区别是？'],
+        build: choice([['散射改方向，复合使载流子消失'], ['散射只发生在表面'], ['复合不改变载流子数目']], 0,
+          '散射只改变动量状态，载流子还在；复合让电子空穴对湮灭。',
+          [null, '体内的杂质与声子散射才是主要机制。', '复合的定义就是非平衡载流子数减少。']) },
+    ], done, '章节综合练习'),
+  }],
+
+  ['finish', '完成成绩单', (m, D) => { panel(0); }, { ask: finishCard }],
+].map(([id, title, run, extra]) => ({ id, title, run, ...extra }));
+
+boot();
+</script>
+</body>
+</html>

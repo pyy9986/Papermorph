@@ -16,6 +16,7 @@
   --coral: #f4a48c;
   --green: #8fd6b0;
   --violet: #bba8ee;
+  --teal: #6fd4cf;
   --sans: "PingFang SC", "Microsoft YaHei", "Noto Sans SC", "Source Han Sans SC", system-ui, -apple-system, sans-serif;
   --serif: "Noto Serif SC", "Source Han Serif SC", "Songti SC", "STSong", Georgia, serif;
   --mono: "SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace;
@@ -573,6 +574,21 @@ button:focus-visible {
   --accent-rgb: 143, 214, 176;
 }
 
+.course--violet {
+  --accent: var(--violet);
+  --accent-rgb: 187, 168, 238;
+}
+
+.course--coral {
+  --accent: var(--coral);
+  --accent-rgb: 244, 164, 140;
+}
+
+.course--teal {
+  --accent: var(--teal);
+  --accent-rgb: 111, 212, 207;
+}
+
 .course-top {
   display: flex;
   align-items: center;
@@ -608,6 +624,7 @@ button:focus-visible {
   display: block;
   width: 100%;
   height: auto;
+  aspect-ratio: 380 / 155;
   margin: 22px 0 15px;
   color: var(--accent);
   overflow: visible;

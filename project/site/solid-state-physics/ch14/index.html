@@ -1,0 +1,244 @@
+<!doctype html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>第 14 章：声子</title>
+<link rel="icon" href="../../assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../lib/engine.css">
+<link rel="expect" href="#bar" blocking="render">
+</head>
+<body>
+<script src="../lib/engine.js"></script>
+<script src="../lib/mathjax.js"></script>
+<script src="../lib/solid.js"></script>
+<script src="audio/zh/timings.js"></script>
+<script>
+'use strict';
+const CHAPTER = { number: 14, title: '声子', minutes: 5, language: 'zh', next: '../ch15/' };
+
+const chText = (p, str, x, y, t0, { size = 24, fill = SS_COL.chalk, anchor = 'start', weight = 500 } = {}) => {
+  const e = T(p, str, { x, y, size, fill, anchor, weight, o: 0 });
+  show(e, t0, 0.45);
+  return e;
+};
+const chHeader = (p, kicker, titleStr, t0 = 0.08) => {
+  const g = G(p, { o: 0, y: -8 });
+  T(g, kicker, { x: 84, y: 66, size: 19, fill: SS_COL.dim, weight: 600 });
+  T(g, titleStr, { x: 84, y: 110, size: 37, fill: SS_COL.chalk, weight: 700 });
+  tw(g, { o: 1, y: 0 }, t0, 0.42, out);
+  return g;
+};
+const chCard = (p, x, y, w, h, stroke = SS_COL.dim, t0 = 0.18) => {
+  const g = G(p, { o: 0, y: 10 });
+  mk('rect', { x, y, width: w, height: h, rx: 14, fill: SS_COL.card, stroke, 'stroke-width': 2.2, 'stroke-opacity': 0.68 }, g);
+  tw(g, { o: 1, y: 0 }, t0, 0.42, out);
+  return g;
+};
+const chFormula = (p, tex, x, y, t0, { size = 30, fill = SS_COL.chalk, anchor = 'middle' } = {}) => {
+  const e = M(p, [TX(tex)], { x, y, size, fill, anchor, o: 0 });
+  show(e, t0, 0.5);
+  return e;
+};
+const Q1_CARD = { x: 48, y: 170, w: 452, cls: 'side' };
+
+const BEATS = [
+  ['intro', '声子', (m, D) => {
+    const g = G(scene, { o: 0, y: 18 });
+    T(g, 'UNIT 4 · 第 14 章', { x: 800, y: 150, size: 26, fill: SS_COL.beam, weight: 700, anchor: 'middle' });
+    T(g, '声子', { x: 800, y: 240, size: 62, fill: SS_COL.chalk, weight: 700, anchor: 'middle' });
+    T(g, '晶格振动的能量量子', { x: 800, y: 312, size: 30, fill: SS_COL.dim, anchor: 'middle' });
+    tw(g, { o: 1, y: 0 }, 0.12, 0.85, out);
+    const hero = G(scene, { o: 0 });
+    show(hero, m('a'), 0.5);
+    for (let n = 0; n < 5; n++) {
+      const y = 720 - n * 72;
+      const ln = mk('line', { x1: 560, y1: y, x2: 1040, y2: y, stroke: n <= 2 ? SS_COL.light : SS_COL.dim, 'stroke-width': 6, opacity: 0 }, hero);
+      tw(ln, { o: 1 }, m('a') + n * 0.32, 0.45, out);
+      T(hero, 'n=' + n, { x: 510, y: y + 8, size: 21, fill: SS_COL.dim, anchor: 'end' });
+    }
+    T(hero, '每加一个声子，上一级台阶', { x: 800, y: 800, size: 25, fill: SS_COL.light, weight: 600, anchor: 'middle' });
+    tw(g, { o: 0, y: -16 }, D - 0.75, 0.6);
+    hide(hero, D - 0.75, 0.6);
+  }],
+
+  ['normal', '简正坐标拆耦合', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '01 · 简正模式', '耦合链拆成独立谐振子');
+    const cards = [
+      ['耦合弹簧链', 'N 个原子互相牵连', SS_COL.dim],
+      ['简正坐标变换', '按波矢 q 分解', SS_COL.beam],
+      ['独立谐振子组', '每模式 (q, 支) 一个', SS_COL.good],
+    ];
+    cards.forEach(([title, body, col], i) => {
+      const x = 130 + i * 470;
+      const card = chCard(p, x, 280, 420, 320, col, m('a') + i * 0.5);
+      T(card, title, { x: x + 210, y: 400, size: 27, fill: col, weight: 700, anchor: 'middle' });
+      T(card, body, { x: x + 210, y: 478, size: 21, fill: SS_COL.dim, anchor: 'middle' });
+      if (i < 2) ssArrow(p, x + 428, 440, x + 462, 440, { color: SS_COL.light, width: 5, head: 15 });
+    });
+    chText(p, '三维多原子：3 支声学支 + 其余光学支，支数 = 原胞自由度。', 800, 720, m('b'),
+      { size: 25, fill: SS_COL.light, weight: 600, anchor: 'middle' });
+  }],
+
+  ['quantize', '能量量子化', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '02 · 量子化', '能量以 ħω 为单位增减');
+    chFormula(p, String.raw`E_q = \left(n_q + \frac{1}{2}\right)\hbar\omega(q), \qquad n_q = 0, 1, 2, \dots`, 800, 340, m('a'), { size: 36, fill: SS_COL.light });
+    const card = chCard(p, 360, 450, 880, 220, SS_COL.good, m('b'));
+    T(card, '一份 ħω = 一个声子', { x: 800, y: 545, size: 30, fill: SS_COL.good, weight: 700, anchor: 'middle' });
+    T(card, '零点能 ½ħω 永远在（呼应谐振子章）', { x: 800, y: 610, size: 22, fill: SS_COL.dim, anchor: 'middle' });
+  }],
+
+  ['ladder', '阶梯逐级点亮', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '03 · 声子数清单', '状态 = 各模式声子数');
+    const fig = ssPhononLab(p, { x: 300, y: 160, w: 1000, h: 580, init: { temp: 0.05, mode: 0 } });
+    prog(q => fig.to({ temp: 0.05 + q * 0.8, mode: 0 }), m('a'), ssDur(m('a'), 10, D), io);
+    chText(p, '升温加声子', 110, 330, m('a') + 0.6, { size: 22, fill: SS_COL.light, weight: 600 });
+    chText(p, '振幅变大', 110, 430, m('b'), { size: 22, fill: SS_COL.chalk });
+  }],
+
+  ['q1', '随堂测验 1', () => {
+    const p = panel(0);
+    chHeader(p, '随堂测验 1 · 交互实验', '升温增加声子');
+    const fig = ssPhononLab(p, { x: 540, y: 160, w: 990, h: 580, init: { temp: 0.05, mode: 0 } });
+    S.q1Fig = fig;
+  }, {
+    ask: done => quiz(Q1_CARD, [
+      {
+        id: 'c-phonon-drag',
+        prompt: ['拖动右侧「温度」滑杆（或聚焦后按 ← / →），把温度调到滑杆一半以上，看平均声子数上升。'],
+        build: ssSliderTask(
+          { live: (on, cb) => S.q1Fig.live(on, cb), to: v => S.q1Fig.to({ temp: v }) },
+          {
+            getVal: () => S.q1Fig.getTemp(),
+            step: 0.02, min: 0, max: 1,
+            format: v => `当前 kBT/ħω = ${(v * 3).toFixed(1)}`,
+            predicate: v => v >= 0.5,
+            why: '正确！玻色占据随温度上升，声子数目不守恒。',
+            hintMsg: '还不对：继续向右拖温度滑杆。',
+            answerVal: 0.85,
+            hint: '拖动温度滑杆或按 ← / → 调整，按 Enter 检查',
+          }),
+      },
+      {
+        id: 'c-phonon-boson',
+        prompt: ['声子的统计性质是：'],
+        build: choice(
+          [['玻色子：不受泡利限制，数目不守恒'], ['费米子：每模式至多一个'], ['经典粒子：可区分']],
+          0,
+          '正确！声子是玻色准粒子。',
+          [null, '那是电子。', '声子不可区分。']),
+      },
+    ], done, '随堂测验 1'),
+  }],
+
+  ['boson', '玻色占据', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '04 · 玻色占据', '低温冻结，高温线性');
+    const stage = G(p, { o: 0 });
+    show(stage, 0.25, 0.5);
+    const pts = [];
+    for (let i = 0; i <= 120; i++) {
+      const x = 0.25 + (i / 120) * 3.4;
+      const nbar = 1 / (Math.exp(1 / x) - 1);
+      pts.push([340 + (i / 120) * 920, 660 - Math.min(340, nbar * 120)]);
+    }
+    const curve = path(stage, ssPtsToD(pts, a => a, b => b), { stroke: SS_COL.good, 'stroke-width': 4.2, fill: 'none' }, { d: 0 });
+    draw(curve, m('a'), 1.5);
+    mk('line', { x1: 340, y1: 660, x2: 1260, y2: 660, stroke: SS_COL.dim, 'stroke-width': 2.2 }, stage);
+    T(stage, 'kBT/ħω →', { x: 1260, y: 706, size: 20, fill: SS_COL.dim, anchor: 'end' });
+    T(stage, 'n̄', { x: 306, y: 340, size: 24, fill: SS_COL.good, weight: 700, anchor: 'end' });
+    chFormula(p, String.raw`\bar{n} = \frac{1}{e^{\hbar\omega/(k_BT)} - 1}`, 800, 800, m('b'), { size: 33, fill: SS_COL.good });
+  }],
+
+  ['quasiparticle', '准粒子', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '05 · 准粒子', '像粒子一样散射，不离晶格');
+    const cards = [
+      ['准动量 ħq', '参与守恒律', SS_COL.beam],
+      ['玻色子', '占据服从 B-E', SS_COL.good],
+      ['数目不守恒', '随温度增减', SS_COL.warm],
+      ['零点能', '½ħω 恒在', SS_COL.light],
+    ];
+    cards.forEach(([title, body, col], i) => {
+      const x = 110 + i * 365;
+      const card = chCard(p, x, 300, 330, 280, col, m('a') + i * 0.45);
+      T(card, title, { x: x + 165, y: 420, size: 26, fill: col, weight: 700, anchor: 'middle' });
+      T(card, body, { x: x + 165, y: 492, size: 20, fill: SS_COL.dim, anchor: 'middle' });
+    });
+    chText(p, '非简谐作用让声子彼此碰撞——热阻的来源。', 800, 700, m('b'),
+      { size: 25, fill: SS_COL.chalk, weight: 600, anchor: 'middle' });
+  }],
+
+  ['scattering', 'N/U 过程', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '06 · 声子散射', 'N 不产热阻，U 才产');
+    const fig = ssPhononLab(p, { x: 300, y: 160, w: 1000, h: 580, init: { temp: 0.6, mode: 0 } });
+    prog(q => fig.to({ temp: 0.6, mode: q < 0.55 ? 0 : 1 }), m('a'), ssDur(m('a'), 10, D), lin);
+    chText(p, 'N：准动量守恒', 110, 330, m('a') + 0.6, { size: 21, fill: SS_COL.good, weight: 600 });
+    chText(p, 'U：减 G 折回', 110, 430, m('b'), { size: 21, fill: SS_COL.bad, weight: 600 });
+    chText(p, '热学主体缺失', 110, 530, m('b') + 0.8, { size: 20, fill: SS_COL.dim });
+    chText(p, '以此收尾', 110, 568, m('b') + 0.8, { size: 20, fill: SS_COL.dim });
+  }],
+  ['wrap', '本章小结', (m) => {
+    const p = panel(0);
+    chHeader(p, '本章核心回顾', '四要点回顾');
+    const items = [
+      ['每模式是谐振子，量子是声子。', 'w1', SS_COL.light],
+      ['声子是玻色准粒子，数目随温变。', 'w2', SS_COL.good],
+      ['N 不产热阻，U 才产。', 'w3', SS_COL.bad],
+      ['下一单元转到电子：能带。', 'w4', SS_COL.beam],
+    ];
+    items.forEach(([str, mark, col], i) => {
+      const y = 225 + i * 128;
+      const g = G(p, { x: -18, y, o: 0 });
+      mk('rect', { x: 110, y: -44, width: 1380, height: 96, rx: 14, fill: SS_COL.card, stroke: col, 'stroke-width': 2, 'stroke-opacity': 0.55 }, g);
+      mk('circle', { cx: 168, cy: 4, r: 25, fill: col }, g);
+      T(g, String(i + 1), { x: 168, y: 14, size: 27, fill: SS_COL.board, weight: 700, anchor: 'middle' });
+      T(g, str, { x: 224, y: 14, size: 26, fill: SS_COL.chalk, weight: 600 });
+      tw(g, { o: 1, x: 0 }, m(mark), 0.55, out);
+    });
+  }],
+
+  ['final', '章节综合练习', () => {
+    panel(0);
+  }, {
+    ask: done => quiz(SCREEN, [
+      {
+        id: 'p-phonon-def',
+        prompt: ['声子是：'],
+        build: choice(
+          [['晶格振动模式的能量量子 ħω'], ['晶格中的电子'], ['一种原子']],
+          0,
+          '正确！声子是玻色准粒子。',
+          [null, '电子是费米子。', '声子不是真实粒子。']),
+      },
+      {
+        id: 'p-nu',
+        prompt: ['对热阻有贡献的是：'],
+        build: choice(
+          [['U 倒逆过程'], ['N 正常过程'], ['两者都不']],
+          0,
+          '正确！U 过程准动量差一个倒格矢，热流折回。',
+          [null, 'N 过程不产热阻。', 'U 过程产热阻。']),
+      },
+      {
+        id: 'p-branches',
+        prompt: ['三维晶体声学支的支数是：'],
+        build: choice(
+          [['3 支'], ['1 支'], ['与原胞原子数相同']],
+          0,
+          '正确！声学支数 = 维度；总支数 = 3l。',
+          [null, '一维才是 1 支。', '总支数 3l，声学恒 3。']),
+      },
+    ], done, '章节综合练习'),
+  }],
+  ['finish', '完成成绩单', () => { panel(0); }, { ask: finishCard }],
+].map(([id, title, run, extra]) => ({ id, title, run, ...extra }));
+
+boot();
+</script>
+</body>
+</html>

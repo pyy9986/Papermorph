@@ -1,0 +1,364 @@
+<!doctype html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>第 3 章：势垒贯穿与隧穿</title>
+<link rel="icon" href="../../assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../lib/engine.css">
+<link rel="expect" href="#bar" blocking="render">
+</head>
+<body>
+<script src="../lib/engine.js"></script>
+<script src="../lib/mathjax.js"></script>
+<script src="../lib/solid.js"></script>
+<script src="audio/zh/timings.js"></script>
+<script>
+'use strict';
+const CHAPTER = { number: 3, title: '势垒贯穿与隧穿', minutes: 5, language: 'zh', next: '../ch04/' };
+
+const chText = (p, str, x, y, t0, { size = 24, fill = SS_COL.chalk, anchor = 'start', weight = 500 } = {}) => {
+  const e = T(p, str, { x, y, size, fill, anchor, weight, o: 0 });
+  show(e, t0, 0.45);
+  return e;
+};
+const chHeader = (p, kicker, titleStr, t0 = 0.08) => {
+  const g = G(p, { o: 0, y: -8 });
+  T(g, kicker, { x: 84, y: 66, size: 19, fill: SS_COL.dim, weight: 600 });
+  T(g, titleStr, { x: 84, y: 110, size: 37, fill: SS_COL.chalk, weight: 700 });
+  tw(g, { o: 1, y: 0 }, t0, 0.42, out);
+  return g;
+};
+const chCard = (p, x, y, w, h, stroke = SS_COL.dim, t0 = 0.18) => {
+  const g = G(p, { o: 0, y: 10 });
+  mk('rect', { x, y, width: w, height: h, rx: 14, fill: SS_COL.card, stroke, 'stroke-width': 2.2, 'stroke-opacity': 0.68 }, g);
+  tw(g, { o: 1, y: 0 }, t0, 0.42, out);
+  return g;
+};
+const chFormula = (p, tex, x, y, t0, { size = 30, fill = SS_COL.chalk, anchor = 'middle' } = {}) => {
+  const e = M(p, [TX(tex)], { x, y, size, fill, anchor, o: 0 });
+  show(e, t0, 0.5);
+  return e;
+};
+
+const Q1_CARD = { x: 48, y: 170, w: 452, cls: 'side' };
+
+/* ---------- BEATS (12 beats, matching narration.zh.json) ---------- */
+const BEATS = [
+  ['intro', '势垒贯穿与隧穿', (m, D) => {
+    const g = G(scene, { o: 0, y: 18 });
+    T(g, 'UNIT 1 · 第 3 章', { x: 800, y: 160, size: 26, fill: SS_COL.beam, weight: 700, anchor: 'middle' });
+    T(g, '势垒贯穿与隧穿', { x: 800, y: 252, size: 70, fill: SS_COL.chalk, weight: 700, anchor: 'middle' });
+    T(g, '穿过本不该穿过的墙', { x: 800, y: 322, size: 30, fill: SS_COL.dim, anchor: 'middle' });
+    tw(g, { o: 1, y: 0 }, 0.12, 0.85, out);
+    const hero = G(scene, { o: 0 });
+    show(hero, m('a'), 0.5);
+    mk('rect', { x: 730, y: 400, width: 140, height: 260, rx: 10, fill: SS_COL.bad, opacity: 0.28, stroke: SS_COL.bad, 'stroke-width': 2.5 }, hero);
+    T(hero, '势垒 U₀', { x: 800, y: 382, size: 22, fill: SS_COL.bad, weight: 700, anchor: 'middle' });
+    // Wave packet approaching, decaying inside, re-emerging smaller.
+    const pts = [];
+    for (let i = 0; i <= 200; i++) {
+      const px = 220 + i * 5.8;
+      let amp;
+      if (px < 730) amp = Math.exp(-Math.pow((px - 520) / 190, 2));
+      else if (px <= 870) amp = Math.exp(-(px - 730) / 62) * 0.85;
+      else amp = 0.34 * Math.exp(-Math.pow((px - 1080) / 170, 2));
+      pts.push([px, 560 - amp * Math.cos(i * 0.62) * 105]);
+    }
+    const wave = path(hero, ssPtsToD(pts, a => a, b => b), { stroke: SS_COL.beam, 'stroke-width': 4, fill: 'none' }, { d: 0 });
+    draw(wave, m('a') + 0.2, 1.8);
+    T(hero, '入射', { x: 420, y: 712, size: 22, fill: SS_COL.beam, weight: 600, anchor: 'middle' });
+    T(hero, '衰减', { x: 800, y: 712, size: 22, fill: SS_COL.bad, weight: 600, anchor: 'middle' });
+    T(hero, '透射', { x: 1120, y: 712, size: 22, fill: SS_COL.good, weight: 600, anchor: 'middle' });
+    tw(g, { o: 0, y: -16 }, D - 0.75, 0.6);
+    hide(hero, D - 0.75, 0.6);
+  }],
+
+  ['scatter', '散射态舞台', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '01 · 舞台', '有限宽势垒，两边都是自由区');
+    const stage = G(p, { o: 0 });
+    show(stage, 0.25, 0.5);
+    mk('path', { d: 'M180 620 H640 V300 H960 V620 H1420', stroke: SS_COL.bad, 'stroke-width': 4, fill: 'none' }, stage);
+    T(stage, 'U(x)', { x: 800, y: 268, size: 26, fill: SS_COL.bad, weight: 700, anchor: 'middle' });
+    T(stage, 'U₀', { x: 610, y: 312, size: 22, fill: SS_COL.bad, anchor: 'end' });
+    const eLine = mk('line', { x1: 180, y1: 452, x2: 1420, y2: 452, stroke: SS_COL.light, 'stroke-width': 3, 'stroke-dasharray': '8 6' }, stage);
+    T(stage, '电子能量 E < U₀', { x: 300, y: 428, size: 23, fill: SS_COL.light, weight: 600 });
+    ssArrow(stage, 300, 540, 560, 540, { color: SS_COL.beam, width: 5, head: 17 });
+    T(stage, '入射', { x: 430, y: 512, size: 22, fill: SS_COL.beam, weight: 700, anchor: 'middle' });
+    const refl = G(stage, { o: 0 });
+    show(refl, m('b'), 0.5);
+    ssArrow(refl, 560, 590, 320, 590, { color: SS_COL.warm, width: 5, head: 17 });
+    T(refl, '反射 R', { x: 440, y: 632, size: 22, fill: SS_COL.warm, weight: 700, anchor: 'middle' });
+    ssArrow(refl, 1020, 540, 1300, 540, { color: SS_COL.good, width: 5, head: 17 });
+    T(refl, '透射 T', { x: 1160, y: 512, size: 22, fill: SS_COL.good, weight: 700, anchor: 'middle' });
+    chFormula(p, String.raw`R + T = 1`, 800, 760, m('b') + 0.8, { size: 38, fill: SS_COL.light });
+    chText(p, '能量守恒没有被破坏：只是概率分了家。', 800, 812, m('b') + 1.4,
+      { size: 24, fill: SS_COL.dim, anchor: 'middle' });
+  }],
+
+  ['regions', '三区波函数', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '02 · 三区解', '振荡 — 衰减 — 振荡');
+    const fig = ssTunnelingLab(p, { x: 300, y: 160, w: 1000, h: 580, init: { a: 0.55, E: 30 } });
+    prog(q => fig.to({ phase: q * Math.PI * 8 }), m('a'), ssDur(m('a'), 10, D), lin);
+    chText(p, 'I / III 区', 110, 330, m('a') + 0.6, { size: 23, fill: SS_COL.beam, weight: 600 });
+    chText(p, '平面波振荡', 110, 370, m('a') + 0.6, { size: 21, fill: SS_COL.chalk });
+    chText(p, 'II 区', 110, 470, m('b'), { size: 23, fill: SS_COL.bad, weight: 600 });
+    chText(p, '实指数衰减', 110, 510, m('b'), { size: 21, fill: SS_COL.chalk });
+    chText(p, 'k / κ 记号', 110, 610, m('b') + 0.8, { size: 20, fill: SS_COL.dim, weight: 600 });
+    chText(p, '课件作 α / β', 110, 646, m('b') + 0.8, { size: 19, fill: SS_COL.dim });
+  }],
+
+  ['matching', '连续性条件', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '03 · 衔接', '波函数与导数在界面连续');
+    const zones = [
+      ['I 区', String.raw`\psi = A e^{ikx} + A' e^{-ikx}`, SS_COL.beam],
+      ['II 区', String.raw`\psi = B e^{\kappa x} + B' e^{-\kappa x}`, SS_COL.bad],
+      ['III 区', String.raw`\psi = C e^{ikx}`, SS_COL.good],
+    ];
+    zones.forEach(([name, tex, col], i) => {
+      const x = 110 + i * 480;
+      const card = chCard(p, x, 240, 440, 260, col, m('a') + i * 0.55);
+      T(card, name, { x: x + 220, y: 312, size: 27, fill: col, weight: 700, anchor: 'middle' });
+      chFormula(card, tex, x + 220, 410, m('a') + 0.3 + i * 0.55, { size: 27 });
+    });
+    chFormula(p, String.raw`k = \frac{\sqrt{2mE}}{\hbar}, \qquad \kappa = \frac{\sqrt{2m(U_0-E)}}{\hbar}`, 800, 610, m('a') + 1.6, { size: 33, fill: SS_COL.light });
+    const cond = chCard(p, 360, 665, 880, 110, SS_COL.purp, m('b'));
+    T(cond, 'x = 0 与 x = a 处：ψ 连续、ψ′ 连续 → 四条方程定系数', { x: 800, y: 732, size: 24, fill: SS_COL.chalk, weight: 600, anchor: 'middle' });
+  }],
+
+  ['formula', '透射系数公式', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '04 · 透射系数', '指数律：宽度每增一点，概率乘一因子');
+    const exact = chCard(p, 140, 220, 1320, 215, SS_COL.beam, 0.25);
+    T(exact, '精确式', { x: 180, y: 278, size: 23, fill: SS_COL.beam, weight: 700 });
+    chFormula(exact, String.raw`T = \frac{4k^2\kappa^2}{4k^2\kappa^2 + (k^2+\kappa^2)^2\sinh^2\kappa a}`, 800, 375, m('a'), { size: 34 });
+    const approx = chCard(p, 140, 480, 1320, 215, SS_COL.good, m('a') + 0.9);
+    T(approx, '厚势垒近似（κa ≫ 1）', { x: 180, y: 538, size: 23, fill: SS_COL.good, weight: 700 });
+    chFormula(approx, String.raw`T \approx \frac{16E(U_0-E)}{U_0^2}\;e^{-2\kappa a}`, 800, 635, m('b'), { size: 36, fill: SS_COL.good });
+    chText(p, '盯住指数 −2κa：这是指数敏感性的全部来源。', 800, 778, m('b') + 0.9,
+      { size: 27, fill: SS_COL.light, weight: 600, anchor: 'middle' });
+  }],
+
+  ['numbers', '数值例：十倍宽度', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '05 · 数值例', 'E = 30 eV，U₀ = 40 eV');
+    const cases = [
+      ['a = 1 nm', 'T ≈ 2.5×10⁻¹⁴', '几乎穿不过', SS_COL.bad, 0.06],
+      ['a = 0.1 nm', 'T ≈ 11.7%（近似式）', '概率很大', SS_COL.good, 0.92],
+    ];
+    cases.forEach(([title, val, note, col, frac], i) => {
+      const x = 150 + i * 700;
+      const card = chCard(p, x, 240, 620, 380, col, m('a') + i * 0.7);
+      T(card, title, { x: x + 310, y: 322, size: 32, fill: col, weight: 700, anchor: 'middle' });
+      mk('rect', { x: x + 80, y: 380, width: 460, height: 44, rx: 10, fill: SS_COL.board, stroke: SS_COL.dim, 'stroke-width': 1.8 }, card);
+      const bar = mk('rect', { x: x + 80, y: 380, width: 0, height: 44, rx: 10, fill: col, opacity: 0.85 }, card);
+      prog(q => bar.setAttribute('width', String(460 * frac * q)), m('a') + 0.5 + i * 0.7, 1.1, out);
+      T(card, val, { x: x + 310, y: 502, size: 30, fill: SS_COL.chalk, weight: 700, anchor: 'middle' });
+      T(card, note, { x: x + 310, y: 556, size: 23, fill: SS_COL.dim, anchor: 'middle' });
+    });
+    chText(p, '宽度差十倍，概率差十三个数量级。', 800, 720, m('b') + 0.8,
+      { size: 30, fill: SS_COL.light, weight: 700, anchor: 'middle' });
+    chText(p, '注：近似式前因子可大于 1，T 本身恒 ≤ 1；a 很小时用精确式。', 800, 782, m('b') + 1.5,
+      { size: 21, fill: SS_COL.dim, anchor: 'middle' });
+  }],
+
+  ['q1', '随堂测验 1', () => {
+    const p = panel(0);
+    chHeader(p, '随堂测验 1 · 交互实验', '把透射概率调过百分之一');
+    const fig = ssTunnelingLab(p, { x: 540, y: 160, w: 990, h: 580, init: { a: 0.8, E: 30 } });
+    S.q1Fig = fig;
+    prog(q => fig.to({ phase: q * 36 }), 0.4, 12, lin);
+  }, {
+    ask: done => quiz(Q1_CARD, [
+      {
+        id: 'c-tunnel-drag',
+        prompt: ['拖动右侧「势垒宽度 a」滑杆（或聚焦后按 ← / →），把透射系数 T 调到 ', $tex('1\\%'), ' 以上（E 保持 30 eV 附近）。'],
+        build: ssSliderTask(
+          { live: (on, cb) => S.q1Fig.live(on, cb), to: v => S.q1Fig.to({ a: v }) },
+          {
+            getVal: () => S.q1Fig.getA(),
+            step: 0.01, min: 0.05, max: 1.2,
+            format: v => {
+              const t = ssTunnelT(S.q1Fig.getState().E, 40, v);
+              return `当前 a = ${v.toFixed(2)} nm，T = ${t >= 0.01 ? (t * 100).toFixed(1) + '%' : t.toExponential(1)}`;
+            },
+            predicate: v => ssTunnelT(S.q1Fig.getState().E, 40, v) >= 0.01,
+            why: '正确！势垒变薄后指数因子迅速放大，T 对宽度指数敏感——这正是 STM 的工作原理。',
+            hintMsg: '还不对：T 仍低于 1%。继续向左拖宽度滑杆，让势垒变薄。',
+            answerVal: 0.12,
+            hint: '拖动宽度滑杆或按 ← / → 调整，按 Enter 检查',
+          }),
+      },
+      {
+        id: 'c-tunnel-proton',
+        prompt: ['课件思考题：同样势垒换成质子（质量约电子 1836 倍），隧穿概率会：'],
+        build: choice(
+          [
+            ['小得多：κ ∝ √m，指数衰减强得多'],
+            ['差不多：只由能量和势垒决定'],
+            ['大得多：质子动量大更容易穿'],
+          ],
+          0,
+          '正确！κ = √(2m(U₀−E))/ħ 随 √m 增大，质子 κ 约 43 倍，T 被指数压到几乎为零。',
+          [
+            null,
+            'κ 含质量：同能量下重粒子衰减常数大得多。',
+            '动量大对应波长短，但势垒内衰减由 κ 决定，质量越大衰减越强。',
+          ]),
+      },
+    ], done, '随堂测验 1'),
+  }],
+
+  ['wkb', '任意势垒与 WKB', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '06 · 任意势垒', '切成薄片，指数相加成积分');
+    // Curved barrier sliced into thin slabs.
+    const stage = G(p, { o: 0 });
+    show(stage, 0.25, 0.5);
+    const curvePts = [];
+    for (let i = 0; i <= 120; i++) {
+      const u = i / 120, px = 260 + u * 1080;
+      const py = 620 - Math.exp(-Math.pow((u - 0.5) / 0.24, 2)) * 330;
+      curvePts.push([px, py]);
+    }
+    const curve = path(stage, ssPtsToD(curvePts, a => a, b => b), { stroke: SS_COL.bad, 'stroke-width': 4, fill: 'none' }, { d: 0 });
+    draw(curve, m('a'), 1.4);
+    T(stage, 'U(x)', { x: 800, y: 252, size: 26, fill: SS_COL.bad, weight: 700, anchor: 'middle' });
+    mk('line', { x1: 260, y1: 470, x2: 1340, y2: 470, stroke: SS_COL.light, 'stroke-width': 3, 'stroke-dasharray': '8 6' }, stage);
+    T(stage, 'E', { x: 300, y: 446, size: 23, fill: SS_COL.light, weight: 700 });
+    for (let i = 0; i < 9; i++) {
+      const u = 0.3 + i * 0.05;
+      const px = 260 + u * 1080;
+      const py = 620 - Math.exp(-Math.pow((u - 0.5) / 0.24, 2)) * 330;
+      const slab = mk('rect', { x: px - 24, y: py, width: 48, height: 470 - py, fill: SS_COL.bad, opacity: 0 }, stage);
+      tw(slab, { o: 0.22 }, m('a') + 0.8 + i * 0.16, 0.4, out);
+    }
+    chFormula(p, String.raw`T \approx T_0\,\exp\left[-\frac{2}{\hbar}\int\sqrt{2m\,[U(x)-E]}\;dx\right]`, 800, 742, m('b'), { size: 33, fill: SS_COL.good });
+  }],
+
+  ['stm', '扫描隧道显微镜', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '07 · 应用', 'STM：用隧穿电流摸原子');
+    const stage = G(p, { o: 0 });
+    show(stage, 0.25, 0.5);
+    // Sample surface with atom bumps.
+    const surfPts = [];
+    for (let i = 0; i <= 140; i++) {
+      const px = 220 + i * 8.4;
+      let py = 640;
+      for (const c of [420, 640, 860, 1080]) py -= Math.exp(-Math.pow((px - c) / 62, 2)) * 64;
+      surfPts.push([px, py]);
+    }
+    const surf = path(stage, ssPtsToD(surfPts, a => a, b => b), { stroke: SS_COL.si, 'stroke-width': 5, fill: 'none' }, { d: 0 });
+    draw(surf, m('a'), 1.2);
+    for (const c of [420, 640, 860, 1080]) {
+      mk('circle', { cx: c, cy: 592, r: 26, fill: SS_COL.beam, 'fill-opacity': 0.85, stroke: SS_COL.board, 'stroke-width': 2.5 }, stage);
+    }
+    T(stage, '样品表面原子', { x: 800, y: 712, size: 21, fill: SS_COL.dim, anchor: 'middle' });
+    // Tip scanning across, current readout bars below.
+    const tip = G(stage, { o: 0 });
+    show(tip, m('a') + 0.8, 0.5);
+    mk('path', { d: 'M-46 -150 L0 0 L46 -150 Z', fill: SS_COL.light, opacity: 0.9, stroke: SS_COL.board, 'stroke-width': 2.5 }, tip);
+    T(tip, '针尖', { x: 0, y: -172, size: 21, fill: SS_COL.light, weight: 700, anchor: 'middle' });
+    const curTxt = T(stage, '', { x: 800, y: 774, size: 25, fill: SS_COL.good, weight: 700, anchor: 'middle' });
+    prog(q => {
+      const px = 330 + q * 940;
+      let surfY = 640;
+      for (const c of [420, 640, 860, 1080]) surfY -= Math.exp(-Math.pow((px - c) / 62, 2)) * 64;
+      const gap = 640 - 118 - (surfY - 26);
+      put(tip, { x: px, y: 522 });
+      const cur = Math.exp(-gap / 22);
+      curTxt.textContent = `隧穿电流 I ∝ e^(−2κd)：当前相对值 ${cur.toFixed(2)}（过原子凸起时激增）`;
+    }, m('a') + 0.8, ssDur(m('a') + 0.8, 8, D), lin);
+    chText(p, '间距变化 0.1 nm，电流变化一个量级——指数敏感性变成原子分辨。', 800, 812, m('b'),
+      { size: 24, fill: SS_COL.dim, anchor: 'middle' });
+  }],
+
+  ['wrap', '本章小结', (m) => {
+    const p = panel(0);
+    chHeader(p, '本章核心回顾', '隧穿三要点与一个应用');
+    const items = [
+      ['势垒内波函数指数衰减不归零，另一边重新振荡。', 'w1', SS_COL.beam],
+      ['T 对宽度、高度指数敏感：十倍宽度差十三个量级。', 'w2', SS_COL.bad],
+      ['任意势垒用 WKB 积分：指数里是衰减常数的积分。', 'w3', SS_COL.good],
+      ['STM 靠隧穿电流的指数敏感性逐个摸到原子。', 'w4', SS_COL.light],
+    ];
+    items.forEach(([str, mark, col], i) => {
+      const y = 225 + i * 128;
+      const g = G(p, { x: -18, y, o: 0 });
+      mk('rect', { x: 110, y: -44, width: 1380, height: 96, rx: 14, fill: SS_COL.card, stroke: col, 'stroke-width': 2, 'stroke-opacity': 0.55 }, g);
+      mk('circle', { cx: 168, cy: 4, r: 25, fill: col }, g);
+      T(g, String(i + 1), { x: 168, y: 14, size: 27, fill: SS_COL.board, weight: 700, anchor: 'middle' });
+      T(g, str, { x: 224, y: 14, size: 26, fill: SS_COL.chalk, weight: 600 });
+      tw(g, { o: 1, x: 0 }, m(mark), 0.55, out);
+    });
+  }],
+
+  ['final', '章节综合练习', () => {
+    panel(0);
+  }, {
+    ask: done => quiz(SCREEN, [
+      {
+        id: 'p-tunnel-why',
+        prompt: ['电子能隧穿势垒的根本原因是：'],
+        build: choice(
+          [
+            ['波函数在势垒内指数衰减但不归零'],
+            ['电子借用了真空能量翻过势垒'],
+            ['势垒对电子其实不存在'],
+          ],
+          0,
+          '正确！II 区解是实指数衰减，有限宽势垒另一端振幅非零，于是有透射概率。',
+          [
+            null,
+            '能量守恒始终成立，R + T = 1，不借能量。',
+            '势垒真实存在，经典粒子确实过不去。',
+          ]),
+      },
+      {
+        id: 'p-tunnel-width',
+        prompt: ['势垒宽度增加一倍（其余不变），透射系数 T 约：'],
+        build: choice(
+          [
+            ['按指数律大幅减小：T ∝ e^(−2κa)'],
+            ['减小一半'],
+            ['不变：只由高度决定'],
+          ],
+          0,
+          '正确！指数里的 a 翻倍，T 乘上 e^(−2κa) 量级的因子，远不止减半。',
+          [
+            null,
+            '指数依赖不是线性减半。',
+            '宽度在指数里，是最敏感的参数之一。',
+          ]),
+      },
+      {
+        id: 'p-stm',
+        prompt: ['STM 能分辨单个原子，靠的是隧穿电流对什么的指数敏感性？'],
+        build: choice(
+          [
+            ['针尖—样品间距'],
+            ['样品温度'],
+            ['针尖材料种类'],
+          ],
+          0,
+          '正确！I ∝ e^(−2κd)，间距变化 0.1 nm 电流变化约一个量级。',
+          [
+            null,
+            '温度影响远弱于间距的指数效应。',
+            '材料影响前因子，分辨率来自间距指数律。',
+          ]),
+      },
+    ], done, '章节综合练习'),
+  }],
+
+  ['finish', '完成成绩单', () => { panel(0); }, { ask: finishCard }],
+].map(([id, title, run, extra]) => ({ id, title, run, ...extra }));
+
+boot();
+</script>
+</body>
+</html>

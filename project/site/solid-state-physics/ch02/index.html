@@ -1,0 +1,366 @@
+<!doctype html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>第 2 章：概率波与薛定谔方程</title>
+<link rel="icon" href="../../assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../lib/engine.css">
+<link rel="expect" href="#bar" blocking="render">
+</head>
+<body>
+<script src="../lib/engine.js"></script>
+<script src="../lib/mathjax.js"></script>
+<script src="../lib/solid.js"></script>
+<script src="audio/zh/timings.js"></script>
+<script>
+'use strict';
+const CHAPTER = { number: 2, title: '概率波与薛定谔方程', minutes: 6, language: 'zh', next: '../ch03/' };
+
+const chText = (p, str, x, y, t0, { size = 24, fill = SS_COL.chalk, anchor = 'start', weight = 500 } = {}) => {
+  const e = T(p, str, { x, y, size, fill, anchor, weight, o: 0 });
+  show(e, t0, 0.45);
+  return e;
+};
+const chHeader = (p, kicker, titleStr, t0 = 0.08) => {
+  const g = G(p, { o: 0, y: -8 });
+  T(g, kicker, { x: 84, y: 66, size: 19, fill: SS_COL.dim, weight: 600 });
+  T(g, titleStr, { x: 84, y: 110, size: 37, fill: SS_COL.chalk, weight: 700 });
+  tw(g, { o: 1, y: 0 }, t0, 0.42, out);
+  return g;
+};
+const chCard = (p, x, y, w, h, stroke = SS_COL.dim, t0 = 0.18) => {
+  const g = G(p, { o: 0, y: 10 });
+  mk('rect', { x, y, width: w, height: h, rx: 14, fill: SS_COL.card, stroke, 'stroke-width': 2.2, 'stroke-opacity': 0.68 }, g);
+  tw(g, { o: 1, y: 0 }, t0, 0.42, out);
+  return g;
+};
+const chFormula = (p, tex, x, y, t0, { size = 30, fill = SS_COL.chalk, anchor = 'middle' } = {}) => {
+  const e = M(p, [TX(tex)], { x, y, size, fill, anchor, o: 0 });
+  show(e, t0, 0.5);
+  return e;
+};
+
+const Q1_CARD = { x: 48, y: 170, w: 452, cls: 'side' };
+const FINAL_UNCERT_ROWS = [
+  {
+    parts: [TX(String.raw`\Delta x\,\Delta p_x \ge `), { box: 'ħ/2' }],
+    why: '严格形式是 ħ/2；课件正文的 h 是单缝数量级估计。',
+    hint: '小结页给出的严格下限，带约化普朗克常数。',
+  },
+];
+
+/* ---------- BEATS (13 beats, matching narration.zh.json) ---------- */
+const BEATS = [
+  ['intro', '概率波与薛定谔方程', (m, D) => {
+    const g = G(scene, { o: 0, y: 18 });
+    T(g, 'UNIT 1 · 第 2 章', { x: 800, y: 170, size: 26, fill: SS_COL.beam, weight: 700, anchor: 'middle' });
+    T(g, '概率波与薛定谔方程', { x: 800, y: 262, size: 68, fill: SS_COL.chalk, weight: 700, anchor: 'middle' });
+    T(g, '这种波的波高，代表什么？', { x: 800, y: 332, size: 30, fill: SS_COL.dim, anchor: 'middle' });
+    tw(g, { o: 1, y: 0 }, 0.12, 0.85, out);
+    // Hero: interference fringes assembling from single dots.
+    const hero = G(scene, { o: 0 });
+    show(hero, m('a'), 0.5);
+    let seed = 424242;
+    const rnd = () => { seed = (seed * 1103515245 + 12345) % 2147483648; return seed / 2147483648; };
+    const dots = [];
+    let placed = 0;
+    while (placed < 260) {
+      const u = rnd();
+      if (rnd() < ssSlitIntensity(u, false)) {
+        const d = mk('circle', { cx: 380 + u * 840, cy: 470 + rnd() * 190, r: 4.5, fill: SS_COL.beam, opacity: 0 }, hero);
+        dots.push(d);
+        placed++;
+      }
+    }
+    dots.forEach((d, i) => tw(d, { o: 0.9 }, m('a') + 0.3 + i * 0.016, 0.3, out));
+    T(hero, '单个落点不可预言 · 概率分布严格服从波', { x: 800, y: 742, size: 25, fill: SS_COL.light, weight: 600, anchor: 'middle' });
+    tw(g, { o: 0, y: -16 }, D - 0.75, 0.6);
+    hide(hero, D - 0.75, 0.6);
+  }],
+
+  ['planewave', '自由粒子平面波', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '01 · 波函数形式', '平面波：相位传播，概率均匀');
+    const fig = ssWaveCanvas(p, { x: 300, y: 160, w: 1000, h: 580, init: { mode: 'plane', k: 1.4 } });
+    prog(q => fig.to({ phase: q * Math.PI * 8, k: 1.4 }), m('a'), ssDur(m('a'), 10, D), lin);
+    chFormula(p, String.raw`\Psi(\mathbf{r},t) = A\,e^{i(\mathbf{k}\cdot\mathbf{r} - \omega t)}`, 800, 800, m('b'), { size: 33, fill: SS_COL.beam });
+    chText(p, '动量确定，位置完全不确定。', 1252, 202, m('b') + 0.8, { size: 23, fill: SS_COL.dim, anchor: 'end' });
+  }],
+
+  ['born', '玻恩统计诠释', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '02 · 统计诠释', '|Ψ|² 是概率密度地图');
+    // A Gaussian packet: psi oscillating under envelope, |psi|^2 filled below.
+    const plot = { x: 220, y: 240, w: 1160, h: 330 };
+    const midY = plot.y + 150;
+    mk('line', { x1: plot.x, y1: midY, x2: plot.x + plot.w, y2: midY, stroke: SS_COL.dim, 'stroke-opacity': 0.5, 'stroke-width': 2 }, p);
+    const env = x => Math.exp(-Math.pow((x - 0.5) / 0.17, 2));
+    const psiPts = [], probPts = [[plot.x, plot.y + plot.h]];
+    for (let i = 0; i <= 160; i++) {
+      const u = i / 160, px = plot.x + u * plot.w;
+      psiPts.push([px, midY - env(u) * Math.cos(u * 46) * 118]);
+      probPts.push([px, plot.y + plot.h - env(u) * env(u) * 120]);
+    }
+    probPts.push([plot.x + plot.w, plot.y + plot.h]);
+    const probFill = mk('path', { d: ssPtsToD(probPts, a => a, b => b) + ' Z', fill: SS_COL.good, opacity: 0 }, p);
+    tw(probFill, { o: 0.3 }, m('a') + 0.8, 0.7, out);
+    const psi = path(p, ssPtsToD(psiPts, a => a, b => b), { stroke: SS_COL.beam, 'stroke-width': 3.6, fill: 'none' }, { d: 0 });
+    draw(psi, m('a'), 1.5);
+    chText(p, 'Ψ 本身：复数，不可直接观测', 800, 205, m('a') + 0.6, { size: 23, fill: SS_COL.beam, weight: 600, anchor: 'middle' });
+    chFormula(p, String.raw`w(\mathbf{r},t) = |\Psi(\mathbf{r},t)|^2`, 800, 680, m('a') + 1.4, { size: 38, fill: SS_COL.good });
+    chText(p, '物质波是概率波：不描述起伏，描述落点概率。', 800, 752, m('b'),
+      { size: 27, fill: SS_COL.light, weight: 600, anchor: 'middle' });
+  }],
+
+  ['doubleslit', '双缝逐个发射', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '03 · 双缝实验', '逐个电子，长出干涉条纹');
+    const fig = ssDoubleSlit(p, { x: 300, y: 160, w: 1000, h: 580, init: { count: 0, detector: false } });
+    prog(q => fig.to({ count: Math.round(q * 600) }), m('a'), ssDur(m('a'), 11, D), lin);
+    chText(p, '每次一个点', 110, 330, m('a') + 0.6, { size: 23, fill: SS_COL.beam, weight: 600 });
+    chText(p, '攒多成条纹', 110, 430, m('b'), { size: 23, fill: SS_COL.good, weight: 600 });
+  }],
+
+  ['superposition', '态叠加与干涉项', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '04 · 态叠加（补充）', '概率不相加，振幅才相加');
+    const cards = [
+      ['只开缝 1', '|Ψ₁|²', SS_COL.beam, u => Math.exp(-2.6 * Math.pow(u * 2 - 1.25, 2))],
+      ['只开缝 2', '|Ψ₂|²', SS_COL.warm, u => Math.exp(-2.6 * Math.pow(u * 2 - 0.75, 2))],
+      ['双缝同开', '|Ψ₁+Ψ₂|² ≠ |Ψ₁|²+|Ψ₂|²', SS_COL.good, u => ssSlitIntensity(u, false)],
+    ];
+    cards.forEach(([title, formula, col, fn], i) => {
+      const x = 110 + i * 480;
+      const card = chCard(p, x, 230, 440, 380, col, m('a') + i * 0.6);
+      T(card, title, { x: x + 220, y: 300, size: 25, fill: col, weight: 700, anchor: 'middle' });
+      const pts = [];
+      for (let sIdx = 0; sIdx <= 90; sIdx++) {
+        const u = sIdx / 90;
+        pts.push([x + 36 + u * 368, 540 - fn(u) * 150]);
+      }
+      const curve = path(card, ssPtsToD(pts, a => a, b => b), { stroke: col, 'stroke-width': 3.6, fill: 'none' }, { d: 0 });
+      draw(curve, m('a') + 0.4 + i * 0.6, 1.0);
+      T(card, formula, { x: x + 220, y: 588, size: 20, fill: SS_COL.chalk, weight: 600, anchor: 'middle' });
+    });
+    chText(p, '交叉干涉项 2Re(Ψ₁*Ψ₂) 造出明暗条纹；问清路径，它就消失。', 800, 700, m('b'),
+      { size: 26, fill: SS_COL.light, weight: 600, anchor: 'middle' });
+    chText(p, '补充说明：态叠加原理课件仅在小结出现一行，此处展开。', 800, 752, m('b') + 0.8,
+      { size: 21, fill: SS_COL.dim, anchor: 'middle' });
+  }],
+
+  ['uncertainty', '测不准关系', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '05 · 测不准关系', '缝越窄，衍射越宽');
+    // Single slit with narrowing width and widening diffraction fan, animated in two stages.
+    const stage = G(p);
+    const barrierX = 560;
+    const topBar = mk('rect', { x: barrierX, y: 210, width: 20, height: 150, fill: SS_COL.si }, stage);
+    const botBar = mk('rect', { x: barrierX, y: 470, width: 20, height: 150, fill: SS_COL.si }, stage);
+    T(stage, '单缝 Δx', { x: barrierX + 10, y: 185, size: 21, fill: SS_COL.light, weight: 700, anchor: 'middle' });
+    ssArrow(stage, 300, 415, barrierX - 30, 415, { color: SS_COL.beam, width: 4, head: 15 });
+    T(stage, '电子束', { x: 300, y: 382, size: 20, fill: SS_COL.beam, anchor: 'middle' });
+    const fan = G(stage, { o: 0 });
+    show(fan, m('a') + 0.6, 0.5);
+    const fanLines = [];
+    for (let i = -3; i <= 3; i++) {
+      fanLines.push(mk('line', { x1: barrierX + 20, y1: 415, x2: 1150, y2: 415 + i * 42, stroke: SS_COL.good, 'stroke-width': 3, opacity: 0.85 - Math.abs(i) * 0.16 }, fan));
+    }
+    T(stage, '衍射展宽 ∝ Δp', { x: 1150, y: 640, size: 21, fill: SS_COL.good, weight: 600, anchor: 'middle' });
+    prog(q => {
+      const gap = 110 - q * 74;
+      topBar.setAttribute('height', String(205 - gap / 2));
+      botBar.setAttribute('y', String(415 + gap / 2));
+      botBar.setAttribute('height', String(205 - gap / 2));
+      fanLines.forEach((ln, i) => ln.setAttribute('y2', String(415 + (i - 3) * (42 + q * 58))));
+    }, m('a') + 1.2, ssDur(m('a') + 1.2, 5, D), io);
+    chFormula(p, String.raw`\Delta x\,\Delta p_x \ge \frac{\hbar}{2}`, 800, 740, m('b'), { size: 38, fill: SS_COL.light });
+    chText(p, '课件正文用 h 作数量级估计，小结给出严格形式 ħ/2，本课统一严格形式。', 800, 800, m('b') + 0.8,
+      { size: 21, fill: SS_COL.dim, anchor: 'middle' });
+  }],
+
+  ['q1', '随堂测验 1', () => {
+    const p = panel(0);
+    chHeader(p, '随堂测验 1 · 交互实验', '让条纹长出来，再让它消失');
+    const fig = ssDoubleSlit(p, { x: 540, y: 160, w: 990, h: 580, init: { count: 0, detector: false } });
+    S.q1Fig = fig;
+  }, {
+    ask: done => quiz(Q1_CARD, [
+      {
+        id: 'c-slit-drag',
+        prompt: ['拖动右侧「已发射电子」滑杆（或聚焦后按 ← / →），发射至少 ', $tex('400'), ' 个电子，让干涉条纹显现（探测器保持关闭）。'],
+        build: ssSliderTask(
+          { live: (on, cb) => S.q1Fig.live(on, cb), to: v => S.q1Fig.to({ count: v }) },
+          {
+            getVal: () => S.q1Fig.getCount(),
+            step: 10, min: 0, max: 600,
+            format: v => `已发射 ${Math.round(v)} 个电子${S.q1Fig.getState().detector ? '（探测器开：无条纹）' : ''}`,
+            predicate: v => v >= 400 && !S.q1Fig.getState().detector,
+            why: '正确！单个落点随机，攒够数目后概率分布呈现干涉条纹——这正是概率波。',
+            hintMsg: '还不对：电子太少看不出条纹，或探测器开着。发射到 400 个以上并保持探测器关闭。',
+            answerVal: 600,
+            hint: '拖动电子数滑杆或按 ← / → 调整，按 Enter 检查',
+          }),
+      },
+      {
+        id: 'c-slit-detector',
+        prompt: ['在缝口加探测器、问清每个电子走了哪条缝，屏上图样会：'],
+        build: choice(
+          [
+            ['干涉条纹消失，只剩单缝包络'],
+            ['条纹更清晰，因为路径确定了'],
+            ['条纹不变，探测不影响概率'],
+          ],
+          0,
+          '正确！路径信息使交叉干涉项消失，概率变成两单缝概率之和。',
+          [
+            null,
+            '恰恰相反：问清路径破坏叠加，条纹消失。',
+            '测量改变状态：干涉项对路径信息极其敏感。',
+          ]),
+      },
+    ], done, '随堂测验 1'),
+  }],
+
+  ['normalize', '归一化与标准条件', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '06 · 归一化', '总概率为一，波函数过三关');
+    const plot = { x: 170, y: 260, w: 760, h: 320 };
+    const pts = [[plot.x, plot.y + plot.h]];
+    for (let i = 0; i <= 120; i++) {
+      const u = i / 120;
+      pts.push([plot.x + u * plot.w, plot.y + plot.h - Math.exp(-Math.pow((u - 0.5) / 0.16, 2)) * 250]);
+    }
+    pts.push([plot.x + plot.w, plot.y + plot.h]);
+    const fill = mk('path', { d: ssPtsToD(pts, a => a, b => b) + ' Z', fill: SS_COL.good, opacity: 0 }, p);
+    tw(fill, { o: 0.32 }, m('a') + 0.5, 0.8, out);
+    const curve = path(p, ssPtsToD(pts.slice(1, -1), a => a, b => b), { stroke: SS_COL.good, 'stroke-width': 3.6, fill: 'none' }, { d: 0 });
+    draw(curve, m('a'), 1.2);
+    T(p, '|Ψ|² 曲线下面积 = 1', { x: plot.x + plot.w / 2, y: plot.y + 66, size: 25, fill: SS_COL.good, weight: 700, anchor: 'middle' });
+    const conds = [['有限', '概率密度不发散'], ['单值', '一处只有一个概率'], ['连续', 'ψ 与导数连续']];
+    conds.forEach(([name, note], i) => {
+      const y = 280 + i * 118;
+      const card = chCard(p, 1030, y - 46, 430, 96, SS_COL.beam, m('b') + i * 0.5);
+      T(card, name, { x: 1070, y: y + 8, size: 28, fill: SS_COL.beam, weight: 700 });
+      T(card, note, { x: 1180, y: y + 6, size: 20, fill: SS_COL.chalk });
+    });
+    chFormula(p, String.raw`\int_{-\infty}^{\infty} |\Psi|^2\,d\tau = 1`, 550, 700, m('a') + 1.3, { size: 34, fill: SS_COL.good });
+    chText(p, '这几条要求是筛子：后面分立能级正是被它筛出来的。', 800, 788, m('b') + 1.6,
+      { size: 25, fill: SS_COL.light, weight: 600, anchor: 'middle' });
+  }],
+
+  ['schrodinger', '薛定谔方程', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '07 · 薛定谔方程', '算符对应，猜出演化方程');
+    const ops = [
+      [String.raw`E \;\to\; i\hbar\frac{\partial}{\partial t}`, '能量 → 时间导数', SS_COL.light],
+      [String.raw`\mathbf{p} \;\to\; -i\hbar\nabla`, '动量 → 空间导数', SS_COL.beam],
+      [String.raw`E = \frac{p^2}{2m} + U(\mathbf{r})`, '动能 + 势能', SS_COL.good],
+    ];
+    ops.forEach(([tex, note, col], i) => {
+      const x = 110 + i * 480;
+      const card = chCard(p, x, 225, 440, 240, col, m('a') + i * 0.55);
+      chFormula(card, tex, x + 220, 345, m('a') + 0.3 + i * 0.55, { size: 31, fill: col });
+      T(card, note, { x: x + 220, y: 422, size: 20, fill: SS_COL.dim, anchor: 'middle' });
+    });
+    const eq = chCard(p, 260, 525, 1080, 185, SS_COL.purp, m('b'));
+    chFormula(eq, String.raw`i\hbar\frac{\partial\Psi}{\partial t} = \left[-\frac{\hbar^2}{2m}\nabla^2 + U(\mathbf{r},t)\right]\Psi`, 800, 640, m('b') + 0.4, { size: 36, fill: SS_COL.purp });
+    chText(p, '它之于波函数，如同牛顿定律之于轨迹。', 800, 778, m('b') + 1.2,
+      { size: 26, fill: SS_COL.light, weight: 600, anchor: 'middle' });
+  }],
+
+  ['stationary', '定态与两类状态', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '08 · 定态', '分离变量：空间定形，相位转动');
+    chFormula(p, String.raw`\Psi(\mathbf{r},t) = \psi(\mathbf{r})\,e^{-iEt/\hbar}, \qquad \hat{H}\psi = E\psi`, 800, 250, m('a'), { size: 34, fill: SS_COL.beam });
+    const left = chCard(p, 110, 330, 660, 350, SS_COL.good, m('b'));
+    T(left, '束缚态', { x: 440, y: 402, size: 28, fill: SS_COL.good, weight: 700, anchor: 'middle' });
+    for (let i = 0; i < 4; i++) {
+      const y = 600 - i * 52;
+      mk('line', { x1: 250, y1: y, x2: 630, y2: y, stroke: SS_COL.good, 'stroke-width': 4 }, left);
+      T(left, `E${i + 1}`, { x: 660, y: y + 7, size: 19, fill: SS_COL.dim });
+    }
+    T(left, '能量分立 · 势阱 / 谐振子 / 氢原子', { x: 440, y: 652, size: 20, fill: SS_COL.chalk, anchor: 'middle' });
+    const right = chCard(p, 830, 330, 660, 350, SS_COL.warm, m('b') + 0.5);
+    T(right, '散射态', { x: 1160, y: 402, size: 28, fill: SS_COL.warm, weight: 700, anchor: 'middle' });
+    const band = mk('rect', { x: 960, y: 452, width: 400, height: 150, rx: 10, fill: SS_COL.warm, opacity: 0 }, right);
+    tw(band, { o: 0.3 }, m('b') + 1.0, 0.7, out);
+    T(right, '连续谱', { x: 1160, y: 538, size: 24, fill: SS_COL.chalk, weight: 600, anchor: 'middle' });
+    T(right, '能量连续 · 势垒贯穿', { x: 1160, y: 652, size: 20, fill: SS_COL.chalk, anchor: 'middle' });
+    chText(p, '定态概率密度不随时间变；后面四章都在这两类里。', 800, 770, m('b') + 1.6,
+      { size: 25, fill: SS_COL.dim, anchor: 'middle' });
+  }],
+
+  ['wrap', '本章小结', (m) => {
+    const p = panel(0);
+    chHeader(p, '本章核心回顾', '概率波与方程四要点');
+    const items = [
+      ['|Ψ|² 是概率密度，物质波是概率波。', 'w1', SS_COL.good],
+      ['态叠加带来干涉项；ΔxΔp ≥ ħ/2。', 'w2', SS_COL.beam],
+      ['归一化与标准条件是量子化的筛子。', 'w3', SS_COL.light],
+      ['薛定谔方程支配演化，定态方程 Ĥψ = Eψ 决定能级。', 'w4', SS_COL.purp],
+    ];
+    items.forEach(([str, mark, col], i) => {
+      const y = 225 + i * 128;
+      const g = G(p, { x: -18, y, o: 0 });
+      mk('rect', { x: 110, y: -44, width: 1380, height: 96, rx: 14, fill: SS_COL.card, stroke: col, 'stroke-width': 2, 'stroke-opacity': 0.55 }, g);
+      mk('circle', { cx: 168, cy: 4, r: 25, fill: col }, g);
+      T(g, String(i + 1), { x: 168, y: 14, size: 27, fill: SS_COL.board, weight: 700, anchor: 'middle' });
+      T(g, str, { x: 224, y: 14, size: 26, fill: SS_COL.chalk, weight: 600 });
+      tw(g, { o: 1, x: 0 }, m(mark), 0.55, out);
+    });
+  }],
+
+  ['final', '章节综合练习', () => {
+    panel(0);
+  }, {
+    ask: done => quiz(SCREEN, [
+      {
+        id: 'p-born',
+        prompt: ['波函数 Ψ 本身的物理意义是：'],
+        build: choice(
+          [
+            ['复振幅，|Ψ|² 才是概率密度'],
+            ['粒子密度的起伏，像水波波高'],
+            ['电场强度，可直接测量'],
+          ],
+          0,
+          '正确！Ψ 是概率幅，模方给出概率密度，这正是玻恩诠释。',
+          [
+            null,
+            '物质波不是介质起伏；波高对应概率幅而非密度。',
+            'Ψ 不是电磁场，单电子波函数不可直接观测。',
+          ]),
+      },
+      {
+        id: 'p-uncert',
+        prompt: ['测不准关系的严格形式是：'],
+        build: blanks(FINAL_UNCERT_ROWS),
+      },
+      {
+        id: 'p-stationary',
+        prompt: ['定态 Ψ = ψ(r)e^(−iEt/ħ) 的概率密度随时间：'],
+        build: choice(
+          [
+            ['不变：相位因子模为 1'],
+            ['以频率 E/ħ 振荡'],
+            ['指数衰减'],
+          ],
+          0,
+          '正确！|Ψ|² = |ψ|²，相位转动不改变概率密度，这正是「定态」。',
+          [
+            null,
+            '振荡的是相位，不是概率密度。',
+            '定态能量确定、概率守恒，不衰减。',
+          ]),
+      },
+    ], done, '章节综合练习'),
+  }],
+
+  ['finish', '完成成绩单', () => { panel(0); }, { ask: finishCard }],
+].map(([id, title, run, extra]) => ({ id, title, run, ...extra }));
+
+boot();
+</script>
+</body>
+</html>

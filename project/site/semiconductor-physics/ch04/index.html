@@ -1,0 +1,332 @@
+<!doctype html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>第 4 章：数状态×占状态：载流子浓度</title>
+<link rel="icon" href="../../assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../lib/engine.css">
+<link rel="expect" href="#bar" blocking="render">
+</head>
+<body>
+<script src="../lib/engine.js"></script>
+<script src="../lib/mathjax.js"></script>
+<script src="../lib/semi.js"></script>
+<script src="audio/zh/timings.js"></script>
+<script>
+'use strict';
+const CHAPTER = { number: 4, title: '数状态×占状态：载流子浓度', minutes: 7, language: 'zh', next: '../ch05/' };
+const chDur = (t0, want, D) => Math.max(0.35, Math.min(want, (D || 10) - t0 - 0.15));
+const chHeader = (p, kicker, titleStr, t0 = 0.08) => {
+  const g = G(p, { o: 0, y: -8 });
+  T(g, kicker, { x: 84, y: 64, size: 19, fill: SP_COL.dim, weight: 600 });
+  T(g, titleStr, { x: 84, y: 106, size: 35, fill: SP_COL.chalk, weight: 700 });
+  tw(g, { o: 1, y: 0 }, t0, 0.42, out);
+  return g;
+};
+const chCard = (p, x, y, w, h, stroke, t0 = 0.18) => {
+  const g = G(p, { o: 0, y: 10 });
+  mk('rect', { x, y, width: w, height: h, rx: 14, fill: SP_COL.card, stroke: stroke || SP_COL.dim, 'stroke-width': 2.2, 'stroke-opacity': 0.62 }, g);
+  tw(g, { o: 1, y: 0 }, t0, 0.42, out);
+  return g;
+};
+const chText = (p, str, x, y, t0, { size = 23, fill = SP_COL.chalk, anchor = 'start', weight = 550 } = {}) => {
+  const e = T(p, str, { x, y, size, fill, anchor, weight, o: 0 });
+  show(e, t0, 0.45);
+  return e;
+};
+const chTex = (p, tex, x, y, t0, { size = 30, fill = SP_COL.light, anchor = 'start' } = {}) => {
+  const e = M(p, [TX(tex)], { x, y, size, fill, anchor, o: 0 });
+  show(e, t0, 0.45);
+  return e;
+};
+const chWrap = (p, m, cells) => {
+  cells.forEach(([head, sub, col, mark], i) => {
+    const x = 110 + (i % 2) * 710, y = 190 + Math.floor(i / 2) * 240;
+    const g = G(p, { o: 0, y: 14 });
+    mk('rect', { x, y, width: 670, height: 200, rx: 16, fill: SP_COL.card, stroke: col, 'stroke-width': 2.4, 'stroke-opacity': 0.65 }, g);
+    mk('circle', { cx: x + 62, cy: y + 62, r: 27, fill: col }, g);
+    T(g, String(i + 1), { x: x + 62, y: y + 73, size: 29, fill: COL.board, weight: 700, anchor: 'middle' });
+    T(g, head, { x: x + 116, y: y + 76, size: 31, fill: SP_COL.chalk, weight: 700 });
+    T(g, sub, { x: x + 116, y: y + 130, size: 23, fill: SP_COL.dim, weight: 550 });
+    tw(g, { o: 1, y: 0 }, m(mark), 0.55, out);
+  });
+};
+
+const BEATS = [
+  ['intro', '开场', (m, D) => {
+    const p = panel(0);
+    const g = G(p, { o: 0, y: 16 });
+    T(g, 'UNIT 1 · 第 4 章', { x: 800, y: 158, size: 25, fill: SP_COL.good, weight: 700, anchor: 'middle' });
+    T(g, '数状态 × 占状态：载流子浓度', { x: 800, y: 232, size: 50, fill: SP_COL.chalk, weight: 700, anchor: 'middle' });
+    tw(g, { o: 1, y: 0 }, 0.1, 0.55, out);
+    const c1 = chCard(p, 300, 340, 420, 210, SP_COL.beam, m('a'));
+    T(c1, '数状态', { x: 510, y: 428, size: 34, fill: SP_COL.beam, weight: 700, anchor: 'middle' });
+    T(c1, '有多少量子态', { x: 510, y: 482, size: 23, fill: SP_COL.dim, weight: 600, anchor: 'middle' });
+    T(p, '×', { x: 800, y: 462, size: 44, fill: SP_COL.light, weight: 700, anchor: 'middle' });
+    const c2 = chCard(p, 880, 340, 420, 210, SP_COL.warm, m('a') + 0.7);
+    T(c2, '占状态', { x: 1090, y: 428, size: 34, fill: SP_COL.warm, weight: 700, anchor: 'middle' });
+    T(c2, '被占据的概率', { x: 1090, y: 482, size: 23, fill: SP_COL.dim, weight: 600, anchor: 'middle' });
+    chText(p, '乘起来积分，就是浓度——一步只做一件事', 800, 648, m('b'),
+      { size: 25, fill: SP_COL.good, anchor: 'middle', weight: 700 });
+  }],
+
+  ['idea', '统计总思路', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '01 · 统计总思路', '浓度 = 状态数 × 占据概率，逐片相加');
+    chTex(p, String.raw`n_0=\int g_c(E)f_e(E)\,dE`, 1516, 104, 0.3, { size: 29, fill: SP_COL.good, anchor: 'end' });
+    // Energy slices: stack of thin slabs, each slab g x f
+    const stack = G(p, { o: 0 });
+    show(stack, 0.12, 0.45);
+    T(stack, '把能量切成小片', { x: 430, y: 196, size: 23, fill: SP_COL.beam, weight: 700, anchor: 'middle' });
+    for (let i = 0; i < 7; i++) {
+      const y = 240 + i * 52;
+      const gw = 90 + i * 34, fw = 330 - i * 40;
+      const slab = G(stack, { o: 0 });
+      mk('rect', { x: 250, y, width: gw, height: 40, fill: SP_COL.beam, 'fill-opacity': 0.5, stroke: SP_COL.beam, 'stroke-width': 1.8 }, slab);
+      mk('rect', { x: 250 + gw + 14, y, width: Math.max(40, fw - gw), height: 40, fill: SP_COL.warm, 'fill-opacity': 0.35, stroke: SP_COL.warm, 'stroke-width': 1.8 }, slab);
+      show(slab, m('b') + i * 0.35, 0.4);
+    }
+    T(stack, '每片：态密度 g(E)', { x: 330, y: 636, size: 20, fill: SP_COL.beam, weight: 700, anchor: 'middle' });
+    T(stack, '× 分布 f(E)', { x: 560, y: 636, size: 20, fill: SP_COL.warm, weight: 700, anchor: 'middle' });
+    // Right: g*f triple preview, EF sweeps at 'c'
+    const fig = spGfTriple(p, { x: 820, y: 158, w: 696, h: 512, title: 'g(E) × f(E) → 阴影面积 = n₀' });
+    S.fig = fig;
+    prog(q => fig.to(0.45 + q * 0.3), m('c'), chDur(m('c'), 5.5, D), io);
+    chText(p, '阴影面积越大，浓度越高——先有图景，再有公式', 800, 724,
+      Math.min(D - 5, m('c') + 10), { size: 22, fill: SP_COL.light, anchor: 'middle', weight: 600 });
+  }],
+
+  ['dos', '能态密度', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '02 · 能态密度', '从带边按平方根生长');
+    chTex(p, String.raw`g_c(E)\propto\sqrt{E-E_c}`, 1516, 104, 0.3, { size: 30, fill: SP_COL.good, anchor: 'end' });
+    // Vertical energy axis centre, g(E) grows right in conduction, left-down in valence
+    const dia = G(p, { o: 0 });
+    show(dia, 0.12, 0.45);
+    mk('path', { d: 'M800 660 V180', stroke: SP_COL.dim, 'stroke-width': 2.6 }, dia);
+    T(dia, 'E', { x: 800, y: 165, size: 22, fill: SP_COL.chalk, weight: 700, anchor: 'middle' });
+    mk('line', { x1: 560, y1: 320, x2: 1040, y2: 320, stroke: SP_COL.beam, 'stroke-width': 3 }, dia);
+    mk('line', { x1: 560, y1: 500, x2: 1040, y2: 500, stroke: SP_COL.warm, 'stroke-width': 3 }, dia);
+    T(dia, 'Ec', { x: 530, y: 328, size: 22, fill: SP_COL.beam, weight: 700, anchor: 'end' });
+    T(dia, 'Ev', { x: 530, y: 508, size: 22, fill: SP_COL.warm, weight: 700, anchor: 'end' });
+    T(dia, '禁带：g = 0', { x: 800, y: 418, size: 22, fill: SP_COL.light, weight: 700, anchor: 'middle' });
+    const gc = path(dia, spSample(t => t, 0, 1, 60).map(([t], i) =>
+      `${i ? 'L' : 'M'}${(800 + Math.sqrt(t) * 380).toFixed(1)} ${(320 - t * 140).toFixed(1)}`).join(' '),
+      { stroke: SP_COL.beam, 'stroke-width': 4.4, fill: 'none', 'stroke-linecap': 'round' }, { d: 0 });
+    draw(gc, m('b'), 1.2);
+    T(dia, 'g_c(E)', { x: 1210, y: 205, size: 23, fill: SP_COL.beam, weight: 700 });
+    const gv = path(dia, spSample(t => t, 0, 1, 60).map(([t], i) =>
+      `${i ? 'L' : 'M'}${(800 + Math.sqrt(t) * 380).toFixed(1)} ${(500 + t * 140).toFixed(1)}`).join(' '),
+      { stroke: SP_COL.warm, 'stroke-width': 4.4, fill: 'none', 'stroke-linecap': 'round' }, { d: 0 });
+    draw(gv, m('c'), 1.2);
+    T(dia, 'g_v(E)', { x: 1210, y: 648, size: 23, fill: SP_COL.warm, weight: 700 });
+    chText(p, '带边状态稀少，深入带内状态增多；刚越过带边增长最快', 800, 724,
+      Math.min(D - 5, m('c') + 8), { size: 22, fill: SP_COL.dim, anchor: 'middle', weight: 600 });
+  }],
+
+  ['valleys', '多谷与重轻空穴', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '03 · 合并计数', '多谷与重轻空穴打包成等效质量');
+    const card = (x, head, sub, col, mark, drawArt) => {
+      const g = G(p, { o: 0, y: 14 });
+      mk('rect', { x, y: 200, width: 420, height: 360, rx: 16, fill: SP_COL.card, stroke: col, 'stroke-width': 2.4, 'stroke-opacity': 0.65 }, g);
+      T(g, head, { x: x + 210, y: 262, size: 26, fill: col, weight: 700, anchor: 'middle' });
+      drawArt(g, x);
+      T(g, sub, { x: x + 210, y: 518, size: 20, fill: SP_COL.dim, weight: 600, anchor: 'middle' });
+      tw(g, { o: 1, y: 0 }, m(mark), 0.55, out);
+    };
+    const valleys = (g, x, n, col) => {
+      for (let i = 0; i < n; i++) {
+        const a = i / n * Math.PI * 2;
+        mk('ellipse', { cx: x + 210 + Math.cos(a) * 88, cy: 385 + Math.sin(a) * 56, rx: 32, ry: 16,
+          fill: col, 'fill-opacity': 0.45, stroke: col, 'stroke-width': 2,
+          transform: `rotate(${(a * 180 / Math.PI).toFixed(0)} ${x + 210 + Math.cos(a) * 88} ${385 + Math.sin(a) * 56})` }, g);
+      }
+    };
+    card(110, 'Si 六谷 · Ge 四谷', '状态数乘上谷数 s', SP_COL.beam, 'a', (g, x) => valleys(g, x, 6, SP_COL.beam));
+    card(590, '重空穴 + 轻空穴', '价带顶两支相加', SP_COL.warm, 'b', (g, x) => {
+      const heavy = path(g, `M${x + 80} 470 Q${x + 210} 300 ${x + 340} 470`, { stroke: SP_COL.warm, 'stroke-width': 4.4, fill: 'none' }, { d: 0 });
+      const light = path(g, `M${x + 120} 470 Q${x + 210} 345 ${x + 300} 470`, { stroke: SP_COL.light, 'stroke-width': 3.6, fill: 'none' }, { d: 0 });
+      draw(heavy, m('b') + 0.3, 0.9); draw(light, m('b') + 0.7, 0.9);
+      T(g, '重', { x: x + 96, y: 452, size: 20, fill: SP_COL.warm, weight: 700 });
+      T(g, '轻', { x: x + 300, y: 452, size: 20, fill: SP_COL.light, weight: 700 });
+    });
+    const pack = chCard(p, 1070, 200, 420, 360, SP_COL.good, m('c') - 0.3);
+    T(pack, '态密度有效质量', { x: 1280, y: 262, size: 26, fill: SP_COL.good, weight: 700, anchor: 'middle' });
+    chTex(pack, String.raw`m_{dn}^*=s^{2/3}(m_l^*{m_t^*}^2)^{1/3}`, 1280, 370, m('c'), { size: 26, anchor: 'middle' });
+    T(pack, '平方根公式形式不变', { x: 1280, y: 448, size: 22, fill: SP_COL.chalk, weight: 600, anchor: 'middle' });
+    T(pack, '只是质量换成等效值', { x: 1280, y: 492, size: 21, fill: SP_COL.dim, anchor: 'middle' });
+    chText(p, '等效质量只是计数打包，别和电导有效质量混用', 800, 648,
+      Math.min(D - 6, m('c') + 9), { size: 22, fill: SP_COL.dim, anchor: 'middle', weight: 600 });
+  }],
+
+  ['fermi', '费米分布', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '04 · 费米分布', '费米能级是填充水位');
+    chTex(p, String.raw`f_e(E)=\frac{1}{1+\exp[(E-E_F)/k_BT]}`, 1516, 104, 0.3, { size: 27, fill: SP_COL.good, anchor: 'end' });
+    const fig = spFermiLab(p, { x: 240, y: 158, w: 1120, h: 500, title: '费米分布 f(E)：升温抹平台阶（拖动温度）' });
+    S.fig = fig;
+    prog(q => fig.to(q * 300), m('c'), chDur(m('c'), 5, D), io);
+    prog(q => fig.to(300 + q * 450), Math.min(D - 12, m('c') + 9), 5.5, io);
+    chText(p, 'EF 处概率恰为 1/2——它是概率标尺，禁带里并无真实状态', 800, 712,
+      Math.min(D - 6, m('b') + 6), { size: 22, fill: SP_COL.light, anchor: 'middle', weight: 600 });
+  }],
+
+  ['boltzmann', '玻尔兹曼近似', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '05 · 玻尔兹曼近似', 'EF 远离带边时，尾巴近似指数');
+    // Band diagram left: EF deep in gap vs near Ec
+    const dia = G(p, { o: 0 });
+    show(dia, 0.12, 0.45);
+    mk('rect', { x: 150, y: 240, width: 520, height: 90, fill: SP_COL.beam, 'fill-opacity': 0.28, stroke: SP_COL.beam, 'stroke-width': 2.4 }, dia);
+    T(dia, '导带 Ec', { x: 410, y: 296, size: 24, fill: SP_COL.chalk, weight: 700, anchor: 'middle' });
+    mk('rect', { x: 150, y: 500, width: 520, height: 90, fill: SP_COL.warm, 'fill-opacity': 0.28, stroke: SP_COL.warm, 'stroke-width': 2.4 }, dia);
+    T(dia, '价带 Ev', { x: 410, y: 556, size: 24, fill: SP_COL.chalk, weight: 700, anchor: 'middle' });
+    const efLine = mk('line', { x1: 150, y1: 460, x2: 670, y2: 460, stroke: SP_COL.light, 'stroke-width': 3, 'stroke-dasharray': '9 7' }, dia);
+    const efLab = T(dia, 'EF（远离 Ec）', { x: 410, y: 446, size: 21, fill: SP_COL.light, weight: 700, anchor: 'middle' });
+    prog(q => {
+      const y = 460 - q * 118;
+      efLine.setAttribute('y1', y.toFixed(1));
+      efLine.setAttribute('y2', y.toFixed(1));
+      efLab.setAttribute('y', (y - 14).toFixed(1));
+      if (q > 0.75) efLab.textContent = 'EF 逼近 Ec：近似失效！';
+    }, m('c'), chDur(m('c'), 5, D), io);
+    // Right: Fermi tail vs exponential overlay
+    const plot = G(p, { o: 0 });
+    show(plot, m('a') - 0.3, 0.5);
+    T(plot, '分布尾巴对比', { x: 1170, y: 196, size: 23, fill: SP_COL.good, weight: 700, anchor: 'middle' });
+    mk('path', { d: 'M880 590 V240 H1460', stroke: SP_COL.dim, 'stroke-width': 2.2, fill: 'none' }, plot);
+    const fermi = path(plot, spSample(u => u, 0, 1, 80).map(([u], i) =>
+      `${i ? 'L' : 'M'}${(880 + u * 560).toFixed(1)} ${(590 - 330 / (1 + Math.exp((u - 0.25) / 0.07))).toFixed(1)}`).join(' '),
+      { stroke: SP_COL.good, 'stroke-width': 4.2, fill: 'none' }, { d: 0 });
+    draw(fermi, m('a'), 1.1);
+    T(plot, '费米分布', { x: 960, y: 272, size: 20, fill: SP_COL.good, weight: 700 });
+    const expo = path(plot, spSample(u => u, 0.25, 1, 60).map(([u], i) =>
+      `${i ? 'L' : 'M'}${(880 + u * 560).toFixed(1)} ${(590 - 165 * Math.exp(-(u - 0.25) / 0.07)).toFixed(1)}`).join(' '),
+      { stroke: SP_COL.warm, 'stroke-width': 3.6, 'stroke-dasharray': '8 6', fill: 'none' }, { d: 0 });
+    draw(expo, m('b'), 1.1);
+    T(plot, '指数近似（尾巴重合）', { x: 1170, y: 470, size: 20, fill: SP_COL.warm, weight: 700, anchor: 'middle' });
+    chTex(p, String.raw`f_e(E)\approx\exp[-(E-E_F)/k_BT]`, 1170, 656, m('b') + 0.8, { size: 29, anchor: 'middle' });
+    chText(p, '距离以 kBT 衡量：远大于 kBT，近似才可靠', 800, 724,
+      Math.min(D - 5, m('c') + 9), { size: 22, fill: SP_COL.dim, anchor: 'middle', weight: 600 });
+  }],
+
+  ['conc', '载流子浓度公式', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '06 · 浓度公式', '浓度由 EF 到带边的距离指数决定');
+    // Left derivation: Nc compression
+    const board = chCard(p, 84, 158, 620, 512, SP_COL.beam, 0.15);
+    T(board, '积分结果', { x: 120, y: 210, size: 22, fill: SP_COL.dim, weight: 700 });
+    chTex(board, String.raw`n_0=N_c\,e^{-(E_c-E_F)/k_BT}`, 120, 292, m('a'), { size: 34 });
+    chTex(board, String.raw`p_0=N_v\,e^{-(E_F-E_v)/k_BT}`, 120, 372, m('a') + 1.2, { size: 34 });
+    chText(board, 'Nc / Nv：有效状态密度', 120, 436, m('a') + 2.2, { size: 22, fill: SP_COL.dim, weight: 600 });
+    chText(board, '全部状态等效压缩到带边', 120, 478, m('a') + 3, { size: 21, fill: SP_COL.dim });
+    const tDep = G(board, { o: 0 });
+    mk('line', { x1: 120, y1: 512, x2: 660, y2: 512, stroke: SP_COL.dim, 'stroke-opacity': 0.3, 'stroke-width': 1.6 }, tDep);
+    show(tDep, m('c'), 0.45);
+    chTex(board, String.raw`N_c\propto T^{3/2}`, 120, 586, m('c'), { size: 32, fill: SP_COL.good });
+    // Right: exponential sensitivity, EF marker sweeps toward Ec
+    const fig = spGfTriple(p, { x: 744, y: 158, w: 772, h: 512, title: 'EF 靠近 Ec：阴影面积指数暴涨（拖动 EF）' });
+    S.fig = fig;
+    prog(q => fig.to(0.42 + q * 0.2), m('b'), chDur(m('b'), 6, D), io);
+    chText(p, 'EF 只移动一点点，浓度变化许多倍——掺杂调控灵敏的原因', 800, 724,
+      Math.min(D - 5, m('b') + 10), { size: 22, fill: SP_COL.light, anchor: 'middle', weight: 600 });
+  }],
+
+  ['product', '乘积与电中性', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '07 · 乘积与电中性', '乘积恒定，电中性定水位');
+    // Seesaw: n0 vs p0 trade off, product fixed
+    const saw = G(p, { o: 0 });
+    show(saw, 0.12, 0.45);
+    const beam = G(saw);
+    mk('line', { x1: 300, y1: 360, x2: 900, y2: 360, stroke: SP_COL.chalk, 'stroke-width': 5, 'stroke-linecap': 'round' }, beam);
+    mk('path', { d: 'M560 520 L600 372 L640 520 Z', fill: SP_COL.dim, 'fill-opacity': 0.5, stroke: SP_COL.dim, 'stroke-width': 2 }, saw);
+    const nPan = G(saw);
+    mk('rect', { x: 240, y: 286, width: 170, height: 64, rx: 12, fill: SP_COL.beam, 'fill-opacity': 0.4, stroke: SP_COL.beam, 'stroke-width': 2.4 }, nPan);
+    T(nPan, 'n₀', { x: 325, y: 330, size: 30, fill: SP_COL.chalk, weight: 700, anchor: 'middle' });
+    const pPan = G(saw);
+    mk('rect', { x: 790, y: 286, width: 170, height: 64, rx: 12, fill: SP_COL.warm, 'fill-opacity': 0.4, stroke: SP_COL.warm, 'stroke-width': 2.4 }, pPan);
+    T(pPan, 'p₀', { x: 875, y: 330, size: 30, fill: SP_COL.chalk, weight: 700, anchor: 'middle' });
+    prog(q => {
+      const tilt = Math.sin(q * Math.PI * 2) * 46;
+      put(nPan, { y: tilt });
+      put(pPan, { y: -tilt });
+    }, m('a'), chDur(m('a'), 7, D), io);
+    chTex(p, String.raw`n_0p_0=N_cN_ve^{-E_g/k_BT}`, 600, 612, m('a') + 0.6, { size: 33, fill: SP_COL.good, anchor: 'middle' });
+    chText(p, 'EF 恰好消掉：只由材料与温度决定', 600, 662, m('a') + 1.6, { size: 21, fill: SP_COL.dim, anchor: 'middle', weight: 600 });
+    // Right: E-x diagram + charge neutrality balance
+    const ex = G(p, { o: 0 });
+    show(ex, m('b') - 0.3, 0.5);
+    T(ex, 'E–x 图', { x: 1280, y: 196, size: 23, fill: SP_COL.beam, weight: 700, anchor: 'middle' });
+    mk('rect', { x: 1080, y: 240, width: 400, height: 80, fill: SP_COL.beam, 'fill-opacity': 0.28, stroke: SP_COL.beam, 'stroke-width': 2.4 }, ex);
+    T(ex, 'Ec', { x: 1280, y: 292, size: 24, fill: SP_COL.chalk, weight: 700, anchor: 'middle' });
+    mk('rect', { x: 1080, y: 440, width: 400, height: 80, fill: SP_COL.warm, 'fill-opacity': 0.28, stroke: SP_COL.warm, 'stroke-width': 2.4 }, ex);
+    T(ex, 'Ev', { x: 1280, y: 492, size: 24, fill: SP_COL.chalk, weight: 700, anchor: 'middle' });
+    mk('line', { x1: 1080, y1: 392, x2: 1480, y2: 392, stroke: SP_COL.light, 'stroke-width': 3, 'stroke-dasharray': '9 7' }, ex);
+    T(ex, 'EF', { x: 1280, y: 380, size: 22, fill: SP_COL.light, weight: 700, anchor: 'middle' });
+    T(ex, 'x →', { x: 1280, y: 556, size: 19, fill: SP_COL.dim, anchor: 'middle' });
+    const neutral = chCard(p, 1040, 590, 480, 96, SP_COL.light, m('c') - 0.3);
+    T(neutral, '电中性：正电荷 = 负电荷', { x: 1280, y: 632, size: 23, fill: SP_COL.light, weight: 700, anchor: 'middle' });
+    T(neutral, 'EF 停在哪，由它锁定', { x: 1280, y: 668, size: 20, fill: SP_COL.dim, weight: 600, anchor: 'middle' });
+  }],
+
+  ['q1', '随堂测验', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '随堂测验', '温度与分布');
+    const fig = spFermiLab(p, { x: 724, y: 158, w: 792, h: 512, title: '费米分布（参考图）' });
+    S.fig = fig;
+    chText(p, '升温抹宽台阶，与热激发增强是同一件事', 360, 700, m('a'), { size: 20, fill: SP_COL.dim, anchor: 'middle', weight: 600 });
+  }, {
+    ask: done => quiz({ x: 48, y: 155, w: 635, cls: 'side' }, [
+      { id: 'c-ch04-1', prompt: ['把温度调到 600 K 附近'],
+        build: spSliderTask(S.fig, { getVal: () => S.fig.getVal(), step: 25, min: 0, max: 900,
+          format: v => '当前温度 = ' + v + ' K', predicate: v => v >= 550 && v <= 650,
+          why: '温度越高，费米分布在 EF 附近抹平的范围越宽，约 ±5kBT。',
+          hintMsg: '滑杆单位是 K，目标六百。', answerVal: 600 }) },
+      { id: 'c-ch04-2', prompt: ['能量恰在费米能级处，占据概率是？'],
+        build: choice([['二分之一'], ['一'], ['零']], 0,
+          '把 E=EF 代入费米分布，指数为零，f=1/2；它表示概率标尺，不表示禁带中有电子。',
+          [null, '只有远低于 EF 时概率才接近一。', '只有远高于 EF 时概率才接近零。']) },
+    ], done, '随堂测验'),
+  }],
+
+  ['wrap', '本章小结', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '本章核心回顾', '数状态 × 占状态：载流子浓度');
+    chWrap(p, m, [
+      ['状态乘概率', '浓度 = ∫g(E)f(E)dE', SP_COL.beam, 'w1'],
+      ['态密度平方根', '费米能级是填充水位', SP_COL.good, 'w2'],
+      ['距离指数决定', '非简并浓度公式', SP_COL.warm, 'w3'],
+      ['乘积与电中性', 'n₀p₀ 恒定，EF 由电中性锁定', SP_COL.light, 'w4'],
+    ]);
+  }],
+
+  ['final', '章节综合练习', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '章节综合练习', '数状态 × 占状态：载流子浓度');
+  }, {
+    ask: done => quiz(SCREEN, [
+      { id: 'p-ch04-1', prompt: ['费米能级向导带底靠近时，n₀ 如何变？'],
+        build: choice([['指数增大'], ['线性增大'], ['不变']], 0,
+          'n₀=Nc·exp[-(Ec-EF)/kBT]，距离减小，指数因子迅速增大。',
+          [null, '依赖关系是指数，不是线性。', 'EF 位置正是决定 n₀ 的关键。']) },
+      { id: 'p-ch04-2', prompt: ['热平衡下掺杂使 n₀ 增大 100 倍，p₀ 如何变？'],
+        build: choice([['减小为百分之一'], ['也增大 100 倍'], ['不变']], 0,
+          'n₀p₀ 只由材料与温度决定，n₀ 增 100 倍则 p₀ 降为 1/100。',
+          [null, '乘积恒定，不可能同增。', '此消彼长，p₀ 必须减小。']) },
+      { id: 'p-ch04-3', prompt: ['有效状态密度 Nc 随温度如何变化？'],
+        build: choice([['正比于 T 的二分之三次方'], ['与温度无关'], ['正比于 T 的负一次方']], 0,
+          'Nc=2(mdn*kBT/2πħ²)^(3/2)，正比于 T^(3/2)。',
+          [null, 'Nc 含 T^(3/2) 因子。', '温度升高 Nc 增大而非减小。']) },
+    ], done, '章节综合练习'),
+  }],
+
+  ['finish', '完成成绩单', (m, D) => { panel(0); }, { ask: finishCard }],
+].map(([id, title, run, extra]) => ({ id, title, run, ...extra }));
+
+boot();
+</script>
+</body>
+</html>

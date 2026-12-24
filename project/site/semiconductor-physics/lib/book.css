@@ -1,0 +1,17 @@
+/* Semiconductor Physics book settings (overrides engine.css defaults; preserved across engine syncs). */
+:root {
+  --caption-chars: 56;
+  --board: #1d2b27;
+  --chalk: #f2efe6;
+}
+
+body {
+  font-family: "PingFang SC", "Microsoft YaHei", "Noto Sans SC", system-ui, -apple-system, sans-serif;
+}
+
+:root .sp-knob-hit {
+  cursor: ew-resize;
+}
+:root .sp-knob-hit.live {
+  touch-action: none;
+}

@@ -1,0 +1,255 @@
+<!doctype html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>第 11 章：倒格子与布里渊区</title>
+<link rel="icon" href="../../assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../lib/engine.css">
+<link rel="expect" href="#bar" blocking="render">
+</head>
+<body>
+<script src="../lib/engine.js"></script>
+<script src="../lib/mathjax.js"></script>
+<script src="../lib/solid.js"></script>
+<script src="audio/zh/timings.js"></script>
+<script>
+'use strict';
+const CHAPTER = { number: 11, title: '倒格子与布里渊区', minutes: 5, language: 'zh', next: '../ch12/' };
+
+const chText = (p, str, x, y, t0, { size = 24, fill = SS_COL.chalk, anchor = 'start', weight = 500 } = {}) => {
+  const e = T(p, str, { x, y, size, fill, anchor, weight, o: 0 });
+  show(e, t0, 0.45);
+  return e;
+};
+const chHeader = (p, kicker, titleStr, t0 = 0.08) => {
+  const g = G(p, { o: 0, y: -8 });
+  T(g, kicker, { x: 84, y: 66, size: 19, fill: SS_COL.dim, weight: 600 });
+  T(g, titleStr, { x: 84, y: 110, size: 37, fill: SS_COL.chalk, weight: 700 });
+  tw(g, { o: 1, y: 0 }, t0, 0.42, out);
+  return g;
+};
+const chCard = (p, x, y, w, h, stroke = SS_COL.dim, t0 = 0.18) => {
+  const g = G(p, { o: 0, y: 10 });
+  mk('rect', { x, y, width: w, height: h, rx: 14, fill: SS_COL.card, stroke, 'stroke-width': 2.2, 'stroke-opacity': 0.68 }, g);
+  tw(g, { o: 1, y: 0 }, t0, 0.42, out);
+  return g;
+};
+const chFormula = (p, tex, x, y, t0, { size = 30, fill = SS_COL.chalk, anchor = 'middle' } = {}) => {
+  const e = M(p, [TX(tex)], { x, y, size, fill, anchor, o: 0 });
+  show(e, t0, 0.5);
+  return e;
+};
+const Q1_CARD = { x: 48, y: 170, w: 452, cls: 'side' };
+
+const BEATS = [
+  ['intro', '倒格子与布里渊区', (m, D) => {
+    const g = G(scene, { o: 0, y: 18 });
+    T(g, 'UNIT 3 · 第 11 章', { x: 800, y: 150, size: 26, fill: SS_COL.beam, weight: 700, anchor: 'middle' });
+    T(g, '倒格子与布里渊区', { x: 800, y: 240, size: 62, fill: SS_COL.chalk, weight: 700, anchor: 'middle' });
+    T(g, '波矢空间的地图', { x: 800, y: 312, size: 30, fill: SS_COL.dim, anchor: 'middle' });
+    tw(g, { o: 1, y: 0 }, 0.12, 0.85, out);
+    const hero = G(scene, { o: 0 });
+    show(hero, m('a'), 0.5);
+    const cx = 800, cy = 560, S = 150;
+    for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) {
+      mk('circle', { cx: cx + i * 2 * S, cy: cy - j * 2 * S, r: 10, fill: SS_COL.dim }, hero);
+    }
+    const zone = mk('rect', { x: cx - S, y: cy - S, width: 2 * S, height: 2 * S, fill: SS_COL.beam, 'fill-opacity': 0.14, stroke: SS_COL.beam, 'stroke-width': 4, opacity: 0 }, hero);
+    tw(zone, { o: 1 }, m('b'), 0.7, out);
+    T(hero, '第一布里渊区', { x: cx, y: cy - S - 24, size: 26, fill: SS_COL.beam, weight: 700, anchor: 'middle' });
+    T(hero, '倒空间的原胞', { x: cx, y: cy + S + 56, size: 23, fill: SS_COL.dim, anchor: 'middle' });
+    tw(g, { o: 0, y: -16 }, D - 0.75, 0.6);
+    hide(hero, D - 0.75, 0.6);
+  }],
+
+  ['reciprocal', '倒格子定义', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '01 · 倒格子', '正倒基矢点积 = 2πδij');
+    chFormula(p, String.raw`\mathbf{b}_1 = 2\pi\frac{\mathbf{a}_2\times\mathbf{a}_3}{\Omega}, \qquad \mathbf{a}_i\cdot\mathbf{b}_j = 2\pi\delta_{ij}`, 800, 300, m('a'), { size: 33, fill: SS_COL.beam });
+    const cards = [
+      ['正空间大', '倒空间小', SS_COL.good],
+      ['Ω · Ω* = (2π)³', '体积乘积恒定', SS_COL.light],
+      ['R · G = 2πm', '相位整周期', SS_COL.warm],
+    ];
+    cards.forEach(([a, b, col], i) => {
+      const x = 130 + i * 470;
+      const card = chCard(p, x, 410, 420, 240, col, m('b') + i * 0.5);
+      T(card, a, { x: x + 210, y: 510, size: 27, fill: col, weight: 700, anchor: 'middle' });
+      T(card, b, { x: x + 210, y: 574, size: 21, fill: SS_COL.dim, anchor: 'middle' });
+    });
+  }],
+
+  ['linkage', '正倒联动与傅里叶', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '02 · 傅里叶观点', '周期势只含倒格矢分量');
+    const stage = G(p, { o: 0 });
+    show(stage, 0.25, 0.5);
+    // real lattice spacing grows, reciprocal shrinks
+    const realDots = [], recDots = [];
+    for (let i = 0; i < 7; i++) {
+      realDots.push(mk('circle', { cy: 360, r: 14, fill: SS_COL.warm }, stage));
+      recDots.push(mk('circle', { cy: 620, r: 10, fill: SS_COL.beam }, stage));
+    }
+    T(stage, '正格子（间距 a）', { x: 800, y: 292, size: 23, fill: SS_COL.warm, weight: 700, anchor: 'middle' });
+    T(stage, '倒格子（间距 2π/a）', { x: 800, y: 700, size: 23, fill: SS_COL.beam, weight: 700, anchor: 'middle' });
+    prog(q => {
+      const a = 90 + q * 90;
+      realDots.forEach((d, i) => d.setAttribute('cx', String(800 + (i - 3) * a)));
+      const b = 260 - q * 130;
+      recDots.forEach((d, i) => d.setAttribute('cx', String(800 + (i - 3) * b)));
+    }, m('a'), ssDur(m('a'), 9, D), io);
+    chFormula(p, String.raw`V(\mathbf{r}) = \sum_{\mathbf{G}} V_{\mathbf{G}}\,e^{i\mathbf{G}\cdot\mathbf{r}}`, 800, 812, m('b'), { size: 31, fill: SS_COL.light });
+  }],
+
+  ['planes', '倒格矢与晶面', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '03 · 晶面对应', 'G 垂直晶面，长 2π/d');
+    const stage = G(p, { o: 0 });
+    show(stage, 0.25, 0.5);
+    for (let i = 0; i < 5; i++) {
+      const x = 420 + i * 170;
+      const ln = mk('line', { x1: x, y1: 300, x2: x - 90, y2: 680, stroke: SS_COL.beam, 'stroke-width': 4, opacity: 0 }, stage);
+      tw(ln, { o: 1 }, m('a') + i * 0.35, 0.45, out);
+    }
+    const arrow = G(stage, { o: 0 });
+    show(arrow, m('b'), 0.5);
+    ssArrow(arrow, 520, 560, 1020, 420, { color: SS_COL.warm, width: 6, head: 20 });
+    T(arrow, 'G_hkl', { x: 1060, y: 420, size: 27, fill: SS_COL.warm, weight: 700 });
+    T(stage, '晶面族 (hkl)', { x: 800, y: 252, size: 25, fill: SS_COL.beam, weight: 700, anchor: 'middle' });
+    chFormula(p, String.raw`|\mathbf{G}_{hkl}| = \frac{2\pi}{d_{hkl}}`, 800, 800, m('b') + 0.6, { size: 34, fill: SS_COL.warm });
+  }],
+
+  ['bz', '布里渊区构造', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '04 · 布区构造', '垂直平分面逐条围拢');
+    const fig = ssBZExplorer(p, { x: 300, y: 160, w: 1000, h: 580, init: { kx: 0, ky: 0 } });
+    prog(q => fig.to({ kx: q * 0.8, ky: q * 0.45 }), m('a'), ssDur(m('a'), 9, D), io);
+    chText(p, '倒空间 WS 原胞', 110, 330, m('a') + 0.6, { size: 21, fill: SS_COL.beam, weight: 600 });
+    chText(p, '各布区体积相等', 110, 430, m('b'), { size: 21, fill: SS_COL.chalk });
+    chText(p, '面积是二维说法', 110, 530, m('b') + 0.8, { size: 20, fill: SS_COL.dim });
+  }],
+
+  ['q1', '随堂测验 1', () => {
+    const p = panel(0);
+    chHeader(p, '随堂测验 1 · 交互实验', '把 k 拖到区边界');
+    const fig = ssBZExplorer(p, { x: 540, y: 160, w: 990, h: 580, init: { kx: 0.2, ky: 0.1 } });
+    S.q1Fig = fig;
+  }, {
+    ask: done => quiz(Q1_CARD, [
+      {
+        id: 'c-bz-drag',
+        prompt: ['拖动右侧「kx」滑杆（或聚焦后按 ← / →），把 k 点拖到区边界 kx ≈ 1（π/a），触发布拉格反射。'],
+        build: ssSliderTask(
+          { live: (on, cb) => S.q1Fig.live(on, cb), to: v => S.q1Fig.to({ kx: v }) },
+          {
+            getVal: () => S.q1Fig.getKx(),
+            step: 0.05, min: -1.25, max: 1.25,
+            format: v => `当前 kx = ${v.toFixed(2)} π/a`,
+            predicate: v => Math.abs(v) >= 0.93 && Math.abs(v) <= 1.07,
+            why: '正确！k 触到区边界满足布拉格条件，波被强散射。',
+            hintMsg: '还不对：kx 需接近 ±1。继续拖动 kx 滑杆。',
+            answerVal: 1,
+            hint: '拖动 kx 滑杆或按 ← / → 调整，按 Enter 检查',
+          }),
+      },
+      {
+        id: 'c-bz-meaning',
+        prompt: ['布里渊区边界对电子波的意义是：'],
+        build: choice(
+          [['强散射，能隙打开的种子'], ['电子速度最大'], ['态密度为零']],
+          0,
+          '正确！区边界布拉格反射使电子波成驻波，第十七章劈裂出禁带。',
+          [null, '区边界群速度为零。', '态密度不为零。']),
+      },
+    ], done, '随堂测验 1'),
+  }],
+
+  ['bragg', '布拉格反射意义', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '05 · 物理意义', '边界上波被强散射');
+    const fig = ssBZExplorer(p, { x: 300, y: 160, w: 1000, h: 580, init: { kx: 0.4, ky: 0 } });
+    prog(q => fig.to({ kx: 0.4 + q * 0.6, ky: 0 }), m('a'), ssDur(m('a'), 9, D), io);
+    chText(p, '光：衍射增强', 110, 330, m('a') + 0.6, { size: 22, fill: SS_COL.light, weight: 600 });
+    chText(p, '电子：禁带种子', 110, 430, m('b'), { size: 22, fill: SS_COL.bad, weight: 600 });
+    chText(p, 'ch17 回收', 110, 530, m('b') + 0.8, { size: 20, fill: SS_COL.dim });
+  }],
+
+  ['shapes', '三种布区形状', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '06 · 布区形状', '立方体 / 十二面体 / 截角八面体');
+    const cards = [
+      ['简单立方', '第一布区：立方体', '倒格子仍 SC', SS_COL.dim],
+      ['BCC', '菱形十二面体', '倒格子 FCC', SS_COL.beam],
+      ['FCC', '截角八面体', '倒格子 BCC · Si 用它', SS_COL.good],
+    ];
+    cards.forEach(([title, a, b, col], i) => {
+      const x = 130 + i * 470;
+      const card = chCard(p, x, 270, 420, 340, col, m('a') + i * 0.5);
+      T(card, title, { x: x + 210, y: 372, size: 30, fill: col, weight: 700, anchor: 'middle' });
+      T(card, a, { x: x + 210, y: 466, size: 23, fill: SS_COL.chalk, weight: 600, anchor: 'middle' });
+      T(card, b, { x: x + 210, y: 526, size: 20, fill: SS_COL.dim, anchor: 'middle' });
+    });
+    chText(p, '正倒格子互换：BCC ↔ FCC，简单立方自对偶。', 800, 720, m('b'),
+      { size: 25, fill: SS_COL.light, weight: 600, anchor: 'middle' });
+  }],
+  ['wrap', '本章小结', (m) => {
+    const p = panel(0);
+    chHeader(p, '本章核心回顾', '四要点回顾');
+    const items = [
+      ['倒格子与正格子互为傅里叶伙伴。', 'w1', SS_COL.beam],
+      ['G 垂直晶面、长 2π/d。', 'w2', SS_COL.warm],
+      ['第一布区是倒空间 WS 原胞。', 'w3', SS_COL.good],
+      ['下一单元让原子动起来。', 'w4', SS_COL.light],
+    ];
+    items.forEach(([str, mark, col], i) => {
+      const y = 225 + i * 128;
+      const g = G(p, { x: -18, y, o: 0 });
+      mk('rect', { x: 110, y: -44, width: 1380, height: 96, rx: 14, fill: SS_COL.card, stroke: col, 'stroke-width': 2, 'stroke-opacity': 0.55 }, g);
+      mk('circle', { cx: 168, cy: 4, r: 25, fill: col }, g);
+      T(g, String(i + 1), { x: 168, y: 14, size: 27, fill: SS_COL.board, weight: 700, anchor: 'middle' });
+      T(g, str, { x: 224, y: 14, size: 26, fill: SS_COL.chalk, weight: 600 });
+      tw(g, { o: 1, x: 0 }, m(mark), 0.55, out);
+    });
+  }],
+
+  ['final', '章节综合练习', () => {
+    panel(0);
+  }, {
+    ask: done => quiz(SCREEN, [
+      {
+        id: 'p-reciprocal-vol',
+        prompt: ['正、倒原胞体积关系是：'],
+        build: choice(
+          [['Ω·Ω* = (2π)³'], ['Ω = Ω*'], ['Ω + Ω* = 2π']],
+          0,
+          '正确！正空间越大倒空间越小，乘积恒定。',
+          [null, '一般不相等。', '是乘积关系。']),
+      },
+      {
+        id: 'p-bz-def',
+        prompt: ['第一布里渊区是：'],
+        build: choice(
+          [['倒格矢垂直平分面围住原点的区域'], ['正格子原胞'], ['费米球']],
+          0,
+          '正确！即倒空间的 WS 原胞。',
+          [null, '那是正空间概念。', '费米球是 k 空间填充。']),
+      },
+      {
+        id: 'p-g-plane',
+        prompt: ['倒格矢 G_hkl 与 (hkl) 晶面族的关系：'],
+        build: choice(
+          [['垂直，长度 2π/d'], ['平行，长度 d'], ['无关']],
+          0,
+          '正确！面间距越小倒格矢越长。',
+          [null, '是垂直关系。', '一一对应。']),
+      },
+    ], done, '章节综合练习'),
+  }],
+  ['finish', '完成成绩单', () => { panel(0); }, { ask: finishCard }],
+].map(([id, title, run, extra]) => ({ id, title, run, ...extra }));
+
+boot();
+</script>
+</body>
+</html>

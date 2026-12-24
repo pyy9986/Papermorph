@@ -1,0 +1,451 @@
+<!doctype html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>第 7 章：材料决定成败：介电层、铜与环氧模塑料</title>
+<link rel="icon" href="../../assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../lib/engine.css">
+<link rel="expect" href="#bar" blocking="render">
+</head>
+<body>
+<script src="../lib/engine.js"></script>
+<script src="../lib/mathjax.js"></script>
+<script src="../lib/icpkg.js"></script>
+<script src="audio/zh/timings.js"></script>
+<script>
+'use strict';
+const CHAPTER = { number: 7, title: '材料决定成败：介电层、铜与环氧模塑料', minutes: 6, language: 'zh', next: '../ch08/' };
+
+/* ---------- chapter helpers (hand-tuned for this chapter) ---------- */
+const chText = (p, str, x, y, t0, { size = 24, fill = ICPKG_COL.chalk, anchor = 'start', weight = 500 } = {}) => {
+  const e = T(p, str, { x, y, size, fill, anchor, weight, o: 0 });
+  show(e, t0, 0.45);
+  return e;
+};
+const chHeader = (p, kicker, titleStr, t0 = 0.08) => {
+  const g = G(p, { o: 0, y: -8 });
+  T(g, kicker, { x: 84, y: 66, size: 19, fill: ICPKG_COL.dim, weight: 600 });
+  T(g, titleStr, { x: 84, y: 110, size: 37, fill: ICPKG_COL.chalk, weight: 700 });
+  tw(g, { o: 1, y: 0 }, t0, 0.42, out);
+  return g;
+};
+const chCard = (p, x, y, w, h, stroke = ICPKG_COL.dim, t0 = 0.18) => {
+  const g = G(p, { o: 0, y: 10 });
+  mk('rect', { x, y, width: w, height: h, rx: 14, fill: ICPKG_COL.card, stroke, 'stroke-width': 2.2, 'stroke-opacity': 0.68 }, g);
+  tw(g, { o: 1, y: 0 }, t0, 0.42, out);
+  return g;
+};
+
+const Q1_CARD = { x: 48, y: 170, w: 452, cls: 'side' };
+const FINAL_ROWS = [
+  {
+    parts: [TX(String.raw`\text{高温 PBO 延伸率 } `), { box: '100' }, TX(String.raw`\ \%\text{，为六材料最高}`)],
+    why: '高温 PBO 延伸率 100%，六材料最高（L11 p37）。',
+    hint: '参数表按延伸率排序第一行。',
+  },
+  {
+    parts: [TX(String.raw`\text{模压成型需超过 } `), { box: '40' }, TX(String.raw`\ \%\text{ 固化度}`)],
+    why: '模压成型需要超过 40% 固化度（L11 p43）。',
+    hint: '固化曲线族的虚线。',
+  },
+  {
+    parts: [TX(String.raw`\text{四种 EMC 填充量 } `), { box: '85' }, TX(String.raw`\sim 90\ \mathrm{wt\%}`)],
+    why: '四种代表性 EMC 填充量 85/90/89/88 wt%（L11 p45）。',
+    hint: 'EMC 参数表第一行。',
+  },
+];
+
+/* ---------- BEATS (15 beats, matching narration.zh.json) ---------- */
+const BEATS = [
+  ['intro', '材料三件套', (m, D) => {
+    const g = G(scene, { o: 0, y: 18 });
+    T(g, 'UNIT 2 · 第 7 章 · FO-WLP 材料', { x: 800, y: 104, size: 26, fill: ICPKG_COL.bump, weight: 700, anchor: 'middle' });
+    T(g, '材料决定成败', { x: 800, y: 186, size: 64, fill: ICPKG_COL.chalk, weight: 700, anchor: 'middle' });
+    T(g, '介电层 · 铜 · 环氧模塑料', { x: 800, y: 256, size: 38, fill: ICPKG_COL.dim, weight: 600, anchor: 'middle' });
+    tw(g, { o: 1, y: 0 }, 0.12, 0.85, out);
+    const hero = G(scene, { o: 0 });
+    show(hero, m('a'), 0.4);
+    const mats = [
+      ['介电层', '绝缘 + 支撑', ICPKG_COL.emc, 180],
+      ['铜导体', 'RDL 电路', ICPKG_COL.cu, 600],
+      ['环氧模塑料', '埋芯片扩面积', ICPKG_COL.bump, 1020],
+    ];
+    mats.forEach(([label, sub, col, x], i) => {
+      const b = G(hero, { x, y: 430, o: 0 });
+      mk('rect', { x: 0, y: 0, width: 400, height: 170, rx: 14, fill: col, opacity: 0.3, stroke: col, 'stroke-width': 2.6 }, b);
+      T(b, label, { x: 200, y: 82, size: 34, fill: ICPKG_COL.chalk, weight: 700, anchor: 'middle' });
+      T(b, sub, { x: 200, y: 128, size: 21, fill: col, weight: 600, anchor: 'middle' });
+      tw(b, { o: 1, y: 400 }, m('a') + 0.3 + i * 0.6, 0.65, out);
+    });
+    T(hero, '逐件过要求 · 看参数表 · 算固化账', { x: 800, y: 692, size: 27, fill: ICPKG_COL.emc, weight: 700, anchor: 'middle' });
+    tw(g, { o: 0, y: -16 }, D - 0.75, 0.6);
+    hide(hero, D - 0.75, 0.6);
+  }],
+
+  ['map', '材料剖面地图', (m) => {
+    const p = panel(0);
+    chHeader(p, '01 · 材料体系（L11 p32）', '剖面上的四个位置');
+    const stage = G(p, { o: 0 });
+    show(stage, m('a'), 0.5);
+    const cx = 560;
+    mk('rect', { x: cx - 400, y: 300, width: 800, height: 200, rx: 12, fill: ICPKG_COL.emc, opacity: 0.26, stroke: ICPKG_COL.emc, 'stroke-width': 2.6 }, stage);
+    T(stage, '模塑化合物 EMC', { x: cx - 380, y: 344, size: 19, fill: ICPKG_COL.emc, weight: 700 });
+    mk('rect', { x: cx - 180, y: 336, width: 360, height: 124, rx: 9, fill: ICPKG_COL.si, opacity: 0.85, stroke: ICPKG_COL.board, 'stroke-width': 2 }, stage);
+    T(stage, 'IC', { x: cx, y: 410, size: 26, fill: ICPKG_COL.board, weight: 700, anchor: 'middle' });
+    [-120, -40, 40, 120].forEach(dx => mk('rect', { x: cx + dx - 26, y: 460, width: 52, height: 18, fill: ICPKG_COL.bump, stroke: ICPKG_COL.board, 'stroke-width': 1.4 }, stage));
+    mk('rect', { x: cx - 400, y: 500, width: 800, height: 62, fill: ICPKG_COL.emc, opacity: 0.5 }, stage);
+    T(stage, 'RDL 介电层', { x: cx - 380, y: 540, size: 19, fill: ICPKG_COL.board, weight: 700 });
+    [-320, -190, -64, 64, 190, 320].forEach((dx, i) =>
+      mk('path', { d: `M${cx + (i - 2.5) * 52} 478 L${cx + dx} 544`, stroke: ICPKG_COL.cu, 'stroke-width': 5, fill: 'none' }, stage));
+    T(stage, '铜导电层', { x: cx + 250, y: 540, size: 19, fill: ICPKG_COL.cu, weight: 700 });
+    [-320, -190, -64, 64, 190, 320].forEach(dx =>
+      mk('circle', { cx: cx + dx, cy: 606, r: 24, fill: ICPKG_COL.bump, stroke: ICPKG_COL.board, 'stroke-width': 2 }, stage));
+    const side = G(p);
+    chText(side, 'RDL 材料 = 介电层 + 导电层', 1040, 300, m('a') + 0.4, { size: 22, fill: ICPKG_COL.chalk, weight: 700 });
+    chText(side, '互连 Al–Cu 界面', 1040, 350, m('a') + 0.8, { size: 21, fill: ICPKG_COL.chalk });
+    chText(side, '模塑化合物包覆', 1040, 400, m('a') + 1.2, { size: 21, fill: ICPKG_COL.chalk });
+    chText(side, '两大发展领域（p32）', 1040, 490, m('b'), { size: 23, fill: ICPKG_COL.bump, weight: 700 });
+    chText(side, '低温可光敏成像聚合物电介质', 1040, 540, m('b') + 0.4, { size: 21, fill: ICPKG_COL.emc, weight: 600 });
+    chText(side, '环氧模塑料 EMC', 1040, 586, m('b') + 0.8, { size: 21, fill: ICPKG_COL.emc, weight: 600 });
+    chText(side, '低温：布线做在模塑晶圆上，防翘曲', 1040, 676, m('c'), { size: 20, fill: ICPKG_COL.bad, weight: 600 });
+  }],
+
+  ['req', '介电层的要求与谱系', (m) => {
+    const p = panel(0);
+    chHeader(p, '02 · RDL 介电层（L11 p33–p35）', '低损耗、低模量、低温工艺');
+    const reqs = [
+      ['电基础', '低介电常数 · 低损耗正切 · 高电阻率 · 可光致图形化（p33）', ICPKG_COL.si, m('a')],
+      ['抗翘曲', '低弹性模量 + 低温工艺，减小 CTE 差异弯曲（p33）', ICPKG_COL.emc, m('b')],
+      ['可靠性', '过温度循环与 HTS；低模量高断裂伸长率最好（p34）', ICPKG_COL.bump, m('c')],
+      ['工艺耐受', '耐等离子清洗/涂胶显影/电镀/剥离/种子层刻蚀；黏附钝化层（p34）', ICPKG_COL.cu, m('c') + 0.6],
+    ];
+    reqs.forEach(([title, sub, col, t0], i) => {
+      const y = 220 + i * 108;
+      const g = G(p, { o: 0, x: -20 });
+      mk('rect', { x: 84, y, width: 980, height: 88, rx: 12, fill: ICPKG_COL.card, stroke: col, 'stroke-width': 2, 'stroke-opacity': 0.55 }, g);
+      T(g, title, { x: 124, y: y + 56, size: 24, fill: col, weight: 700 });
+      T(g, sub, { x: 268, y: y + 54, size: 20, fill: ICPKG_COL.chalk, weight: 600 });
+      tw(g, { o: 1, x: 0 }, t0, 0.5, out);
+    });
+    const fam = chCard(p, 1100, 220, 416, 420, ICPKG_COL.emc, m('b') + 0.4);
+    T(fam, '材料谱系（p35）', { x: 1308, y: 282, size: 24, fill: ICPKG_COL.emc, weight: 700, anchor: 'middle' });
+    [['PI 聚酰亚胺', '高温固化 350~390 ℃'], ['PBO 聚苯并噁唑', '高温固化 300~350 ℃'], ['BCB 苯并环丁烯', '最早光成像介质之一'], ['酚醛树脂', '低温固化路线']].forEach(([a, b], i) => {
+      T(fam, a, { x: 1140, y: 348 + i * 76, size: 21, fill: ICPKG_COL.chalk, weight: 700 });
+      T(fam, b, { x: 1140, y: 380 + i * 76, size: 17, fill: ICPKG_COL.dim, weight: 600 });
+    });
+    chText(p, 'BCB 因脆性、断裂伸长率低被 PI 取代，热循环致界面开裂（p35）；平面化靠自平面化或化学机械抛光 CMP（p34，校正漏字）。',
+      800, 706, m('c') + 1.2, { size: 19, fill: ICPKG_COL.dim, weight: 600, anchor: 'middle' });
+  }],
+
+  ['factors', '选材竞争因素表', (m) => {
+    const p = panel(0);
+    chHeader(p, '03 · 介电材料选择因素（L11 p36）', '三类因素，没有全能冠军');
+    const groups = [
+      ['工艺条件', ICPKG_COL.si, m('a'), ['涂布数量', '涂层均匀性', '薄膜厚度范围', '成像速度', '分辨率', '颗粒缺陷率', '纯度', '周期时间']],
+      ['材料特性', ICPKG_COL.emc, m('b'), ['热机械性能（Tg、CTE、E）', '机械性能（E、延伸率、强度）', '电特性（介电常数/损耗）', '抗化学腐蚀', '黏附性']],
+      ['FO-WLP 兼容性', ICPKG_COL.bump, m('c'), ['旋转涂覆', '曝光类型（宽带 / i-线 / 激光）', '翘曲', '热特性']],
+    ];
+    groups.forEach(([title, col, t0, rows], i) => {
+      const x = 84 + i * 492;
+      const card = chCard(p, x, 220, 460, 440, col, t0);
+      T(card, title, { x: x + 230, y: 286, size: 26, fill: col, weight: 700, anchor: 'middle' });
+      rows.forEach((row, k) => {
+        const g = G(card, { o: 0 });
+        mk('rect', { x: x + 36, y: 318 + k * 42, width: 388, height: 34, rx: 8, fill: col, opacity: 0.14 }, g);
+        T(g, row, { x: x + 230, y: 341 + k * 42, size: 17, fill: ICPKG_COL.chalk, weight: 600, anchor: 'middle' });
+        show(g, t0 + 0.3 + k * 0.22, 0.4);
+      });
+    });
+    chText(p, '另须权衡：与 EMC 晶圆/面板相容性、环保、二次资源、成本与知识产权（p36）。',
+      800, 724, m('c') + 0.8, { size: 20, fill: ICPKG_COL.dim, weight: 600, anchor: 'middle' });
+  }],
+
+  ['table', '六材料性能表', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '04 · 聚合物介电性能表（L11 p37）', '排序换维度，点行读全表');
+    const fig = icpkgDielectricExplorer(p, { x: 84, y: 170, w: 1010, h: 570, init: { sort: 'cure', sel: 3 } });
+    prog(q => {
+      const sorts = ['cure', 'elong', 'tg', 'eps'];
+      fig.to({ sort: sorts[Math.min(3, Math.floor(q * 4))], sel: Math.min(5, Math.floor(q * 6)) });
+    }, m('b'), icpkgDur(m('b'), 11, D), lin);
+    const side = G(p);
+    chText(side, '高温固化：PI / PBO', 1130, 280, m('a'), { size: 22, fill: ICPKG_COL.bad, weight: 700 });
+    chText(side, '300 ℃ 以上', 1130, 326, m('a') + 0.4, { size: 20, fill: ICPKG_COL.chalk });
+    chText(side, '低温固化：酚醛/PBO/BCB/PI', 1130, 410, m('a') + 0.9, { size: 21, fill: ICPKG_COL.emc, weight: 700 });
+    chText(side, '200~220 ℃', 1130, 456, m('a') + 1.3, { size: 20, fill: ICPKG_COL.chalk });
+    chText(side, 'PBO 延伸率 100% 最高', 1130, 550, m('c'), { size: 22, fill: ICPKG_COL.bump, weight: 700 });
+    chText(side, 'BCB 脆性被 PI 取代（p35）', 1130, 596, m('c') + 0.4, { size: 20, fill: ICPKG_COL.chalk });
+    chText(side, 'CTE 单位 ppm/℃（=×10⁻⁶/℃）', 1130, 680, m('c') + 0.9, { size: 18, fill: ICPKG_COL.dim });
+  }],
+
+  ['q1', '随堂测验 1', () => {
+    const p = panel(0);
+    chHeader(p, '随堂测验 1 · 交互实验', '在表里找冠军');
+    const fig = icpkgDielectricExplorer(p, { x: 540, y: 170, w: 990, h: 570, init: { sort: 'cure', sel: 0 } });
+    S.q1Fig = fig;
+  }, {
+    ask: done => quiz(Q1_CARD, [
+      {
+        id: 'c-dielectric-pick',
+        prompt: ['点右侧表格行（可先按延伸率排序），选中延伸率最高的材料。'],
+        build: (body, api) => {
+          const status = document.createElement('div');
+          status.style.cssText = 'margin:8px 0 4px;font-size:17px;color:#b5c4be;';
+          const update = () => { status.textContent = `当前选中：${S.q1Fig.getSelName()}`; };
+          body.appendChild(status);
+          S.q1Fig.live(true, update);
+          update();
+          return {
+            check() {
+              const ok = S.q1Fig.getSelName() === '高温 PBO';
+              api.grade(ok, ok ? '正确！高温 PBO 延伸率 100%，六材料最高（p37）。' : '还没选对：按延伸率排序，第一行就是它。');
+            },
+            reveal() { S.q1Fig.to({ sort: 'elong', sel: 1 }); update(); },
+            lock() { S.q1Fig.live(false); },
+            hint: '点表格行选中，按 Enter 检查',
+          };
+        },
+      },
+      {
+        id: 'c-best-dielectric',
+        prompt: ['（作业题 3，p88）FO-WLP 最佳介电材料及原因？'],
+        build: choice(
+          [
+            ['光敏 PI 或 PBO：可光致图形化、低温固化路线成熟、性能均衡'],
+            ['BCB：延伸率最高、最不脆'],
+            ['酚醛：介电常数最低'],
+          ],
+          0,
+          '正确！光敏 PI 或 PBO（答案 p89，本课校正并列表述）。',
+          [
+            null,
+            'BCB 脆性、延伸率仅 28%，已被 PI 取代（p35、p37）。',
+            '酚醛介电常数 3.5 并列最高（p37）。',
+          ]),
+      },
+    ], done, '随堂测验 1'),
+  }],
+
+  ['copper', '铜导体', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '05 · 导体（L11 p38）', '铜：各级电子部件最好的导体');
+    const stage = G(p, { o: 0 });
+    show(stage, m('a'), 0.5);
+    // RDL copper lines growing over dielectric, layer by layer.
+    mk('rect', { x: 240, y: 520, width: 1120, height: 70, rx: 10, fill: ICPKG_COL.emc, opacity: 0.4 }, stage);
+    T(stage, '介电层', { x: 800, y: 564, size: 20, fill: ICPKG_COL.board, weight: 700, anchor: 'middle' });
+    const traces = [];
+    for (let i = 0; i < 7; i++) {
+      const x0 = 320 + i * 160;
+      traces.push(path(stage, `M${x0} 520 L${x0} 430 L${x0 + 90} 430 L${x0 + 90} 350`, { stroke: ICPKG_COL.cu, 'stroke-width': 13, fill: 'none', 'stroke-linecap': 'round' }, { d: 0 }));
+      mk('circle', { cx: x0, cy: 606, r: 20, fill: ICPKG_COL.bump, stroke: ICPKG_COL.board, 'stroke-width': 2 }, stage);
+    }
+    traces.forEach((t, i) => draw(t, m('c') + i * 0.35, 1.4));
+    T(stage, '种子层 → 电镀 → 图形化：铜线一层层长出来（剖面示意）', { x: 800, y: 300, size: 21, fill: ICPKG_COL.cu, weight: 700, anchor: 'middle' });
+    const reasons = ['导电、导热', '来源丰富', '易于沉积', '图案可加工'];
+    reasons.forEach((r, i) => {
+      const g = G(p, { o: 0, y: 14 });
+      mk('rect', { x: 240 + i * 290, y: 656, width: 250, height: 58, rx: 29, fill: ICPKG_COL.cu, opacity: 0.18, stroke: ICPKG_COL.cu, 'stroke-width': 2 }, g);
+      T(g, r, { x: 365 + i * 290, y: 694, size: 21, fill: ICPKG_COL.cu, weight: 700, anchor: 'middle' });
+      tw(g, { o: 1, y: 0 }, m('b') + i * 0.35, 0.5, out);
+    });
+    chText(p, 'p38 课件仅一句话无配图，本页剖面为自绘示意。', 800, 216, m('a') + 0.4, { size: 19, fill: ICPKG_COL.dim, weight: 600, anchor: 'middle' });
+  }],
+
+  ['emc', '环氧模塑料的要求', (m) => {
+    const p = panel(0);
+    chHeader(p, '06 · 环氧模塑料 EMC（L11 p39）', '最重要的封装材料之一');
+    const stage = G(p, { o: 0 });
+    show(stage, m('a'), 0.5);
+    mk('circle', { cx: 420, cy: 452, r: 210, fill: ICPKG_COL.emc, opacity: 0.2, stroke: ICPKG_COL.emc, 'stroke-width': 3 }, stage);
+    [[-90, -70], [90, -70], [-90, 70], [90, 70], [0, 0]].forEach(([dx, dy]) =>
+      mk('rect', { x: 420 + dx - 52, y: 452 + dy - 34, width: 104, height: 68, rx: 8, fill: ICPKG_COL.si, opacity: 0.85, stroke: ICPKG_COL.board, 'stroke-width': 1.8 }, stage));
+    T(stage, '分离的芯片 → 压模重构晶圆', { x: 420, y: 716, size: 20, fill: ICPKG_COL.emc, weight: 700, anchor: 'middle' });
+    const reqs = ['低温快速固化', '固化收缩最小', '固化后低翘曲', '成型性优异', '无流痕', '低成本'];
+    reqs.forEach((r, i) => {
+      const g = G(p, { o: 0, x: 24 });
+      const y = 240 + i * 72;
+      mk('rect', { x: 800, y: y - 30, width: 560, height: 58, rx: 12, fill: ICPKG_COL.card, stroke: i === 1 ? ICPKG_COL.bad : ICPKG_COL.emc, 'stroke-width': 2, 'stroke-opacity': 0.6 }, g);
+      T(g, r, { x: 1080, y: y + 8, size: 23, fill: i === 1 ? ICPKG_COL.bad : ICPKG_COL.chalk, weight: 700, anchor: 'middle' });
+      tw(g, { o: 1, x: 0 }, m('b') + i * 0.35, 0.5, out);
+    });
+    chText(p, '固化收缩是重要因素：直接关系位移与翘曲（p39）', 1080, 716, m('c'), { size: 20, fill: ICPKG_COL.bad, weight: 700, anchor: 'middle' });
+    // Shrinkage inset: die outline before/after cure, offset exaggerated.
+    const inset = G(p, { o: 0 });
+    show(inset, m('c') + 0.4, 0.5);
+    mk('rect', { x: 300, y: 700, width: 240, height: 52, rx: 9, fill: 'none', stroke: ICPKG_COL.dim, 'stroke-width': 2.4, 'stroke-dasharray': '7 6' }, inset);
+    mk('rect', { x: 322, y: 706, width: 196, height: 40, rx: 8, fill: ICPKG_COL.si, opacity: 0.85 }, inset);
+    T(inset, '收缩后', { x: 420, y: 732, size: 17, fill: ICPKG_COL.board, weight: 700, anchor: 'middle' });
+    icpkgArrow(inset, 300, 726, 318, 726, { color: ICPKG_COL.bad, width: 3.2, head: 10 });
+    icpkgArrow(inset, 540, 726, 522, 726, { color: ICPKG_COL.bad, width: 3.2, head: 10 });
+    T(inset, '虚线为固化前（放大示意）', { x: 420, y: 782, size: 16, fill: ICPKG_COL.dim, weight: 600, anchor: 'middle' });
+  }],
+
+  ['causal', '配方-属性-需求因果链', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '07 · EMC 配方因果链（L11 p40–p42）', '填料主导低 CTE');
+    const fig = icpkgFillerExplorer(p, { x: 84, y: 170, w: 1010, h: 570, init: { filler: 66 } });
+    prog(q => fig.to({ filler: 66 + q * 24 }), m('c'), icpkgDur(m('c'), 10, D), io);
+    const side = G(p);
+    chText(side, '组分：树脂 / 弹性体 / 填料', 1130, 260, m('a'), { size: 21, fill: ICPKG_COL.chalk, weight: 700 });
+    chText(side, '催化剂 / 添加剂（p40）', 1130, 306, m('a') + 0.4, { size: 20, fill: ICPKG_COL.chalk });
+    chText(side, '低翘曲 = 高 Tg + 低模量 + 低 CTE', 1130, 396, m('b'), { size: 20, fill: ICPKG_COL.emc, weight: 700 });
+    chText(side, '低 CTE 以填料为主、树脂为辅', 1130, 442, m('b') + 0.4, { size: 20, fill: ICPKG_COL.chalk });
+    chText(side, '低温固化靠高活性催化剂', 1130, 532, m('b') + 1.0, { size: 20, fill: ICPKG_COL.chalk });
+    chText(side, '少流痕靠流动性；黏附靠添加剂', 1130, 578, m('b') + 1.4, { size: 20, fill: ICPKG_COL.chalk });
+    chText(side, '可靠性 = 黏附力与低应力之函数（p42）', 1130, 668, m('c') + 0.6, { size: 19, fill: ICPKG_COL.dim });
+  }],
+
+  ['cure', '固化曲线族', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '08 · 胶凝与固化（L11 p43）', '温度越高，胶凝越快');
+    const fig = icpkgCureExplorer(p, { x: 84, y: 170, w: 1010, h: 570, init: { temp: 120 } });
+    prog(q => fig.to({ temp: 120 + q * 30 }), m('c'), icpkgDur(m('c'), 10, D), io);
+    const side = G(p);
+    chText(side, '胶凝时间 = 模塑温度下', 1130, 280, m('a'), { size: 21, fill: ICPKG_COL.chalk, weight: 600 });
+    chText(side, '有效固化所需时间', 1130, 326, m('a') + 0.4, { size: 21, fill: ICPKG_COL.chalk, weight: 600 });
+    chText(side, '模压需 >40% 固化度', 1130, 430, m('b'), { size: 23, fill: ICPKG_COL.bump, weight: 700 });
+    chText(side, '150 ℃ 约 95 s', 1130, 530, m('c'), { size: 22, fill: ICPKG_COL.cu, weight: 700 });
+    chText(side, '120 ℃ 约 310 s', 1130, 576, m('c') + 0.4, { size: 22, fill: ICPKG_COL.si, weight: 700 });
+    chText(side, '时间为 p43 图读约值', 1130, 664, m('c') + 0.9, { size: 18, fill: ICPKG_COL.bad, weight: 600 });
+    chText(side, '另：液态针头分配 vs 固态料斗分配（p43）', 1130, 710, m('c') + 1.3, { size: 17, fill: ICPKG_COL.dim });
+  }],
+
+  ['q2', '随堂测验 2', () => {
+    const p = panel(0);
+    chHeader(p, '随堂测验 2 · 交互实验', '把固化温度推满');
+    const fig = icpkgCureExplorer(p, { x: 540, y: 170, w: 990, h: 570, init: { temp: 120 } });
+    S.q2Fig = fig;
+  }, {
+    ask: done => quiz(Q1_CARD, [
+      {
+        id: 'c-cure-slider',
+        prompt: ['拖动右侧温度滑杆（或聚焦后按 ← / →），把固化温度调到 150 ℃。'],
+        build: icpkgSliderTask(
+          { live: (on, cb) => S.q2Fig.live(on, cb), to: v => S.q2Fig.to(v) },
+          {
+            getVal: () => S.q2Fig.getTemp(),
+            step: 1, min: 120, max: 150,
+            format: v => `温度 = ${v.toFixed(0)} ℃，约 ${Math.round(S.q2Fig.getT40())} s 到 40%（图读约值）`,
+            predicate: v => v >= 149,
+            why: '正确！150 ℃ 约 95 s 到达 40% 固化度，胶凝最快（p43 图读约值）。',
+            hintMsg: '还没推满：温度越高胶凝越快，推到最右端。',
+            answerVal: 150,
+            hint: '拖动温度滑杆或按 ← / → 调整，按 Enter 检查',
+          }),
+      },
+      {
+        id: 'c-filler-cte',
+        prompt: ['降低 EMC 的 CTE、减芯片位移，主导旋钮是？'],
+        build: choice(
+          [
+            ['提高填料含量（树脂选择为辅）'],
+            ['多加催化剂'],
+            ['把固化温度降到室温'],
+          ],
+          0,
+          '正确！低 CTE 以填料含量为主，高填料还保共面性（p41）。',
+          [
+            null,
+            '催化剂管低温固化速度（p42）。',
+            '低温固化靠催化剂活性，不是降温（p42）。',
+          ]),
+      },
+    ], done, '随堂测验 2'),
+  }],
+
+  ['emc4', '四种 EMC 参数表', (m) => {
+    const p = panel(0);
+    chHeader(p, '09 · 四种代表性 EMC（L11 p45）', '参数相近，工艺性不同');
+    const rows = [
+      ['形态', d => d.kind], ['填充量 wt%', d => String(d.filler)], ['最大填料 μm', d => String(d.maxSize)],
+      ['黏度 Pa·s', d => d.visc], ['注塑 ℃/min', d => d.mold], ['Tg /℃', d => String(d.tg)],
+      ['弯曲模量 GPa', d => String(d.flex)], ['CTE1 ppm/℃', d => String(d.cte1)], ['CTE2 ppm/℃', d => String(d.cte2)],
+    ];
+    const colX = [420, 700, 940, 1180, 1420];
+    T(p, '性能', { x: colX[0], y: 224, size: 19, fill: ICPKG_COL.dim, weight: 700, anchor: 'middle' });
+    ['EMC-1', 'EMC-2', 'EMC-3', 'EMC-4'].forEach((n, i) =>
+      T(p, n, { x: colX[i + 1], y: 224, size: 20, fill: ICPKG_COL.emc, weight: 700, anchor: 'middle' }));
+    rows.forEach(([label, get], r) => {
+      const y = 268 + r * 48;
+      const g = G(p, { o: 0 });
+      mk('rect', { x: 220, y: y - 32, width: 1340, height: 42, rx: 8, fill: r % 2 ? ICPKG_COL.card : ICPKG_COL.si, opacity: r % 2 ? 0.7 : 0.12 }, g);
+      T(g, label, { x: colX[0], y, size: 19, fill: ICPKG_COL.dim, weight: 700, anchor: 'middle' });
+      ICPKG_EMC4.forEach((d, i) => T(g, get(d), { x: colX[i + 1], y, size: 20, fill: ICPKG_COL.chalk, weight: 600, anchor: 'middle' }));
+      show(g, m('a') + r * 0.28, 0.4);
+    });
+    chText(p, '固化条件统一 150 ℃ / 1 h；差异在流动性、收缩与对流痕/填充/位移/共面性影响（p45）。',
+      800, 724, m('c'), { size: 19, fill: ICPKG_COL.dim, weight: 600, anchor: 'middle' });
+    chText(p, '填料小 → 利薄封装与间隙填充，但更贵', 800, 762, m('c') + 0.5, { size: 19, fill: ICPKG_COL.bump, weight: 700, anchor: 'middle' });
+  }],
+
+  ['wrap', '翘曲松弛与收束', (m) => {
+    const p = panel(0);
+    chHeader(p, '10 · 翘曲松弛（L11 p44）+ 总结', '加热到 Tg 略上方，翘曲减九成');
+    const stage = G(p, { o: 0 });
+    show(stage, m('a'), 0.5);
+    const bowed = mk('path', { d: 'M240 420 Q800 300 1360 420', stroke: ICPKG_COL.bad, 'stroke-width': 16, fill: 'none', 'stroke-linecap': 'round' }, stage);
+    T(stage, '翘曲的重构晶圆', { x: 800, y: 300, size: 21, fill: ICPKG_COL.bad, weight: 700, anchor: 'middle' });
+    const flat = mk('path', { d: 'M240 560 L1360 560', stroke: ICPKG_COL.emc, 'stroke-width': 16, fill: 'none', 'stroke-linecap': 'round' }, stage);
+    put(flat, { o: 0 });
+    T(stage, '松弛后：翘曲减少高达 90%', { x: 800, y: 626, size: 23, fill: ICPKG_COL.emc, weight: 700, anchor: 'middle' });
+    tw(bowed, { o: 0.25 }, m('a') + 1.2, 1.2);
+    tw(flat, { o: 1 }, m('a') + 1.2, 1.2);
+    chText(p, '固化或焊球回流后加松弛步，利下游处理（p44）。', 800, 676, m('a') + 1.6, { size: 20, fill: ICPKG_COL.chalk, weight: 600, anchor: 'middle' });
+    chText(p, '介电选低温光成像聚合物 · 导体用铜 · EMC 靠填料压 CTE', 800, 730, m('b'), { size: 23, fill: ICPKG_COL.bump, weight: 700, anchor: 'middle' });
+  }],
+
+  ['final', '章节综合练习', () => {
+    panel(0);
+  }, {
+    ask: done => quiz(SCREEN, [
+      {
+        id: 'p-material-numbers',
+        prompt: ['填三个关键数值（课件定值）：'],
+        build: blanks(FINAL_ROWS),
+      },
+      {
+        id: 'p-lowmod',
+        prompt: ['（作业题 6，p88）低模量 EMC 对翘曲与可靠性影响？'],
+        build: choice(
+          [
+            ['减翘曲与芯片应力、提器件级可靠性；但焊点应变增、降板级可靠性'],
+            ['全面改善所有可靠性'],
+            ['只影响成本，不影响可靠性'],
+          ],
+          0,
+          '正确！低模量是器件级与板级之间的权衡（答案 p90）。',
+          [
+            null,
+            '热循环形变大、焊点应变增，板级可靠性下降（p90）。',
+            '模量直接决定应力与翘曲（p40、p90）。',
+          ]),
+      },
+      {
+        id: 'p-cmp',
+        prompt: ['CMP 的全称是？'],
+        build: choice(
+          [
+            ['化学机械抛光 Chemical Mechanical Planarization'],
+            ['机械平面化（无化学作用）'],
+            ['化学刻蚀与电镀'],
+          ],
+          0,
+          '正确！课件 p34 漏「化学」，p66 作化学机械抛光机，本课已校正。',
+          [
+            null,
+            '正是课件漏字处（p34），本课已补「化学」。',
+            'CMP 是抛光平面化，不是刻蚀电镀（p34）。',
+          ]),
+      },
+    ], done, '章节综合练习'),
+  }],
+
+  ['finish', '完成成绩单', () => { panel(0); }, { ask: finishCard }],
+].map(([id, title, run, extra]) => ({ id, title, run, ...extra }));
+
+boot();
+</script>
+</body>
+</html>

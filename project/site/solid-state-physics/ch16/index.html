@@ -1,0 +1,247 @@
+<!doctype html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>第 16 章：金属自由电子气</title>
+<link rel="icon" href="../../assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../lib/engine.css">
+<link rel="expect" href="#bar" blocking="render">
+</head>
+<body>
+<script src="../lib/engine.js"></script>
+<script src="../lib/mathjax.js"></script>
+<script src="../lib/solid.js"></script>
+<script src="audio/zh/timings.js"></script>
+<script>
+'use strict';
+const CHAPTER = { number: 16, title: '金属自由电子气', minutes: 5, language: 'zh', next: '../ch17/' };
+
+const chText = (p, str, x, y, t0, { size = 24, fill = SS_COL.chalk, anchor = 'start', weight = 500 } = {}) => {
+  const e = T(p, str, { x, y, size, fill, anchor, weight, o: 0 });
+  show(e, t0, 0.45);
+  return e;
+};
+const chHeader = (p, kicker, titleStr, t0 = 0.08) => {
+  const g = G(p, { o: 0, y: -8 });
+  T(g, kicker, { x: 84, y: 66, size: 19, fill: SS_COL.dim, weight: 600 });
+  T(g, titleStr, { x: 84, y: 110, size: 37, fill: SS_COL.chalk, weight: 700 });
+  tw(g, { o: 1, y: 0 }, t0, 0.42, out);
+  return g;
+};
+const chCard = (p, x, y, w, h, stroke = SS_COL.dim, t0 = 0.18) => {
+  const g = G(p, { o: 0, y: 10 });
+  mk('rect', { x, y, width: w, height: h, rx: 14, fill: SS_COL.card, stroke, 'stroke-width': 2.2, 'stroke-opacity': 0.68 }, g);
+  tw(g, { o: 1, y: 0 }, t0, 0.42, out);
+  return g;
+};
+const chFormula = (p, tex, x, y, t0, { size = 30, fill = SS_COL.chalk, anchor = 'middle' } = {}) => {
+  const e = M(p, [TX(tex)], { x, y, size, fill, anchor, o: 0 });
+  show(e, t0, 0.5);
+  return e;
+};
+const Q1_CARD = { x: 48, y: 170, w: 452, cls: 'side' };
+
+const BEATS = [
+  ['intro', '金属自由电子气', (m, D) => {
+    const g = G(scene, { o: 0, y: 18 });
+    T(g, 'UNIT 5 · 第 16 章', { x: 800, y: 150, size: 26, fill: SS_COL.beam, weight: 700, anchor: 'middle' });
+    T(g, '金属自由电子气', { x: 800, y: 240, size: 62, fill: SS_COL.chalk, weight: 700, anchor: 'middle' });
+    T(g, '盒子里的电子海', { x: 800, y: 312, size: 30, fill: SS_COL.dim, anchor: 'middle' });
+    tw(g, { o: 1, y: 0 }, 0.12, 0.85, out);
+    const hero = G(scene, { o: 0 });
+    show(hero, m('a'), 0.5);
+    const cx = 800, cy = 580;
+    mk('circle', { cx, cy, r: 170, fill: SS_COL.beam, 'fill-opacity': 0.16, stroke: SS_COL.beam, 'stroke-width': 3.6 }, hero);
+    let seed = 4242;
+    const rnd = () => { seed = (seed * 1103515245 + 12345) % 2147483648; return seed / 2147483648; };
+    for (let i = 0; i < 160; i++) {
+      const ang = rnd() * Math.PI * 2, rr = Math.sqrt(rnd()) * 158;
+      const d = mk('circle', { cx: cx + Math.cos(ang) * rr, cy: cy + Math.sin(ang) * rr, r: 5, fill: SS_COL.beam, opacity: 0 }, hero);
+      tw(d, { o: 0.9 }, m('a') + i * 0.01, 0.3, out);
+    }
+    T(hero, 'k 空间费米球', { x: cx, y: 812, size: 25, fill: SS_COL.light, weight: 600, anchor: 'middle' });
+    tw(g, { o: 0, y: -16 }, D - 0.75, 0.6);
+    hide(hero, D - 0.75, 0.6);
+  }],
+
+  ['history', '德鲁德到索末菲', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '01 · 历史', '热容困难与费米统计');
+      const card0 = chCard(p, 130, 280, 420, 320, SS_COL.dim, m('a') + 0.0);
+      T(card0, '德鲁德 1900', { x: 340, y: 400, size: 27, fill: SS_COL.dim, weight: 700, anchor: 'middle' });
+      T(card0, '经典电子气', { x: 340, y: 478, size: 22, fill: SS_COL.chalk, weight: 600, anchor: 'middle' });
+      T(card0, '导电导热 ✓ 热容 ✗', { x: 340, y: 536, size: 20, fill: SS_COL.dim, anchor: 'middle' });
+      const card1 = chCard(p, 600, 280, 420, 320, SS_COL.beam, m('a') + 0.5);
+      T(card1, '泡利 + F-D', { x: 810, y: 400, size: 27, fill: SS_COL.beam, weight: 700, anchor: 'middle' });
+      T(card1, '1925 / 1926', { x: 810, y: 478, size: 22, fill: SS_COL.chalk, weight: 600, anchor: 'middle' });
+      T(card1, '占据受泡利限制', { x: 810, y: 536, size: 20, fill: SS_COL.dim, anchor: 'middle' });
+      const card2 = chCard(p, 1070, 280, 420, 320, SS_COL.good, m('a') + 1.0);
+      T(card2, '索末菲模型', { x: 1280, y: 400, size: 27, fill: SS_COL.good, weight: 700, anchor: 'middle' });
+      T(card2, '自由电子 + F-D', { x: 1280, y: 478, size: 22, fill: SS_COL.chalk, weight: 600, anchor: 'middle' });
+      T(card2, '热容困难解决', { x: 1280, y: 536, size: 20, fill: SS_COL.dim, anchor: 'middle' });
+
+    chText(p, '课件年份合并标注，本课写 1920 年代后期。', 800, 720, m('b'), { size: 25, fill: SS_COL.light, weight: 600, anchor: 'middle' });
+  }],
+
+  ['states', 'k 空间状态点', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '02 · 状态填充', '零温填成费米球');
+    const fig = ssFermiSea(p, { x: 300, y: 160, w: 1000, h: 580, init: { temp: 0, dim: 3 } });
+    prog(q => fig.to({ temp: 0, dim: 3 }), m('a'), 1, lin);
+    chText(p, '每点容 2 电子', 110, 330, m('a') + 0.6, { size: 21, fill: SS_COL.beam, weight: 600 });
+    chText(p, '球面 = 费米面', 110, 430, m('b'), { size: 21, fill: SS_COL.light, weight: 600 });
+  }],
+
+  ['dos', '态密度', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '03 · 态密度', '维度决定带边形状');
+    const fig = ssFermiSea(p, { x: 300, y: 160, w: 1000, h: 580, init: { temp: 0, dim: 3 } });
+    prog(q => fig.to({ temp: 0, dim: q < 0.4 ? 3 : q < 0.72 ? 2 : 1 }), m('a'), ssDur(m('a'), 10, D), lin);
+    chText(p, '3D √E', 110, 300, m('a') + 0.6, { size: 21, fill: SS_COL.good, weight: 600 });
+    chText(p, '2D 常数', 110, 390, m('a') + 1.4, { size: 21, fill: SS_COL.beam, weight: 600 });
+    chText(p, '1D 发散', 110, 480, m('b'), { size: 21, fill: SS_COL.warm, weight: 600 });
+    chFormula(p, String.raw`g(E) \propto E^{1/2}\ \mathrm{(3D)}`, 800, 812, m('b'), { size: 30, fill: SS_COL.good });
+  }],
+
+  ['fill', '填充面积', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '04 · 填充', 'g(E)·f(E) 给电子数');
+    const fig = ssFermiSea(p, { x: 300, y: 160, w: 1000, h: 580, init: { temp: 0, dim: 3 } });
+    prog(q => fig.to({ temp: q * 0.7, dim: 3 }), m('a'), ssDur(m('a'), 10, D), io);
+    chText(p, 'EF 由浓度定', 110, 330, m('a') + 0.6, { size: 21, fill: SS_COL.light, weight: 600 });
+    chText(p, 'EF ∝ n^{2/3}', 110, 430, m('b'), { size: 21, fill: SS_COL.chalk, weight: 600 });
+  }],
+
+  ['q1', '随堂测验 1', () => {
+    const p = panel(0);
+    chHeader(p, '随堂测验 1 · 交互实验', '升温抹平费米面');
+    const fig = ssFermiSea(p, { x: 540, y: 160, w: 990, h: 580, init: { temp: 0, dim: 3 } });
+    S.q1Fig = fig;
+    
+  }, {
+    ask: done => quiz(Q1_CARD, [
+      {
+        id: 'c-sea-drag',
+        prompt: ['拖动右侧「温度」滑杆（或聚焦后按 ← / →），把温度调到一半以上，观察 EF 附近抹平。'],
+        build: ssSliderTask(
+          { live: (on, cb) => S.q1Fig.live(on, cb), to: v => S.q1Fig.to({ temp: v }) },
+          {
+            getVal: () => S.q1Fig.getTemp(),
+            step: 0.02, min: 0, max: 1,
+            format: v => `当前温度 ${Math.round(v * 100)}%`,
+            predicate: v => v >= 0.5,
+            why: '正确！只有 EF 附近 ~kBT 范围被抹平，深处仍全满。',
+            hintMsg: '还不对：继续向右拖温度滑杆。',
+            answerVal: 0.85,
+            hint: '拖动温度滑杆或按 ← / → 调整，按 Enter 检查',
+          }),
+      },
+      {
+        id: 'c-dos-dim',
+        prompt: ['一维态密度在带边的行为是：'],
+        build: choice(
+          [['按 1/√E 发散'],['为零'],['常数']],
+          0,
+          '正确！1D g(E) ∝ E^{-1/2}，2D 常数，3D ∝ √E。',
+          [null,'3D 带边才趋于零。','常数是 2D。']),
+      },
+    ], done, '随堂测验 1'),
+  }],
+
+  ['fermiT', '费米能级温度依赖', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '05 · EF(T)', '金属几乎不动');
+      const card0 = chCard(p, 130, 280, 420, 320, SS_COL.beam, m('a') + 0.0);
+      T(card0, '金属', { x: 340, y: 400, size: 27, fill: SS_COL.beam, weight: 700, anchor: 'middle' });
+      T(card0, 'TF 上万 K', { x: 340, y: 478, size: 22, fill: SS_COL.chalk, weight: 600, anchor: 'middle' });
+      T(card0, '室温 EF 几乎不动', { x: 340, y: 536, size: 20, fill: SS_COL.dim, anchor: 'middle' });
+      const card1 = chCard(p, 600, 280, 420, 320, SS_COL.good, m('a') + 0.5);
+      T(card1, '修正量级', { x: 810, y: 400, size: 27, fill: SS_COL.good, weight: 700, anchor: 'middle' });
+      T(card1, '∝ (T/TF)²', { x: 810, y: 478, size: 22, fill: SS_COL.chalk, weight: 600, anchor: 'middle' });
+      T(card1, '二阶小量', { x: 810, y: 536, size: 20, fill: SS_COL.dim, anchor: 'middle' });
+      const card2 = chCard(p, 1070, 280, 420, 320, SS_COL.warm, m('a') + 1.0);
+      T(card2, '半导体', { x: 1280, y: 400, size: 27, fill: SS_COL.warm, weight: 700, anchor: 'middle' });
+      T(card2, '载流子少 TF 低', { x: 1280, y: 478, size: 22, fill: SS_COL.chalk, weight: 600, anchor: 'middle' });
+      T(card2, '温度影响大（量级示意）', { x: 1280, y: 536, size: 20, fill: SS_COL.dim, anchor: 'middle' });
+
+  }],
+
+  ['heat', '电子比热引申', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '06 · 比热容（引申）', '只有费米面附近电子参与');
+      const card0 = chCard(p, 130, 280, 420, 320, SS_COL.bad, m('a') + 0.0);
+      T(card0, '经典预言', { x: 340, y: 400, size: 27, fill: SS_COL.bad, weight: 700, anchor: 'middle' });
+      T(card0, '全部电子参与', { x: 340, y: 478, size: 22, fill: SS_COL.chalk, weight: 600, anchor: 'middle' });
+      T(card0, '热容过大 ✗', { x: 340, y: 536, size: 20, fill: SS_COL.dim, anchor: 'middle' });
+      const card1 = chCard(p, 600, 280, 420, 320, SS_COL.good, m('a') + 0.5);
+      T(card1, '费米图景', { x: 810, y: 400, size: 27, fill: SS_COL.good, weight: 700, anchor: 'middle' });
+      T(card1, '仅 EF 附近 ~kBT', { x: 810, y: 478, size: 22, fill: SS_COL.chalk, weight: 600, anchor: 'middle' });
+      T(card1, '参与份额 ~T/TF', { x: 810, y: 536, size: 20, fill: SS_COL.dim, anchor: 'middle' });
+      const card2 = chCard(p, 1070, 280, 420, 320, SS_COL.light, m('a') + 1.0);
+      T(card2, '结论', { x: 1280, y: 400, size: 27, fill: SS_COL.light, weight: 700, anchor: 'middle' });
+      T(card2, '电子热容 ∝ T', { x: 1280, y: 478, size: 22, fill: SS_COL.chalk, weight: 600, anchor: 'middle' });
+      T(card2, '远小于经典值', { x: 1280, y: 536, size: 20, fill: SS_COL.dim, anchor: 'middle' });
+
+    chText(p, '课件有目录无正文，此处补结论并标注引申。', 800, 720, m('b'), { size: 25, fill: SS_COL.light, weight: 600, anchor: 'middle' });
+  }],
+  ['wrap', '本章小结', (m) => {
+    const p = panel(0);
+    chHeader(p, '本章核心回顾', '四要点回顾');
+    const items = [
+      ['索末菲 = 自由电子 + 费米统计。', 'w1', SS_COL.beam],
+      ['k 空间填费米球，g(E)∝√E。', 'w2', SS_COL.good],
+      ['EF 由浓度定、随温几乎不动。', 'w3', SS_COL.light],
+      ['下一章加回周期势打开禁带。', 'w4', SS_COL.bad],
+    ];
+    items.forEach(([str, mark, col], i) => {
+      const y = 225 + i * 128;
+      const g = G(p, { x: -18, y, o: 0 });
+      mk('rect', { x: 110, y: -44, width: 1380, height: 96, rx: 14, fill: SS_COL.card, stroke: col, 'stroke-width': 2, 'stroke-opacity': 0.55 }, g);
+      mk('circle', { cx: 168, cy: 4, r: 25, fill: col }, g);
+      T(g, String(i + 1), { x: 168, y: 14, size: 27, fill: SS_COL.board, weight: 700, anchor: 'middle' });
+      T(g, str, { x: 224, y: 14, size: 26, fill: SS_COL.chalk, weight: 600 });
+      tw(g, { o: 1, x: 0 }, m(mark), 0.55, out);
+    });
+  }],
+
+  ['final', '章节综合练习', () => {
+    panel(0);
+  }, {
+    ask: done => quiz(SCREEN, [
+      {
+        id: 'p-ef-n',
+        prompt: ['零温费米能级与电子浓度 n 的关系：'],
+        build: choice(
+          [['EF ∝ n^{2/3}'],['EF ∝ n'],['与 n 无关']],
+          0,
+          '正确！EF⁰ = ħ²(3π²n)^{2/3}/(2m)。',
+          [null,'指数是 2/3。','由填充计数决定。']),
+      },
+      {
+        id: 'p-sommerfeld',
+        prompt: ['索末菲模型相对德鲁德的关键改进：'],
+        build: choice(
+          [['引入泡利原理与 F-D 统计'],['考虑周期势'],['考虑电子间库仑作用']],
+          0,
+          '正确！解决了电子热容困难。',
+          [null,'周期势是近自由模型。','仍忽略电子间作用。']),
+      },
+      {
+        id: 'p-dos3d',
+        prompt: ['三维自由电子态密度正比于：'],
+        build: choice(
+          [['√E'],['E'],['1/√E']],
+          0,
+          '正确！g(E) ∝ E^{1/2}。',
+          [null,'指数 1/2。','那是 1D。']),
+      },
+    ], done, '章节综合练习'),
+  }],
+  ['finish', '完成成绩单', () => { panel(0); }, { ask: finishCard }],
+].map(([id, title, run, extra]) => ({ id, title, run, ...extra }));
+
+boot();
+</script>
+</body>
+</html>

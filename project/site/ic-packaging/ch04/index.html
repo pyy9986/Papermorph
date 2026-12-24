@@ -1,0 +1,485 @@
+<!doctype html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>第 4 章：三大模块实战——射频、功率与集成电压调节</title>
+<link rel="icon" href="../../assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../lib/engine.css">
+<link rel="expect" href="#bar" blocking="render">
+</head>
+<body>
+<script src="../lib/engine.js"></script>
+<script src="../lib/mathjax.js"></script>
+<script src="../lib/icpkg.js"></script>
+<script src="audio/zh/timings.js"></script>
+<script>
+'use strict';
+const CHAPTER = { number: 4, title: '三大模块实战：射频、功率与集成电压调节', minutes: 6, language: 'zh', next: '../ch05/' };
+
+/* ---------- chapter helpers (hand-tuned for this chapter) ---------- */
+const chText = (p, str, x, y, t0, { size = 24, fill = ICPKG_COL.chalk, anchor = 'start', weight = 500 } = {}) => {
+  const e = T(p, str, { x, y, size, fill, anchor, weight, o: 0 });
+  show(e, t0, 0.45);
+  return e;
+};
+const chHeader = (p, kicker, titleStr, t0 = 0.08) => {
+  const g = G(p, { o: 0, y: -8 });
+  T(g, kicker, { x: 84, y: 66, size: 19, fill: ICPKG_COL.dim, weight: 600 });
+  T(g, titleStr, { x: 84, y: 110, size: 37, fill: ICPKG_COL.chalk, weight: 700 });
+  tw(g, { o: 1, y: 0 }, t0, 0.42, out);
+  return g;
+};
+const chCard = (p, x, y, w, h, stroke = ICPKG_COL.dim, t0 = 0.18) => {
+  const g = G(p, { o: 0, y: 10 });
+  mk('rect', { x, y, width: w, height: h, rx: 14, fill: ICPKG_COL.card, stroke, 'stroke-width': 2.2, 'stroke-opacity': 0.68 }, g);
+  tw(g, { o: 1, y: 0 }, t0, 0.42, out);
+  return g;
+};
+// One labelled block in a signal/power chain.
+function chBlock(p, x, y, w, h, label, sub, col) {
+  const g = G(p, { x, y });
+  mk('rect', { x: 0, y: 0, width: w, height: h, rx: 12, fill: col, opacity: 0.3, stroke: col, 'stroke-width': 2.4 }, g);
+  T(g, label, { x: w / 2, y: h / 2 + (sub ? -2 : 8), size: 22, fill: ICPKG_COL.chalk, weight: 700, anchor: 'middle' });
+  if (sub) T(g, sub, { x: w / 2, y: h / 2 + 30, size: 16, fill: col, weight: 600, anchor: 'middle' });
+  return g;
+}
+
+const Q1_CARD = { x: 48, y: 170, w: 452, cls: 'side' };
+const FINAL_ROWS = [
+  {
+    parts: [TX(String.raw`\text{玻璃双工器交叉点 } `), { box: '32.07' }, TX(String.raw`\ \mathrm{GHz}\text{，隔离 }>50\ \mathrm{dB}`)],
+    why: '交叉点 32.07 GHz、插损约 3 dB（|S₂₁|≈-3 dB）、隔离 >50 dB（L10 p58）。',
+    hint: 'S 曲线两条通带交接处。',
+  },
+  {
+    parts: [TX(String.raw`\text{SESUB 埋入 } 50\ \mu\mathrm{m}\text{ 芯片，模块尺寸减小 } `), { box: '45' }, TX(String.raw`\ \%`)],
+    why: 'TDK SESUB 可嵌 50 μm 超薄芯片，模块尺寸减小 45%（L10 p68）。',
+    hint: '三埋入剖面最右那张的读数。',
+  },
+  {
+    parts: [TX(String.raw`\text{IVR 底层电感约 } `), { box: '2' }, TX(String.raw`\ \mathrm{nH}`)],
+    why: 'BGA 封装底层空心/磁心电感，非磁性磁心约 2 nH（L10 p73）。',
+    hint: '距离滑杆推到 IVR 一档时的标注。',
+  },
+];
+
+/* ---------- BEATS (14 beats, matching narration.zh.json) ---------- */
+const BEATS = [
+  ['intro', '三大模块', (m, D) => {
+    const g = G(scene, { o: 0, y: 18 });
+    T(g, 'UNIT 1 · 第 4 章 · 模块实战', { x: 800, y: 112, size: 26, fill: ICPKG_COL.emc, weight: 700, anchor: 'middle' });
+    T(g, '三大模块实战', { x: 800, y: 192, size: 64, fill: ICPKG_COL.chalk, weight: 700, anchor: 'middle' });
+    T(g, '射频管频段 · 功率管能量 · 调节管供电', { x: 800, y: 252, size: 32, fill: ICPKG_COL.dim, weight: 600, anchor: 'middle' });
+    tw(g, { o: 1, y: 0 }, 0.12, 0.85, out);
+    const hero = G(scene, { o: 0 });
+    show(hero, m('a'), 0.4);
+    const mods = [
+      ['射频前端', '双工器 / 滤波器', ICPKG_COL.si, 180],
+      ['功率模块', 'DBC / 铜夹 / 埋入', ICPKG_COL.cu, 600],
+      ['电压调节', 'IVR 约 2 nH', ICPKG_COL.emc, 1020],
+    ];
+    mods.forEach(([label, sub, col, x], i) => {
+      const b = chBlock(hero, x, 400, 360, 190, label, sub, col);
+      put(b, { o: 0, y: 430 });
+      tw(b, { o: 1, y: 400 }, m('a') + 0.3 + i * 0.6, 0.65, out);
+      if (i < 2) icpkgArrow(hero, x + 368, 495, x + 412, 495, { color: ICPKG_COL.bump, width: 3.6, head: 13 });
+    });
+    T(hero, '共同主题：互连越短，寄生越小，性能越好', { x: 800, y: 700, size: 27, fill: ICPKG_COL.bump, weight: 700, anchor: 'middle' });
+    tw(g, { o: 0, y: -16 }, D - 0.75, 0.6);
+    hide(hero, D - 0.75, 0.6);
+  }],
+
+  ['rfchain', '射频前端链路', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '01 · 射频前端（L10 p56）', '信号经双工器按频段分流');
+    // Antenna on the left, duplexer centre, RX/TX branches to the right.
+    const stage = G(p, { o: 0 });
+    show(stage, m('a'), 0.5);
+    mk('path', { d: 'M240 520 V330 M240 330 L170 250 M240 330 L310 250', stroke: ICPKG_COL.si, 'stroke-width': 6, fill: 'none', 'stroke-linecap': 'round' }, stage);
+    [0, 1, 2].forEach(k => mk('path', { d: `M${196 - k * 26} ${226 - k * 8} q44 -34 88 0`, stroke: ICPKG_COL.si, 'stroke-width': 3.4, fill: 'none', 'stroke-opacity': 0.85 - k * 0.22 }, stage));
+    T(stage, '天线', { x: 240, y: 566, size: 23, fill: ICPKG_COL.si, weight: 700, anchor: 'middle' });
+    const sw = chBlock(stage, 380, 440, 170, 110, '开关', '', ICPKG_COL.dim);
+    const dup = chBlock(stage, 640, 420, 230, 150, '双工器', '三端口无源网络', ICPKG_COL.bump);
+    const lna = chBlock(stage, 1010, 270, 300, 110, '低噪声放大器', '接收路 RX', ICPKG_COL.emc);
+    const pa = chBlock(stage, 1010, 560, 300, 110, '功率放大器', '发射路 TX', ICPKG_COL.cu);
+    put(sw, { o: 0 }); put(dup, { o: 0 }); put(lna, { o: 0 }); put(pa, { o: 0 });
+    show(sw, m('a') + 0.4, 0.5); show(dup, m('c'), 0.5);
+    show(lna, m('c') + 0.7, 0.5); show(pa, m('c') + 1.1, 0.5);
+    icpkgArrow(stage, 310, 495, 372, 495, { color: ICPKG_COL.si, width: 3.6, head: 13 });
+    icpkgArrow(stage, 558, 495, 632, 495, { color: ICPKG_COL.bump, width: 3.6, head: 13 });
+    const rxPath = path(stage, 'M870 460 C 950 420, 950 360, 1002 330', { stroke: ICPKG_COL.emc, 'stroke-width': 3.6, fill: 'none' }, { d: 0 });
+    const txPath = path(stage, 'M1002 610 C 950 580, 950 540, 870 525', { stroke: ICPKG_COL.cu, 'stroke-width': 3.6, fill: 'none' }, { d: 0 });
+    draw(rxPath, m('c') + 1.0, 1.2);
+    draw(txPath, m('c') + 1.6, 1.2);
+    T(stage, '频段选择 + 抑制谐波', { x: 755, y: 616, size: 19, fill: ICPKG_COL.bump, weight: 700, anchor: 'middle' });
+    chText(p, '有源：CMOS-Si / GaAs；无源陪跑：传输线 · 匹配网络 · 耦合器 · 滤波器 · 屏蔽罩（p56）',
+      800, 752, m('b'), { size: 22, fill: ICPKG_COL.chalk, weight: 600, anchor: 'middle' });
+  }],
+
+  ['duplexer', '双工器 S 曲线读图', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '02 · 玻璃基双工器 IPD（L10 p57–p58）', '读懂两条通带');
+    const fig = icpkgDuplexerExplorer(p, { x: 84, y: 170, w: 1010, h: 570, init: { freq: 26.5 } });
+    prog(q => fig.to({ freq: 20 + q * 24 }), m('c'), icpkgDur(m('c'), 12, D), io);
+    const side = G(p);
+    chText(side, '发夹型 + 边耦合型 BPF', 1130, 260, m('a'), { size: 22, fill: ICPKG_COL.chalk, weight: 600 });
+    chText(side, '频分复用，互不加载', 1130, 306, m('a') + 0.4, { size: 21, fill: ICPKG_COL.chalk });
+    chText(side, '符号对齐（首现说明）', 1130, 390, m('b'), { size: 22, fill: ICPKG_COL.bump, weight: 700 });
+    chText(side, '|S₂₁| = -3 dB', 1130, 440, m('b') + 0.3, { size: 24, fill: ICPKG_COL.si, weight: 700 });
+    chText(side, '⇔ 口语插损 3 dB', 1130, 486, m('b') + 0.6, { size: 22, fill: ICPKG_COL.chalk, weight: 600 });
+    chText(side, '交叉点 32.07 GHz', 1130, 570, m('c'), { size: 23, fill: ICPKG_COL.bump, weight: 700 });
+    chText(side, '隔离度 >50 dB', 1130, 616, m('c') + 0.4, { size: 22, fill: ICPKG_COL.emc, weight: 700 });
+    chText(side, '回波损耗优于 -14 dB', 1130, 660, m('c') + 0.8, { size: 20, fill: ICPKG_COL.chalk });
+    chText(side, '独立 IPD 插损 -2.6 dB', 1130, 704, m('c') + 1.2, { size: 20, fill: ICPKG_COL.dim });
+  }],
+
+  ['bpf', '玻璃基 BPF 与国产 IPD', (m) => {
+    const p = panel(0);
+    chHeader(p, '03 · 玻璃基 BPF（L10 p59–p61）', '更小、损耗更低');
+    // Left: stacked double-layer inductor + air-cavity MIM capacitor sketch.
+    const left = chCard(p, 84, 196, 700, 500, ICPKG_COL.si, m('a'));
+    T(left, '双层 3D 电感 + 空气腔 MIM 电容', { x: 124, y: 262, size: 24, fill: ICPKG_COL.si, weight: 700 });
+    const stage = G(left, { o: 0 });
+    show(stage, m('a') + 0.3, 0.5);
+    mk('rect', { x: 164, y: 560, width: 540, height: 44, rx: 8, fill: ICPKG_COL.si, opacity: 0.2, stroke: ICPKG_COL.si, 'stroke-width': 2.2 }, stage);
+    T(stage, '玻璃基 · TGV 通孔', { x: 434, y: 588, size: 17, fill: ICPKG_COL.si, weight: 700, anchor: 'middle' });
+    [0, 1].forEach(k => {
+      const y = 470 - k * 96;
+      let d = '';
+      for (let i = 0; i <= 160; i++) {
+        const t = i / 160, ang = t * Math.PI * 7, r = 12 + t * 86;
+        d += `${i ? 'L' : 'M'}${(330 + r * Math.cos(ang)).toFixed(1)} ${(y + r * Math.sin(ang) * 0.42).toFixed(1)} `;
+      }
+      mk('path', { d, stroke: ICPKG_COL.cu, 'stroke-width': 6, fill: 'none', 'stroke-linecap': 'round', opacity: 0.65 + k * 0.35 }, stage);
+    });
+    T(stage, '双层堆叠电感', { x: 330, y: 330, size: 17, fill: ICPKG_COL.cu, weight: 700, anchor: 'middle' });
+    mk('rect', { x: 540, y: 380, width: 170, height: 120, rx: 10, fill: ICPKG_COL.board, stroke: ICPKG_COL.emc, 'stroke-width': 2.4, 'stroke-dasharray': '6 5' }, stage);
+    mk('rect', { x: 566, y: 416, width: 118, height: 16, fill: ICPKG_COL.cu }, stage);
+    mk('rect', { x: 566, y: 452, width: 118, height: 16, fill: ICPKG_COL.cu }, stage);
+    T(stage, '空气腔', { x: 625, y: 372, size: 16, fill: ICPKG_COL.emc, weight: 700, anchor: 'middle' });
+    T(left, '电感尺寸缩小 35.8% · Q 提升 10%–16.7%', { x: 434, y: 640, size: 19, fill: ICPKG_COL.chalk, weight: 600, anchor: 'middle' });
+    T(left, 'MIM 电容 Q 提升 66.7%–150%（p59）', { x: 434, y: 676, size: 19, fill: ICPKG_COL.chalk, weight: 600, anchor: 'middle' });
+    const right = G(p);
+    chText(right, '最终 BPF（p60）', 840, 280, m('b'), { size: 24, fill: ICPKG_COL.bump, weight: 700 });
+    chText(right, '尺寸 0.018λ₀ × 0.013λ₀', 840, 332, m('b') + 0.3, { size: 24, fill: ICPKG_COL.chalk, weight: 700 });
+    chText(right, '插入损耗 0.81 dB', 840, 380, m('b') + 0.6, { size: 24, fill: ICPKG_COL.emc, weight: 700 });
+    chText(right, '较 CMOS 尺寸缩小 56.6%', 840, 440, m('b') + 1.0, { size: 22, fill: ICPKG_COL.chalk });
+    chText(right, '插损降低 52.3%', 840, 484, m('b') + 1.4, { size: 22, fill: ICPKG_COL.chalk });
+    chText(right, '国产玻璃基 IPD（p61）', 840, 580, m('c'), { size: 24, fill: ICPKG_COL.si, weight: 700 });
+    chText(right, '单颗替代分立 L/C/R 与硅 IPD', 840, 632, m('c') + 0.4, { size: 21, fill: ICPKG_COL.chalk });
+    chText(right, '手机 5G 前端模组 · 出货破千万颗', 840, 676, m('c') + 0.8, { size: 21, fill: ICPKG_COL.chalk });
+  }],
+
+  ['ltccrf', 'LTCC/LCP 嵌入射频', (m) => {
+    const p = panel(0);
+    chHeader(p, '04 · 嵌入式射频模块（L10 p62–p63）', '产线上的两条路线');
+    const cards = [
+      ['LTCC 嵌入式平面双工器', ICPKG_COL.emc, m('a'), ['单封装基板内制作多个无源/有源', '减小互连长度与寄生效应', 'EPCOS 布局 · Avago 已制造']],
+      ['LCP 嵌入式 WLAN 模块', ICPKG_COL.si, m('b'), ['嵌入式无源 + 表贴有源', '3D 垂直互连缩短互连', '减少插损 · 改善信号完整性']],
+    ];
+    cards.forEach(([title, col, t0, rows], i) => {
+      const x = 84 + i * 736;
+      const card = chCard(p, x, 196, 700, 420, col, t0);
+      T(card, title, { x: x + 350, y: 262, size: 26, fill: col, weight: 700, anchor: 'middle' });
+      const stage = G(card, { o: 0 });
+      show(stage, t0 + 0.3, 0.5);
+      for (let k = 0; k < 5; k++) {
+        mk('rect', { x: x + 110, y: 460 - k * 30, width: 480, height: 22, rx: 5, fill: k % 2 ? col : ICPKG_COL.substrate, opacity: 0.55 }, stage);
+      }
+      mk('rect', { x: x + 180, y: 262, width: 150, height: 52, rx: 8, fill: ICPKG_COL.si, opacity: 0.6, stroke: ICPKG_COL.si, 'stroke-width': 2.2 }, stage);
+      T(stage, '有源芯片', { x: x + 255, y: 296, size: 17, fill: ICPKG_COL.chalk, weight: 700, anchor: 'middle' });
+      mk('rect', { x: x + 400, y: 282, width: 110, height: 32, rx: 7, fill: ICPKG_COL.bump, opacity: 0.85 }, stage);
+      T(stage, '无源', { x: x + 455, y: 304, size: 16, fill: ICPKG_COL.board, weight: 700, anchor: 'middle' });
+      T(card, rows[0], { x: x + 350, y: 530, size: 20, fill: ICPKG_COL.chalk, weight: 600, anchor: 'middle' });
+      T(card, rows[1], { x: x + 350, y: 568, size: 20, fill: ICPKG_COL.chalk, weight: 600, anchor: 'middle' });
+      T(card, rows[2], { x: x + 350, y: 606, size: 19, fill: col, weight: 700, anchor: 'middle' });
+    });
+    chText(p, 'FO-WLP 或嵌入层压板实现元器件嵌入：被嵌的主要是有源，也可为分立无源；薄膜集成到积层/RDL 进一步微型化（p63）。',
+      800, 700, m('c'), { size: 21, fill: ICPKG_COL.bump, weight: 600, anchor: 'middle' });
+  }],
+
+  ['q1', '随堂测验 1', () => {
+    const p = panel(0);
+    chHeader(p, '随堂测验 1 · 交互实验', '在 S 曲线上找到交叉点');
+    const fig = icpkgDuplexerExplorer(p, { x: 540, y: 170, w: 990, h: 570, init: { freq: 20 } });
+    S.q1Fig = fig;
+  }, {
+    ask: done => quiz(Q1_CARD, [
+      {
+        id: 'c-duplexer-slider',
+        prompt: ['拖动右侧频率滑杆（或聚焦后按 ← / →），把频率调到双工器交叉点 32.07 GHz 附近（±0.6 GHz）。'],
+        build: icpkgSliderTask(
+          { live: (on, cb) => S.q1Fig.live(on, cb), to: v => S.q1Fig.to(v) },
+          {
+            getVal: () => S.q1Fig.getFreq(),
+            step: 0.05, min: 14, max: 50,
+            format: v => `当前频率 = ${v.toFixed(2)} GHz（目标 32.07 GHz）`,
+            predicate: v => Math.abs(v - 32.07) <= 0.6,
+            why: '正确！两条通带在 32.07 GHz 交叉，通带插损约 3 dB、隔离 >50 dB（p58）。',
+            hintMsg: '还没到交叉点：往两条通带交接的虚线处调。',
+            answerVal: 32.07,
+            hint: '拖动频率滑杆或按 ← / → 调整，按 Enter 检查',
+          }),
+      },
+      {
+        id: 'c-db-sign',
+        prompt: ['课件写「插损 -3 dB」，口语常说「插损 3 dB」，两者关系是？'],
+        build: choice(
+          [
+            ['同一件事：|S₂₁|=-3 dB ⇔ 插入损耗 3 dB'],
+            ['前者是增益，后者是损耗，差 6 dB'],
+            ['-3 dB 是回波损耗，3 dB 是隔离度'],
+          ],
+          0,
+          '正确！S 参数幅值带负号，损耗取正值，本课首现已对齐（p58 与 p60 符号约定统一）。',
+          [
+            null,
+            '不是增益：通带幅值 -3 dB 就是损耗 3 dB。',
+            '回波损耗优于 -14 dB、隔离 >50 dB 是另外两个数（p58）。',
+          ]),
+      },
+    ], done, '随堂测验 1'),
+  }],
+
+  ['power', '功率模块与 DBC 水冷', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '05 · 功率模块（L10 p64–p65）', '储能元件决定尺寸，热要排得走');
+    // Left: power chain blocks.
+    const chain = G(p, { o: 0 });
+    show(chain, m('a'), 0.5);
+    const blocks = [
+      ['输入 C', 120, ICPKG_COL.emc], ['开关 MOSFET', 330, ICPKG_COL.si], ['输出 L', 590, ICPKG_COL.cu], ['输出 C', 770, ICPKG_COL.emc],
+    ];
+    blocks.forEach(([label, x, col], i) => {
+      const b = chBlock(chain, x, 300, 170, 100, label, '', col);
+      put(b, { o: 0, y: 330 });
+      tw(b, { o: 1, y: 300 }, m('a') + 0.3 + i * 0.5, 0.55, out);
+      if (i < 3) icpkgArrow(chain, x + 178, 350, x + 202, 350, { color: ICPKG_COL.bump, width: 3.4, head: 12 });
+    });
+    T(chain, '微控制器 + 驱动器指挥开关', { x: 530, y: 262, size: 20, fill: ICPKG_COL.dim, weight: 700, anchor: 'middle' });
+    T(chain, 'C 通常 0.1~1 μF · L 0.01~1 μH（p64）', { x: 530, y: 456, size: 23, fill: ICPKG_COL.bump, weight: 700, anchor: 'middle' });
+    T(chain, '电感电容是决定稳压器尺寸与性能的关键储能元件', { x: 530, y: 502, size: 20, fill: ICPKG_COL.chalk, weight: 600, anchor: 'middle' });
+    // Right/bottom: DBC + copper baseplate + water cooling heat path.
+    const stage = G(p, { o: 0 });
+    show(stage, m('b'), 0.5);
+    const stack = [
+      ['开关芯片', 250, 64, ICPKG_COL.si], ['DBC 陶瓷基板（铜金属化）', 330, 44, ICPKG_COL.emc],
+      ['铜底板', 390, 40, ICPKG_COL.cu], ['水冷散热器', 446, 56, ICPKG_COL.si],
+    ];
+    stack.forEach(([label, y, h, col], i) => {
+      const g = G(stage, { o: 0, y: -18 });
+      mk('rect', { x: 1060, y, width: 420, height: h, rx: 9, fill: col, opacity: 0.45, stroke: col, 'stroke-width': 2.2 }, g);
+      T(g, label, { x: 1270, y: y + h / 2 + 7, size: 19, fill: ICPKG_COL.chalk, weight: 700, anchor: 'middle' });
+      tw(g, { o: 1, y: 0 }, m('b') + 0.3 + i * 0.55, 0.55, out);
+    });
+    [0, 1, 2].forEach(k => {
+      mk('path', { d: `M${1120 + k * 150} 530 q30 26 60 0 t60 0`, stroke: ICPKG_COL.si, 'stroke-width': 3.4, fill: 'none' }, stage);
+    });
+    const heatDots = [0, 1, 2, 3].map(() => mk('circle', { r: 9, fill: ICPKG_COL.cu, stroke: ICPKG_COL.board, 'stroke-width': 2 }, stage));
+    prog(q => {
+      heatDots.forEach((el, i) => {
+        const cyc = (q * 2 + i / 4) % 1;
+        el.setAttribute('cx', String(1140 + i * 90));
+        el.setAttribute('cy', (282 + cyc * 240).toFixed(1));
+        el.setAttribute('opacity', String(Math.sin(cyc * Math.PI) * 0.95));
+      });
+    }, m('b') + 1.2, icpkgDur(m('b') + 1.2, 8, D), lin);
+    T(stage, '热流：芯片 → DBC → 铜底板 → 水冷', { x: 1270, y: 592, size: 20, fill: ICPKG_COL.cu, weight: 700, anchor: 'middle' });
+    chText(p, '单封装功率级：驱动器/控制器/无源同封装；大功率：开关与驱动分开封装（p65）。',
+      530, 640, m('b') + 1.6, { size: 20, fill: ICPKG_COL.chalk, weight: 600, anchor: 'middle' });
+  }],
+
+  ['clip', '引线键合 vs 铜夹', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '06 · 芯片堆叠（L10 p66）', '长弧线换成短直连');
+    const fig = icpkgPowerExplorer(p, { x: 84, y: 170, w: 1010, h: 570, init: { mode: 'wire', phase: 0 } });
+    prog(q => fig.to({ mode: q < 0.45 ? 'wire' : 'clip', phase: q * 3 }), m('a'), icpkgDur(m('a'), 12, D), lin);
+    const side = G(p);
+    chText(side, '传统引线键合', 1130, 280, m('a'), { size: 24, fill: ICPKG_COL.bad, weight: 700 });
+    chText(side, '尺寸大 · 长互连寄生', 1130, 326, m('a') + 0.4, { size: 21, fill: ICPKG_COL.chalk });
+    chText(side, '铜夹堆叠（TI）', 1130, 420, m('b'), { size: 24, fill: ICPKG_COL.cu, weight: 700 });
+    chText(side, '铜夹兼支撑 + 电气连接', 1130, 466, m('b') + 0.4, { size: 21, fill: ICPKG_COL.chalk });
+    chText(side, '接地连裸露焊盘', 1130, 510, m('b') + 0.8, { size: 21, fill: ICPKG_COL.chalk });
+    chText(side, '最低热阻路径传热到板', 1130, 554, m('b') + 1.2, { size: 21, fill: ICPKG_COL.chalk });
+    chText(side, '寄生与尺寸大大减小', 1130, 640, m('c'), { size: 23, fill: ICPKG_COL.emc, weight: 700 });
+    chText(side, '= 作业题 5 答案（p80）', 1130, 684, m('c') + 0.4, { size: 20, fill: ICPKG_COL.dim });
+  }],
+
+  ['embed3', '三埋入剖面对比', (m) => {
+    const p = panel(0);
+    chHeader(p, '07 · 埋入式功率（L10 p67–p69）', '芯片埋、电感埋、超薄埋');
+    const cards = [
+      ['MicroSIP（TI）', ICPKG_COL.si, m('a'), '芯片约 130 μm 嵌入层压板', '高度由 SMD 决定'],
+      ['村田 DC-DC', ICPKG_COL.emc, m('b'), '电感埋基板 · IC 在正上方', '互连最短 · 辐射泄漏低'],
+      ['SESUB（TDK）', ICPKG_COL.bump, m('c'), '50 μm 超薄芯片埋入基板', '模块尺寸减小 45%'],
+    ];
+    cards.forEach(([title, col, t0, l1, l2], i) => {
+      const x = 84 + i * 492;
+      const card = chCard(p, x, 196, 460, 500, col, t0);
+      T(card, title, { x: x + 230, y: 262, size: 26, fill: col, weight: 700, anchor: 'middle' });
+      const stage = G(card, { o: 0 });
+      show(stage, t0 + 0.3, 0.5);
+      // Substrate slab common to all three sections.
+      mk('rect', { x: x + 50, y: 470, width: 360, height: 90, rx: 10, fill: ICPKG_COL.substrate, opacity: 0.75 }, stage);
+      T(stage, i === 0 ? '层压板' : '基板', { x: x + 230, y: 540, size: 17, fill: ICPKG_COL.chalk, weight: 700, anchor: 'middle' });
+      if (i === 0) {
+        mk('rect', { x: x + 150, y: 492, width: 160, height: 40, rx: 7, fill: ICPKG_COL.si, opacity: 0.85, stroke: ICPKG_COL.board, 'stroke-width': 1.6 }, stage);
+        T(stage, '芯片 130 μm', { x: x + 230, y: 518, size: 16, fill: ICPKG_COL.chalk, weight: 700, anchor: 'middle' });
+        mk('rect', { x: x + 90, y: 400, width: 110, height: 56, rx: 8, fill: ICPKG_COL.cu, opacity: 0.9 }, stage);
+        T(stage, '电感', { x: x + 145, y: 435, size: 17, fill: ICPKG_COL.board, weight: 700, anchor: 'middle' });
+        mk('rect', { x: x + 260, y: 412, width: 110, height: 44, rx: 8, fill: ICPKG_COL.emc, opacity: 0.9 }, stage);
+        T(stage, '电容×2', { x: x + 315, y: 441, size: 17, fill: ICPKG_COL.board, weight: 700, anchor: 'middle' });
+        T(stage, '无源装上表面', { x: x + 230, y: 372, size: 16, fill: ICPKG_COL.dim, weight: 600, anchor: 'middle' });
+      } else if (i === 1) {
+        mk('rect', { x: x + 130, y: 486, width: 200, height: 58, rx: 9, fill: ICPKG_COL.cu, opacity: 0.55, stroke: ICPKG_COL.cu, 'stroke-width': 2.4 }, stage);
+        T(stage, '铁氧体电感（埋入）', { x: x + 230, y: 522, size: 16, fill: ICPKG_COL.chalk, weight: 700, anchor: 'middle' });
+        mk('rect', { x: x + 150, y: 396, width: 160, height: 56, rx: 8, fill: ICPKG_COL.si, opacity: 0.85, stroke: ICPKG_COL.board, 'stroke-width': 1.6 }, stage);
+        T(stage, 'IC', { x: x + 230, y: 432, size: 19, fill: ICPKG_COL.chalk, weight: 700, anchor: 'middle' });
+        icpkgArrow(stage, x + 230, 458, x + 230, 482, { color: ICPKG_COL.bump, width: 3.4, head: 11 });
+        T(stage, '免表面安装最大元件', { x: x + 230, y: 372, size: 16, fill: ICPKG_COL.dim, weight: 600, anchor: 'middle' });
+      } else {
+        mk('rect', { x: x + 140, y: 506, width: 180, height: 20, rx: 5, fill: ICPKG_COL.si, opacity: 0.95, stroke: ICPKG_COL.board, 'stroke-width': 1.4 }, stage);
+        T(stage, '芯片 50 μm', { x: x + 230, y: 498, size: 16, fill: ICPKG_COL.si, weight: 700, anchor: 'middle' });
+        mk('rect', { x: x + 110, y: 430, width: 240, height: 26, fill: ICPKG_COL.cu, opacity: 0.9 }, stage);
+        T(stage, '铜片散热 + 电磁屏蔽', { x: x + 230, y: 414, size: 16, fill: ICPKG_COL.cu, weight: 700, anchor: 'middle' });
+        mk('rect', { x: x + 170, y: 374, width: 120, height: 40, rx: 8, fill: ICPKG_COL.emc, opacity: 0.9 }, stage);
+        T(stage, '无源贴片', { x: x + 230, y: 400, size: 16, fill: ICPKG_COL.board, weight: 700, anchor: 'middle' });
+      }
+      T(card, l1, { x: x + 230, y: 612, size: 20, fill: ICPKG_COL.chalk, weight: 700, anchor: 'middle' });
+      T(card, l2, { x: x + 230, y: 652, size: 20, fill: col, weight: 700, anchor: 'middle' });
+    });
+  }],
+
+  ['ivr', '集成电压调节 IVR', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '08 · 电压调节（L10 p71–p75）', '调节器搬进封装里');
+    const fig = icpkgIvrExplorer(p, { x: 84, y: 170, w: 1010, h: 570, init: { dist: 13 } });
+    prog(q => fig.to({ dist: 13 - q * 12 }), m('c'), icpkgDur(m('c'), 11, D), io);
+    const side = G(p);
+    chText(side, '多电平供电需求（p71）', 1130, 260, m('a'), { size: 22, fill: ICPKG_COL.dim, weight: 700 });
+    chText(side, '分立式仅适 1~10 MHz', 1130, 330, m('a') + 0.5, { size: 22, fill: ICPKG_COL.bad, weight: 700 });
+    chText(side, '寄生取决于去耦电容位置', 1130, 376, m('a') + 0.9, { size: 20, fill: ICPKG_COL.chalk });
+    chText(side, '校正 p72：去耦抑制噪声', 1130, 420, m('a') + 1.3, { size: 19, fill: ICPKG_COL.bad, weight: 600 });
+    chText(side, 'IVR：MOSFET+控制+无源', 1130, 500, m('b'), { size: 23, fill: ICPKG_COL.emc, weight: 700 });
+    chText(side, '同封装 · 电感约 2 nH', 1130, 546, m('b') + 0.4, { size: 21, fill: ICPKG_COL.chalk });
+    chText(side, 'MIM / 超薄 MLCC 电容', 1130, 590, m('b') + 0.8, { size: 21, fill: ICPKG_COL.chalk });
+    chText(side, '仪表为定性示意', 1130, 676, m('c') + 0.6, { size: 19, fill: ICPKG_COL.bad, weight: 600 });
+  }],
+
+  ['q2', '随堂测验 2', () => {
+    const p = panel(0);
+    chHeader(p, '随堂测验 2 · 交互实验', '把调节器推到 IVR 一档');
+    const fig = icpkgIvrExplorer(p, { x: 540, y: 170, w: 990, h: 570, init: { dist: 13 } });
+    S.q2Fig = fig;
+  }, {
+    ask: done => quiz(Q1_CARD, [
+      {
+        id: 'c-ivr-slider',
+        prompt: ['拖动右侧距离滑杆（或聚焦后按 ← / →），把调节器推到 IVR 一档（距离 <3 mm 示意）。'],
+        build: icpkgSliderTask(
+          { live: (on, cb) => S.q2Fig.live(on, cb), to: v => S.q2Fig.to(v) },
+          {
+            getVal: () => S.q2Fig.getDist(),
+            step: 0.1, min: 0.5, max: 15,
+            format: v => `当前距离 = ${v.toFixed(1)} mm（示意）`,
+            predicate: v => v < 3,
+            why: '正确！IVR 把功率 MOSFET、控制与无源集成进同一封装，寄生最小、响应最快（p73–p74）。',
+            hintMsg: '还没推近：把距离滑杆推到最左端附近。',
+            answerVal: 1,
+            hint: '拖动距离滑杆或按 ← / → 调整，按 Enter 检查',
+          }),
+      },
+      {
+        id: 'c-homework4',
+        prompt: ['（作业题 4，p78）IVR 与分立式电压调节器相比，优劣是？'],
+        build: choice(
+          [
+            ['降寄生、快响应、好供电、高频小尺寸；但工艺复杂、成本高'],
+            ['全面胜出且更便宜'],
+            ['只是把分立器件换个名字，性能不变'],
+          ],
+          0,
+          '正确！IVR 减小长互连寄生、响应更快、可更高频从而减小功率元件，但增加工艺复杂度与芯片成本（p74、答案 p80）。',
+          [
+            null,
+            '性能赢、成本输：工艺复杂度与芯片成本上升（p74）。',
+            '集成位置变了，寄生与响应都实打实改善（p74）。',
+          ]),
+      },
+    ], done, '随堂测验 2'),
+  }],
+
+  ['wrap', '总结与两大突破', (m) => {
+    const p = panel(0);
+    chHeader(p, '09 · 总结与展望（L10 p76）', '两大突破收束全章');
+    const items = [
+      ['突破一：纳米结构薄膜无源微型化，与基板工艺兼容。', 'a', ICPKG_COL.si],
+      ['突破二：嵌入工艺 + 超短互连，形成超小型化三维模块。', 'b', ICPKG_COL.emc],
+      ['射频管频段、功率管能量、调节管供电，集成是关键路径。', 'c', ICPKG_COL.bump],
+      ['从 1000 个配角出发：数量占主导，集成定上限。', 'c', ICPKG_COL.cu],
+    ];
+    items.forEach(([str, mark, col], i) => {
+      const y = 235 + i * 128;
+      const g = G(p, { x: -18, y, o: 0 });
+      mk('rect', { x: 110, y: -44, width: 1380, height: 96, rx: 14, fill: ICPKG_COL.card, stroke: col, 'stroke-width': 2, 'stroke-opacity': 0.55 }, g);
+      mk('circle', { cx: 168, cy: 4, r: 25, fill: col }, g);
+      T(g, String(i + 1), { x: 168, y: 14, size: 27, fill: ICPKG_COL.board, weight: 700, anchor: 'middle' });
+      T(g, str, { x: 224, y: 14, size: 25, fill: ICPKG_COL.chalk, weight: 600 });
+      tw(g, { o: 1, x: 0 }, m(mark) + (i === 3 ? 1.2 : 0), 0.55, out);
+    });
+  }],
+
+  ['final', '章节综合练习', () => {
+    panel(0);
+  }, {
+    ask: done => quiz(SCREEN, [
+      {
+        id: 'p-module-numbers',
+        prompt: ['填三个关键数值（课件定值）：'],
+        build: blanks(FINAL_ROWS),
+      },
+      {
+        id: 'p-clip-why',
+        prompt: ['（作业题 5，p78）芯片堆叠/铜夹比传统引线键合好在哪？'],
+        build: choice(
+          [
+            ['寄生效应与封装尺寸大大减小，铜夹兼支撑导电与散热'],
+            ['引线更长，散热面积更大'],
+            ['不需要基板，成本为零'],
+          ],
+          0,
+          '正确！堆叠减小寄生与尺寸，铜夹连接上下 MOSFET 并以最低热阻传热到板（p66、答案 p80）。',
+          [
+            null,
+            '长引线正是寄生来源（p66）。',
+            '仍需封装基板与裸露焊盘（p66）。',
+          ]),
+      },
+      {
+        id: 'p-bpf-shrink',
+        prompt: ['玻璃基 BPF 较 CMOS 方案的尺寸与插损变化是？'],
+        build: choice(
+          [
+            ['尺寸缩小 56.6%、插损降低 52.3%，插损 0.81 dB'],
+            ['尺寸缩小 35.8%、插损 3 dB'],
+            ['尺寸不变、隔离 >50 dB'],
+          ],
+          0,
+          '正确！BPF 0.018λ₀×0.013λ₀、0.81 dB，较 CMOS 缩小 56.6%、插损降 52.3%（p60）。',
+          [
+            null,
+            '35.8% 是双层电感的尺寸缩小，3 dB 是双工器插损（p58–p59）。',
+            '隔离 >50 dB 是双工器的指标（p58）。',
+          ]),
+      },
+    ], done, '章节综合练习'),
+  }],
+
+  ['finish', '完成成绩单', () => { panel(0); }, { ask: finishCard }],
+].map(([id, title, run, extra]) => ({ id, title, run, ...extra }));
+
+boot();
+</script>
+</body>
+</html>

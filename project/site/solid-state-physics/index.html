@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>固体物理基础</title>
+<meta name="description" content="动态图解与可交互物理组件驱动的固体物理基础互动课程书：微观粒子、晶体结构与振动、晶体中的电子与能带。">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%231d2b27'/%3E%3Ccircle cx='22' cy='32' r='9' fill='none' stroke='%2386c9e8' stroke-width='4'/%3E%3Ccircle cx='44' cy='32' r='12' fill='none' stroke='%23f4a48c' stroke-width='4'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="lib/units.css">
+<link rel="stylesheet" href="lib/contents.css">
+<script src="lib/units.js"></script>
+<script src="lib/contents.js"></script>
+<script src="unit-art.js"></script>
+<link rel="expect" href="#ch01" blocking="render">
+</head>
+<body>
+<section id="cover">
+  <div class="chalk" aria-hidden="true">
+    <span style="left:6%;top:13%;--d:1.6">E = ħω</span>
+    <span style="right:7%;top:16%;--d:1.9">aᵢ · bⱼ = 2πδᵢⱼ</span>
+    <span style="left:5%;bottom:20%;--d:2.2">ω₊ − ω₋ : 禁带</span>
+    <span style="right:6%;bottom:15%;--d:2.5">v = (1/ħ)∇ₖE</span>
+  </div>
+  <svg class="mascot draw" id="guide" width="210" height="147" aria-hidden="true"></svg>
+  <h1>固体物理基础</h1>
+  <p class="kicker">互动动画微课 · 全书 6 单元 21 节</p>
+  <p class="lede">从微观粒子的波与方程出发，走过晶体结构、晶格振动与声子，最终抵达晶体中电子的能带、填充判据与有效质量——每章手工编排的黑板动画与可交互物理组件同步演进。</p>
+  <div class="acts">
+    <a class="btn go" href="#contents" data-t="open">打开目录<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M6 2.5 11.5 8 6 13.5 4.6 12.1 8.7 8 4.6 3.9z"/></svg></a>
+    <a class="btn quiet" id="resume" hidden></a>
+  </div>
+  <p class="meta" id="meta"></p>
+</section>
+
+<main id="contents">
+  <header class="top">
+    <a class="home" href="#book" aria-label="返回封面" data-t-label="toCover"><svg class="mascot" id="guideSmall" width="52" height="36" aria-hidden="true"></svg><strong>固体物理基础</strong></a>
+    <span class="prog" id="prog"></span>
+  </header>
+  <div id="units"></div>
+  <p class="refs-more" id="refsMore" hidden><a href="#references"><b data-t="references">参考资料</b><span id="refsCount"></span><i data-t="viewAll">查看全部 →</i></a></p>
+</main>
+
+<main id="refpage" aria-labelledby="refsTitle">
+  <header class="top">
+    <a class="back" href="#contents" data-t="backToContents">← 返回目录</a>
+    <span class="rp-book" id="rpBook"></span>
+  </header>
+  <section class="refs" id="references">
+    <h1 id="refsTitle" tabindex="-1" data-t="references">参考资料</h1>
+    <p class="lead" data-t="refsLead">本课程引用的教材与资料。</p>
+    <ol id="refList"></ol>
+  </section>
+</main>
+
+<script>
+Contents.book({
+  start: { unit: 1, chapter: 1 },
+  units: [
+    ['微观粒子：波与方程', [
+      ['光量子与物质波', 6],
+      ['概率波与薛定谔方程', 6],
+      ['势垒贯穿与隧穿', 5],
+      ['势阱与谐振子：两种量子化', 6],
+    ]],
+    ['原子、微扰与统计', [
+      ['氢原子、四量子数与泡利原理', 5],
+      ['定态微扰与 Stark 分裂', 5],
+      ['三种统计分布：数微观态', 5],
+      ['费米分布与费米能级', 5],
+    ]],
+    ['晶体结构：原子如何排队', [
+      ['原子结合、晶格与原胞', 5],
+      ['常见结构与密勒指数', 5],
+      ['倒格子与布里渊区', 5],
+    ]],
+    ['晶格振动与声子', [
+      ['一维单原子链与格波', 5],
+      ['双原子链：声学支与光学支', 6],
+      ['声子', 5],
+    ]],
+    ['晶体中的电子：能带从哪来', [
+      ['三重近似与布洛赫定理', 5],
+      ['金属自由电子气', 5],
+      ['近自由电子：禁带打开', 5],
+      ['紧束缚：能级展宽成带', 5],
+    ]],
+    ['能带填充与电子运动', [
+      ['填充判据与实际能带', 5],
+      ['波包与准动量', 5],
+      ['有效质量、回旋共振与收束', 5],
+    ]],
+  ],
+  hues: ['#86c9e8', '#bba8ee', '#8fd6b0', '#f3c95c', '#f4a48c', '#e88686'],
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,252 @@
+<!doctype html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>第 15 章：连续性方程与“关项”法</title>
+<link rel="icon" href="../../assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../lib/engine.css">
+<link rel="expect" href="#bar" blocking="render">
+</head>
+<body>
+<script src="../lib/engine.js"></script>
+<script src="../lib/mathjax.js"></script>
+<script src="../lib/semi.js"></script>
+<script src="audio/zh/timings.js"></script>
+<script>
+'use strict';
+const CHAPTER = { number: 15, title: '连续性方程与“关项”法', minutes: 7, language: 'zh', next: '../ch16/' };
+const chDur = (t0, want, D) => Math.max(0.35, Math.min(want, (D || 10) - t0 - 0.15));
+const chHeader = (p, kicker, titleStr, t0 = 0.08) => {
+  const g = G(p, { o: 0, y: -8 });
+  T(g, kicker, { x: 84, y: 64, size: 19, fill: SP_COL.dim, weight: 600 });
+  T(g, titleStr, { x: 84, y: 106, size: 35, fill: SP_COL.chalk, weight: 700 });
+  tw(g, { o: 1, y: 0 }, t0, 0.42, out);
+  return g;
+};
+const chCard = (p, x, y, w, h, stroke, t0 = 0.18) => {
+  const g = G(p, { o: 0, y: 10 });
+  mk('rect', { x, y, width: w, height: h, rx: 14, fill: SP_COL.card, stroke: stroke || SP_COL.dim, 'stroke-width': 2.2, 'stroke-opacity': 0.62 }, g);
+  tw(g, { o: 1, y: 0 }, t0, 0.42, out);
+  return g;
+};
+const chText = (p, str, x, y, t0, { size = 23, fill = SP_COL.chalk, anchor = 'start', weight = 550 } = {}) => {
+  const e = T(p, str, { x, y, size, fill, anchor, weight, o: 0 });
+  show(e, t0, 0.45);
+  return e;
+};
+const chTex = (p, tex, x, y, t0, { size = 30, fill = SP_COL.light, anchor = 'start' } = {}) => {
+  const e = M(p, [TX(tex)], { x, y, size, fill, anchor, o: 0 });
+  show(e, t0, 0.45);
+  return e;
+};
+const chWrap = (p, m, cells) => {
+  cells.forEach(([head, sub, col, mark], i) => {
+    const x = 110 + (i % 2) * 710, y = 190 + Math.floor(i / 2) * 240;
+    const g = G(p, { o: 0, y: 14 });
+    mk('rect', { x, y, width: 670, height: 200, rx: 16, fill: SP_COL.card, stroke: col, 'stroke-width': 2.4, 'stroke-opacity': 0.65 }, g);
+    mk('circle', { cx: x + 62, cy: y + 62, r: 27, fill: col }, g);
+    T(g, String(i + 1), { x: x + 62, y: y + 73, size: 29, fill: COL.board, weight: 700, anchor: 'middle' });
+    T(g, head, { x: x + 116, y: y + 76, size: 31, fill: SP_COL.chalk, weight: 700 });
+    T(g, sub, { x: x + 116, y: y + 130, size: 23, fill: SP_COL.dim, weight: 550 });
+    tw(g, { o: 1, y: 0 }, m(mark), 0.55, out);
+  });
+};
+// Band frame with Ec/Ev blocks; returns geometry.
+function chBands(p, x, y, w, gapH = 150) {
+  const g = G(p);
+  mk('rect', { x, y, width: w, height: 92, fill: SP_COL.beam, 'fill-opacity': 0.26, stroke: SP_COL.beam, 'stroke-width': 2.4 }, g);
+  T(g, '导带 Ec', { x: x + w / 2, y: y + 58, size: 24, fill: SP_COL.chalk, weight: 700, anchor: 'middle' });
+  mk('rect', { x, y: y + 92 + gapH, width: w, height: 92, fill: SP_COL.warm, 'fill-opacity': 0.26, stroke: SP_COL.warm, 'stroke-width': 2.4 }, g);
+  T(g, '价带 Ev', { x: x + w / 2, y: y + 92 + gapH + 58, size: 24, fill: SP_COL.chalk, weight: 700, anchor: 'middle' });
+  return { g, ecY: y + 92, evY: y + 92 + gapH };
+}
+
+const BEATS = [
+  ['intro', '开场', (m, D) => {
+    const p = panel(0);
+    const g = G(p, { o: 0, y: 16 });
+    T(g, 'UNIT 4 · 第 15 章', { x: 800, y: 158, size: 25, fill: SP_COL.good, weight: 700, anchor: 'middle' });
+    T(g, '连续性方程与“关项”法', { x: 800, y: 232, size: 52, fill: SP_COL.chalk, weight: 700, anchor: 'middle' });
+    tw(g, { o: 1, y: 0 }, 0.1, 0.55, out);
+    const items = [['产生', SP_COL.good], ['复合', SP_COL.bad], ['扩散', SP_COL.warm], ['漂移', SP_COL.beam]];
+    items.forEach(([name, col], i) => {
+      const x = 250 + i * 285;
+      const c = chCard(p, x, 360, 250, 160, col, m('a') + i * 0.5);
+      T(c, name, { x: x + 125, y: 456, size: 32, fill: col, weight: 700, anchor: 'middle' });
+      if (i < 3) T(p, '+', { x: x + 268, y: 452, size: 30, fill: SP_COL.dim, weight: 700, anchor: 'middle' });
+    });
+    chText(p, '一条守恒律，按题设逐项关掉不用的项', 800, 640, m('b'),
+      { size: 24, fill: SP_COL.light, anchor: 'middle', weight: 700 });
+  }],
+
+  ['ledger', '守恒账本', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '01 · 微元控制体', '流入 − 流出 + 产生 − 复合 = 积累');
+    const dia = G(p, { o: 0 });
+    show(dia, 0.12, 0.45);
+    // Control volume box
+    mk('rect', { x: 600, y: 300, width: 400, height: 280, fill: SP_COL.beam, 'fill-opacity': 0.14, stroke: SP_COL.beam, 'stroke-width': 3 }, dia);
+    T(dia, '薄层微元', { x: 800, y: 360, size: 26, fill: SP_COL.beam, weight: 700, anchor: 'middle' });
+    T(dia, 'Δp', { x: 800, y: 470, size: 40, fill: SP_COL.chalk, weight: 700, anchor: 'middle' });
+    const inflow = G(dia, { o: 0 });
+    spArrow(inflow, 380, 380, 590, 380, { color: SP_COL.good, width: 5, head: 16 });
+    T(inflow, '流入（多）', { x: 485, y: 350, size: 21, fill: SP_COL.good, weight: 700, anchor: 'middle' });
+    show(inflow, m('a'), 0.45);
+    const outflow = G(dia, { o: 0 });
+    spArrow(outflow, 1010, 500, 1180, 500, { color: SP_COL.dim, width: 4, head: 14 });
+    T(outflow, '流出（少）', { x: 1095, y: 470, size: 21, fill: SP_COL.dim, weight: 700, anchor: 'middle' });
+    show(outflow, m('a') + 0.8, 0.45);
+    const rec = G(dia, { o: 0 });
+    spArrow(rec, 720, 590, 720, 680, { color: SP_COL.bad, width: 4.4, head: 14 });
+    T(rec, '复合（支出）', { x: 720, y: 722, size: 21, fill: SP_COL.bad, weight: 700, anchor: 'middle' });
+    show(rec, m('b'), 0.45);
+    const gen = G(dia, { o: 0 });
+    spArrow(gen, 880, 680, 880, 590, { color: SP_COL.warm, width: 4.4, head: 14 });
+    T(gen, '产生（收入）', { x: 880, y: 722, size: 21, fill: SP_COL.warm, weight: 700, anchor: 'middle' });
+    show(gen, m('c'), 0.45);
+    chTex(p, String.raw`\frac{\partial \Delta p}{\partial t}=\text{净流入}-\text{复合}+\text{产生}`,
+      800, 240, m('c') + 1, { size: 30, fill: SP_COL.good, anchor: 'middle' });
+  }],
+
+  ['equation', '方程五项', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '02 · 方程五项', '账本翻译成数学');
+    const board = chCard(p, 140, 210, 1320, 240, SP_COL.beam, 0.15);
+    chTex(board, String.raw`\frac{\partial p}{\partial t}=D_p\frac{\partial^2p}{\partial x^2}-\mu_p\mathcal{E}\frac{\partial p}{\partial x}-p\mu_p\frac{d\mathcal{E}}{dx}-\frac{\Delta p}{\tau_p}+g_p`,
+      800, 330, 0.4, { size: 31, anchor: 'middle' });
+    const terms = [
+      ['扩散', '曲率积累', SP_COL.warm, 'a'],
+      ['漂移 ×2', '均匀场 + 场不均匀', SP_COL.beam, 'b'],
+      ['复合 + 产生', '只扣 Δp，gp 由光照定', SP_COL.bad, 'c'],
+    ];
+    terms.forEach(([head, sub, col, mark], i) => {
+      const x = 180 + i * 450;
+      const g = chCard(p, x, 510, 400, 140, col, m(mark));
+      T(g, head, { x: x + 200, y: 572, size: 27, fill: col, weight: 700, anchor: 'middle' });
+      T(g, sub, { x: x + 200, y: 618, size: 20, fill: SP_COL.dim, weight: 600, anchor: 'middle' });
+    });
+    chText(p, '五项量纲都是浓度/时间——便宜的自检', 800, 716, Math.min(D - 6, m('c') + 9),
+      { size: 21, fill: SP_COL.light, anchor: 'middle', weight: 600 });
+  }],
+
+  ['signs', '电子空穴符号', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '03 · 符号', '统一式记法，符号自然不错');
+    const board = chCard(p, 180, 230, 1240, 300, SP_COL.beam, 0.15);
+    chTex(board, String.raw`\frac{\partial n}{\partial t}=+\frac{1}{q}\frac{\partial J_n}{\partial x}-\frac{\Delta n}{\tau_n}+g_n`,
+      800, 340, m('a'), { size: 33, anchor: 'middle' });
+    chTex(board, String.raw`\frac{\partial p}{\partial t}=-\frac{1}{q}\frac{\partial J_p}{\partial x}-\frac{\Delta p}{\tau_p}+g_p`,
+      800, 440, m('b'), { size: 33, anchor: 'middle' });
+    chText(p, '电子负电漂移逆场 → 符号翻转；空穴顺场 → 符号保持', 800, 620,
+      m('c'), { size: 23, fill: SP_COL.light, anchor: 'middle', weight: 600 });
+    chText(p, '均匀样品中场不均匀项为零，可放心关掉', 800, 676,
+      Math.min(D - 7, m('c') + 10), { size: 21, fill: SP_COL.dim, anchor: 'middle', weight: 600 });
+  }],
+
+  ['switch', '关项检查表', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '04 · 关项开关板', '逐项发问，长方程瘦身');
+    const switches = [
+      ['稳态？', '是 → ∂/∂t = 0', 'a'],
+      ['掺杂均匀？', '是 → 改写成 Δp', 'b'],
+      ['光均匀吸收？', '否 → gp=0，注入写边界', 'c'],
+      ['电场均匀？', '是 → 关场不均匀项', 'c'],
+      ['体内产生？', '否 → 只剩扩散+复合', 'c'],
+    ];
+    switches.forEach(([q, ans, mark], i) => {
+      const y = 240 + i * 98;
+      const g = G(p, { o: 0, x: -16 });
+      mk('rect', { x: 330, y: y - 40, width: 940, height: 82, rx: 14, fill: SP_COL.card, stroke: SP_COL.good, 'stroke-width': 2.2, 'stroke-opacity': 0.6 }, g);
+      mk('circle', { cx: 400, cy: y + 1, r: 17, fill: SP_COL.good }, g);
+      T(g, '关', { x: 400, y: y + 9, size: 19, fill: COL.board, weight: 700, anchor: 'middle' });
+      T(g, q, { x: 450, y: y + 10, size: 25, fill: SP_COL.chalk, weight: 700 });
+      T(g, ans, { x: 760, y: y + 10, size: 22, fill: SP_COL.dim, weight: 600 });
+      tw(g, { o: 1, x: 0 }, m(mark) + (i > 2 ? (i - 2) * 2.2 : 0), 0.5, out);
+    });
+  }],
+
+  ['steady', '特例一稳态扩散', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '05 · 特例一', '稳态扩散：指数分布');
+    const fig = spDiffusionLab(p, { x: 640, y: 158, w: 876, h: 512, title: '稳态分布（厚样品近指数）',
+      slider: { label: 'W / L', min: 0.2, max: 5, step: 0.2, init: 5, unit: '' } });
+    S.fig = fig;
+    const board = chCard(p, 84, 220, 500, 380, SP_COL.warm, 0.15);
+    T(board, '关：时间导数、漂移', { x: 130, y: 292, size: 23, fill: SP_COL.bad, weight: 700 });
+    chTex(board, String.raw`D_p\frac{d^2\Delta p}{dx^2}-\frac{\Delta p}{\tau_p}=0`, 130, 372, m('b'), { size: 27 });
+    chTex(board, String.raw`L_p=\sqrt{D_p\tau_p}`, 130, 452, m('c'), { size: 31, fill: SP_COL.good });
+    chText(board, '注入写表面边界', 130, 522, m('c') + 2, { size: 21, fill: SP_COL.dim, weight: 600 });
+  }],
+
+  ['decay', '特例二停光衰减', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '06 · 特例二', '均匀停光：指数衰减测寿命');
+    const fig = spTauDecay(p, { x: 640, y: 158, w: 876, h: 512, title: '停光衰减（拖动 τ）',
+      slider: { label: '寿命 τ', min: 1, max: 10, step: 1, init: 5, unit: 'μs' } });
+    S.fig = fig;
+    prog(q => fig.to(5 + q * 3), m('c') + 4, chDur(m('c') + 4, 5, D), io);
+    const board = chCard(p, 84, 220, 500, 380, SP_COL.warm, 0.15);
+    T(board, '关：扩散、漂移、产生', { x: 130, y: 292, size: 23, fill: SP_COL.bad, weight: 700 });
+    chTex(board, String.raw`\frac{d\Delta p}{dt}=-\frac{\Delta p}{\tau_p}`, 130, 382, m('b'), { size: 29 });
+    chTex(board, String.raw`\Delta p(t)=\Delta p_0e^{-t/\tau_p}`, 130, 468, m('c'), { size: 28, fill: SP_COL.good });
+  }],
+
+  ['q1', '关项判断', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '随堂测验', '关项判断');
+    const fig = spTauDecay(p, { x: 724, y: 158, w: 792, h: 512, title: '衰减曲线（参考图）',
+      slider: { label: '寿命 τ', min: 1, max: 10, step: 1, init: 2, unit: 'μs' } });
+    S.fig = fig;
+  }, {
+    ask: done => quiz({ x: 48, y: 155, w: 635, cls: 'side' }, [
+      { id: 'c-ch15-1', prompt: ['把寿命 τ 调到 5 μs，观察衰减曲线。'],
+        build: spSliderTask(S.fig, { getVal: () => S.fig.getVal(), step: 1, min: 1, max: 10,
+          format: v => '当前 τ = ' + v + ' μs', predicate: v => v >= 4 && v <= 6,
+          why: 'τ=5 μs 时，浓度经 5 μs 降到约 37%。',
+          hintMsg: '滑杆单位是微秒，找数字 5。', answerVal: 5 }) },
+      { id: 'c-ch15-2', prompt: ['均匀光照、稳态、无外场时，方程应保留哪几项？'],
+        build: choice([['扩散、复合与产生'], ['只有漂移与产生'], ['只有时间导数']], 0,
+          '稳态关掉时间导数，无场关掉漂移，扩散、复合、产生都保留。',
+          [null, '无外场时漂移项为零。', '稳态恰恰让时间导数为零。']) },
+    ], done, '随堂测验'),
+  }],
+
+  ['wrap', '本章小结', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '本章核心回顾', '连续性方程与“关项”法');
+    chWrap(p, m, [
+      ['守恒账', '净流入 − 复合 + 产生', SP_COL.beam, 'w1'],
+      ['复合只算 Δp', '永远非平衡部分', SP_COL.bad, 'w2'],
+      ['检查表关项', '再配边界/初始条件', SP_COL.good, 'w3'],
+      ['两特例', '指数分布与指数衰减', SP_COL.light, 'w4'],
+    ]);
+  }],
+
+  ['final', '章节综合练习', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '章节综合练习', '连续性方程与“关项”法');
+  }, {
+    ask: done => quiz(SCREEN, [
+      { id: 'p-ch15-1', prompt: ['表面吸收光照、体内无产生时，注入应写在哪里？'],
+        build: choice([['边界条件 Δp(0) 给定'], ['体内产生率 gp 为常数'], ['复合项改成 p/τp']], 0,
+          '表面注入体现在边界浓度，体内方程 gp=0。',
+          [null, '那是均匀吸收的写法。', '复合永远只算非平衡部分。']) },
+      { id: 'p-ch15-2', prompt: ['稳态与热平衡的区别是？'],
+        build: choice([['稳态可有净电流与产生复合'], ['两者完全相同'], ['稳态浓度必为零']], 0,
+          '稳态只是不随时间变，仍可有电流和持续产生复合。',
+          [null, '热平衡还要求净电流为零。', '稳态浓度可以非零且不随时间变。']) },
+      { id: 'p-ch15-3', prompt: ['均匀掺杂时把方程改写成 Δp，依据是？'],
+        build: choice([['平衡浓度 p0 为常数'], ['寿命为零'], ['扩散系数为零']], 0,
+          'p0 不随位置变，导数只作用在 Δp 上。',
+          [null, '寿命决定复合项，不能为零。', '扩散项通常正是要保留的。']) },
+    ], done, '章节综合练习'),
+  }],
+
+  ['finish', '完成成绩单', (m, D) => { panel(0); }, { ask: finishCard }],
+].map(([id, title, run, extra]) => ({ id, title, run, ...extra }));
+
+boot();
+</script>
+</body>
+</html>

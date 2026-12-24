@@ -1,0 +1,15 @@
+/* 先进集成电路封装技术 book settings (overrides engine.css defaults; preserved across engine syncs). */
+:root {
+  --caption-chars: 56;
+}
+
+body {
+  font-family: "PingFang SC", "Microsoft YaHei", "Noto Sans SC", system-ui, -apple-system, sans-serif;
+}
+
+:root .icpkg-knob-hit {
+  cursor: ew-resize;
+}
+:root .icpkg-knob-hit.live {
+  touch-action: none;
+}

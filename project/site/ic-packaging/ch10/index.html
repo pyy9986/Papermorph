@@ -1,0 +1,479 @@
+<!doctype html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>第 10 章：一根铜柱的诞生——TSV 制造全流程</title>
+<link rel="icon" href="../../assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../lib/engine.css">
+<link rel="expect" href="#bar" blocking="render">
+</head>
+<body>
+<script src="../lib/engine.js"></script>
+<script src="../lib/mathjax.js"></script>
+<script src="../lib/icpkg.js"></script>
+<script src="audio/zh/timings.js"></script>
+<script>
+'use strict';
+const CHAPTER = { number: 10, title: '一根铜柱的诞生：TSV 制造全流程', minutes: 7, language: 'zh', next: '../ch11/' };
+
+/* ---------- chapter helpers (hand-tuned for this chapter) ---------- */
+const chText = (p, str, x, y, t0, { size = 24, fill = ICPKG_COL.chalk, anchor = 'start', weight = 500 } = {}) => {
+  const e = T(p, str, { x, y, size, fill, anchor, weight, o: 0 });
+  show(e, t0, 0.45);
+  return e;
+};
+const chHeader = (p, kicker, titleStr, t0 = 0.08) => {
+  const g = G(p, { o: 0, y: -8 });
+  T(g, kicker, { x: 84, y: 66, size: 19, fill: ICPKG_COL.dim, weight: 600 });
+  T(g, titleStr, { x: 84, y: 110, size: 37, fill: ICPKG_COL.chalk, weight: 700 });
+  tw(g, { o: 1, y: 0 }, t0, 0.42, out);
+  return g;
+};
+const chCard = (p, x, y, w, h, stroke = ICPKG_COL.dim, t0 = 0.18) => {
+  const g = G(p, { o: 0, y: 10 });
+  mk('rect', { x, y, width: w, height: h, rx: 14, fill: ICPKG_COL.card, stroke, 'stroke-width': 2.2, 'stroke-opacity': 0.68 }, g);
+  tw(g, { o: 1, y: 0 }, t0, 0.42, out);
+  return g;
+};
+const chFormula = (p, tex, x, y, t0, { size = 30, fill = ICPKG_COL.chalk, anchor = 'middle' } = {}) => {
+  const e = M(p, [TX(tex)], { x, y, size, fill, anchor, o: 0 });
+  show(e, t0, 0.5);
+  return e;
+};
+// The locked single-hole stage: one silicon block, one TSV hole at its centre.
+// state: 'empty' drilled hole, 'films' three wall films, 'filled' copper pillar.
+function chHole(p, { x, y, w = 520, h = 330, holeW = 96, state = 'filled', scallop = false } = {}) {
+  const g = G(p, { x, y });
+  mk('rect', { x: 0, y: 0, width: w, height: h, rx: 10, fill: ICPKG_COL.si, opacity: 0.36, stroke: ICPKG_COL.si, 'stroke-width': 2.4 }, g);
+  const cx = w / 2, hw = holeW / 2;
+  if (scallop) {
+    let d = `M${cx - hw} 0`;
+    for (let yy = 0; yy < h - 1; yy += 22) d += ` Q${cx - hw - 7} ${yy + 11} ${cx - hw} ${Math.min(h, yy + 22)}`;
+    d += ` L${cx + hw} ${h}`;
+    for (let yy = h; yy > 1; yy -= 22) d += ` Q${cx + hw + 7} ${yy - 11} ${cx + hw} ${Math.max(0, yy - 22)}`;
+    mk('path', { d: d + ' Z', fill: state === 'filled' ? ICPKG_COL.cu : ICPKG_COL.board, stroke: ICPKG_COL.chalk, 'stroke-width': 1.8 }, g);
+  } else {
+    mk('rect', { x: cx - hw, y: 0, width: holeW, height: h, fill: state === 'filled' ? ICPKG_COL.cu : ICPKG_COL.board, stroke: ICPKG_COL.chalk, 'stroke-width': 1.8 }, g);
+  }
+  if (state !== 'empty') {
+    // wall films, outside-in: oxide / TaN / seed (drawn as nested U strokes)
+    const films = [[ICPKG_COL.emc, 13, 0], [ICPKG_COL.bump, 8, 11], [ICPKG_COL.cu, 5, 19]];
+    films.forEach(([col, sw, inset]) => {
+      if (state === 'filled' && col === ICPKG_COL.cu) return;
+      mk('path', {
+        d: `M${cx - hw + inset} 0 V${h - inset} H${cx + hw - inset} V0`,
+        fill: 'none', stroke: col, 'stroke-width': sw, 'stroke-opacity': 0.9,
+      }, g);
+    });
+  }
+  return g;
+}
+
+const Q1_CARD = { x: 48, y: 170, w: 452, cls: 'side' };
+const FINAL_ROWS = [
+  {
+    parts: [TX(String.raw`\text{宽 }5\ \mu\mathrm{m},\ \text{深 }100\ \mu\mathrm{m}:\quad \mathrm{AR} = 100/5 = `), { box: '20' }, TX(String.raw`\ :\ 1`)],
+    why: '深宽比 AR = 深度∶宽度 = 100∶5 = 20∶1，正是课件锚点（L12 p40）。',
+    hint: 'AR = 深度 ÷ 宽度。',
+  },
+  {
+    parts: [TX(String.raw`\Delta T = 50\,^{\circ}\mathrm{C}:\quad \Delta\alpha\,\Delta T = 14 \times 50 = `), { box: '700' }, TX(String.raw`\ \mathrm{ppm}`)],
+    why: 'Δα = 17 − 3 = 14 ppm/℃（L12 p48），乘温升 50 ℃ 得失配应变 700 ppm——pistoning 的驱动力。',
+    hint: '失配应变 = (17 − 3) ppm/℃ × 温升。',
+  },
+];
+
+/* ---------- BEATS (14 beats, matching narration.zh.json) ---------- */
+const BEATS = [
+  ['intro', '一根铜柱的诞生', (m, D) => {
+    const g = G(scene, { o: 0, y: 18 });
+    T(g, 'UNIT 3 · 第 10 章 · 三维封装', { x: 800, y: 104, size: 26, fill: ICPKG_COL.emc, weight: 700, anchor: 'middle' });
+    T(g, '一根铜柱的诞生', { x: 800, y: 178, size: 62, fill: ICPKG_COL.chalk, weight: 700, anchor: 'middle' });
+    T(g, 'TSV 制造全流程：锁定一个孔，看它从无到有', { x: 800, y: 232, size: 28, fill: ICPKG_COL.dim, weight: 500, anchor: 'middle' });
+    tw(g, { o: 1, y: 0 }, 0.12, 0.85, out);
+    // Hero: the single finished TSV cross-section, signal pulse climbing it.
+    const hero = G(scene, { o: 0 });
+    show(hero, m('a'), 0.45);
+    chHole(hero, { x: 540, y: 300, w: 520, h: 330, holeW: 96, state: 'filled' });
+    mk('circle', { cx: 800, cy: 272, r: 24, fill: ICPKG_COL.bump, stroke: ICPKG_COL.board, 'stroke-width': 2.4 }, hero);
+    mk('circle', { cx: 800, cy: 658, r: 24, fill: ICPKG_COL.bump, stroke: ICPKG_COL.board, 'stroke-width': 2.4 }, hero);
+    T(hero, '硅芯片', { x: 576, y: 344, size: 20, fill: ICPKG_COL.si, weight: 700 });
+    const pulse = mk('circle', { cx: 800, cy: 630, r: 13, fill: ICPKG_COL.bump, stroke: ICPKG_COL.board, 'stroke-width': 3, opacity: 0 }, hero);
+    prog(q => {
+      const cyc = (q * 3) % 1;
+      pulse.setAttribute('cy', (630 - cyc * 330).toFixed(1));
+      pulse.setAttribute('opacity', String(Math.sin(cyc * Math.PI) * 0.95));
+    }, m('a') + 0.6, icpkgDur(m('a') + 0.6, 7, D), lin);
+    const tags = G(scene, { o: 0 });
+    show(tags, m('b'), 0.5);
+    T(tags, '宽 5 μm · 深 100 μm', { x: 330, y: 420, size: 25, fill: ICPKG_COL.bump, weight: 700, anchor: 'middle' });
+    T(tags, '深宽比 20∶1（L12 p40）', { x: 330, y: 462, size: 21, fill: ICPKG_COL.dim, anchor: 'middle' });
+    T(tags, '挖孔 → 三层膜 → 填铜', { x: 1280, y: 420, size: 25, fill: ICPKG_COL.cu, weight: 700, anchor: 'middle' });
+    T(tags, '→ 减薄背露，四关', { x: 1280, y: 462, size: 21, fill: ICPKG_COL.dim, anchor: 'middle' });
+    T(tags, '全章锁定这一张单孔剖面，逐幕放大', { x: 800, y: 748, size: 24, fill: ICPKG_COL.dim, anchor: 'middle' });
+    tw(g, { o: 0, y: -16 }, D - 0.75, 0.6);
+    hide(hero, D - 0.75, 0.6);
+    hide(tags, D - 0.75, 0.6);
+  }],
+
+  ['overview', '三步总览', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '01 · 工艺总览（L12 p29）', '钻孔、金属化、背部露出');
+    const steps = [
+      ['① 钻孔', '机械 / 激光 / 等离子', '深而准：DRIE Bosch', ICPKG_COL.si, 'a'],
+      ['② 金属化', '电镀最常见', '先沉积阻挡层防铜迁移', ICPKG_COL.cu, 'b'],
+      ['③ 背部露出', '减薄 thinning', '铜头从背面探出', ICPKG_COL.bump, 'c'],
+    ];
+    steps.forEach(([title, note1, note2, col, mark], i) => {
+      const x = 84 + i * 492;
+      const card = chCard(p, x, 200, 460, 460, col, m(mark));
+      T(card, title, { x: x + 230, y: 262, size: 30, fill: col, weight: 700, anchor: 'middle' });
+      const stage = G(card, { o: 0 });
+      show(stage, m(mark) + 0.35, 0.5);
+      if (i === 0) {
+        chHole(stage, { x: x + 80, y: 330, w: 300, h: 220, holeW: 64, state: 'empty', scallop: true });
+        [0, 1, 2].forEach(k => icpkgArrow(stage, x + 196 + k * 34, 292, x + 196 + k * 34, 326, { color: ICPKG_COL.bump, width: 3, head: 10 }));
+      } else if (i === 1) {
+        chHole(stage, { x: x + 80, y: 330, w: 300, h: 220, holeW: 64, state: 'filled' });
+        T(stage, 'Cu', { x: x + 230, y: 452, size: 24, fill: ICPKG_COL.board, weight: 700, anchor: 'middle' });
+      } else {
+        // thinned slab, copper heads poking out of the back face
+        mk('rect', { x: x + 80, y: 330, width: 300, height: 86, rx: 8, fill: ICPKG_COL.si, opacity: 0.36, stroke: ICPKG_COL.si, 'stroke-width': 2.4 }, stage);
+        [0, 1, 2].forEach(k => {
+          const px = x + 150 + k * 80;
+          mk('rect', { x: px - 13, y: 330, width: 26, height: 112, fill: ICPKG_COL.cu }, stage);
+          mk('rect', { x: px - 22, y: 442, width: 44, height: 16, rx: 6, fill: ICPKG_COL.bump }, stage);
+        });
+        icpkgArrow(stage, x + 230, 560, x + 230, 486, { color: ICPKG_COL.emc, width: 3.4, head: 12 });
+        T(stage, '背面', { x: x + 230, y: 592, size: 19, fill: ICPKG_COL.emc, weight: 700, anchor: 'middle' });
+      }
+      T(card, note1, { x: x + 230, y: 606, size: 21, fill: ICPKG_COL.chalk, weight: 600, anchor: 'middle' });
+      T(card, note2, { x: x + 230, y: 640, size: 19, fill: ICPKG_COL.dim, anchor: 'middle' });
+      if (i < 2) icpkgArrow(p, x + 466, 430, x + 488, 430, { color: ICPKG_COL.dim, width: 3.4, head: 12 });
+    });
+    chText(p, '五步细化：通孔刻蚀 → 绝缘化 → 金属化 → 热处理 → 去除表面多余材料（L12 p35）。',
+      800, 742, m('c') + 2.4, { size: 24, fill: ICPKG_COL.bump, weight: 600, anchor: 'middle' });
+  }],
+
+  ['bumps', '凸点加工八步', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '02 · 凸点加工（L12 p31）', '铜柱两端的凸点：八步成球');
+    const labels = ['带铝焊盘晶圆', '溅射 UBM', '覆盖光刻胶 PR', 'PR 图案化', '电镀铜和锡', 'PR 去除', 'UBM 去除', '回流焊成球'];
+    const marks = ['a', 'a', 'a', 'b', 'b', 'b', 'c', 'c'];
+    labels.forEach((label, i) => {
+      const cx = 84 + (i % 4) * 372, cy = 196 + Math.floor(i / 4) * 262;
+      const t0 = m(marks[i]) + (i % 4) * 0.85;
+      const cell = chCard(p, cx, cy, 344, 238, i === 7 ? ICPKG_COL.bump : ICPKG_COL.dim, t0);
+      T(cell, `${i + 1}. ${label}`, { x: cx + 172, y: cy + 40, size: 21, fill: ICPKG_COL.chalk, weight: 700, anchor: 'middle' });
+      const s = G(cell, { o: 0 });
+      show(s, t0 + 0.3, 0.45);
+      const bx = cx + 62, bw = 220, top = cy + 150;
+      // silicon wafer + aluminium pad, present from step 1
+      mk('rect', { x: bx, y: top, width: bw, height: 44, rx: 6, fill: ICPKG_COL.si, opacity: 0.4, stroke: ICPKG_COL.si, 'stroke-width': 2 }, s);
+      mk('rect', { x: cx + 132, y: top - 12, width: 80, height: 12, fill: ICPKG_COL.dim }, s);
+      if (i >= 1 && i !== 6) mk('rect', { x: bx + 8, y: top - 22, width: bw - 16, height: 10, fill: ICPKG_COL.bump, opacity: 0.9 }, s);
+      if (i === 6) mk('rect', { x: cx + 124, y: top - 22, width: 96, height: 10, fill: ICPKG_COL.bump, opacity: 0.9 }, s);
+      if (i === 2) mk('rect', { x: bx + 8, y: top - 74, width: bw - 16, height: 52, rx: 6, fill: ICPKG_COL.emc, opacity: 0.55 }, s);
+      if (i === 3 || i === 4) {
+        mk('rect', { x: bx + 8, y: top - 74, width: 92, height: 52, rx: 6, fill: ICPKG_COL.emc, opacity: 0.55 }, s);
+        mk('rect', { x: cx + 220, y: top - 74, width: 92, height: 52, rx: 6, fill: ICPKG_COL.emc, opacity: 0.55 }, s);
+      }
+      if (i >= 4 && i <= 6) {
+        mk('rect', { x: cx + 140, y: top - 58, width: 64, height: 36, fill: ICPKG_COL.cu }, s);
+        mk('path', { d: `M${cx + 132} ${top - 58} h80 v-14 q-40 -18 -80 0 Z`, fill: ICPKG_COL.bump }, s);
+        if (i === 4) T(s, '菇形', { x: cx + 262, y: top - 62, size: 17, fill: ICPKG_COL.bump, weight: 700 });
+      }
+      if (i === 7) {
+        mk('rect', { x: cx + 140, y: top - 52, width: 64, height: 30, fill: ICPKG_COL.cu }, s);
+        mk('circle', { cx: cx + 172, cy: top - 78, r: 30, fill: ICPKG_COL.bump, stroke: ICPKG_COL.board, 'stroke-width': 2 }, s);
+      }
+      if (i < 7 && i % 4 < 3) icpkgArrow(p, cx + 350, cy + 119, cx + 368, cy + 119, { color: ICPKG_COL.dim, width: 3, head: 10 });
+    });
+    chText(p, '正反两面都做凸点 → 回流焊或热压键合，形成多层堆叠（L12 p30）。',
+      800, 762, m('c') + 2.6, { size: 24, fill: ICPKG_COL.bump, weight: 600, anchor: 'middle' });
+  }],
+
+  ['via', '三种通孔时机', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '03 · 时机之争（L12 p37–p39）', '铜怕高温：via-first / middle / last');
+    const lanes = [
+      ['先通孔 via-first', '牺牲层占位，事后换铜 · 退出主流', ICPKG_COL.bad, 'a',
+        [['TSV 刻蚀', 1], ['牺牲层填充', 1], ['FEOL 1000 ℃', 2], ['BEOL 450 ℃', 2], ['减薄背露', 0], ['解键合', 0]]],
+      ['中段通孔 via-middle', '前道后直接填铜 · 当前主流', ICPKG_COL.emc, 'b',
+        [['FEOL 1000 ℃', 2], ['TSV 刻蚀', 1], ['TSV 填铜', 1], ['BEOL 450 ℃', 2], ['减薄背露', 0], ['解键合', 0]]],
+      ['后通孔 via-last', '减薄后从背面挖 · 载片防开裂', ICPKG_COL.si, 'c',
+        [['FEOL 1000 ℃', 2], ['BEOL 450 ℃', 2], ['减薄', 0], ['TSV 刻蚀', 1], ['填铜+背处理', 1], ['解键合', 0]]],
+    ];
+    lanes.forEach(([name, verdict, col, mark, blocks], r) => {
+      const y = 216 + r * 158;
+      const lane = G(p, { o: 0 });
+      show(lane, m(mark), 0.5);
+      T(lane, name, { x: 84, y: y + 6, size: 24, fill: col, weight: 700 });
+      T(lane, verdict, { x: 84, y: y + 44, size: 18, fill: ICPKG_COL.dim, weight: 600 });
+      blocks.forEach(([label, kind], i) => {
+        const bx = 470 + i * 176;
+        const fill = kind === 1 ? ICPKG_COL.cu : kind === 2 ? ICPKG_COL.bad : ICPKG_COL.card;
+        mk('rect', {
+          x: bx, y: y - 34, width: 164, height: 76, rx: 10, fill,
+          opacity: kind === 0 ? 1 : 0.82, stroke: kind === 0 ? ICPKG_COL.dim : fill, 'stroke-width': 2,
+        }, lane);
+        T(lane, label, { x: bx + 82, y: y + 12, size: 19, fill: kind === 0 ? ICPKG_COL.chalk : ICPKG_COL.board, weight: 700, anchor: 'middle' });
+        if (i < 5) icpkgArrow(lane, bx + 166, y + 4, bx + 174, y + 4, { color: ICPKG_COL.dim, width: 2.6, head: 8 });
+      });
+      if (r === 1) T(lane, '★ 主流', { x: 84, y: y + 82, size: 19, fill: ICPKG_COL.emc, weight: 700 });
+    });
+    chText(p, '温度预算：FEOL 1000 ℃ 铜进不去，BEOL 450 ℃ 才是铜的窗口。',
+      800, 736, m('c') + 2.6, { size: 25, fill: ICPKG_COL.bump, weight: 700, anchor: 'middle' });
+  }],
+
+  ['bosch', 'Bosch 深硅刻蚀', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '04 · 钻孔（L12 p40–p42）', 'Bosch 工艺：挖一格、护一层壁');
+    const fig = icpkgBoschExplorer(p, { x: 84, y: 170, w: 1010, h: 570, init: { cycles: 0, phase: 0 } });
+    prog(q => fig.to({ cycles: q * 50, phase: q * 30 }), m('a'), icpkgDur(m('a'), 17, D), lin);
+    const side = G(p);
+    chText(side, 'SF₆ 刻蚀向下挖', 1130, 250, m('a'), { size: 23, fill: ICPKG_COL.bad, weight: 700 });
+    chText(side, 'C₄F₈ 钝化护侧壁', 1130, 294, m('a') + 0.4, { size: 23, fill: ICPKG_COL.emc, weight: 700 });
+    chText(side, '离子只清孔底膜', 1130, 338, m('a') + 0.8, { size: 23, fill: ICPKG_COL.bump, weight: 700 });
+    chFormula(side, String.raw`\mathrm{AR} = \dfrac{100\ \mu\mathrm{m}}{5\ \mu\mathrm{m}} = 20:1`, 1300, 440, m('b'), { size: 32, fill: ICPKG_COL.bump });
+    chText(side, '扇贝纹过大 →', 1130, 530, m('c'), { size: 23, fill: ICPKG_COL.chalk, weight: 700 });
+    chText(side, '电镀空洞', 1130, 574, m('c') + 0.3, { size: 22, fill: ICPKG_COL.bad });
+    chText(side, '介电击穿', 1130, 618, m('c') + 0.6, { size: 22, fill: ICPKG_COL.bad });
+    chText(side, '断裂；平滑化可减轻', 1130, 662, m('c') + 0.9, { size: 22, fill: ICPKG_COL.dim });
+  }],
+
+  ['q1', '随堂测验 1', () => {
+    const p = panel(0);
+    chHeader(p, '随堂测验 1 · 交互实验', '把深宽比调到 16∶1 以上');
+    const fig = icpkgBoschExplorer(p, { x: 540, y: 170, w: 990, h: 570, init: { cycles: 8, phase: 0 } });
+    S.q1Fig = fig;
+  }, {
+    ask: done => quiz(Q1_CARD, [
+      {
+        id: 'c-bosch-ar',
+        prompt: ['拖动右侧 Bosch 循环次数滑杆（或聚焦后按 ← / →），把深宽比调到 ', $tex('16:1'), ' 以上。'],
+        build: icpkgSliderTask(
+          { live: (on, cb) => S.q1Fig.live(on, cb), to: v => S.q1Fig.to(v) },
+          {
+            getVal: () => S.q1Fig.getCycles(),
+            step: 1, min: 0, max: 50,
+            format: v => `当前 ${Math.round(v)} 次，孔深约 ${icpkgBoschDepthUm(v).toFixed(0)} μm，AR ≈ ${icpkgAspectRatio(icpkgBoschDepthUm(v), 5).toFixed(1)}∶1`,
+            predicate: v => icpkgAspectRatio(icpkgBoschDepthUm(v), 5) >= 16,
+            why: '正确！AR ≥ 16 需要孔深 ≥ 80 μm，即循环次数 ≥ 40；50 次到达课件锚点 20∶1（L12 p40）。',
+            hintMsg: '还不够深：AR 仍小于 16。继续向右拖滑杆，增加循环次数。',
+            answerVal: 45,
+            hint: '拖动循环次数滑杆或按 ← / → 调整，按 Enter 检查',
+          }),
+      },
+      {
+        id: 'c-scallop',
+        prompt: ['Bosch 刻蚀留下的扇贝状侧壁纹路过大，会造成：'],
+        build: choice(
+          [
+            ['电镀空洞、介电击穿甚至断裂'],
+            ['孔变得更直、更光滑'],
+            ['铜填充速度自动变快'],
+          ],
+          0,
+          '正确！课件 p42 明列三后果；后续平滑化刻蚀可减轻扇贝效应。',
+          [
+            null,
+            '扇贝纹正是侧壁粗糙的来源，不会让孔变光滑。',
+            '粗糙侧壁只会让填充更难，不会加速。',
+          ]),
+      },
+    ], done, '随堂测验 1'),
+  }],
+
+  ['films', '三层膜护壁', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '05 · 金属化前奏（L12 p43–p45）', '孔壁三层膜：氧化 / 阻挡 / 种子');
+    // Big hole cross-section; films grow one by one as narration names them.
+    const stage = G(p, { o: 0 });
+    show(stage, 0.15, 0.5);
+    mk('rect', { x: 150, y: 210, width: 700, height: 470, rx: 12, fill: ICPKG_COL.si, opacity: 0.34, stroke: ICPKG_COL.si, 'stroke-width': 2.4 }, stage);
+    T(stage, '硅衬底', { x: 186, y: 256, size: 20, fill: ICPKG_COL.si, weight: 700 });
+    mk('rect', { x: 390, y: 210, width: 220, height: 470, fill: ICPKG_COL.board }, stage);
+    T(stage, '孔宽 5 μm（示意放大）', { x: 500, y: 190, size: 18, fill: ICPKG_COL.dim, weight: 600, anchor: 'middle' });
+    const filmDefs = [
+      ['① 氧化层 SiO₂ 绝缘', ICPKG_COL.emc, 26, 0, 'a'],
+      ['② TaN 阻挡层防扩散', ICPKG_COL.bump, 16, 28, 'b'],
+      ['③ 铜种子层作电极', ICPKG_COL.cu, 10, 46, 'c'],
+    ];
+    filmDefs.forEach(([label, col, sw, inset, mark], i) => {
+      const g = G(p, { o: 0 });
+      show(g, m(mark), 0.7);
+      mk('path', {
+        d: `M${390 + inset} 210 V${680 - inset} H${610 - inset} V210`,
+        fill: 'none', stroke: col, 'stroke-width': sw, 'stroke-opacity': 0.92,
+      }, g);
+      const ly = 300 + i * 130;
+      T(g, label, { x: 920, y: ly, size: 25, fill: col, weight: 700 });
+      mk('path', { d: `M${902} ${ly - 8} L${622 - inset} ${ly - 8}`, stroke: col, 'stroke-width': 2, 'stroke-dasharray': '5 5', 'stroke-opacity': 0.75, fill: 'none' }, g);
+      mk('circle', { cx: 622 - inset, cy: ly - 8, r: 6, fill: col }, g);
+    });
+    const notes = G(p);
+    chText(notes, '沉积而非热生长：晶圆已近完成，', 920, 700, m('a') + 1.2, { size: 21, fill: ICPKG_COL.chalk, weight: 600 });
+    chText(notes, '不能再进高温炉；保形盖严转角', 920, 736, m('a') + 1.2, { size: 21, fill: ICPKG_COL.chalk, weight: 600 });
+    chText(notes, '层序：Si / SiO₂ / TaN / Cu 种子 / Cu（p35–p36）', 150, 736, m('c') + 1.6, { size: 20, fill: ICPKG_COL.dim, weight: 600 });
+  }],
+
+  ['plate', '电镀填充', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '06 · 金属化（L12 p46–p47）', '填铜两种长法：封口还是长满');
+    const fig = icpkgPlateExplorer(p, { x: 84, y: 170, w: 1010, h: 570, init: { mode: 'conformal', fill: 0 } });
+    prog(q => fig.to({ mode: 'conformal', fill: q }), m('a'), icpkgDur(m('a'), 8, D), lin);
+    prog(q => fig.to({ mode: 'bottom', fill: q }), m('b'), icpkgDur(m('b'), 8, D), lin);
+    const side = G(p);
+    chText(side, '保形：处处均匀长', 1130, 250, m('a'), { size: 23, fill: ICPKG_COL.bad, weight: 700 });
+    chText(side, '顶部 pinch-off 封口', 1130, 294, m('a') + 0.5, { size: 22, fill: ICPKG_COL.chalk });
+    chText(side, '空洞被封死在内部', 1130, 338, m('a') + 0.9, { size: 22, fill: ICPKG_COL.bad });
+    chText(side, '自下而上：只从孔底长', 1130, 430, m('b'), { size: 23, fill: ICPKG_COL.emc, weight: 700 });
+    chText(side, '靠电镀液组分与电化学', 1130, 474, m('b') + 0.5, { size: 22, fill: ICPKG_COL.chalk });
+    chText(side, '完全填充、无空洞', 1130, 518, m('b') + 0.9, { size: 22, fill: ICPKG_COL.emc, weight: 700 });
+    chText(side, '过量镀层需抛光去除', 1130, 610, m('c'), { size: 22, fill: ICPKG_COL.cu, weight: 700 });
+    chText(side, '自下而上可压到亚微米', 1130, 654, m('c') + 0.5, { size: 22, fill: ICPKG_COL.dim });
+  }],
+
+  ['piston', '可靠性：顶出与禁放区', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '07 · 可靠性（L12 p48）', '铜柱顶出 pistoning 与禁放区');
+    const fig = icpkgPistonExplorer(p, { x: 84, y: 170, w: 1010, h: 570, init: { dT: 0 } });
+    prog(q => fig.to({ dT: q * 195 }), m('b'), icpkgDur(m('b'), 13, D), io);
+    const side = G(p);
+    chText(side, 'CTE：铜 17 · 硅 3', 1130, 250, m('a'), { size: 24, fill: ICPKG_COL.chalk, weight: 700 });
+    chText(side, '单位 ppm/℃', 1130, 292, m('a') + 0.3, { size: 20, fill: ICPKG_COL.dim });
+    chText(side, '铜膨胀约为硅五倍多', 1130, 356, m('a') + 0.7, { size: 22, fill: ICPKG_COL.cu, weight: 700 });
+    chText(side, '四态：室温 → 顶出', 1130, 440, m('b'), { size: 22, fill: ICPKG_COL.chalk });
+    chText(side, '→ 硅开裂 → cap 断裂', 1130, 484, m('b') + 0.5, { size: 22, fill: ICPKG_COL.bad, weight: 700 });
+    chText(side, '禁放区不布置晶体管', 1130, 570, m('c'), { size: 23, fill: ICPKG_COL.bad, weight: 700 });
+    chText(side, '应力扰动沟道迁移率', 1130, 614, m('c') + 0.5, { size: 21, fill: ICPKG_COL.dim });
+  }],
+
+  ['thin', '减薄背露', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '08 · 背部露出（L12 p49–p53）', '把铜头从晶圆背面磨出来');
+    const fig = icpkgThinExplorer(p, { x: 84, y: 170, w: 1010, h: 570, init: { thick: 775 } });
+    prog(q => fig.to({ thick: 775 * Math.pow(50 / 775, q) }), m('a'), icpkgDur(m('a'), 15, D), io);
+    const side = G(p);
+    chText(side, '775 μm → 30–100 μm', 1130, 250, m('a'), { size: 25, fill: ICPKG_COL.bump, weight: 700 });
+    chText(side, '超薄 IC（p49）', 1130, 294, m('a') + 0.4, { size: 20, fill: ICPKG_COL.dim });
+    chText(side, '① 粗磨 + CMP 修平', 1130, 380, m('b'), { size: 23, fill: ICPKG_COL.chalk, weight: 700 });
+    chText(side, '② 硅干法刻蚀去残氧', 1130, 436, m('b') + 1.2, { size: 23, fill: ICPKG_COL.chalk, weight: 700 });
+    chText(side, '保铜周氧化层完整', 1130, 474, m('b') + 1.6, { size: 20, fill: ICPKG_COL.dim });
+    chText(side, '③ 钝化 + CMP 平坦化', 1130, 544, m('c'), { size: 23, fill: ICPKG_COL.emc, weight: 700 });
+    chText(side, '防铜扩散漏电（p53）', 1130, 588, m('c') + 0.5, { size: 20, fill: ICPKG_COL.dim });
+  }],
+
+  ['rdl', 'RDL 与集成挑战', (m, D) => {
+    const p = panel(0);
+    chHeader(p, '09 · 横向接力（L12 p54–p56）', 'RDL 重布线：低介电与空气隙');
+    // Left: BEOL wiring stack with a TSV punching through and a keep-out gap.
+    const stack = chCard(p, 84, 200, 760, 500, ICPKG_COL.cu, m('a'));
+    T(stack, 'BEOL 分层布线 + TSV 垂直贯通', { x: 116, y: 254, size: 23, fill: ICPKG_COL.chalk, weight: 700 });
+    const s = G(stack, { o: 0 });
+    show(s, m('a') + 0.3, 0.5);
+    const layerNames = ['顶层：电源与信号端', '中间层：横向重分配', '低层：接局部晶体管'];
+    layerNames.forEach((name, i) => {
+      const y = 320 + i * 92;
+      mk('rect', { x: 140, y, width: 648, height: 58, rx: 8, fill: ICPKG_COL.emc, opacity: 0.2, stroke: ICPKG_COL.emc, 'stroke-width': 1.8 }, s);
+      [180, 300, 620, 720].forEach(x => mk('rect', { x, y: y + 20, width: 56, height: 18, fill: ICPKG_COL.cu }, s));
+      T(s, name, { x: 156, y: y - 12, size: 18, fill: ICPKG_COL.dim, weight: 600 });
+    });
+    mk('rect', { x: 448, y: 292, width: 34, height: 330, fill: ICPKG_COL.cu, stroke: ICPKG_COL.board, 'stroke-width': 1.6 }, s);
+    T(s, 'TSV', { x: 465, y: 650, size: 19, fill: ICPKG_COL.cu, weight: 700, anchor: 'middle' });
+    mk('rect', { x: 414, y: 292, width: 102, height: 330, fill: 'none', stroke: ICPKG_COL.bad, 'stroke-width': 2.2, 'stroke-dasharray': '7 6' }, s);
+    T(s, '预留间隔区', { x: 465, y: 282, size: 18, fill: ICPKG_COL.bad, weight: 700, anchor: 'middle' });
+    // Right: low-k vs air-gap dielectric slabs, wavefront spacing shows speed.
+    const diel = G(p, { o: 0 });
+    show(diel, m('b'), 0.5);
+    T(diel, '层间介质 εᵣ 越小越快', { x: 920, y: 254, size: 23, fill: ICPKG_COL.chalk, weight: 700 });
+    [['low-k 2.0–2.5', ICPKG_COL.emc, 300, 4], ['空气隙 ≈ 1', ICPKG_COL.si, 440, 6]].forEach(([name, col, y, waves]) => {
+      mk('rect', { x: 920, y, width: 560, height: 92, rx: 10, fill: col, opacity: 0.2, stroke: col, 'stroke-width': 2.2 }, diel);
+      mk('rect', { x: 920, y: y + 36, width: 560, height: 20, fill: ICPKG_COL.cu }, diel);
+      for (let i = 0; i < waves; i++) {
+        mk('path', { d: `M${980 + i * (440 / waves)} ${y + 12} q14 34 0 68`, fill: 'none', stroke: ICPKG_COL.bump, 'stroke-width': 2.6 }, diel);
+      }
+      T(diel, name, { x: 936, y: y - 14, size: 21, fill: col, weight: 700 });
+    });
+    T(diel, 'Intel 14 nm BEOL 已引入空气隙（p55）', { x: 920, y: 588, size: 19, fill: ICPKG_COL.dim, weight: 600 });
+    const chal = G(p, { o: 0 });
+    show(chal, m('c'), 0.5);
+    T(chal, '集成挑战：应力 · 热应变 · 串扰', { x: 920, y: 648, size: 22, fill: ICPKG_COL.bad, weight: 700 });
+    T(chal, 'TSV 只连电源与 I/O，层级越高越复杂', { x: 920, y: 690, size: 20, fill: ICPKG_COL.chalk, weight: 600 });
+  }],
+
+  ['wrap', '本章小结', (m) => {
+    const p = panel(0);
+    chHeader(p, '本章核心回顾', '一根铜柱的四关');
+    const items = [
+      ['时机：FEOL 1000 ℃ / BEOL 450 ℃ 温度预算决定铜何时进场，via-middle 主流。', 'a', ICPKG_COL.emc],
+      ['挖孔：Bosch 循环 SF₆ 挖、C₄F₈ 护壁，深宽比 20∶1，扇贝纹是隐患。', 'b', ICPKG_COL.si],
+      ['填铜：氧化 / TaN / 种子三层膜护壁，自下而上电镀无空洞。', 'c', ICPKG_COL.cu],
+      ['背露：775 → 30–100 μm 减薄打通互连，禁放区与顶出要算账。', 'd', ICPKG_COL.bump],
+    ];
+    items.forEach(([str, mark, col], i) => {
+      const y = 235 + i * 128;
+      const g = G(p, { x: -18, y, o: 0 });
+      mk('rect', { x: 110, y: -44, width: 1380, height: 96, rx: 14, fill: ICPKG_COL.card, stroke: col, 'stroke-width': 2, 'stroke-opacity': 0.55 }, g);
+      mk('circle', { cx: 168, cy: 4, r: 25, fill: col }, g);
+      T(g, String(i + 1), { x: 168, y: 14, size: 27, fill: ICPKG_COL.board, weight: 700, anchor: 'middle' });
+      T(g, str, { x: 224, y: 14, size: 25, fill: ICPKG_COL.chalk, weight: 600 });
+      tw(g, { o: 1, x: 0 }, m(mark), 0.55, out);
+    });
+  }],
+
+  ['final', '章节综合练习', () => {
+    panel(0);
+  }, {
+    ask: done => quiz(SCREEN, [
+      {
+        id: 'p-ar-strain',
+        prompt: ['用本章锚点算两个数（整数）：'],
+        build: blanks(FINAL_ROWS),
+      },
+      {
+        id: 'p-via-middle',
+        prompt: ['via-middle 成为当前主流路线的关键原因是：'],
+        build: choice(
+          [
+            ['前道高温已过、温度降下，可直接填铜'],
+            ['它挖孔速度最快'],
+            ['它不需要阻挡层'],
+          ],
+          0,
+          '正确！FEOL 1000 ℃ 铜耐受不了（p37），via-middle 在前道之后、BEOL 450 ℃ 窗口内直接填铜（p38）。',
+          [
+            null,
+            '课件未比较挖孔速度；关键在温度预算。',
+            '任何路线填铜前都要阻挡层防扩散（p45）。',
+          ]),
+      },
+      {
+        id: 'p-pinch-off',
+        prompt: ['保形电镀出现 pinch-off 空洞的根本原因是：'],
+        build: choice(
+          [
+            ['所有暴露面均匀沉积，孔口先于孔内封口'],
+            ['电镀液温度太低'],
+            ['种子层太厚'],
+          ],
+          0,
+          '正确！保形沉积让孔口与孔壁同速生长，顶部截断封死内部空洞（L12 p46）；自下而上电镀正是为此而生。',
+          [
+            null,
+            '课件归因于沉积方式，而非温度。',
+            '种子层需足够厚以减少不连续与针孔（p47）。',
+          ]),
+      },
+    ], done, '章节综合练习'),
+  }],
+
+  ['finish', '完成成绩单', () => { panel(0); }, { ask: finishCard }],
+].map(([id, title, run, extra]) => ({ id, title, run, ...extra }));
+
+boot();
+</script>
+</body>
+</html>
