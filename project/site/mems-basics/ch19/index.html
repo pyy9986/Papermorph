@@ -1,0 +1,414 @@
+<!doctype html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>第 19 章：多物理场原理对比与隧道/光学/FET/RF 新机理</title>
+<link rel="icon" href="../../assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../lib/engine.css">
+<link rel="expect" href="#bar" blocking="render">
+</head>
+<body>
+<script src="../lib/engine.js"></script>
+<script src="../lib/mathjax.js"></script>
+<script src="../lib/mems.js"></script>
+<script src="audio/zh/timings.js"></script>
+<script>
+'use strict';
+const CHAPTER = { number: 19, title: '多物理场原理对比与隧道/光学/FET/RF 新机理', minutes: 7, language: 'zh' };
+
+const chHeader = (p, kicker, titleStr, t0 = 0.08) => {
+  const g = G(p, { o: 0, y: -8 });
+  T(g, kicker, { x: 84, y: 66, size: 19, fill: MEMS_COL.dim, weight: 600, anchor: 'start' });
+  T(g, titleStr, { x: 84, y: 108, size: 35, fill: MEMS_COL.chalk, weight: 700, anchor: 'start' });
+  tw(g, { o: 1, y: 0 }, t0, 0.45, out);
+  return g;
+};
+const chCard = (p, x, y, w, h, stroke = MEMS_COL.dim, t0 = 0.2) => {
+  const g = G(p, { o: 0, y: 12 });
+  mk('rect', { x, y, width: w, height: h, rx: 14, fill: '#243530', stroke, 'stroke-width': 2.2, 'stroke-opacity': 0.7 }, g);
+  tw(g, { o: 1, y: 0 }, t0, 0.45, out);
+  return g;
+};
+
+const Q1_CARD = { x: 48, y: 120, w: 685, cls: 'side' };
+const Q2_CARD = { x: 48, y: 165, w: 680, cls: 'side' };
+
+const FINAL_OPTICAL_ROWS = [
+  {
+    parts: ['反射光偏转角 = ', { box: '2' }, ' × θ（悬臂转角）'],
+    why: '自由空间光杠杆：入射光固定，镜面（悬臂）转过 θ，反射光相对入射光转过 2θ，因此 d≈2θL。',
+    hint: '反射定律：入射角与反射角各变 θ，共偏转 2θ。',
+  },
+  {
+    parts: ['干涉位置分辨率可达 ', { box: '0.01' }, ' Å'],
+    why: '光学干涉测量法的位移分辨率可达 0.01 Å；考虑实际噪声，与电子隧道换能器相当。',
+    hint: '原文数字：0.01 Å；别忘了小数点后的两个零。',
+  },
+  {
+    parts: ['10 Hz 振动下，干涉计测悬臂挠度分辨率可达 ', { box: '0.003' }, ' Å'],
+    why: '干涉测量加速度计：10 Hz 振动频率下，对悬臂梁挠度的分辨率可达 0.003 Å。',
+    hint: '比位置分辨率再高约一个数量级：0.003 Å。',
+  },
+];
+
+const BEATS = [
+  ['intro', '全书收官：多物理场与新机理', (m, D) => {
+    const p = panel(0);
+    const g = G(p, { o: 0, y: 20 });
+    T(g, 'UNIT 9 · 第 19 章', { x: 800, y: 235, size: 26, fill: MEMS_COL.good, weight: 700, anchor: 'middle' });
+    T(g, '多物理场总结与新机理', { x: 800, y: 330, size: 66, fill: MEMS_COL.chalk, weight: 700, anchor: 'middle' });
+    T(g, '表 9-1 / 表 9-2 · 隧道 · 光学 · FET · RF 谐振', { x: 800, y: 412, size: 28, fill: MEMS_COL.dim, weight: 500, anchor: 'middle' });
+    tw(g, { o: 1, y: 0 }, 0.15, 0.9, out);
+
+    const art = G(p, { x: 800, y: 590, o: 0 });
+    show(art, m('sub'), 0.45);
+    const cols = [MEMS_COL.elec, MEMS_COL.mech, MEMS_COL.hi, MEMS_COL.good];
+    const names = ['静电', '热', '压阻', '压电'];
+    const vals = [0.9, 0.65, 0.8, 0.58];
+    names.forEach((nm, i) => {
+      const x = -280 + i * 146;
+      mk('rect', { x, y: 40, width: 110, height: 96, rx: 8, fill: cols[i], 'fill-opacity': 0.22, stroke: cols[i], 'stroke-width': 2 }, art);
+      T(art, nm, { x: x + 55, y: 98, size: 21, fill: cols[i], weight: 700, anchor: 'middle' });
+      T(art, '敏感 / 执行', { x: x + 55, y: 128, size: 13, fill: MEMS_COL.dim, anchor: 'middle' });
+    });
+    T(art, '把它们放在一张表里比较；再用新机理突破极限', { x: 0, y: 184, size: 20, fill: MEMS_COL.chalk, weight: 600, anchor: 'middle' });
+  }],
+
+  ['sense_table', '表 9-1：四种主要敏感原理比较', (m) => {
+    const p = panel(0);
+    chHeader(p, '01 · 表 9-1 主要敏感原理比较', '静电易吸合；热耗电；压阻怕温漂；压电难高温');
+    const cards = [
+      { x: 80, y: 150, w: 700, h: 250, col: MEMS_COL.elec, title: '静电敏感',
+        pros: ['优：材料简单；较低的工作电压与工作电流；响应速度快。'],
+        cons: ['缺：需要较大的器件尺寸以得到足够大的电容；易受吸合效应限制；', '    信号读出电路复杂；对微粒与湿度敏感。'] },
+      { x: 800, y: 150, w: 720, h: 250, col: MEMS_COL.mech, title: '热敏感',
+        pros: ['优：材料简单；省去了可动部件。'],
+        cons: ['缺：相对较大的功耗；相对静电敏感响应速度较慢。'] },
+      { x: 80, y: 416, w: 700, h: 254, col: MEMS_COL.hi, title: '压阻敏感',
+        pros: ['优：高灵敏度；材料简单（金属应变计）。'],
+        cons: ['缺：需要硅掺杂工艺以获得高性能的压敏电阻；', '    对环境温度变化敏感。'] },
+      { x: 800, y: 416, w: 720, h: 254, col: MEMS_COL.purp, title: '压电敏感',
+        pros: ['优：电信号自产生能力，无需外加电源。'],
+        cons: ['缺：材料生长和制造工艺流程复杂；', '    不能在高温条件工作。'] },
+    ];
+    cards.forEach((c, i) => {
+      const g = chCard(p, c.x, c.y, c.w, c.h, c.col, 0.12 + i * 0.12);
+      T(g, c.title, { x: c.x + 36, y: c.y + 43, size: 22, fill: c.col, weight: 700 });
+      c.pros.forEach((line, k) => T(g, line, { x: c.x + 36, y: c.y + 92 + k * 32, size: 17.5, fill: MEMS_COL.good, weight: 600 }));
+      c.cons.forEach((line, k) => T(g, line, { x: c.x + 36, y: c.y + 138 + k * 32, size: 17, fill: MEMS_COL.mech }));
+    });
+  }],
+
+  ['act_table', '表 9-2：四种主要执行方式比较', (m) => {
+    const p = panel(0);
+    chHeader(p, '02 · 表 9-2 主要执行方式比较', '静电易吸合；热位移大耗电；压电低频降；磁线圈难做');
+    const cards = [
+      { x: 80, y: 150, w: 700, h: 250, col: MEMS_COL.elec, title: '静电执行',
+        pros: ['优：材料简单；执行响应速度快。'],
+        cons: ['缺：需要折衷驱动力大小与位移大小；易受吸合效应限制。'] },
+      { x: 800, y: 150, w: 720, h: 250, col: MEMS_COL.mech, title: '热执行',
+        pros: ['优：能够得到较大的位移量（角度或线性）；执行响应速度适中。'],
+        cons: ['缺：相对较大的功耗；对环境温度变化敏感。'] },
+      { x: 80, y: 416, w: 700, h: 254, col: MEMS_COL.hi, title: '压电执行',
+        pros: ['优：可以得到快速的响应；可以得到比较大的位移量。'],
+        cons: ['缺：材料的制备过程复杂；在低频工作条件下性能下降。'] },
+      { x: 800, y: 416, w: 720, h: 254, col: MEMS_COL.purp, title: '磁执行',
+        pros: ['优：可以产生较大的角度位移量；可以使用很强的磁力作为偏置。'],
+        cons: ['缺：较为复杂的制造工艺；制造高效率的片上螺线管较为困难。'] },
+    ];
+    cards.forEach((c, i) => {
+      const g = chCard(p, c.x, c.y, c.w, c.h, c.col, 0.12 + i * 0.12);
+      T(g, c.title, { x: c.x + 36, y: c.y + 43, size: 22, fill: c.col, weight: 700 });
+      c.pros.forEach((line, k) => T(g, line, { x: c.x + 36, y: c.y + 96 + k * 32, size: 17.5, fill: MEMS_COL.good, weight: 600 }));
+      c.cons.forEach((line, k) => T(g, line, { x: c.x + 36, y: c.y + 146 + k * 32, size: 17.5, fill: MEMS_COL.mech }));
+    });
+  }],
+
+  ['tunnel', '电子隧道：Å 级间距，数量级电流', (m) => {
+    const p = panel(0);
+    chHeader(p, '03 · 电子隧道效应 Electron Tunneling', 'I ∝ V·exp(−β√φ·z)：间距 Å 级变化 → 电流数量级变化；加速度计必须静电电容闭环');
+
+    const cL = chCard(p, 80, 150, 760, 520, MEMS_COL.elec, 0.15);
+    T(cL, '隧道电流：指数函数决定极高灵敏与极高难度', { x: 116, y: 200, size: 23, fill: MEMS_COL.elec, weight: 700 });
+    const ge = G(cL, { o: 0 });
+    T(ge, 'I ∝ V · exp(−β√φ · z)', { x: 116, y: 274, size: 36, fill: MEMS_COL.hi, weight: 700 });
+    T(ge, '• V：针尖偏压；φ：势垒高度；z：针尖与表面的间距', { x: 116, y: 326, size: 19, fill: MEMS_COL.chalk });
+    T(ge, '• exp 中的 z 让电流对间距呈指数敏感，而不是线性', { x: 116, y: 366, size: 19, fill: MEMS_COL.chalk });
+    T(ge, '• 典型 φ、z 下，间距变化 1 Å → 电流变化接近一个数量级', { x: 116, y: 406, size: 19, fill: MEMS_COL.dim });
+    show(ge, m('expr'), 0.45);
+    const gg = G(cL, { o: 0 });
+    T(gg, 'Å 级间距变化 → 数量级电流变化', { x: 116, y: 482, size: 28, fill: MEMS_COL.good, weight: 700 });
+    T(gg, '• 优点：理论上可测极微小位移，灵敏度极高', { x: 116, y: 530, size: 19, fill: MEMS_COL.chalk });
+    T(gg, '• 代价：噪声、热漂移、振动都会让工作点漂走', { x: 116, y: 570, size: 19, fill: MEMS_COL.chalk });
+    T(gg, '• 实际器件必须把针尖与表面的距离稳定在亚纳米范围', { x: 116, y: 610, size: 19, fill: MEMS_COL.dim });
+    show(gg, m('gap'), 0.45);
+
+    const cR1 = chCard(p, 860, 150, 660, 250, MEMS_COL.hi, m('gap'));
+    show(cR1, m('gap'), 0.45);
+    T(cR1, '为什么隧道加速度计要闭环？', { x: 896, y: 200, size: 23, fill: MEMS_COL.hi, weight: 700 });
+    T(cR1, '• 加速度使质量块位移，针尖间距 z 改变', { x: 896, y: 246, size: 19, fill: MEMS_COL.chalk });
+    T(cR1, '• z 只变 Å 级，隧道电流就变数量级 → 开环无法稳定', { x: 896, y: 286, size: 19, fill: MEMS_COL.chalk });
+    T(cR1, '• 静电电容实时检测间隙，反馈电压拉回质量块', { x: 896, y: 326, size: 19, fill: MEMS_COL.chalk });
+    T(cR1, '• 反馈量反映加速度大小，构成高精度力平衡传感器', { x: 896, y: 366, size: 18, fill: MEMS_COL.dim });
+
+    const cR2 = chCard(p, 860, 416, 660, 254, MEMS_COL.good, m('closed'));
+    show(cR2, m('closed'), 0.45);
+    T(cR2, '闭环的目标：把针尖间距锁在 <1 nm', { x: 896, y: 466, size: 23, fill: MEMS_COL.good, weight: 700 });
+    T(cR2, '• 电容用来闭环控制，保证 nm 级以下的间距', { x: 896, y: 512, size: 20, fill: MEMS_COL.chalk });
+    T(cR2, '• 隧道电流作位移误差信号，静电力作执行量', { x: 896, y: 552, size: 19, fill: MEMS_COL.chalk });
+    T(cR2, '• 反馈带宽与稳定性决定实际分辨率', { x: 896, y: 592, size: 19, fill: MEMS_COL.chalk });
+    T(cR2, '• 不能只靠“灵敏度高”；稳定工作点是系统工程', { x: 896, y: 632, size: 17.5, fill: MEMS_COL.dim });
+  }],
+
+  ['optical', '光学敏感：波导、光杠杆与干涉', (m) => {
+    const p = panel(0);
+    chHeader(p, '04 · 光学敏感 Optical Sensing', '光纤受弯曲/应力/温度调制；光杠杆反射角 = 2θ；干涉 I(d)=I₀sin²(2πd/λ)，分辨率 0.01 Å');
+
+    const fig = memsTunnelOpticExplorer(p, { x: 75, y: 170, w: 690, h: 470 });
+    put(fig.g, { o: 0 });
+    show(fig.g, 0.12, 0.45);
+    fig.setDz(1.0);
+    fig.setOptD(80);
+    prog(q => fig.setDz(q * 3.0), m('fringe'), 2.6, io);
+    prog(q => fig.setOptD(q * 320), m('fringe') + 3.0, 3.2, io);
+
+    const c1 = chCard(p, 800, 170, 720, 150, MEMS_COL.elec, m('waveguide'));
+    show(c1, m('waveguide'), 0.45);
+    T(c1, '波导 / 光纤：光相位与强度被外界调制', { x: 836, y: 214, size: 22, fill: MEMS_COL.elec, weight: 700 });
+    T(c1, '• 弯曲、机械应力、温度、表面特性会改变相位或强度', { x: 836, y: 254, size: 18.5, fill: MEMS_COL.chalk });
+    T(c1, '• 与化学/生物接触的相互作用 → 化学、生物、温度传感', { x: 836, y: 292, size: 18.5, fill: MEMS_COL.dim });
+
+    const c2 = chCard(p, 800, 336, 720, 150, MEMS_COL.good, m('lever'));
+    show(c2, m('lever'), 0.45);
+    T(c2, '自由空间光杠杆：反射光束偏转 2θ', { x: 836, y: 380, size: 22, fill: MEMS_COL.good, weight: 700 });
+    T(c2, '• 悬臂转 θ → 反射光相对入射光转 2θ → d≈2θL', { x: 836, y: 420, size: 19, fill: MEMS_COL.chalk });
+    T(c2, '• 课件漏标 d=θL 的倍角 2：别忘了反射定律', { x: 836, y: 458, size: 18, fill: MEMS_COL.bad, weight: 600 });
+
+    const c3 = chCard(p, 800, 502, 720, 138, MEMS_COL.hi, m('interf'));
+    show(c3, m('interf'), 0.45);
+    T(c3, '干涉：I(d) = I₀ sin²(2πd/λ)', { x: 836, y: 544, size: 22, fill: MEMS_COL.hi, weight: 700 });
+    T(c3, '• 迈克尔逊、法布里-珀罗（F-P）腔、叉指衍射光栅', { x: 836, y: 580, size: 18, fill: MEMS_COL.chalk });
+    const gf = T(c3, '• 位移分辨率 0.01 Å；10 Hz 下悬臂挠度 0.003 Å', { x: 836, y: 616, size: 16.5, fill: MEMS_COL.good, weight: 600, o: 0 });
+    show(gf, m('fringe'), 0.45);
+  }],
+
+  ['q1', '随堂测验 1', () => {
+    const p = panel(0);
+    chHeader(p, '随堂测验 1 · 亚埃级传感与光杠杆', '把 Δz 调到 1.5 Å、干涉位移 d 调到 80 nm，使隧道 I/I₀<5%、干涉 I/I₀≈50%');
+    const fig = memsTunnelOpticExplorer(p, { x: 750, y: 170, w: 690, h: 470 });
+    put(fig.g, { o: 0 });
+    show(fig.g, 0.1, 0.4);
+    fig.setDz(0.4);
+    fig.setOptD(40);
+    S.q1Fig = fig;
+  }, {
+    ask: done => quiz(Q1_CARD, [
+      {
+        id: 'c-tunnel-opt-set',
+        prompt: ['把右侧调到 Δz=1.5 Å、d=80 nm，使隧道 I/I₀<5% 且干涉 I/I₀≈50%。'],
+        build: (body, api) => {
+          const out = h('div', { style: 'margin-top:10px;font-size:19px;color:#f3c95c;font-weight:700' }, '');
+          body.appendChild(out);
+          const sync = () => {
+            const f = S.q1Fig;
+            out.textContent = `当前：Δz = ${f.getDz().toFixed(1)} Å，d = ${f.getOptD()} nm，隧道 I/I₀=${(f.getTunnelRatio() * 100).toFixed(1)}%，干涉 I/I₀=${(f.getOptIntensity() * 100).toFixed(1)}%`;
+          };
+          S.q1Fig.setDz(0.4);
+          S.q1Fig.setOptD(40);
+          sync();
+          let locked = false;
+          S.q1Fig.live(() => { if (!locked) sync(); });
+          return {
+            hint: '拖动左侧隧道间距滑块到 1.5 Å；按 ↑ / ↓ 调干涉位移 d（±20 nm），或直接拖右侧滑块。Enter 提交。',
+            reveal: () => { S.q1Fig.setDz(1.5); S.q1Fig.setOptD(80); sync(); },
+            check: () => {
+              const f = S.q1Fig, z = f.getDz(), d = f.getOptD(), tr = f.getTunnelRatio(), oi = f.getOptIntensity();
+              const ok = Math.abs(z - 1.5) < 0.051 && d === 80 && tr < 0.05 && oi > 0.48;
+              api.grade(ok, ok
+                ? `正确！Δz=1.5 Å 时隧道 I/I₀≈${(tr * 100).toFixed(1)}%，d=80 nm 时干涉 I/I₀≈${(oi * 100).toFixed(1)}%；指数与正弦条纹同屏可见。`
+                : `还不对：当前 Δz=${z.toFixed(1)} Å、d=${d} nm、隧道 ${(tr * 100).toFixed(1)}%、干涉 ${(oi * 100).toFixed(1)}%。请调到 1.5 Å 与 80 nm。`, { right: ok ? 1 : 0, total: 1 });
+            },
+            lock: () => { locked = true; S.q1Fig.live(null); },
+            key: e => {
+              if (locked) return false;
+              const f = S.q1Fig;
+              if (e.key === 'ArrowRight') { f.setDz(f.getDz() + 0.2); sync(); return true; }
+              if (e.key === 'ArrowLeft') { f.setDz(f.getDz() - 0.2); sync(); return true; }
+              if (e.key === 'ArrowUp') { f.setOptD(f.getOptD() + 20); sync(); return true; }
+              if (e.key === 'ArrowDown') { f.setOptD(f.getOptD() - 20); sync(); return true; }
+              return false;
+            },
+          };
+        },
+      },
+      {
+        id: 'c-lever-choice',
+        prompt: ['悬臂转过 θ，自由空间光杠杆的反射光束与屏上光斑位移是：'],
+        build: choice(
+          [
+            ['反射光束转过 2θ，屏上位移约 d≈2θL'],
+            ['反射光束也只转 θ，屏上位移约 d=θL，没有倍角'],
+            ['反射光束转 θ/2，屏上光斑反而向反方向移动'],
+          ],
+          0,
+          '正确！由反射定律，镜面转 θ 时反射光相对入射光转 2θ；在小角度下屏上光斑位移约 d≈2θL，所以课件 d=θL 漏了因子 2。',
+          [
+            null,
+            '这是原课件的漏倍角写法：法线转 θ，入射角与反射角各变 θ，所以反射光共转 2θ。',
+            '偏转方向与悬臂同向、角度是 2θ，不是 θ/2；光杠杆正是靠倍角提高读出灵敏度。',
+          ]
+        ),
+      },
+    ], done, '随堂测验 1'),
+  }],
+
+  ['fet_rf', 'FET 可动栅与 LC 射频谐振', (m) => {
+    const p = panel(0);
+    chHeader(p, '05 · 可动栅 FET 与射频 LC 谐振', '位移改变栅电容 Ci → 调制漏极电流；压力改变 C → LC 谐振频率漂移，可无线读出');
+
+    const cL = chCard(p, 80, 150, 760, 520, MEMS_COL.elec, m('fet'));
+    show(cL, m('fet'), 0.45);
+    T(cL, 'FET 场效应敏感：可动栅把位移变成漏极电流', { x: 116, y: 200, size: 23, fill: MEMS_COL.elec, weight: 700 });
+    T(cL, 'I_D = (μ̄ Z C_i / L) ·', { x: 116, y: 272, size: 29, fill: MEMS_COL.hi, weight: 700 });
+    T(cL, '       [ (V_G−V_T)V_D − ½ V_D² ]', { x: 116, y: 316, size: 29, fill: MEMS_COL.hi, weight: 700 });
+    T(cL, '• 可动栅受力 → 空气隙 d 改变 → 栅电容 C_i=εA/d 改变', { x: 116, y: 374, size: 19, fill: MEMS_COL.chalk });
+    T(cL, '• C_i 进入漏极电流公式：位移 → 栅电容 → 电流调制', { x: 116, y: 414, size: 19, fill: MEMS_COL.chalk });
+    T(cL, '• μ̄：平均迁移率；Z/L：沟道宽长比；V_T：阈值电压', { x: 116, y: 454, size: 18.5, fill: MEMS_COL.dim });
+    T(cL, '• 可测加速度、压力、声波；与传统 FET/CMOS 工艺兼容', { x: 116, y: 494, size: 19, fill: MEMS_COL.dim });
+    const gs = G(cL, { o: 0 });
+    T(gs, 'IC 元件的电学特性也会受机械应力影响', { x: 116, y: 558, size: 22, fill: MEMS_COL.purp, weight: 700 });
+    T(gs, '• 压阻、压电、FET 都是“机械状态 → 电学量”的耦合', { x: 116, y: 600, size: 18, fill: MEMS_COL.chalk });
+    T(gs, '• 做集成设计时，要同时考虑力、电、热的交叉影响', { x: 116, y: 636, size: 18, fill: MEMS_COL.dim });
+    show(gs, m('stress'), 0.45);
+
+    const cR1 = chCard(p, 860, 150, 660, 250, MEMS_COL.good, 0.15);
+    T(cR1, 'FET 测什么？有多灵敏？', { x: 896, y: 200, size: 23, fill: MEMS_COL.good, weight: 700 });
+    T(cR1, '• 加速度、压力、声波均可测', { x: 896, y: 250, size: 20, fill: MEMS_COL.chalk });
+    T(cR1, '• 压力灵敏度约 0.1 mA/bar', { x: 896, y: 298, size: 23, fill: MEMS_COL.hi, weight: 700 });
+    T(cR1, '• 声波灵敏度约 0.1–1 mV/Pa', { x: 896, y: 342, size: 23, fill: MEMS_COL.hi, weight: 700 });
+    T(cR1, '• 可动栅用空气隙耦合；偏置不变时，位移直接调制电流', { x: 896, y: 386, size: 17, fill: MEMS_COL.dim });
+
+    const cR2 = chCard(p, 860, 416, 660, 254, MEMS_COL.purp, m('rf'));
+    show(cR2, m('rf'), 0.45);
+    T(cR2, '射频谐振：平面电感 + 压敏膜电容 = 无源 LC', { x: 896, y: 464, size: 21, fill: MEMS_COL.purp, weight: 700 });
+    T(cR2, 'f₀ = 1 / (2π√(L C))', { x: 896, y: 522, size: 32, fill: MEMS_COL.hi, weight: 700 });
+    T(cR2, '• 压力让膜变形 → 电容 C 改变，电感 L 也可能改变', { x: 896, y: 574, size: 18, fill: MEMS_COL.chalk });
+    T(cR2, '• f₀ 随之漂移；外部线圈可无线、非接触读出', { x: 896, y: 612, size: 18, fill: MEMS_COL.chalk });
+    T(cR2, '• 无需片上电源，适合植入式/密封/旋转环境压力监测', { x: 896, y: 648, size: 17, fill: MEMS_COL.dim });
+  }],
+
+  ['q2', '随堂测验 2', () => { panel(0); }, {
+    ask: done => quiz(Q2_CARD, [
+      {
+        id: 'c-fet-choice',
+        prompt: ['可动栅 FET 为什么能把机械位移变成漏极电流？'],
+        build: choice(
+          [
+            ['位移改变可动栅与沟道间空气隙 → 栅电容 Ci 变 → 漏极电流被调制'],
+            ['位移直接改变电源电压，与栅电容无关'],
+            ['FET 只能测磁场，不能感知机械位移'],
+          ],
+          0,
+          '正确！可动栅的机械位移改变空气隙 d，栅电容 C_i=εA/d 随之改变；在偏置不变时，C_i 进入漏极电流公式，实现位移→电流调制。',
+          [
+            null,
+            '可动栅不是在改电源电压，而是改变栅与沟道的电容耦合；偏置保持恒定，位移通过 C_i 调制电流。',
+            '霍尔器件测磁场；可动栅 FET 是机械位移传感器，可测加速度、压力与声波。',
+          ]
+        ),
+      },
+      {
+        id: 'c-rf-choice',
+        prompt: ['无源 LC 谐振压力传感器为什么可以无线读出？'],
+        build: choice(
+          [
+            ['压力改变膜电容 C（及 L），使 f₀=1/(2π√LC) 漂移；外部线圈可测谐振频率'],
+            ['压力给 LC 谐振器充电，片上电池供电后蓝牙发送'],
+            ['压力改变电阻 R，频率 f₀=R/(2πL) 直接随压力变'],
+          ],
+          0,
+          '正确！平面电感 L 与压敏膜电容 C 组成无源 LC 谐振器；压力使 C、L 变化，f₀=1/(2π√LC) 漂移，外部线圈无线检测即可，不需要片上电源。',
+          [
+            null,
+            '无源 LC 谐振不需要片上电池或蓝牙：它靠外部交变磁场耦合，读取的是谐振频率/阻抗变化。',
+            '谐振频率由 L、C 决定，不是 R；压力主要改变压敏膜电容（也可能改变电感），不是把公式变成 R/(2πL)。',
+          ]
+        ),
+      },
+    ], done, '随堂测验 2'),
+  }],
+
+  ['wrap', '全书收官：四句话总结', (m) => {
+    const p = panel(0);
+    chHeader(p, '全书核心回顾', '四句话带走：敏感原理、执行原理、隧道与光学、FET 与 RF 谐振');
+    const items = [
+      ['表 9-1 敏感：静电快但易吸合；热简单但有功耗且较慢；压阻高灵敏但需硅掺杂、怕温漂；压电自发电但工艺复杂、不能高温。', 'w1', MEMS_COL.elec],
+      ['表 9-2 执行：静电快但要折衷驱动力/位移且易吸合；热位移大但耗电；压电快而位移较大但低频性能降；磁力矩大但片上螺旋管难做。', 'w2', MEMS_COL.good],
+      ['隧道：I∝V·exp(−β√φ z)，Å 级间距变化即引起数量级电流变化，故加速度计必须用电容闭环锁在 <1 nm。', 'w3', MEMS_COL.hi],
+      ['光学：光杠杆反射角=2θ，d≈2θL；干涉 I(d)=I₀sin²(2πd/λ)，分辨率 0.01 Å；FET：位移→Ci→ID；LC：压力→C→f₀ 漂移，可无线读出。', 'w4', MEMS_COL.purp],
+    ];
+    items.forEach(([str, mkName, col], i) => {
+      const y = 208 + i * 130;
+      const g = G(p, { x: -20, y, o: 0 });
+      mk('rect', { x: 110, y: -44, width: 1400, height: 100, rx: 14, fill: '#243530', stroke: col, 'stroke-width': 2, 'stroke-opacity': 0.55 }, g);
+      mk('circle', { cx: 170, cy: 6, r: 25, fill: col }, g);
+      T(g, String(i + 1), { x: 170, y: 16, size: 26, fill: COL.board, weight: 700, anchor: 'middle' });
+      T(g, str, { x: 220, y: 14, size: 19, fill: MEMS_COL.chalk, weight: 600 });
+      tw(g, { o: 1, x: 0 }, m(mkName), 0.55, out);
+    });
+  }],
+
+  ['final1', '全书综合练习', () => { panel(0); }, {
+    ask: done => quiz(SCREEN, [
+      {
+        id: 'p-optics-numbers',
+        prompt: ['填出光杠杆的反射倍角与光学干涉的三个关键数字。'],
+        build: blanks(FINAL_OPTICAL_ROWS),
+      },
+      {
+        id: 'p-tables-choice',
+        prompt: ['根据表 9-1 与表 9-2，下列哪一项的因果对应完全正确？'],
+        build: choice(
+          [
+            ['静电敏感响应快，但易受吸合效应限制且读出电路复杂；压电敏感能自发电信号，但制造工艺复杂且不能在高温工作'],
+            ['热敏感省去可动部件且功耗最低；压电执行器在低频条件下性能更好'],
+            ['压阻敏感无需硅掺杂就有高灵敏度；磁执行器的片上螺线管很容易高效制造'],
+          ],
+          0,
+          '正确！表 9-1：静电敏感响应快但易吸合、读出复杂、对微粒/湿度敏感；压电敏感能自发电信号（无需外加电源），但生长与制造复杂、不能在高温工作。表 9-2：热执行功耗较大、压电低频性能下降、磁执行片上螺线管难做。',
+          [
+            null,
+            '热敏感确实省去可动部件，但“相对较大的功耗”是它的缺点；压电执行则明确写着“在低频工作条件下性能下降”。',
+            '压阻敏感要获得高性能压敏电阻需硅掺杂工艺，并非无需掺杂；磁执行的片上螺线管制造“较为困难”，不是容易。',
+          ]
+        ),
+      },
+      {
+        id: 'p-tunnel-loop',
+        prompt: ['电子隧道加速度计为什么离不开静电电容闭环控制？'],
+        build: choice(
+          [
+            ['隧道电流随间距指数变化，Å 级漂移就使信号变数量级；电容闭环把针尖间距稳定在 <1 nm'],
+            ['隧道电流与间距成正比，所以只要开环线性放大即可长期稳定'],
+            ['电容闭环的作用是把光杠杆的反射角放大 2 倍，与针尖间距无关'],
+          ],
+          0,
+          '正确！隧道电流 I∝V·exp(−β√φ z) 对间距 z 指数敏感，Å 级变化就带来数量级电流变化；静电电容闭环实时检测间隙，将针尖间距锁定在 <1 nm，反馈电压反映加速度。',
+          [
+            null,
+            '隧道电流不是随 z 线性，而是指数衰减；开环会因热漂移、振动和噪声迅速偏离工作点。',
+            '这里是电容间距闭环，不是光杠杆倍角；光杠杆的 2θ 是光学读出的几何关系，与隧道间隙控制不同。',
+          ]
+        ),
+      },
+    ], done, '全书综合练习'),
+  }],
+
+  ['finish', '完成全书成绩单', () => { panel(0); }, { ask: finishCard }],
+].map(([id, title, run, extra]) => ({ id, title, run, ...extra }));
+
+boot();
+</script>
+</body>
+</html>

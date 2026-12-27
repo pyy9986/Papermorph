@@ -1,0 +1,429 @@
+<!doctype html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>第 17 章：压电材料体系与传感器/SAW 器件应用</title>
+<link rel="icon" href="../../assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../lib/engine.css">
+<link rel="expect" href="#bar" blocking="render">
+</head>
+<body>
+<script src="../lib/engine.js"></script>
+<script src="../lib/mathjax.js"></script>
+<script src="../lib/mems.js"></script>
+<script src="audio/zh/timings.js"></script>
+<script>
+'use strict';
+const CHAPTER = { number: 17, title: '压电材料体系与传感器/SAW 器件应用', minutes: 7, language: 'zh', next: '../ch18/' };
+
+const chHeader = (p, kicker, titleStr, t0 = 0.08) => {
+  const g = G(p, { o: 0, y: -8 });
+  T(g, kicker, { x: 84, y: 66, size: 19, fill: MEMS_COL.dim, weight: 600, anchor: 'start' });
+  T(g, titleStr, { x: 84, y: 108, size: 35, fill: MEMS_COL.chalk, weight: 700, anchor: 'start' });
+  tw(g, { o: 1, y: 0 }, t0, 0.45, out);
+  return g;
+};
+const chCard = (p, x, y, w, h, stroke = MEMS_COL.dim, t0 = 0.2) => {
+  const g = G(p, { o: 0, y: 12 });
+  mk('rect', { x, y, width: w, height: h, rx: 14, fill: '#243530', stroke, 'stroke-width': 2.2, 'stroke-opacity': 0.7 }, g);
+  tw(g, { o: 1, y: 0 }, t0, 0.45, out);
+  return g;
+};
+
+const Q1_CARD = { x: 48, y: 120, w: 685, cls: 'side' };
+const Q2_CARD = { x: 48, y: 165, w: 680, cls: 'side' };
+
+const Q1_GRID_ROWS = [
+  { parts: ['最高 d：强驱动、大电荷'], ans: ['1'], why: 'PZT 陶瓷 d33=220 pC/N、d31=−93 pC/N，4 μm 薄膜更高（d33=246、d31=−105），适合大电荷与强驱动。' },
+  { parts: ['柔性、低 K₃、高 g'], ans: ['2'], why: 'PVDF 的 K₃=12 很低，g=d/ε 很高，且可旋涂做柔性触觉与超声。' },
+  { parts: ['溅射集成、常用 Al 电极'], ans: ['3'], why: 'ZnO 可溅射/CVD 与 MEMS 集成，d33=12、d31=−4.7、K₃=8.2，常用 Al 电极。' },
+];
+const Q1_GRID_COLS = [
+  ['1', 'PZT', MEMS_COL.purp, '1'],
+  ['2', 'PVDF', MEMS_COL.hi, '2'],
+  ['3', 'ZnO', MEMS_COL.good, '3'],
+];
+
+const FINAL_PZT_ROWS = [
+  {
+    parts: ['PZT 4 μm 薄膜：d₃₃ = ', { box: '246' }, ' pC/N，d₃₁ = ', { box: '-105' }, ' pC/N'],
+    why: 'PZT 4 μm 薄膜：d₃₃=246 pC/N、d₃₁=−105 pC/N（块体为 220 与 −93；薄膜介电常数 K₃=1400）。',
+    hint: '查表：薄膜不是块体；d₃₃ 正 246，d₃₁ 负 105。',
+  },
+];
+
+const BEATS = [
+  ['intro', '选对压电材料，再设计器件', (m, D) => {
+    const p = panel(0);
+    const g = G(p, { o: 0, y: 20 });
+    T(g, 'UNIT 7 · 第 17 章', { x: 800, y: 235, size: 26, fill: MEMS_COL.good, weight: 700, anchor: 'middle' });
+    T(g, '压电材料体系与 SAW 器件', { x: 800, y: 330, size: 66, fill: MEMS_COL.chalk, weight: 700, anchor: 'middle' });
+    T(g, 'Quartz · PZT · PVDF · ZnO · Si  |  d₃₁ / d₃₃  |  IDT / SAW / FPW', { x: 800, y: 412, size: 26, fill: MEMS_COL.dim, weight: 500, anchor: 'middle' });
+    tw(g, { o: 1, y: 0 }, 0.15, 0.9, out);
+
+    const art = G(p, { x: 800, y: 580, o: 0 });
+    show(art, m('sub'), 0.45);
+    const cols = [MEMS_COL.elec, MEMS_COL.purp, MEMS_COL.hi, MEMS_COL.good];
+    const labs = ['Quartz', 'PZT', 'PVDF', 'ZnO'];
+    cols.forEach((c, i) => {
+      const h = [42, 100, 74, 56][i];
+      mk('rect', { x: -310 + i * 165, y: 120 - h, width: 122, height: h, rx: 8, fill: c, 'fill-opacity': 0.35, stroke: c, 'stroke-width': 2 }, art);
+      T(art, labs[i], { x: -249 + i * 165, y: 154, size: 19, fill: c, weight: 700, anchor: 'middle' });
+    });
+    T(art, 'd / g / K₃ 决定选型；IDT 让声波与电路相遇', { x: 0, y: 206, size: 19, fill: MEMS_COL.dim, weight: 600, anchor: 'middle' });
+  }],
+
+  ['materials', '五大压电材料全景对比', (m) => {
+    const p = panel(0);
+    chHeader(p, '01 · 五大压电材料对比', 'Si 无压电；Quartz 频率稳；PZT 的 d 最大；PVDF 低 K 高 g；ZnO 易溅射集成');
+
+    const fig = memsPiezoModeExplorer(p, { x: 75, y: 170, w: 690, h: 470 });
+    put(fig.g, { o: 0 });
+    show(fig.g, 0.12, 0.45);
+    fig.setMat(0);
+    fig.setStress(50);
+    prog(() => fig.setMat(1), m('quartz'), 0.01, lin);
+    prog(() => fig.setMat(4), m('pzt'), 0.01, lin);
+    prog(() => fig.setMat(3), m('pvdf'), 0.01, lin);
+    prog(() => fig.setMat(2), m('zno'), 0.01, lin);
+    prog(() => { fig.setMat(3); fig.setStress(100); }, m('g'), 0.01, lin);
+
+    const c1 = chCard(p, 800, 170, 720, 150, MEMS_COL.elec, m('mat'));
+    show(c1, m('mat'), 0.45);
+    T(c1, 'Si / Quartz：稳定路线', { x: 836, y: 212, size: 22, fill: MEMS_COL.elec, weight: 700 });
+    T(c1, '• Si：中心对称，无压电性，只能做弹性层/衬底', { x: 836, y: 252, size: 18.5, fill: MEMS_COL.chalk });
+    T(c1, '• Quartz：d₁₁=−2.3 pC/N，εᵣ=4.52，频率极稳 → 晶振', { x: 836, y: 292, size: 18.5, fill: MEMS_COL.dim });
+
+    const c2 = chCard(p, 800, 336, 720, 150, MEMS_COL.purp, m('pzt'));
+    show(c2, m('pzt'), 0.45);
+    T(c2, 'PZT：d 最大，强驱动 / 大电荷', { x: 836, y: 378, size: 22, fill: MEMS_COL.purp, weight: 700 });
+    T(c2, '• 块体：d₃₃=220，d₃₁=−93，K₃=730，Q=400', { x: 836, y: 418, size: 18.5, fill: MEMS_COL.chalk });
+    T(c2, '• 4 μm 薄膜：d₃₃=246，d₃₁=−105，K₃=1400', { x: 836, y: 456, size: 18.5, fill: MEMS_COL.dim });
+
+    const c3 = chCard(p, 800, 502, 720, 138, MEMS_COL.hi, m('pvdf'));
+    show(c3, m('pvdf'), 0.45);
+    T(c3, 'PVDF 柔性高 g · ZnO 易集成', { x: 836, y: 542, size: 21, fill: MEMS_COL.hi, weight: 700 });
+    T(c3, '• PVDF：d₃₃=−33、d₃₁=23、K₃=12；低 K → 高 g=d/ε', { x: 836, y: 578, size: 17, fill: MEMS_COL.chalk });
+    T(c3, '• ZnO：d₃₃=12、d₃₁=−4.7、K₃=8.2；溅射/CVD、Al 电极', { x: 836, y: 612, size: 16.5, fill: MEMS_COL.chalk });
+  }],
+
+  ['zno_process', 'ZnO：为什么最容易集成', (m) => {
+    const p = panel(0);
+    chHeader(p, '02 · ZnO 工艺：溅射/CVD、退火、湿法刻蚀', '易与 MEMS 集成、Al 电极；退火降内应力；CH₃COOH:H₃PO₄:H₂O = 1:1:8');
+
+    const cL = chCard(p, 80, 150, 760, 520, MEMS_COL.good, m('proc'));
+    T(cL, 'ZnO 薄膜：MEMS 友好的压电层', { x: 116, y: 200, size: 24, fill: MEMS_COL.good, weight: 700 });
+    const gp = G(cL, { o: 0 });
+    T(gp, '① 沉积：溅射或 CVD', { x: 116, y: 262, size: 24, fill: MEMS_COL.hi, weight: 700 });
+    T(gp, '• 可直接长在硅、二氧化硅、氮化硅等衬底上', { x: 116, y: 308, size: 19, fill: MEMS_COL.chalk });
+    T(gp, '• 常用 Al 作上下电极，图形化工艺成熟', { x: 116, y: 348, size: 19, fill: MEMS_COL.chalk });
+    T(gp, '• 沉积温度较低，适合 CMOS 后工艺集成', { x: 116, y: 388, size: 19, fill: MEMS_COL.dim });
+    show(gp, m('proc'), 0.45);
+    const ga = G(cL, { o: 0 });
+    T(ga, '② 热退火：降内应力、改善结晶', { x: 116, y: 456, size: 24, fill: MEMS_COL.hi, weight: 700 });
+    T(ga, '• 适当退火减少薄膜残余应力，避免悬臂梁卷曲或开裂', { x: 116, y: 502, size: 19, fill: MEMS_COL.chalk });
+    T(ga, '• 同时提高 c 轴取向与压电响应', { x: 116, y: 542, size: 19, fill: MEMS_COL.chalk });
+    T(ga, '• 热预算要兼顾已有结构、电极和掺杂分布', { x: 116, y: 582, size: 19, fill: MEMS_COL.dim });
+    show(ga, m('anneal'), 0.45);
+    const ge = G(cL, { o: 0 });
+    T(ge, '③ 湿法刻蚀：选择性图形化 ZnO', { x: 116, y: 628, size: 24, fill: MEMS_COL.hi, weight: 700 });
+    show(ge, m('etch'), 0.45);
+
+    const cR1 = chCard(p, 860, 150, 660, 250, MEMS_COL.good, 0.15);
+    T(cR1, 'Al 电极：与 ZnO 的低成本搭档', { x: 896, y: 200, size: 23, fill: MEMS_COL.good, weight: 700 });
+    T(cR1, '• Al 电阻低、易蒸发/溅射，与 ZnO 黏附良好', { x: 896, y: 248, size: 19, fill: MEMS_COL.chalk });
+    T(cR1, '• 上下电极夹住 ZnO，形成平行板 d₃₁ 换能结构', { x: 896, y: 288, size: 19, fill: MEMS_COL.chalk });
+    T(cR1, '• 也可做成共面叉指电极，改用 d₃₃ 模式', { x: 896, y: 328, size: 19, fill: MEMS_COL.chalk });
+    T(cR1, '• 注意避免 Al 扩散与热预算过高', { x: 896, y: 368, size: 18, fill: MEMS_COL.dim });
+
+    const cR2 = chCard(p, 860, 416, 660, 254, MEMS_COL.hi, m('etch'));
+    show(cR2, m('etch'), 0.45);
+    T(cR2, 'ZnO 湿法刻蚀液配方', { x: 896, y: 464, size: 23, fill: MEMS_COL.hi, weight: 700 });
+    T(cR2, 'CH₃COOH : H₃PO₄ : H₂O = 1 : 1 : 8', { x: 896, y: 528, size: 29, fill: MEMS_COL.good, weight: 700 });
+    T(cR2, '• 乙酸 : 磷酸 : 水（体积比）', { x: 896, y: 574, size: 20, fill: MEMS_COL.chalk });
+    T(cR2, '• 可选择性去除 ZnO，保留电极/介质层图形', { x: 896, y: 612, size: 19, fill: MEMS_COL.chalk });
+    T(cR2, '• 配方 1:1:8 是考试高频数字，别记成 1:8:1。', { x: 896, y: 648, size: 17, fill: MEMS_COL.bad });
+  }],
+
+  ['zno_modes', 'ZnO 的两种电极：d₃₁ 平行板 vs d₃₃ 共面', (m) => {
+    const p = panel(0);
+    chHeader(p, '03 · 电极决定模式：d₃₁ 还是 d₃₃', '平行板 d₃₁ 靠横向应变弯曲；共面电极 d₃₃ 的面内场更大，传感更强');
+
+    const cL = chCard(p, 80, 150, 760, 520, MEMS_COL.elec, m('d31'));
+    show(cL, m('d31'), 0.45);
+    T(cL, '平行板：上下电极，d₃₁ 横向模式', { x: 116, y: 200, size: 24, fill: MEMS_COL.elec, weight: 700 });
+    T(cL, 'V = F l t_beam t_piezo / (2 ε I_beam)', { x: 116, y: 262, size: 27, fill: MEMS_COL.hi, weight: 700 });
+    T(cL, '• 电场 E₃ 沿厚度方向，横向应变 s₁=d₃₁E₃', { x: 116, y: 314, size: 19, fill: MEMS_COL.chalk });
+    T(cL, '• 压电层想缩短/伸长，被弹性梁约束 → 弯曲，表面应力产生电压', { x: 116, y: 354, size: 19, fill: MEMS_COL.chalk });
+    T(cL, '• 公式里 ε 为介电常数、I_beam 为梁惯性矩，注意单位统一到 SI', { x: 116, y: 394, size: 18.5, fill: MEMS_COL.dim });
+    const gpart = G(cL, { o: 0 });
+    T(gpart, '局部压电覆盖：分段求位移和转角', { x: 116, y: 466, size: 23, fill: MEMS_COL.good, weight: 700 });
+    T(gpart, 'δ(l) = δ(l_A) + l_B · sin φ(l_A)', { x: 116, y: 516, size: 29, fill: MEMS_COL.hi, weight: 700 });
+    T(gpart, '• 压电层只盖住梁的前一段 A：先算 A 点位移与转角 φ，再把伸出段 B 转过去。', { x: 116, y: 566, size: 18, fill: MEMS_COL.chalk });
+    T(gpart, '• 覆盖区域不同，同样的电压产生不同位移——设计要画清电极边界。', { x: 116, y: 606, size: 18, fill: MEMS_COL.dim });
+    show(gpart, m('partial'), 0.45);
+
+    const cR = chCard(p, 860, 150, 660, 520, MEMS_COL.good, m('d33'));
+    show(cR, m('d33'), 0.45);
+    T(cR, '共面电极：d₃₃ 面内模式', { x: 896, y: 200, size: 24, fill: MEMS_COL.good, weight: 700 });
+    T(cR, 'E₃ = V / l_A        s₃ = d₃₃ E₃', { x: 896, y: 262, size: 28, fill: MEMS_COL.hi, weight: 700 });
+    T(cR, '• 叉指电极放在同一表面，电场在面内', { x: 896, y: 318, size: 19, fill: MEMS_COL.chalk });
+    T(cR, '• 电场集中在电极间隙 l_A 上，间距越小场越强', { x: 896, y: 358, size: 19, fill: MEMS_COL.chalk });
+    for (let i = 0; i < 9; i++) {
+      const xx = 942 + i * 48;
+      mk('rect', { x: xx, y: 400, width: 22, height: i % 2 ? 40 : 72, rx: 3, fill: i % 2 ? MEMS_COL.hi : MEMS_COL.elec, 'fill-opacity': 0.72, stroke: i % 2 ? MEMS_COL.hi : MEMS_COL.elec, 'stroke-width': 1.5 }, cR);
+    }
+    mk('rect', { x: 908, y: 388, width: 470, height: 104, rx: 8, fill: 'none', stroke: MEMS_COL.good, 'stroke-width': 1.8, 'stroke-opacity': 0.6 }, cR);
+    T(cR, 'ZnO 有效 d₃₃ ≈ 11.37 pC/N', { x: 896, y: 548, size: 23, fill: MEMS_COL.good, weight: 700 });
+    T(cR, '大于 |d₃₁|=4.7 pC/N；同样应力下电荷/电压响应更强', { x: 896, y: 590, size: 18.5, fill: MEMS_COL.chalk });
+    T(cR, '共面 d₃₃ 常用在微能量收集、压力/应变传感与叉指换能器。', { x: 896, y: 632, size: 17, fill: MEMS_COL.dim });
+  }],
+
+  ['q1', '随堂测验 1', () => {
+    const p = panel(0);
+    chHeader(p, '随堂测验 1 · 材料选择与传感性能', '在右侧选中 ZnO 并把应力调到 50 MPa，使 |D|≈0.60 mC/m²，再完成三行材料归类');
+    const fig = memsPiezoModeExplorer(p, { x: 750, y: 170, w: 690, h: 470 });
+    put(fig.g, { o: 0 });
+    show(fig.g, 0.1, 0.4);
+    fig.setMat(4);
+    fig.setStress(30);
+    S.q1Fig = fig;
+  }, {
+    ask: done => quiz(Q1_CARD, [
+      {
+        id: 'c-material-set',
+        prompt: ['把右侧选为 ZnO、应力调到 50 MPa，使 |D|≈0.60 mC/m²。'],
+        build: (body, api) => {
+          const out = h('div', { style: 'margin-top:10px;font-size:19px;color:#f3c95c;font-weight:700' }, '');
+          body.appendChild(out);
+          const sync = () => {
+            const f = S.q1Fig;
+            out.textContent = `当前：${['Si','Quartz','ZnO','PVDF','PZT'][f.getMat()]}，σ = ${f.getStress()} MPa，|D| = ${f.getD().toFixed(2)} mC/m²，V_oc = ${f.getVoc().toFixed(1)} V`;
+          };
+          S.q1Fig.setMat(4);
+          S.q1Fig.setStress(30);
+          sync();
+          let locked = false;
+          S.q1Fig.live(() => { if (!locked) sync(); });
+          return {
+            hint: '拖动上方材料滑块到 ZnO；按 ↑ / ↓ 调应力（±10 MPa）或拖动应力滑块。Enter 提交。',
+            reveal: () => { S.q1Fig.setMat(2); S.q1Fig.setStress(50); sync(); },
+            check: () => {
+              const f = S.q1Fig, m = f.getMat(), s = f.getStress(), d = f.getD();
+              const ok = m === 2 && s === 50 && Math.abs(d - 0.6) < 0.02;
+              api.grade(ok, ok
+                ? `正确！ZnO 在 σ=50 MPa 时 |d|=12 pC/N，|D|=|d|σ≈0.60 mC/m²，V_oc≈${f.getVoc().toFixed(1)} V。`
+                : `还不对：当前材料 ${['Si','Quartz','ZnO','PVDF','PZT'][m]}，σ=${s} MPa，|D|=${d.toFixed(2)} mC/m²。请选 ZnO 并把应力调到 50 MPa。`, { right: ok ? 1 : 0, total: 1 });
+            },
+            lock: () => { locked = true; S.q1Fig.live(null); },
+            key: e => {
+              if (locked) return false;
+              const f = S.q1Fig;
+              if (e.key === 'ArrowRight') { f.setMat(f.getMat() + 1); sync(); return true; }
+              if (e.key === 'ArrowLeft') { f.setMat(f.getMat() - 1); sync(); return true; }
+              if (e.key === 'ArrowUp') { f.setStress(f.getStress() + 10); sync(); return true; }
+              if (e.key === 'ArrowDown') { f.setStress(f.getStress() - 10); sync(); return true; }
+              return false;
+            },
+          };
+        },
+      },
+      {
+        id: 'c-piezo-material-grid',
+        prompt: ['把 PZT、PVDF、ZnO 与最突出的材料特征对应起来：'],
+        build: grid(Q1_GRID_ROWS, Q1_GRID_COLS, { multi: false, text: true }),
+      },
+    ], done, '随堂测验 1'),
+  }],
+
+  ['apps', '压电传感器：加速度计、麦克风、触觉与流速', (m) => {
+    const p = panel(0);
+    chHeader(p, '04 · 典型压电器件 Applications', 'ZnO 悬臂梁 vs PZT 膜加速度计；PZT 麦克风；PVDF 触觉阵列；ZnO 微流速传感器');
+
+    const c1 = chCard(p, 80, 150, 1440, 152, MEMS_COL.elec, m('accel'));
+    show(c1, m('accel'), 0.45);
+    T(c1, '压电加速度计：悬臂梁 ZnO vs 膜结构 PZT', { x: 116, y: 196, size: 23, fill: MEMS_COL.elec, weight: 700 });
+    T(c1, 'ZnO 悬臂梁式：0.95 fC/g，谐振频率 3.3 kHz', { x: 116, y: 242, size: 21, fill: MEMS_COL.good, weight: 600 });
+    T(c1, 'PZT 膜结构：7.6 pC/g，谐振频率 3.7 kHz', { x: 760, y: 242, size: 21, fill: MEMS_COL.hi, weight: 600 });
+    T(c1, '选型：悬臂梁结构柔、适合小信号；膜结构刚度高、可做更高频/更大动态范围；灵敏度单位 fC/g 与 pC/g 差 1000 倍，不能直接比数字。', { x: 116, y: 282, size: 17.5, fill: MEMS_COL.dim });
+
+    const c2 = chCard(p, 80, 320, 700, 350, MEMS_COL.good, m('tactile'));
+    show(c2, m('tactile'), 0.45);
+    T(c2, 'PZT 声学麦克风 + PVDF 触觉阵列', { x: 116, y: 368, size: 23, fill: MEMS_COL.good, weight: 700 });
+    T(c2, '• PZT 声学麦克风：声压让压电膜弯曲，输出电荷', { x: 116, y: 414, size: 19, fill: MEMS_COL.chalk });
+    T(c2, '• PVDF 柔性触觉阵列：压电像素 + MOSFET 读出', { x: 116, y: 454, size: 19, fill: MEMS_COL.chalk });
+    T(c2, '• 为什么用 MOSFET：压电电荷很小、输出阻抗极高', { x: 116, y: 494, size: 19, fill: MEMS_COL.chalk });
+    T(c2, '  每个像素就近放大/选通，降低走线电容与串扰', { x: 116, y: 530, size: 18, fill: MEMS_COL.dim });
+    T(c2, '• PVDF 柔、薄、可贴合曲面 → 电子皮肤、可穿戴触觉', { x: 116, y: 570, size: 18, fill: MEMS_COL.dim });
+    T(c2, '• 注意：PVDF 不能用高温退火，怕超过居里温度退极化', { x: 116, y: 608, size: 17.5, fill: MEMS_COL.bad });
+
+    const c3 = chCard(p, 800, 320, 720, 350, MEMS_COL.hi, m('flow'));
+    show(c3, m('flow'), 0.45);
+    T(c3, 'ZnO 微流速传感器', { x: 836, y: 368, size: 23, fill: MEMS_COL.hi, weight: 700 });
+    T(c3, '• 流体拖曳力 → 压电微结构弯曲 → 电压', { x: 836, y: 414, size: 19, fill: MEMS_COL.chalk });
+    T(c3, '• 典型量程：30–300 μL/h', { x: 836, y: 454, size: 21, fill: MEMS_COL.good, weight: 600 });
+    T(c3, '• 水力阻力 R_h ≈ 60 mbar/(mL/h)', { x: 836, y: 494, size: 21, fill: MEMS_COL.good, weight: 600 });
+    T(c3, '• 体积小、功耗低，可直接集成在微流控芯片内', { x: 836, y: 534, size: 18.5, fill: MEMS_COL.chalk });
+    T(c3, '• 与压阻/热式流速计相比：压电输出是动态/电荷信号，', { x: 836, y: 574, size: 17.5, fill: MEMS_COL.dim });
+    T(c3, '  对稳态流量需配合电荷放大器或斩波/调制读出。', { x: 836, y: 606, size: 17.5, fill: MEMS_COL.dim });
+  }],
+
+  ['saw', '声表面波 SAW 与弯曲板波 FPW/Lamb', (m) => {
+    const p = panel(0);
+    chHeader(p, '05 · 声波器件：IDT、SAW 与 FPW/Lamb 波', 'IDT 在压电基片上把射频电压变成周期应变；SAW 能量集中表面，FPW 可在薄板/液体中工作');
+
+    const cL = chCard(p, 80, 150, 760, 520, MEMS_COL.good, m('idt'));
+    show(cL, m('idt'), 0.45);
+    T(cL, '叉指换能器 IDT：电 → 声', { x: 116, y: 200, size: 24, fill: MEMS_COL.good, weight: 700 });
+    mk('rect', { x: 116, y: 250, width: 688, height: 172, rx: 10, fill: MEMS_COL.elec, 'fill-opacity': 0.15, stroke: MEMS_COL.elec, 'stroke-width': 2 }, cL);
+    mk('line', { x1: 176, y1: 272, x2: 176, y2: 402, stroke: MEMS_COL.hi, 'stroke-width': 5, 'stroke-linecap': 'round' }, cL);
+    mk('line', { x1: 546, y1: 272, x2: 546, y2: 402, stroke: MEMS_COL.hi, 'stroke-width': 5, 'stroke-linecap': 'round' }, cL);
+    for (let i = 0; i < 8; i++) {
+      const yy = 280 + i * 15;
+      mk('line', { x1: 176, y1: yy, x2: 352, y2: yy, stroke: MEMS_COL.hi, 'stroke-width': 3.8, 'stroke-linecap': 'round' }, cL);
+      mk('line', { x1: 372, y1: yy + 7, x2: 546, y2: yy + 7, stroke: MEMS_COL.mech, 'stroke-width': 3.8, 'stroke-linecap': 'round' }, cL);
+    }
+    T(cL, '交替指电极：周期等于声波波长 λ', { x: 116, y: 456, size: 19, fill: MEMS_COL.chalk });
+    T(cL, '• 射频电压加在两组叉指上 → 电极间周期电场 → 压电基片周期应变 → 弹性波', { x: 116, y: 502, size: 17.5, fill: MEMS_COL.dim });
+    const gs = G(cL, { o: 0 });
+    T(gs, 'SAW：能量集中在表面约一个波长以内', { x: 116, y: 552, size: 20, fill: MEMS_COL.hi, weight: 700 });
+    T(gs, '表面质量负载、黏弹性、电导率变化 → 波速/幅度改变 → 可做化学与环境传感', { x: 116, y: 592, size: 17.5, fill: MEMS_COL.chalk });
+    T(gs, '典型应用：射频滤波器、化学/气体/生物传感、微流体驱动', { x: 116, y: 628, size: 17.5, fill: MEMS_COL.dim });
+    show(gs, m('saw'), 0.45);
+
+    const cR1 = chCard(p, 860, 150, 660, 250, MEMS_COL.elec, m('saw') + 0.2);
+    show(cR1, m('saw') + 0.2, 0.45);
+    T(cR1, 'SAW：表面声波 Surface Acoustic Wave', { x: 896, y: 200, size: 22, fill: MEMS_COL.elec, weight: 700 });
+    T(cR1, '• 波在压电基片表面传播，能量集中，灵敏度高', { x: 896, y: 246, size: 18.5, fill: MEMS_COL.chalk });
+    T(cR1, '• IDT 的指宽/间距决定中心频率与波长', { x: 896, y: 286, size: 18.5, fill: MEMS_COL.chalk });
+    T(cR1, '• 表面敏感 → 化学传感、环境监测、RF 滤波', { x: 896, y: 326, size: 18.5, fill: MEMS_COL.chalk });
+    T(cR1, '• 缺点：对温度/表面污染敏感，需参考通道补偿。', { x: 896, y: 366, size: 17.5, fill: MEMS_COL.dim });
+
+    const cR2 = chCard(p, 860, 416, 660, 254, MEMS_COL.hi, m('fpw'));
+    show(cR2, m('fpw'), 0.45);
+    T(cR2, 'FPW / Lamb 波：薄板中的弯曲板波', { x: 896, y: 464, size: 22, fill: MEMS_COL.hi, weight: 700 });
+    T(cR2, '• 在几微米厚的薄膜/薄板中传播，有对称与反对称模式', { x: 896, y: 508, size: 18.5, fill: MEMS_COL.chalk });
+    T(cR2, '• 弯曲板波 FPW 可在液体中工作，适合微流体驱动', { x: 896, y: 548, size: 18.5, fill: MEMS_COL.chalk });
+    T(cR2, '• 同样用 IDT 激励；传感靠相位/频率/幅度变化', { x: 896, y: 588, size: 18.5, fill: MEMS_COL.chalk });
+    const ge = T(cR2, '共性：IDT 电声转换；FPW/Lamb ≠ SAW，波导边界不同。', { x: 896, y: 634, size: 17.5, fill: MEMS_COL.dim, o: 0 });
+    show(ge, m('extra'), 0.45);
+  }],
+
+  ['q2', '随堂测验 2', () => { panel(0); }, {
+    ask: done => quiz(Q2_CARD, [
+      {
+        id: 'c-zno-etch-pvdf',
+        prompt: ['填出 ZnO 湿法刻蚀液体积比，以及 PVDF 的介电常数 K₃。'],
+        build: blanks([
+          {
+            parts: ['ZnO 刻蚀液 乙酸 : 磷酸 = ', { box: '1' }, ' : ', { box: '1' }],
+            why: 'ZnO 湿法刻蚀液：乙酸 : 磷酸 : 水 = 1 : 1 : 8（体积比）；前两组各一份。',
+            hint: '记住配方“乙酸、磷酸各一份，水八份”。',
+          },
+          {
+            parts: ['水的相对体积份数 = ', { box: '8' }],
+            why: '完整配比是乙酸 : 磷酸 : 水 = 1 : 1 : 8，水的份数为 8。',
+            hint: '配方最后一项是 8 份水。',
+          },
+          {
+            parts: ['PVDF 的介电常数 K₃ = ', { box: '12' }],
+            why: 'PVDF：d₃₃=−33 pC/N、d₃₁=23 pC/N、K₃=12；低 K₃ 使其电压系数 g=d/ε 很高。',
+            hint: 'PVDF 的 K₃ 是 12，远低于 PZT（730/1400）。',
+          },
+        ]),
+      },
+      {
+        id: 'c-saw-choice',
+        prompt: ['关于 SAW、FPW/Lamb 波与 IDT，下列说法正确的是：'],
+        build: choice(
+          [
+            ['SAW 用 IDT 在压电表面激发，能量集中在表面；FPW/Lamb 在薄板中传播，可与液体接触'],
+            ['SAW 和 FPW 是同一种波，只是换了一个英文名字'],
+            ['IDT 只能接收声波，不能把射频电压转换成声波'],
+          ],
+          0,
+          '正确！IDT 是电声转换核心；SAW 能量集中在表面（约一个波长内），而 FPW/Lamb 在薄膜/薄板中传播，FPW 可在液体中工作，适合微流体驱动。',
+          [
+            null,
+            'SAW 与 FPW/Lamb 的波导边界不同：前者集中在表面，后者在薄板内形成弯曲/兰姆模式，不是同一波换名。',
+            'IDT 是双向换能器：既能“电→声”发射，也能“声→电”接收，正因如此才可做滤波与传感。',
+          ]
+        ),
+      },
+    ], done, '随堂测验 2'),
+  }],
+
+  ['wrap', '本章小结', (m) => {
+    const p = panel(0);
+    chHeader(p, '本章核心回顾', '材料选型、ZnO 工艺、d₃₁/d₃₃ 模式与 SAW/FPW 四句话');
+    const items = [
+      ['Si 无压电；Quartz 频率稳；PZT 的 d 最大；PVDF 低 K、柔性、高 g；ZnO 易溅射/CVD 集成。', 'w1', MEMS_COL.good],
+      ['ZnO：Al 电极、热退火降应力；湿法刻蚀 CH₃COOH:H₃PO₄:H₂O = 1:1:8；d₃₃=11.37 pC/N 有效。', 'w2', MEMS_COL.hi],
+      ['平行板用 d₃₁ 弯曲，局部覆盖 δ(l)=δ(l_A)+l_B sin φ(l_A)；共面电极用 d₃₃，E₃=V/l_A。', 'w3', MEMS_COL.elec],
+      ['SAW/FPW 都靠 IDT 电声转换：SAW 表面集中，做化学/RF 传感；FPW/Lamb 在薄板，可驱动微流体。', 'w4', MEMS_COL.purp],
+    ];
+    items.forEach(([str, mkName, col], i) => {
+      const y = 208 + i * 130;
+      const g = G(p, { x: -20, y, o: 0 });
+      mk('rect', { x: 110, y: -44, width: 1400, height: 100, rx: 14, fill: '#243530', stroke: col, 'stroke-width': 2, 'stroke-opacity': 0.55 }, g);
+      mk('circle', { cx: 170, cy: 6, r: 25, fill: col }, g);
+      T(g, String(i + 1), { x: 170, y: 16, size: 26, fill: COL.board, weight: 700, anchor: 'middle' });
+      T(g, str, { x: 220, y: 14, size: 20, fill: MEMS_COL.chalk, weight: 600 });
+      tw(g, { o: 1, x: 0 }, m(mkName), 0.55, out);
+    });
+  }],
+
+  ['final1', '章节综合练习', () => { panel(0); }, {
+    ask: done => quiz(SCREEN, [
+      {
+        id: 'p-quartz',
+        prompt: ['为什么石英（Quartz）最适合高稳定频率基准和晶振？'],
+        build: choice(
+          [
+            ['单晶石英频率极稳定、品质因数高，d₁₁=−2.3 pC/N、εᵣ=4.52，温度/老化漂移小'],
+            ['石英的 d₃₃ 在五种材料中最大，所以输出最强'],
+            ['石英具有中心对称晶格，受力电荷中心仍重合'],
+          ],
+          0,
+          '正确！石英是单晶、非中心对称，有压电性且频率极稳定；d₁₁=−2.3 pC/N、εᵣ=4.52，适合做高 Q 晶振和频率基准。',
+          [
+            null,
+            'd 最大的是 PZT（d₃₃=220，薄膜 246），石英 d₁₁ 只有 −2.3；石英的强项是稳定性和高 Q，不是最大灵敏度。',
+            '石英是非中心对称晶体，正因如此才有压电性；中心对称的是单晶硅。',
+          ]
+        ),
+      },
+      {
+        id: 'p-zno-d33',
+        prompt: ['ZnO 共面叉指电极为什么能获得比平行板 d₃₁ 更强的传感响应？'],
+        build: choice(
+          [
+            ['面内电场 E₃=V/l_A 用 d₃₃ 模式；ZnO 有效 d₃₃≈11.37 pC/N，大于 |d₃₁|=4.7 pC/N'],
+            ['共面电极的电场沿厚度方向，所以用的是 d₃₁ 模式'],
+            ['共面电极不需要压电层，只靠电极间的电容变化'],
+          ],
+          0,
+          '正确！共面电极把电场放在面内，E₃=V/l_A，使用更大的 d₃₃（ZnO 有效值约 11.37 pC/N > 4.7）；平行板上下电极则是 d₃₁ 横向模式。',
+          [
+            null,
+            '共面电极的电场沿面内，不是沿厚度；沿厚度的是上下平行板电极，使用 d₃₁。',
+            '共面叉指仍必须有压电层；电场驱动晶格产生 d₃₃ 应变/电荷，不是单纯电容变化。',
+          ]
+        ),
+      },
+      {
+        id: 'p-pzt-thin',
+        prompt: ['填出 PZT 4 μm 薄膜的 d₃₃ 与 d₃₁（pC/N）。'],
+        build: blanks(FINAL_PZT_ROWS),
+      },
+    ], done, '章节综合练习'),
+  }],
+
+  ['finish', '完成成绩单', () => { panel(0); }, { ask: finishCard }],
+].map(([id, title, run, extra]) => ({ id, title, run, ...extra }));
+
+boot();
+</script>
+</body>
+</html>

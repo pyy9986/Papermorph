@@ -28,6 +28,56 @@
     Tx(399, 54, 'Poly-Si / 牺牲层释放', 15, '', 'middle') +
     Tx(399, 158, 'Dimple 抗黏附', 15, 'a', 'middle')
   );
+  const ART_U6 = reset(
+    // Unit 6: Wheatstone diamond bridge + piezoresistive cantilever, ΔR/R = G·s
+    P('M260 96 L318 46 L376 96 L318 146 Z', 'a') +
+    P('M270 94 L286 82 M350 110 L366 98 M308 66 L328 52 M308 126 L328 140', 'a faint') +
+    Tx(318, 101, 'ΔV', 14, 'a', 'middle') +
+    P('M410 64 V128 M420 92 H558', 'a') +
+    P('M428 86 H474', 'a faint') +
+    P('M558 108 V146 M552 138 L558 147 L564 138', 'a') +
+    `<circle class="t hop" r="4.5" fill="currentColor" stroke="none" style="--k:${k++};offset-path:path('M424 92 H548')"/>` +
+    Tx(318, 168, '惠斯通电桥', 14, '', 'middle') +
+    Tx(500, 168, 'ΔR/R = G·s', 15, 'a', 'middle')
+  );
+  const ART_U7 = reset(
+    // Unit 7: piezoelectric bimorph bending beam + SAW IDT fingers, D = dT + εE
+    P('M230 64 V128 M230 88 H360', 'a') +
+    P('M230 82 C274 80, 316 68, 356 48', 'a') +
+    P('M230 94 C278 92, 322 80, 364 60', 'a faint') +
+    P('M360 86 C376 76, 384 64, 388 48', 'a') +
+    `<circle class="t hop" r="4.5" fill="currentColor" stroke="none" style="--k:${k++};offset-path:path('M250 84 C292 82, 330 68, 360 50')"/>` +
+    Tx(296, 160, 'D = dT + εE', 15, '', 'middle') +
+    P('M414 62 V126 M556 62 V126', 'a') +
+    P('M414 68 H498 M414 84 H498 M414 100 H498 M414 116 H498', 'a') +
+    P('M556 76 H470 M556 92 H470 M556 108 H470', 'a faint') +
+    Tx(486, 160, 'SAW / IDT', 15, 'a', 'middle')
+  );
+  const ART_U8 = reset(
+    // Unit 8: B-H hysteresis loop + current-carrying wire Lorentz force, F = I·l×B
+    P('M238 92 H374 M300 138 V36', 'a faint') +
+    P('M262 92 C268 58 282 48 300 48 C324 48 338 68 346 94 C352 120 334 138 306 136 C280 134 264 114 262 92', 'a') +
+    Tx(376, 82, 'H', 14, 'a') +
+    Tx(300, 32, 'B', 14, 'a', 'middle') +
+    Tx(300, 166, 'B-H 磁滞回线', 15, '', 'middle') +
+    P('M420 94 H548 M552 94 L540 88 L540 100', 'a') +
+    P('M456 42 V134 M488 42 V134 M520 42 V134', 'a faint') +
+    C(482, 94, 8, 'a') +
+    `<circle class="t" cx="482" cy="94" r="2.6" fill="currentColor" style="--k:${k++}"/>` +
+    Tx(484, 166, 'F = I·l×B', 15, 'a', 'middle')
+  );
+  const ART_U9 = reset(
+    // Unit 9: tunnel barrier exponential decay + diffraction-grating interference
+    P('M238 132 H380 M250 46 V136', 'a faint') +
+    P('M286 46 H322 V108 H286', 'a') +
+    P('M322 62 C342 76, 358 112, 376 126', 'a') +
+    `<circle class="t hop" r="4.5" fill="currentColor" stroke="none" style="--k:${k++};offset-path:path('M322 62 C342 76, 358 112, 376 126')"/>` +
+    Tx(322, 166, '隧道：Å 级指数衰减', 14, '', 'middle') +
+    P('M414 100 H546', 'a faint') +
+    P('M426 78 V104 M446 78 V104 M466 78 V104 M486 78 V104 M506 78 V104 M526 78 V104', 'a') +
+    P('M414 58 C428 36 442 36 456 58 C470 80 484 80 498 58 C512 36 526 36 540 58 C546 68 550 72 554 76', 'a faint') +
+    Tx(484, 166, 'I = I₀ sin²(2πd/λ)', 14, 'a', 'middle')
+  );
   window.MEMS_ART_U4 = ART_U4;
   window.UNIT_ART = [
     reset(
@@ -69,5 +119,9 @@
     ),
     ART_U4,
     ART_U5,
+    ART_U6,
+    ART_U7,
+    ART_U8,
+    ART_U9,
   ];
 })();

@@ -2039,6 +2039,1111 @@ function memsThermalOxideExplorer(parent, {
   };
 }
 
+// Component 15: piezoresistive Wheatstone bridge explorer (ch14).
+// Adjustable longitudinal strain s (-0.20..+0.20 %, quantised 0.01 %) and bridge config (1: quarter, 2: half, 4: full).
+// Uses p-Si <110> G = 120.6, Vdd = 5.0 V. Shows diamond Wheatstone bridge on the left and linear Vout/Vdd curve on the right.
+function memsPiezoResistBridge(parent, {
+  x = 75, y = 170, w = 690, h = 470,
+  Gval = 120.6, Vdd = 5.0, sMin = -0.20, sMax = 0.20, sDef = 0.05, modeDef = 4,
+} = {}) {
+  const g = G(parent, { x, y });
+  mk('rect', { x: 0, y: 0, width: w, height: h, rx: 14, fill: '#243530', stroke: MEMS_COL.dim, 'stroke-opacity': 0.55, 'stroke-width': 2 }, g);
+
+  T(g, '压阻惠斯通电桥仿真 · p-Si <110> (G = 120.6, Vdd = 5.0 V)', { x: 24, y: 27, size: 16, fill: MEMS_COL.dim, weight: 600 });
+  T(g, 'ΔR/R = G·s = π·σ → 全桥四臂对称反号，输出为 1/4 桥的 4 倍且抵消温漂', { x: 24, y: 51, size: 14, fill: MEMS_COL.hi, weight: 600 });
+
+  // ---- Wheatstone diamond schematic (left) ----
+  const bx = 188, by = 186, br = 76;
+  const top = [bx, by - br], bot = [bx, by + br], lft = [bx - br, by], rgt = [bx + br, by];
+  mk('line', { x1: top[0], y1: top[1] - 18, x2: top[0], y2: top[1], stroke: MEMS_COL.mech, 'stroke-width': 2.2 }, g);
+  mk('line', { x1: bot[0], y1: bot[1], x2: bot[0], y2: bot[1] + 18, stroke: MEMS_COL.dim, 'stroke-width': 2.2 }, g);
+  mk('line', { x1: bot[0] - 14, y1: bot[1] + 18, x2: bot[0] + 14, y2: bot[1] + 18, stroke: MEMS_COL.dim, 'stroke-width': 2.2 }, g);
+  T(g, 'Vdd', { x: top[0], y: top[1] - 24, size: 14, fill: MEMS_COL.mech, weight: 700, anchor: 'middle' });
+  T(g, 'GND', { x: bot[0], y: bot[1] + 34, size: 13, fill: MEMS_COL.dim, weight: 600, anchor: 'middle' });
+
+  const arms = [
+    { p1: top, p2: lft, lx: bx - 78, ly: by - 48, anchor: 'end', name: 'R1' },
+    { p1: lft, p2: bot, lx: bx - 78, ly: by + 56, anchor: 'end', name: 'R2' },
+    { p1: top, p2: rgt, lx: bx + 78, ly: by - 48, anchor: 'start', name: 'R3' },
+    { p1: rgt, p2: bot, lx: bx + 78, ly: by + 56, anchor: 'start', name: 'R4' },
+  ];
+  const armLines = [], armBoxes = [], armLabels = [];
+  arms.forEach(a => {
+    const ln = mk('line', { x1: a.p1[0], y1: a.p1[1], x2: a.p2[0], y2: a.p2[1], stroke: MEMS_COL.dim, 'stroke-width': 2.6 }, g);
+    const mx = (a.p1[0] + a.p2[0]) / 2, my = (a.p1[1] + a.p2[1]) / 2;
+    const ang = Math.atan2(a.p2[1] - a.p1[1], a.p2[0] - a.p1[0]) * 180 / Math.PI;
+    const box = mk('rect', { x: -20, y: -9, width: 40, height: 18, rx: 4, fill: '#1d2b27', stroke: MEMS_COL.dim, 'stroke-width': 2, transform: `translate(${mx.toFixed(1)} ${my.toFixed(1)}) rotate(${ang.toFixed(1)})` }, g);
+    const lb = T(g, a.name, { x: a.lx, y: a.ly, size: 14, fill: MEMS_COL.chalk, weight: 700, anchor: a.anchor });
+    armLines.push(ln); armBoxes.push(box); armLabels.push(lb);
+  });
+  // Output ΔV bridge across center
+  mk('line', { x1: lft[0], y1: lft[1], x2: bx - 24, y2: by, stroke: MEMS_COL.hi, 'stroke-width': 2, 'stroke-dasharray': '4 3' }, g);
+  mk('line', { x1: bx + 24, y1: by, x2: rgt[0], y2: rgt[1], stroke: MEMS_COL.hi, 'stroke-width': 2, 'stroke-dasharray': '4 3' }, g);
+  mk('circle', { cx: bx, cy: by, r: 22, fill: '#1d2b27', stroke: MEMS_COL.hi, 'stroke-width': 2 }, g);
+  T(g, 'ΔV', { x: bx, y: by + 6, size: 16, fill: MEMS_COL.hi, weight: 700, anchor: 'middle' });
+  [top, bot, lft, rgt].forEach(([cx, cy]) => mk('circle', { cx, cy, r: 4, fill: MEMS_COL.chalk }, g));
+
+  // ---- Vout vs strain plot (right) ----
+  const px0 = 384, py0 = 88, pw = 278, ph = 166;
+  const vMax = 1.5; // V
+  const pxx = s => px0 + ((s - sMin) / (sMax - sMin)) * pw;
+  const pxy = v => py0 + ph * 0.5 - (Math.max(-vMax, Math.min(vMax, v)) / vMax) * (ph * 0.48);
+  [-1.2, 0, 1.2].forEach(v => {
+    mk('line', { x1: px0, y1: pxy(v), x2: px0 + pw, y2: pxy(v), stroke: MEMS_COL.dim, 'stroke-opacity': v === 0 ? 0.35 : 0.14, 'stroke-width': 1.2 }, g);
+    T(g, v === 0 ? '0' : `${v > 0 ? '+' : ''}${v.toFixed(1)}`, { x: px0 - 7, y: pxy(v) + 4, size: 12, fill: MEMS_COL.dim, anchor: 'end' });
+  });
+  [-0.2, 0, 0.2].forEach(s => {
+    mk('line', { x1: pxx(s), y1: py0, x2: pxx(s), y2: py0 + ph, stroke: MEMS_COL.dim, 'stroke-opacity': s === 0 ? 0.35 : 0.14, 'stroke-width': 1.2 }, g);
+    T(g, `${s > 0 ? '+' : ''}${s.toFixed(1)}%`, { x: pxx(s), y: py0 + ph + 18, size: 12, fill: MEMS_COL.dim, anchor: 'middle' });
+  });
+  mk('rect', { x: px0, y: py0, width: pw, height: ph, fill: 'none', stroke: MEMS_COL.chalk, 'stroke-opacity': 0.55, 'stroke-width': 1.6 }, g);
+  T(g, 'ΔV (V)', { x: px0, y: py0 - 8, size: 13, fill: MEMS_COL.chalk, weight: 600 });
+  T(g, '纵向应变 s', { x: px0 + pw, y: py0 + ph + 36, size: 13, fill: MEMS_COL.dim, anchor: 'end' });
+
+  const calcV = (sPct, m) => {
+    const dr = Gval * (sPct / 100);
+    if (m === 1) return Vdd * (dr / (4 + 2 * dr));
+    if (m === 2) return Vdd * (dr / 2);
+    return Vdd * dr;
+  };
+  function linePath(m) {
+    const pts = [];
+    for (let i = 0; i <= 40; i++) {
+      const s = sMin + (i / 40) * (sMax - sMin);
+      pts.push(`${i ? 'L' : 'M'}${pxx(s).toFixed(1)} ${pxy(calcV(s, m)).toFixed(1)}`);
+    }
+    return pts.join(' ');
+  }
+  mk('path', { d: linePath(1), fill: 'none', stroke: MEMS_COL.elec, 'stroke-width': 1.6, 'stroke-dasharray': '4 4', 'stroke-opacity': 0.65 }, g);
+  mk('path', { d: linePath(2), fill: 'none', stroke: MEMS_COL.good, 'stroke-width': 1.6, 'stroke-dasharray': '6 4', 'stroke-opacity': 0.65 }, g);
+  mk('path', { d: linePath(4), fill: 'none', stroke: MEMS_COL.hi, 'stroke-width': 2.2, 'stroke-opacity': 0.7 }, g);
+  const activeCurve = mk('path', { d: '', fill: 'none', stroke: MEMS_COL.hi, 'stroke-width': 3.4 }, g);
+  const vGuide = mk('line', { x1: px0, y1: py0, x2: px0, y2: py0 + ph, stroke: MEMS_COL.hi, 'stroke-width': 1.3, 'stroke-dasharray': '3 4', opacity: 0.55 }, g);
+  const vDot = mk('circle', { cx: px0, cy: py0 + ph * 0.5, r: 6.5, fill: MEMS_COL.hi, stroke: COL.board, 'stroke-width': 2 }, g);
+
+  // ---- readouts ----
+  const rMain = T(g, '', { x: 24, y: 334, size: 22, fill: MEMS_COL.hi, weight: 700 });
+  const rMode = T(g, '', { x: 666, y: 334, size: 16, fill: MEMS_COL.good, anchor: 'end', weight: 700 });
+  const rSub = T(g, '', { x: 24, y: 364, size: 15.5, fill: MEMS_COL.elec, weight: 600 });
+
+  // ---- sliders ----
+  const sX0 = 24, sX1 = 350, mX0 = 400, mX1 = 666, sy = 408;
+  T(g, '施加应变 s', { x: sX0, y: 394, size: 15, fill: MEMS_COL.dim, weight: 600 });
+  const valS = T(g, '', { x: sX1, y: 394, size: 18, fill: MEMS_COL.hi, weight: 700, anchor: 'end' });
+  T(g, '电桥接法', { x: mX0, y: 394, size: 15, fill: MEMS_COL.dim, weight: 600 });
+  const valM = T(g, '', { x: mX1, y: 394, size: 18, fill: MEMS_COL.good, weight: 700, anchor: 'end' });
+  mk('line', { x1: sX0, y1: sy, x2: sX1, y2: sy, stroke: MEMS_COL.dim, 'stroke-opacity': 0.35, 'stroke-width': 6, 'stroke-linecap': 'round' }, g);
+  mk('line', { x1: mX0, y1: sy, x2: mX1, y2: sy, stroke: MEMS_COL.dim, 'stroke-opacity': 0.35, 'stroke-width': 6, 'stroke-linecap': 'round' }, g);
+  const fillS = mk('line', { x1: (sX0 + sX1) / 2, y1: sy, x2: (sX0 + sX1) / 2, y2: sy, stroke: MEMS_COL.hi, 'stroke-width': 6, 'stroke-linecap': 'round' }, g);
+  const knobS = mk('circle', { cx: sX0, cy: sy, r: 11, fill: MEMS_COL.hi, stroke: COL.board, 'stroke-width': 3 }, g);
+  const mStops = [1, 2, 4];
+  const mPos = idx => mX0 + (idx / 2) * (mX1 - mX0);
+  mStops.forEach((mv, idx) => mk('circle', { cx: mPos(idx), cy: sy, r: 6, fill: MEMS_COL.dim, 'fill-opacity': 0.6 }, g));
+  const knobM = mk('circle', { cx: mX1, cy: sy, r: 11, fill: MEMS_COL.good, stroke: COL.board, 'stroke-width': 3 }, g);
+  T(g, '-0.20%', { x: sX0, y: 436, size: 13, fill: MEMS_COL.dim, anchor: 'start' });
+  T(g, '+0.20%', { x: sX1, y: 436, size: 13, fill: MEMS_COL.dim, anchor: 'end' });
+  T(g, '1/4 桥', { x: mPos(0), y: 436, size: 13, fill: MEMS_COL.dim, anchor: 'start' });
+  T(g, '半桥', { x: mPos(1), y: 436, size: 13, fill: MEMS_COL.dim, anchor: 'middle' });
+  T(g, '全桥', { x: mPos(2), y: 436, size: 13, fill: MEMS_COL.dim, anchor: 'end' });
+  T(g, '按 ← → 调应变 s，↑ ↓ 切换 1/4 桥 / 半桥 / 全桥', { x: w * 0.5, y: 458, size: 12.5, fill: MEMS_COL.dim, anchor: 'middle' });
+  const hitS = mk('circle', { cx: sX0, cy: sy, r: 24, fill: 'transparent', class: 'mems-knob-hit' }, g);
+  const hitMode = mk('rect', { x: mX0 - 16, y: sy - 22, width: (mX1 - mX0) + 32, height: 44, fill: 'transparent', class: 'mems-knob-hit' }, g);
+
+  let curS = sDef, curM = modeDef, lastKey = '', liveCb = null;
+
+  function redraw() {
+    const key = curS.toFixed(2) + '|' + curM;
+    if (key === lastKey) return;
+    lastKey = key;
+    const drPct = Gval * curS; // %
+    const vout = calcV(curS, curM);
+    const vMv = vout * 1000;
+    const modeNames = { 1: '1/4 桥（单臂）', 2: '半桥（双臂反号）', 4: '全桥（四臂对称）' };
+    const modeCol = curM === 1 ? MEMS_COL.elec : (curM === 2 ? MEMS_COL.good : MEMS_COL.hi);
+    // Active arms sign: R1(+ΔR if active), R2(-ΔR if half/full), R3(-ΔR if full), R4(+ΔR if full)
+    const signs = curM === 1 ? [1, 0, 0, 0] : (curM === 2 ? [1, -1, 0, 0] : [1, -1, -1, 1]);
+    signs.forEach((sg, idx) => {
+      const col = sg === 0 ? MEMS_COL.dim : (sg * curS >= 0 ? MEMS_COL.mech : MEMS_COL.elec);
+      armLines[idx].setAttribute('stroke', col);
+      armBoxes[idx].setAttribute('stroke', col);
+      armBoxes[idx].setAttribute('fill', sg === 0 ? '#1d2b27' : col);
+      armBoxes[idx].setAttribute('fill-opacity', sg === 0 ? '1' : '0.26');
+      const tag = sg === 0 ? `${arms[idx].name} (定)` : `${arms[idx].name}${sg > 0 ? '+ΔR' : '−ΔR'}`;
+      armLabels[idx].textContent = tag;
+      armLabels[idx].setAttribute('fill', sg === 0 ? MEMS_COL.dim : col);
+    });
+
+    activeCurve.setAttribute('d', linePath(curM));
+    activeCurve.setAttribute('stroke', modeCol);
+    const dx = pxx(curS), dy = pxy(vout);
+    vGuide.setAttribute('x1', dx.toFixed(1)); vGuide.setAttribute('x2', dx.toFixed(1));
+    vDot.setAttribute('cx', dx.toFixed(1)); vDot.setAttribute('cy', dy.toFixed(1));
+    vDot.setAttribute('fill', modeCol);
+
+    rMain.textContent = `ΔV = ${vMv >= 0 ? '+' : ''}${vMv.toFixed(1)} mV`;
+    rMode.textContent = modeNames[curM];
+    rMode.setAttribute('fill', modeCol);
+    rSub.textContent = `单臂 ΔR/R = ${drPct >= 0 ? '+' : ''}${drPct.toFixed(2)}% · 灵敏度倍率 ×${curM}`;
+
+    const mid = (sX0 + sX1) / 2;
+    const ks = sX0 + ((curS - sMin) / (sMax - sMin)) * (sX1 - sX0);
+    fillS.setAttribute('x1', Math.min(mid, ks).toFixed(1));
+    fillS.setAttribute('x2', Math.max(mid, ks).toFixed(1));
+    knobS.setAttribute('cx', ks.toFixed(1)); hitS.setAttribute('cx', ks.toFixed(1));
+    valS.textContent = `${curS >= 0 ? '+' : ''}${curS.toFixed(2)}%`;
+
+    const mIdx = mStops.indexOf(curM);
+    knobM.setAttribute('cx', mPos(mIdx).toFixed(1));
+    knobM.setAttribute('fill', modeCol);
+    valM.textContent = curM === 1 ? '1/4 桥' : (curM === 2 ? '半桥' : '全桥');
+    valM.setAttribute('fill', modeCol);
+  }
+
+  function setStrain(s) {
+    const q = Math.round(Math.max(sMin, Math.min(sMax, s)) * 100) / 100;
+    curS = q;
+    redraw();
+    return q;
+  }
+  function setBridge(m) {
+    const q = m <= 1 ? 1 : (m <= 2 ? 2 : 4);
+    curM = q;
+    redraw();
+    return q;
+  }
+
+  function bindHit(el, kind) {
+    let dragging = false;
+    function update(clientX, clientY) {
+      const svg = g.ownerSVGElement;
+      if (!svg) return;
+      const pSvg = memsClientToSvg(svg, clientX, clientY);
+      const lx = pSvg.x - x;
+      if (kind === 's') setStrain(sMin + ((lx - sX0) / (sX1 - sX0)) * (sMax - sMin));
+      else {
+        const idx = Math.max(0, Math.min(2, Math.round(((lx - mX0) / (mX1 - mX0)) * 2)));
+        setBridge(mStops[idx]);
+      }
+      if (liveCb) liveCb(curS, curM);
+    }
+    el.addEventListener('pointerdown', e => {
+      if (!liveCb) return;
+      dragging = true;
+      el.parentNode.appendChild(el);
+      el.setPointerCapture(e.pointerId);
+      update(e.clientX, e.clientY);
+    });
+    el.addEventListener('pointermove', e => { if (dragging && liveCb) update(e.clientX, e.clientY); });
+    const end = () => { dragging = false; };
+    el.addEventListener('pointerup', end);
+    el.addEventListener('pointercancel', end);
+  }
+  bindHit(hitS, 's');
+  bindHit(hitMode, 'm');
+
+  function live(cb) {
+    liveCb = cb;
+    if (cb) { hitS.classList.add('live'); hitMode.classList.add('live'); }
+    else { hitS.classList.remove('live'); hitMode.classList.remove('live'); }
+  }
+
+  redraw();
+  return {
+    g, hitEl: hitS, hitMode, setStrain, setBridge, live,
+    getStrain: () => curS, getBridge: () => curM, getVoutMv: () => calcV(curS, curM) * 1000,
+  };
+}
+
+// Component 16: cantilever beam surface stress & piezoresistor placement explorer (ch15).
+// Uses l=200 um, t=10 um, w=20 um, E=130 GPa, G=50. Adjustable force F (0..200 uN, quantised 5) and
+// piezoresistor position x/l (0.00..1.00, quantised 0.05). sigma(x) = 6 F (l - x) / (w t^2).
+function memsBeamStressExplorer(parent, {
+  x = 75, y = 170, w = 690, h = 470,
+  fMax = 200, fDef = 100, posDef = 0.10,
+} = {}) {
+  const g = G(parent, { x, y });
+  mk('rect', { x: 0, y: 0, width: w, height: h, rx: 14, fill: '#243530', stroke: MEMS_COL.dim, 'stroke-opacity': 0.55, 'stroke-width': 2 }, g);
+
+  T(g, '悬臂梁表面应力分布与压阻位置仿真 · l = 200 μm, w = 20 μm, t = 10 μm', { x: 24, y: 27, size: 15.5, fill: MEMS_COL.dim, weight: 600 });
+  T(g, 'σ(x) = 6F(l−x) / (wt²) → 固定端 (x/l = 0) 应力最大，自由端 (x/l = 1) 应力为零', { x: 24, y: 51, size: 14, fill: MEMS_COL.hi, weight: 600 });
+
+  // ---- Cantilever drawing (top) ----
+  const x0 = 92, y0 = 136, bLen = 280, bH = 26;
+  mk('rect', { x: x0 - 20, y: y0 - 44, width: 20, height: 112, fill: MEMS_COL.dim, 'fill-opacity': 0.48, stroke: MEMS_COL.chalk, 'stroke-width': 2 }, g);
+  for (let i = 0; i < 5; i++) mk('line', { x1: x0 - 20, y1: y0 - 34 + i * 20, x2: x0 - 32, y2: y0 - 24 + i * 20, stroke: MEMS_COL.dim, 'stroke-width': 1.8 }, g);
+  mk('rect', { x: x0, y: y0, width: bLen, height: bH, fill: 'none', stroke: MEMS_COL.dim, 'stroke-width': 1.3, 'stroke-dasharray': '4 4', 'stroke-opacity': 0.5 }, g);
+  const beamPath = mk('path', { d: '', fill: MEMS_COL.elec, 'fill-opacity': 0.34, stroke: MEMS_COL.elec, 'stroke-width': 2.2 }, g);
+  const heatStrip = mk('path', { d: '', fill: 'none', stroke: MEMS_COL.mech, 'stroke-width': 5, 'stroke-linecap': 'round' }, g);
+  const prRect = mk('rect', { x: -16, y: -5, width: 32, height: 10, rx: 3, fill: MEMS_COL.hi, stroke: COL.board, 'stroke-width': 1.6, transform: `translate(${x0} ${y0})` }, g);
+  const fLine = mk('line', { x1: x0 + bLen, y1: y0 - 46, x2: x0 + bLen, y2: y0 - 4, stroke: MEMS_COL.mech, 'stroke-width': 3.4, 'stroke-linecap': 'round' }, g);
+  const fHead = mk('path', { d: '', fill: MEMS_COL.mech }, g);
+  const fLab = mk('text', { transform: `translate(${x0 + bLen + 10} ${y0 - 22})`, 'font-size': 16, fill: MEMS_COL.mech, 'font-weight': 700 }, g);
+  fLab.textContent = 'F';
+  T(g, '固定端', { x: x0 - 10, y: y0 + 86, size: 13, fill: MEMS_COL.dim, anchor: 'middle' });
+  T(g, '自由端', { x: x0 + bLen, y: y0 + 86, size: 13, fill: MEMS_COL.dim, anchor: 'middle' });
+
+  // ---- Stress distribution curve (right) ----
+  const px0 = 428, py0 = 86, pw = 236, ph = 152;
+  const sigMaxScale = 120; // MPa (at F=200uN: 6*200e-6*200e-6 / (20e-6*100e-12) = 120 MPa)
+  const pxx = u => px0 + u * pw;
+  const pxy = s => py0 + ph - (Math.min(sigMaxScale, s) / sigMaxScale) * ph;
+  [0, 60, 120].forEach(v => {
+    mk('line', { x1: px0, y1: pxy(v), x2: px0 + pw, y2: pxy(v), stroke: MEMS_COL.dim, 'stroke-opacity': 0.16, 'stroke-width': 1.2 }, g);
+    T(g, String(v), { x: px0 - 7, y: pxy(v) + 4, size: 12, fill: MEMS_COL.dim, anchor: 'end' });
+  });
+  [0, 0.5, 1.0].forEach(u => {
+    mk('line', { x1: pxx(u), y1: py0, x2: pxx(u), y2: py0 + ph, stroke: MEMS_COL.dim, 'stroke-opacity': 0.14, 'stroke-width': 1.2 }, g);
+    T(g, u.toFixed(1), { x: pxx(u), y: py0 + ph + 18, size: 12, fill: MEMS_COL.dim, anchor: 'middle' });
+  });
+  mk('path', { d: `M${px0} ${py0} V${py0 + ph} H${px0 + pw}`, stroke: MEMS_COL.chalk, 'stroke-width': 2, fill: 'none' }, g);
+  T(g, 'σ (MPa)', { x: px0, y: py0 - 8, size: 13, fill: MEMS_COL.chalk, weight: 600 });
+  T(g, '位置 x / l', { x: px0 + pw, y: py0 + ph + 36, size: 13, fill: MEMS_COL.dim, anchor: 'end' });
+  const stressLine = mk('line', { x1: px0, y1: py0 + ph, x2: px0 + pw, y2: py0 + ph, stroke: MEMS_COL.mech, 'stroke-width': 3 }, g);
+  const stressFill = mk('path', { d: '', fill: MEMS_COL.mech, 'fill-opacity': 0.14 }, g);
+  const sGuide = mk('line', { x1: px0, y1: py0 + ph, x2: px0, y2: py0 + ph, stroke: MEMS_COL.hi, 'stroke-width': 1.4, 'stroke-dasharray': '3 4', opacity: 0.6 }, g);
+  const sDot = mk('circle', { cx: px0, cy: py0 + ph, r: 6.5, fill: MEMS_COL.hi, stroke: COL.board, 'stroke-width': 2 }, g);
+
+  // ---- readouts ----
+  const rMain = T(g, '', { x: 24, y: 326, size: 22, fill: MEMS_COL.hi, weight: 700 });
+  const rState = T(g, '', { x: 666, y: 326, size: 16, fill: MEMS_COL.good, anchor: 'end', weight: 700 });
+  const rSub = T(g, '', { x: 24, y: 358, size: 15.5, fill: MEMS_COL.mech, weight: 600 });
+
+  // ---- sliders ----
+  const fX0 = 24, fX1 = 330, pX0 = 366, pX1 = 666, sy = 406;
+  T(g, '末端力 F', { x: fX0, y: 392, size: 15, fill: MEMS_COL.dim, weight: 600 });
+  const valF = T(g, '', { x: fX1, y: 392, size: 18, fill: MEMS_COL.mech, weight: 700, anchor: 'end' });
+  T(g, '压阻位置 x/l', { x: pX0, y: 392, size: 15, fill: MEMS_COL.dim, weight: 600 });
+  const valP = T(g, '', { x: pX1, y: 392, size: 18, fill: MEMS_COL.hi, weight: 700, anchor: 'end' });
+  mk('line', { x1: fX0, y1: sy, x2: fX1, y2: sy, stroke: MEMS_COL.dim, 'stroke-opacity': 0.35, 'stroke-width': 6, 'stroke-linecap': 'round' }, g);
+  mk('line', { x1: pX0, y1: sy, x2: pX1, y2: sy, stroke: MEMS_COL.dim, 'stroke-opacity': 0.35, 'stroke-width': 6, 'stroke-linecap': 'round' }, g);
+  const fillF = mk('line', { x1: fX0, y1: sy, x2: fX0, y2: sy, stroke: MEMS_COL.mech, 'stroke-width': 6, 'stroke-linecap': 'round' }, g);
+  const fillP = mk('line', { x1: pX0, y1: sy, x2: pX0, y2: sy, stroke: MEMS_COL.hi, 'stroke-width': 6, 'stroke-linecap': 'round' }, g);
+  const knobF = mk('circle', { cx: fX0, cy: sy, r: 11, fill: MEMS_COL.mech, stroke: COL.board, 'stroke-width': 3 }, g);
+  const knobP = mk('circle', { cx: pX0, cy: sy, r: 11, fill: MEMS_COL.hi, stroke: COL.board, 'stroke-width': 3 }, g);
+  T(g, '0', { x: fX0, y: 434, size: 13, fill: MEMS_COL.dim, anchor: 'start' });
+  T(g, '200 μN', { x: fX1, y: 434, size: 13, fill: MEMS_COL.dim, anchor: 'end' });
+  T(g, '0.00 (固定端)', { x: pX0, y: 434, size: 13, fill: MEMS_COL.dim, anchor: 'start' });
+  T(g, '1.00 (自由端)', { x: pX1, y: 434, size: 13, fill: MEMS_COL.dim, anchor: 'end' });
+  T(g, '按 ← → 移动压阻位置 x/l，↑ ↓ 调整载荷 F（E = 130 GPa, G = 50）', { x: w * 0.5, y: 458, size: 12.5, fill: MEMS_COL.dim, anchor: 'middle' });
+  const hitPos = mk('circle', { cx: pX0, cy: sy, r: 24, fill: 'transparent', class: 'mems-knob-hit' }, g);
+  const hitF = mk('circle', { cx: fX0, cy: sy, r: 24, fill: 'transparent', class: 'mems-knob-hit' }, g);
+
+  let curF = fDef, curPos = posDef, lastKey = '', liveCb = null;
+  const sigAt = (fUn, u) => 0.6 * fUn * (1 - u); // MPa: 6*(f*1e-6)*(200e-6)/(20e-6*100e-12) = 0.6*f MPa
+  const dRPctAt = (fUn, u) => (50 * sigAt(fUn, u) / 130e3) * 100; // G * sigma/E in %
+
+  function redraw() {
+    const key = curF + '|' + curPos.toFixed(2);
+    if (key === lastKey) return;
+    lastKey = key;
+    const tipDy = (curF / fMax) * 52;
+    const defl = u => tipDy * 0.5 * u * u * (3 - u);
+    const slope = u => (tipDy / bLen) * 1.5 * u * (2 - u);
+    const topPts = [], botPts = [], hPts = [];
+    for (let i = 0; i <= 24; i++) {
+      const u = i / 24, xx = x0 + u * bLen, yy = y0 + defl(u);
+      topPts.push(`${i ? 'L' : 'M'}${xx.toFixed(1)} ${yy.toFixed(1)}`);
+      botPts.unshift(`L${xx.toFixed(1)} ${(yy + bH).toFixed(1)}`);
+      if (u <= 0.65) hPts.push(`${i ? 'L' : 'M'}${xx.toFixed(1)} ${(yy + 2).toFixed(1)}`);
+    }
+    beamPath.setAttribute('d', topPts.join(' ') + ' ' + botPts.join(' ') + ' Z');
+    heatStrip.setAttribute('d', hPts.join(' '));
+    heatStrip.setAttribute('stroke-opacity', (0.18 + 0.82 * (curF / fMax)).toFixed(2));
+
+    const prX = x0 + curPos * bLen, prY = y0 + defl(curPos);
+    const prAng = Math.atan(slope(curPos)) * 180 / Math.PI;
+    prRect.setAttribute('transform', `translate(${prX.toFixed(1)} ${prY.toFixed(1)}) rotate(${prAng.toFixed(1)})`);
+
+    const tipY = y0 + tipDy;
+    const arrLen = 18 + (curF / fMax) * 32;
+    fLine.setAttribute('y1', (tipY - arrLen - 6).toFixed(1));
+    fLine.setAttribute('y2', (tipY - 6).toFixed(1));
+    fHead.setAttribute('d', curF > 0 ? `M${x0 + bLen} ${(tipY - 1).toFixed(1)} L${x0 + bLen - 6} ${(tipY - 11).toFixed(1)} L${x0 + bLen + 6} ${(tipY - 11).toFixed(1)} Z` : '');
+    fLab.setAttribute('transform', `translate(${x0 + bLen + 10} ${(tipY - arrLen * 0.5).toFixed(1)})`);
+
+    const sMaxNow = sigAt(curF, 0), sNow = sigAt(curF, curPos), drPct = dRPctAt(curF, curPos);
+    stressLine.setAttribute('y1', pxy(sMaxNow).toFixed(1));
+    stressLine.setAttribute('y2', pxy(0).toFixed(1));
+    stressFill.setAttribute('d', `M${px0} ${pxy(sMaxNow).toFixed(1)} L${px0 + pw} ${pxy(0).toFixed(1)} L${px0} ${pxy(0).toFixed(1)} Z`);
+    const dx = pxx(curPos), dy = pxy(sNow);
+    sGuide.setAttribute('x1', dx.toFixed(1)); sGuide.setAttribute('x2', dx.toFixed(1));
+    sGuide.setAttribute('y1', dy.toFixed(1)); sGuide.setAttribute('y2', (py0 + ph).toFixed(1));
+    sDot.setAttribute('cx', dx.toFixed(1)); sDot.setAttribute('cy', dy.toFixed(1));
+
+    rMain.textContent = `σ(x) = ${sNow.toFixed(1)} MPa · ΔR/R = ${drPct.toFixed(3)}%`;
+    const isGood = curPos <= 0.25 && curF > 0;
+    const isBad = curPos >= 0.75;
+    rState.textContent = isGood ? '高敏区（靠近固定端）' : (isBad ? '无效区（弯矩趋近于 0）' : '中敏过渡区');
+    rState.setAttribute('fill', isGood ? MEMS_COL.good : (isBad ? MEMS_COL.bad : MEMS_COL.hi));
+    rSub.textContent = `最大表面应力 σ_max = ${sMaxNow.toFixed(1)} MPa（x/l = 0）· 当前利用率 ${Math.round((1 - curPos) * 100)}%`;
+
+    const kf = fX0 + (curF / fMax) * (fX1 - fX0);
+    fillF.setAttribute('x2', kf.toFixed(1)); knobF.setAttribute('cx', kf.toFixed(1)); hitF.setAttribute('cx', kf.toFixed(1));
+    valF.textContent = `${curF} μN`;
+    const kp = pX0 + curPos * (pX1 - pX0);
+    fillP.setAttribute('x2', kp.toFixed(1)); knobP.setAttribute('cx', kp.toFixed(1)); hitPos.setAttribute('cx', kp.toFixed(1));
+    valP.textContent = `x/l = ${curPos.toFixed(2)}`;
+  }
+
+  function setForce(f) {
+    const q = Math.round(Math.max(0, Math.min(fMax, f)) / 5) * 5;
+    curF = q;
+    redraw();
+    return q;
+  }
+  function setPos(u) {
+    const q = Math.round(Math.max(0, Math.min(1, u)) * 20) / 20;
+    curPos = q;
+    redraw();
+    return q;
+  }
+
+  function bindHit(el, kind) {
+    let dragging = false;
+    function update(clientX, clientY) {
+      const svg = g.ownerSVGElement;
+      if (!svg) return;
+      const pSvg = memsClientToSvg(svg, clientX, clientY);
+      const lx = pSvg.x - x;
+      if (kind === 'f') setForce(((lx - fX0) / (fX1 - fX0)) * fMax);
+      else setPos((lx - pX0) / (pX1 - pX0));
+      if (liveCb) liveCb(curF, curPos);
+    }
+    el.addEventListener('pointerdown', e => {
+      if (!liveCb) return;
+      dragging = true;
+      el.parentNode.appendChild(el);
+      el.setPointerCapture(e.pointerId);
+      update(e.clientX, e.clientY);
+    });
+    el.addEventListener('pointermove', e => { if (dragging && liveCb) update(e.clientX, e.clientY); });
+    const end = () => { dragging = false; };
+    el.addEventListener('pointerup', end);
+    el.addEventListener('pointercancel', end);
+  }
+  bindHit(hitF, 'f');
+  bindHit(hitPos, 'p');
+
+  function live(cb) {
+    liveCb = cb;
+    if (cb) { hitF.classList.add('live'); hitPos.classList.add('live'); }
+    else { hitF.classList.remove('live'); hitPos.classList.remove('live'); }
+  }
+
+  redraw();
+  return {
+    g, hitEl: hitPos, hitF, setForce, setPos, live,
+    getForce: () => curF, getPos: () => curPos, getDeltaRPct: () => dRPctAt(curF, curPos),
+  };
+}
+
+// Component 17: piezoelectric unimorph/bimorph cantilever actuator explorer (ch16).
+// Exact Example 7-1 geometry: l=500 um, w=20 um, tp=1 um (piezo), te=2 um (poly-Si), Ep=Ee=160 GPa.
+// Adjustable voltage V (-20..+20 V, quantised 1 V) and |d31| (5..100 pC/N, quantised 5 pC/N).
+// At V=10 V, |d31|=5 pC/N -> tip displacement delta(l) = 2.78 um.
+function memsPiezoBimorphExplorer(parent, {
+  x = 75, y = 170, w = 690, h = 470,
+  vMin = -20, vMax = 20, dMin = 5, dMax = 100, vDef = 10, dDef = 5,
+} = {}) {
+  const g = G(parent, { x, y });
+  mk('rect', { x: 0, y: 0, width: w, height: h, rx: 14, fill: '#243530', stroke: MEMS_COL.dim, 'stroke-opacity': 0.55, 'stroke-width': 2 }, g);
+
+  T(g, '压电双层悬臂梁弯曲仿真 · l = 500 μm, t_p = 1 μm, t_e = 2 μm (例 7-1)', { x: 24, y: 27, size: 15.5, fill: MEMS_COL.dim, weight: 600 });
+  T(g, '逆压电效应：s₁ = d₃₁·E₃ = d₃₁·(V/t_p) → 压电层伸缩受弹性层约束而产生恒曲率弯曲', { x: 24, y: 51, size: 13.5, fill: MEMS_COL.hi, weight: 600 });
+
+  // Exact curvature factor from Example 7-1:
+  // delta(l) = l^2 * (d31*1e-12) * (V/tp) * (tp+te)*ApEp*AeEe / [4(ApEp+AeEe)(EpIp+EeIe) + (tp+te)^2 ApEp AeEe]
+  // Numerator coeff / Denom = (500e-6)^2 * (1/1e-6) * 3e-6 * 20.48 / (9.216e-11 + 1.8432e-10) = 5.5556e-8 m per (pC/N * V) -> 0.055556 um/(pC/N * V)
+  const K_TIP = 2.7778 / 50; // um per (V * d31_pCN) -> at V=10, d31=5: 2.778 um
+
+  // ---- Beam cross-section (left) ----
+  const x0 = 92, y0 = 180, bLen = 266;
+  mk('rect', { x: x0 - 18, y: y0 - 52, width: 18, height: 108, fill: MEMS_COL.dim, 'fill-opacity': 0.48, stroke: MEMS_COL.chalk, 'stroke-width': 2 }, g);
+  for (let i = 0; i < 5; i++) mk('line', { x1: x0 - 18, y1: y0 - 42 + i * 20, x2: x0 - 30, y2: y0 - 32 + i * 20, stroke: MEMS_COL.dim, 'stroke-width': 1.8 }, g);
+  mk('line', { x1: x0, y1: y0, x2: x0 + bLen + 14, y2: y0, stroke: MEMS_COL.dim, 'stroke-width': 1.3, 'stroke-dasharray': '5 4', 'stroke-opacity': 0.45 }, g);
+  const piezoPath = mk('path', { d: '', fill: MEMS_COL.purp, 'fill-opacity': 0.52, stroke: MEMS_COL.purp, 'stroke-width': 2 }, g);
+  const elasPath = mk('path', { d: '', fill: MEMS_COL.elec, 'fill-opacity': 0.36, stroke: MEMS_COL.elec, 'stroke-width': 2 }, g);
+  const tipDot = mk('circle', { cx: x0 + bLen, cy: y0, r: 5.5, fill: MEMS_COL.hi, stroke: COL.board, 'stroke-width': 2 }, g);
+  const tipDash = mk('line', { x1: x0 + bLen, y1: y0, x2: x0 + bLen, y2: y0, stroke: MEMS_COL.hi, 'stroke-width': 1.8, 'stroke-dasharray': '3 3' }, g);
+  T(g, '上层：压电薄膜 t_p', { x: 96, y: 92, size: 13.5, fill: MEMS_COL.purp, weight: 700 });
+  T(g, '下层：多晶硅弹性层 t_e', { x: 96, y: 274, size: 13.5, fill: MEMS_COL.elec, weight: 700 });
+  const polLab = T(g, '', { x: 356, y: 92, size: 13.5, fill: MEMS_COL.hi, weight: 700, anchor: 'end' });
+
+  // ---- Tip displacement vs Voltage curve (right) ----
+  const px0 = 418, py0 = 88, pw = 246, ph = 160;
+  const maxDispPlot = 120; // um
+  const pxx = v => px0 + ((v - vMin) / (vMax - vMin)) * pw;
+  const pxy = u => py0 + ph * 0.5 - (Math.max(-maxDispPlot, Math.min(maxDispPlot, u)) / maxDispPlot) * (ph * 0.48);
+  [-100, 0, 100].forEach(u => {
+    mk('line', { x1: px0, y1: pxy(u), x2: px0 + pw, y2: pxy(u), stroke: MEMS_COL.dim, 'stroke-opacity': u === 0 ? 0.35 : 0.14, 'stroke-width': 1.2 }, g);
+    T(g, String(u), { x: px0 - 7, y: pxy(u) + 4, size: 12, fill: MEMS_COL.dim, anchor: 'end' });
+  });
+  [-20, 0, 20].forEach(v => {
+    mk('line', { x1: pxx(v), y1: py0, x2: pxx(v), y2: py0 + ph, stroke: MEMS_COL.dim, 'stroke-opacity': v === 0 ? 0.35 : 0.14, 'stroke-width': 1.2 }, g);
+    T(g, `${v}V`, { x: pxx(v), y: py0 + ph + 18, size: 12, fill: MEMS_COL.dim, anchor: 'middle' });
+  });
+  mk('rect', { x: px0, y: py0, width: pw, height: ph, fill: 'none', stroke: MEMS_COL.chalk, 'stroke-opacity': 0.55, 'stroke-width': 1.6 }, g);
+  T(g, 'δ(l) (μm)', { x: px0, y: py0 - 8, size: 13, fill: MEMS_COL.chalk, weight: 600 });
+  T(g, '驱动电压 V', { x: px0 + pw, y: py0 + ph + 36, size: 13, fill: MEMS_COL.dim, anchor: 'end' });
+  const respLine = mk('line', { x1: px0, y1: py0 + ph * 0.5, x2: px0 + pw, y2: py0 + ph * 0.5, stroke: MEMS_COL.purp, 'stroke-width': 3 }, g);
+  const respDot = mk('circle', { cx: px0 + pw * 0.5, cy: py0 + ph * 0.5, r: 6.5, fill: MEMS_COL.hi, stroke: COL.board, 'stroke-width': 2 }, g);
+
+  // ---- readouts ----
+  const rMain = T(g, '', { x: 24, y: 326, size: 22, fill: MEMS_COL.hi, weight: 700 });
+  const rMat = T(g, '', { x: 666, y: 326, size: 16, fill: MEMS_COL.purp, anchor: 'end', weight: 700 });
+  const rSub = T(g, '', { x: 24, y: 356, size: 15, fill: MEMS_COL.elec, weight: 600 });
+
+  // ---- sliders ----
+  const vX0 = 24, vX1 = 330, dX0 = 366, dX1 = 666, sy = 406;
+  T(g, '驱动电压 V', { x: vX0, y: 392, size: 15, fill: MEMS_COL.dim, weight: 600 });
+  const valV = T(g, '', { x: vX1, y: 392, size: 18, fill: MEMS_COL.hi, weight: 700, anchor: 'end' });
+  T(g, '压电系数 |d₃₁|', { x: dX0, y: 392, size: 15, fill: MEMS_COL.dim, weight: 600 });
+  const valD = T(g, '', { x: dX1, y: 392, size: 18, fill: MEMS_COL.purp, weight: 700, anchor: 'end' });
+  mk('line', { x1: vX0, y1: sy, x2: vX1, y2: sy, stroke: MEMS_COL.dim, 'stroke-opacity': 0.35, 'stroke-width': 6, 'stroke-linecap': 'round' }, g);
+  mk('line', { x1: dX0, y1: sy, x2: dX1, y2: sy, stroke: MEMS_COL.dim, 'stroke-opacity': 0.35, 'stroke-width': 6, 'stroke-linecap': 'round' }, g);
+  const fillV = mk('line', { x1: (vX0 + vX1) / 2, y1: sy, x2: (vX0 + vX1) / 2, y2: sy, stroke: MEMS_COL.hi, 'stroke-width': 6, 'stroke-linecap': 'round' }, g);
+  const fillD = mk('line', { x1: dX0, y1: sy, x2: dX0, y2: sy, stroke: MEMS_COL.purp, 'stroke-width': 6, 'stroke-linecap': 'round' }, g);
+  const knobV = mk('circle', { cx: vX0, cy: sy, r: 11, fill: MEMS_COL.hi, stroke: COL.board, 'stroke-width': 3 }, g);
+  const knobD = mk('circle', { cx: dX0, cy: sy, r: 11, fill: MEMS_COL.purp, stroke: COL.board, 'stroke-width': 3 }, g);
+  T(g, '-20 V', { x: vX0, y: 434, size: 13, fill: MEMS_COL.dim, anchor: 'start' });
+  T(g, '+20 V', { x: vX1, y: 434, size: 13, fill: MEMS_COL.dim, anchor: 'end' });
+  T(g, '5 (ZnO)', { x: dX0, y: 434, size: 13, fill: MEMS_COL.dim, anchor: 'start' });
+  T(g, '100 pC/N (PZT)', { x: dX1, y: 434, size: 13, fill: MEMS_COL.dim, anchor: 'end' });
+  T(g, '按 ← → 调电压 V（±2 V），↑ ↓ 调 |d₃₁|（±5 pC/N）· 反向电压可双向弯曲', { x: w * 0.5, y: 458, size: 12.5, fill: MEMS_COL.dim, anchor: 'middle' });
+  const hitV = mk('circle', { cx: vX0, cy: sy, r: 24, fill: 'transparent', class: 'mems-knob-hit' }, g);
+  const hitD = mk('circle', { cx: dX0, cy: sy, r: 24, fill: 'transparent', class: 'mems-knob-hit' }, g);
+
+  let curV = vDef, curD = dDef, lastKey = '', liveCb = null;
+  const tipUm = (v, d) => K_TIP * v * d;
+
+  function redraw() {
+    const key = curV + '|' + curD;
+    if (key === lastKey) return;
+    lastKey = key;
+    const tip = tipUm(curV, curD);
+    // Visual bend capped nicely so large PZT deflection stays inside box
+    const visTip = Math.sign(tip) * Math.min(68, Math.log1p(Math.abs(tip) * 0.45) * 19.5);
+    const pTop = [], pMid = [], pBot = [];
+    for (let i = 0; i <= 24; i++) {
+      const u = i / 24, xx = x0 + u * bLen, yy = y0 - visTip * u * u;
+      pTop.push(`${i ? 'L' : 'M'}${xx.toFixed(1)} ${(yy - 11).toFixed(1)}`);
+      pMid.push(`${i ? 'L' : 'M'}${xx.toFixed(1)} ${yy.toFixed(1)}`);
+      pBot.push(`${i ? 'L' : 'M'}${xx.toFixed(1)} ${(yy + 18).toFixed(1)}`);
+    }
+    const rev = arr => [...arr].reverse().map(s => 'L' + s.slice(1)).join(' ');
+    piezoPath.setAttribute('d', pTop.join(' ') + ' ' + rev(pMid) + ' Z');
+    elasPath.setAttribute('d', pMid.join(' ') + ' ' + rev(pBot) + ' Z');
+    const ty = y0 - visTip;
+    tipDot.setAttribute('cy', ty.toFixed(1));
+    tipDash.setAttribute('y2', ty.toFixed(1));
+    polLab.textContent = curV > 0 ? 'V > 0：向上弯曲' : (curV < 0 ? 'V < 0：向下弯曲' : 'V = 0：平直');
+
+    respLine.setAttribute('x1', pxx(vMin).toFixed(1));
+    respLine.setAttribute('y1', pxy(tipUm(vMin, curD)).toFixed(1));
+    respLine.setAttribute('x2', pxx(vMax).toFixed(1));
+    respLine.setAttribute('y2', pxy(tipUm(vMax, curD)).toFixed(1));
+    respDot.setAttribute('cx', pxx(curV).toFixed(1));
+    respDot.setAttribute('cy', pxy(tip).toFixed(1));
+
+    const s1Ppm = curD * curV * 10; // E3 = V/1e-6, d31*1e-12*V*1e6 = d31*V*1e-6 (ppm)
+    rMain.textContent = `末端位移 δ(l) = ${tip >= 0 ? '+' : ''}${tip.toFixed(2)} μm`;
+    rMat.textContent = curD <= 10 ? 'ZnO 量级' : (curD <= 35 ? 'PVDF 量级' : 'PZT 薄膜量级');
+    rSub.textContent = `电场 E₃ = ${curV} MV/m · 诱导应变 |s₁| = ${Math.abs(s1Ppm).toFixed(0)} ppm`;
+
+    const mid = (vX0 + vX1) / 2;
+    const kv = vX0 + ((curV - vMin) / (vMax - vMin)) * (vX1 - vX0);
+    fillV.setAttribute('x1', Math.min(mid, kv).toFixed(1));
+    fillV.setAttribute('x2', Math.max(mid, kv).toFixed(1));
+    knobV.setAttribute('cx', kv.toFixed(1)); hitV.setAttribute('cx', kv.toFixed(1));
+    valV.textContent = `${curV >= 0 ? '+' : ''}${curV} V`;
+
+    const kd = dX0 + ((curD - dMin) / (dMax - dMin)) * (dX1 - dX0);
+    fillD.setAttribute('x2', kd.toFixed(1)); knobD.setAttribute('cx', kd.toFixed(1)); hitD.setAttribute('cx', kd.toFixed(1));
+    valD.textContent = `${curD} pC/N`;
+  }
+
+  function setVolt(v) {
+    const q = Math.round(Math.max(vMin, Math.min(vMax, v)));
+    curV = q;
+    redraw();
+    return q;
+  }
+  function setD31(d) {
+    const q = Math.round(Math.max(dMin, Math.min(dMax, d)) / 5) * 5;
+    curD = q;
+    redraw();
+    return q;
+  }
+
+  function bindHit(el, kind) {
+    let dragging = false;
+    function update(clientX, clientY) {
+      const svg = g.ownerSVGElement;
+      if (!svg) return;
+      const pSvg = memsClientToSvg(svg, clientX, clientY);
+      const lx = pSvg.x - x;
+      if (kind === 'v') setVolt(vMin + ((lx - vX0) / (vX1 - vX0)) * (vMax - vMin));
+      else setD31(dMin + ((lx - dX0) / (dX1 - dX0)) * (dMax - dMin));
+      if (liveCb) liveCb(curV, curD);
+    }
+    el.addEventListener('pointerdown', e => {
+      if (!liveCb) return;
+      dragging = true;
+      el.parentNode.appendChild(el);
+      el.setPointerCapture(e.pointerId);
+      update(e.clientX, e.clientY);
+    });
+    el.addEventListener('pointermove', e => { if (dragging && liveCb) update(e.clientX, e.clientY); });
+    const end = () => { dragging = false; };
+    el.addEventListener('pointerup', end);
+    el.addEventListener('pointercancel', end);
+  }
+  bindHit(hitV, 'v');
+  bindHit(hitD, 'd');
+
+  function live(cb) {
+    liveCb = cb;
+    if (cb) { hitV.classList.add('live'); hitD.classList.add('live'); }
+    else { hitV.classList.remove('live'); hitD.classList.remove('live'); }
+  }
+
+  redraw();
+  return {
+    g, hitEl: hitV, hitD, setVolt, setD31, live,
+    getVolt: () => curV, getD31: () => curD, getTipUm: () => tipUm(curV, curD),
+  };
+}
+
+// Component 18: piezoelectric material sensing comparison explorer (ch17).
+// Compares 5 materials (Si, Quartz, ZnO, PVDF, PZT ceramic) under adjustable stress sigma (0..100 MPa, step 5)
+// for charge density |D| = |d|*sigma (mC/m^2) and open-circuit voltage V_oc = (|d|/eps)*sigma*t (t=2 um).
+function memsPiezoModeExplorer(parent, {
+  x = 75, y = 170, w = 690, h = 470,
+  sMax = 100, sDef = 50, matDef = 4,
+} = {}) {
+  const g = G(parent, { x, y });
+  mk('rect', { x: 0, y: 0, width: w, height: h, rx: 14, fill: '#243530', stroke: MEMS_COL.dim, 'stroke-opacity': 0.55, 'stroke-width': 2 }, g);
+
+  const MATS = [
+    { name: 'Si 单晶硅', d: 0, K: 11.7, col: MEMS_COL.dim, tag: '中心对称 · 无压电性' },
+    { name: 'Quartz 石英', d: 2.3, K: 4.52, col: MEMS_COL.elec, tag: '频率极稳 · 高 Q 晶振' },
+    { name: 'ZnO 薄膜', d: 12, K: 8.2, col: MEMS_COL.good, tag: '易 MEMS 集成 · 常用 Al 电极' },
+    { name: 'PVDF 聚合物', d: 33, K: 12, col: MEMS_COL.hi, tag: '柔性低 K · 高电压灵敏度 g' },
+    { name: 'PZT 陶瓷', d: 220, K: 730, col: MEMS_COL.purp, tag: '最高 d 系数 · 强驱动大电荷' },
+  ];
+  const EPS0 = 8.854e-12;
+  const calcD = (idx, sMpa) => MATS[idx].d * 1e-12 * sMpa * 1e6 * 1e3; // mC/m^2
+  const calcVoc = (idx, sMpa) => {
+    const m = MATS[idx];
+    if (m.d === 0) return 0;
+    const gCoef = (m.d * 1e-12) / (m.K * EPS0); // V m / N
+    return gCoef * (sMpa * 1e6) * 2e-6; // for t = 2 um, in V
+  };
+
+  T(g, '五大压电材料传感性能对比 · 电荷密度 |D| vs 开路电压 V_oc (t = 2 μm)', { x: 24, y: 27, size: 15.5, fill: MEMS_COL.dim, weight: 600 });
+  T(g, 'PZT 的 d 最大适合驱动与大电荷，PVDF 介电常数 K₃ 极低而电压系数 g = d/ε 最高！', { x: 24, y: 51, size: 13.5, fill: MEMS_COL.hi, weight: 600 });
+
+  // Horizontal grouped bars for the 5 materials
+  const lx = 152, barW = 225, rx = 436, rBarW = 220;
+  T(g, '极化电荷密度 |D| (mC/m²)', { x: lx, y: 86, size: 13.5, fill: MEMS_COL.purp, weight: 700 });
+  T(g, '开路电压 V_oc (V)', { x: rx, y: 86, size: 13.5, fill: MEMS_COL.hi, weight: 700 });
+
+  const rowBg = [], dBars = [], dTxts = [], vBars = [], vTxts = [], nameTxts = [];
+  MATS.forEach((m, i) => {
+    const yy = 104 + i * 38;
+    const bg = mk('rect', { x: 20, y: yy - 4, width: w - 40, height: 32, rx: 6, fill: m.col, 'fill-opacity': 0, stroke: m.col, 'stroke-opacity': 0, 'stroke-width': 1.4 }, g);
+    const nt = T(g, m.name, { x: 30, y: yy + 17, size: 14.5, fill: m.col, weight: 700 });
+    mk('rect', { x: lx, y: yy + 3, width: barW, height: 16, rx: 3, fill: '#182420' }, g);
+    const db = mk('rect', { x: lx, y: yy + 3, width: 0, height: 16, rx: 3, fill: m.col, 'fill-opacity': 0.8 }, g);
+    const dt = T(g, '', { x: lx + barW + 6, y: yy + 16, size: 12.5, fill: MEMS_COL.dim });
+    mk('rect', { x: rx, y: yy + 3, width: rBarW, height: 16, rx: 3, fill: '#182420' }, g);
+    const vb = mk('rect', { x: rx, y: yy + 3, width: 0, height: 16, rx: 3, fill: MEMS_COL.hi, 'fill-opacity': 0.82 }, g);
+    const vt = T(g, '', { x: rx + rBarW + 6, y: yy + 16, size: 12.5, fill: MEMS_COL.dim });
+    rowBg.push(bg); dBars.push(db); dTxts.push(dt); vBars.push(vb); vTxts.push(vt); nameTxts.push(nt);
+  });
+
+  // ---- readouts ----
+  const rMain = T(g, '', { x: 24, y: 326, size: 21, fill: MEMS_COL.hi, weight: 700 });
+  const rTag = T(g, '', { x: 666, y: 326, size: 15.5, fill: MEMS_COL.good, anchor: 'end', weight: 700 });
+  const rSub = T(g, '', { x: 24, y: 356, size: 15, fill: MEMS_COL.elec, weight: 600 });
+
+  // ---- sliders ----
+  const mX0 = 24, mX1 = 338, sX0 = 374, sX1 = 666, sy = 406;
+  T(g, '选中材料', { x: mX0, y: 392, size: 15, fill: MEMS_COL.dim, weight: 600 });
+  const valM = T(g, '', { x: mX1, y: 392, size: 17, fill: MEMS_COL.hi, weight: 700, anchor: 'end' });
+  T(g, '外加应力 σ', { x: sX0, y: 392, size: 15, fill: MEMS_COL.dim, weight: 600 });
+  const valS = T(g, '', { x: sX1, y: 392, size: 18, fill: MEMS_COL.mech, weight: 700, anchor: 'end' });
+  mk('line', { x1: mX0, y1: sy, x2: mX1, y2: sy, stroke: MEMS_COL.dim, 'stroke-opacity': 0.35, 'stroke-width': 6, 'stroke-linecap': 'round' }, g);
+  mk('line', { x1: sX0, y1: sy, x2: sX1, y2: sy, stroke: MEMS_COL.dim, 'stroke-opacity': 0.35, 'stroke-width': 6, 'stroke-linecap': 'round' }, g);
+  const mPos = idx => mX0 + (idx / 4) * (mX1 - mX0);
+  MATS.forEach((_, idx) => mk('circle', { cx: mPos(idx), cy: sy, r: 5.5, fill: MEMS_COL.dim, 'fill-opacity': 0.55 }, g));
+  const fillS = mk('line', { x1: sX0, y1: sy, x2: sX0, y2: sy, stroke: MEMS_COL.mech, 'stroke-width': 6, 'stroke-linecap': 'round' }, g);
+  const knobM = mk('circle', { cx: mPos(matDef), cy: sy, r: 11, fill: MEMS_COL.hi, stroke: COL.board, 'stroke-width': 3 }, g);
+  const knobS = mk('circle', { cx: sX0, cy: sy, r: 11, fill: MEMS_COL.mech, stroke: COL.board, 'stroke-width': 3 }, g);
+  ['Si', 'Quartz', 'ZnO', 'PVDF', 'PZT'].forEach((lb, idx) => {
+    const an = idx === 0 ? 'start' : (idx === 4 ? 'end' : 'middle');
+    T(g, lb, { x: mPos(idx), y: 434, size: 12.5, fill: MEMS_COL.dim, anchor: an });
+  });
+  T(g, '0', { x: sX0, y: 434, size: 13, fill: MEMS_COL.dim, anchor: 'start' });
+  T(g, '100 MPa', { x: sX1, y: 434, size: 13, fill: MEMS_COL.dim, anchor: 'end' });
+  T(g, '按 ← → 切换材料（Si → PZT），↑ ↓ 调节应力 σ（±10 MPa）', { x: w * 0.5, y: 458, size: 12.5, fill: MEMS_COL.dim, anchor: 'middle' });
+  const hitMat = mk('rect', { x: mX0 - 14, y: sy - 22, width: (mX1 - mX0) + 28, height: 44, fill: 'transparent', class: 'mems-knob-hit' }, g);
+  const hitS = mk('circle', { cx: sX0, cy: sy, r: 24, fill: 'transparent', class: 'mems-knob-hit' }, g);
+
+  let curM = matDef, curS = sDef, lastKey = '', liveCb = null;
+
+  function redraw() {
+    const key = curM + '|' + curS;
+    if (key === lastKey) return;
+    lastKey = key;
+    const maxD = 22.0; // mC/m^2 at 100 MPa for PZT
+    const maxV = 65.0; // V at 100 MPa for PVDF (~62.1 V)
+    MATS.forEach((m, i) => {
+      const on = i === curM;
+      rowBg[i].setAttribute('fill-opacity', on ? '0.16' : '0');
+      rowBg[i].setAttribute('stroke-opacity', on ? '0.75' : '0');
+      const dv = calcD(i, curS), vv = calcVoc(i, curS);
+      dBars[i].setAttribute('width', Math.min(barW, (dv / maxD) * barW).toFixed(1));
+      vBars[i].setAttribute('width', Math.min(rBarW, (vv / maxV) * rBarW).toFixed(1));
+      dTxts[i].textContent = dv.toFixed(2);
+      vTxts[i].textContent = vv.toFixed(1);
+      dTxts[i].setAttribute('fill', on ? MEMS_COL.chalk : MEMS_COL.dim);
+      vTxts[i].setAttribute('fill', on ? MEMS_COL.hi : MEMS_COL.dim);
+    });
+    const m = MATS[curM], dv = calcD(curM, curS), vv = calcVoc(curM, curS);
+    const gMv = m.d === 0 ? 0 : (m.d * 1e-12) / (m.K * EPS0) * 1e3; // mV*m/N
+    rMain.textContent = `${m.name}：|D| = ${dv.toFixed(2)} mC/m² · V_oc = ${vv.toFixed(1)} V`;
+    rTag.textContent = m.tag;
+    rTag.setAttribute('fill', m.col);
+    rSub.textContent = `|d| = ${m.d} pC/N · 介电常数 K₃ = ${m.K} · 电压系数 g = ${gMv.toFixed(0)} mV·m/N`;
+
+    knobM.setAttribute('cx', mPos(curM).toFixed(1));
+    knobM.setAttribute('fill', m.col);
+    valM.textContent = m.name;
+    valM.setAttribute('fill', m.col);
+
+    const ks = sX0 + (curS / sMax) * (sX1 - sX0);
+    fillS.setAttribute('x2', ks.toFixed(1)); knobS.setAttribute('cx', ks.toFixed(1)); hitS.setAttribute('cx', ks.toFixed(1));
+    valS.textContent = `${curS} MPa`;
+  }
+
+  function setMat(idx) {
+    const q = Math.max(0, Math.min(4, Math.round(idx)));
+    curM = q;
+    redraw();
+    return q;
+  }
+  function setStress(s) {
+    const q = Math.round(Math.max(0, Math.min(sMax, s)) / 5) * 5;
+    curS = q;
+    redraw();
+    return q;
+  }
+
+  function bindHit(el, kind) {
+    let dragging = false;
+    function update(clientX, clientY) {
+      const svg = g.ownerSVGElement;
+      if (!svg) return;
+      const pSvg = memsClientToSvg(svg, clientX, clientY);
+      const lx = pSvg.x - x;
+      if (kind === 'm') setMat(((lx - mX0) / (mX1 - mX0)) * 4);
+      else setStress(((lx - sX0) / (sX1 - sX0)) * sMax);
+      if (liveCb) liveCb(curM, curS);
+    }
+    el.addEventListener('pointerdown', e => {
+      if (!liveCb) return;
+      dragging = true;
+      el.parentNode.appendChild(el);
+      el.setPointerCapture(e.pointerId);
+      update(e.clientX, e.clientY);
+    });
+    el.addEventListener('pointermove', e => { if (dragging && liveCb) update(e.clientX, e.clientY); });
+    const end = () => { dragging = false; };
+    el.addEventListener('pointerup', end);
+    el.addEventListener('pointercancel', end);
+  }
+  bindHit(hitMat, 'm');
+  bindHit(hitS, 's');
+
+  function live(cb) {
+    liveCb = cb;
+    if (cb) { hitMat.classList.add('live'); hitS.classList.add('live'); }
+    else { hitMat.classList.remove('live'); hitS.classList.remove('live'); }
+  }
+
+  redraw();
+  return {
+    g, hitEl: hitMat, hitS, setMat, setStress, live,
+    getMat: () => curM, getStress: () => curS,
+    getD: () => calcD(curM, curS), getVoc: () => calcVoc(curM, curS),
+  };
+}
+
+// Component 19: Lorentz force micro-conductor explorer (ch18).
+// Example 8-2: B = 1.0 T, l = 100 um. Adjustable current I (0..50 mA, quantised 2) and angle theta (0..90 deg, quantised 5).
+// F = I * l * B * sin(theta). At I = 10 mA, theta = 90 deg -> F = 1.00 uN.
+function memsLorentzMagExplorer(parent, {
+  x = 75, y = 170, w = 690, h = 470,
+  iMax = 50, iDef = 10, angDef = 90,
+} = {}) {
+  const g = G(parent, { x, y });
+  mk('rect', { x: 0, y: 0, width: w, height: h, rx: 14, fill: '#243530', stroke: MEMS_COL.dim, 'stroke-opacity': 0.55, 'stroke-width': 2 }, g);
+
+  T(g, '载流微导线洛伦兹力仿真 · B = 1.0 T, l = 100 μm (例 8-2)', { x: 24, y: 27, size: 15.5, fill: MEMS_COL.dim, weight: 600 });
+  T(g, 'F = I·l·B·sinθ → 导线与磁场垂直 (θ = 90°) 时受力最大，平行 (θ = 0°) 时受力为零', { x: 24, y: 51, size: 13.5, fill: MEMS_COL.hi, weight: 600 });
+
+  // ---- Vector diagram (left) ----
+  const cx = 186, cy = 186;
+  for (let k = -2; k <= 2; k++) {
+    const bx = cx + k * 46;
+    mk('line', { x1: bx, y1: 102, x2: bx, y2: 268, stroke: MEMS_COL.elec, 'stroke-opacity': 0.35, 'stroke-width': 1.8 }, g);
+    mk('path', { d: `M${bx} 96 L${bx - 5} 107 L${bx + 5} 107 Z`, fill: MEMS_COL.elec, 'fill-opacity': 0.45 }, g);
+  }
+  T(g, 'B = 1.0 T ↑', { x: 64, y: 96, size: 14, fill: MEMS_COL.elec, weight: 700 });
+  const wireLine = mk('line', { x1: cx - 72, y1: cy, x2: cx + 72, y2: cy, stroke: MEMS_COL.hi, 'stroke-width': 7, 'stroke-linecap': 'round' }, g);
+  const currHead = mk('path', { d: '', fill: COL.board }, g);
+  const angArc = mk('path', { d: '', fill: 'none', stroke: MEMS_COL.good, 'stroke-width': 2 }, g);
+  const angLab = T(g, '', { x: cx + 12, y: cy - 34, size: 14, fill: MEMS_COL.good, weight: 700 });
+  // Out-of-plane Lorentz force vector (projected diagonally down-right with ⊙ badge)
+  const fVec = mk('line', { x1: cx, y1: cy, x2: cx, y2: cy, stroke: MEMS_COL.mech, 'stroke-width': 4, 'stroke-linecap': 'round' }, g);
+  const fTip = mk('path', { d: '', fill: MEMS_COL.mech }, g);
+  const fBadge = mk('circle', { cx: cx, cy: cy, r: 9, fill: '#1d2b27', stroke: MEMS_COL.mech, 'stroke-width': 2.2 }, g);
+  const fDot = mk('circle', { cx: cx, cy: cy, r: 3, fill: MEMS_COL.mech }, g);
+  const fText = mk('text', { transform: `translate(${cx + 16} ${cy + 50})`, 'font-size': 15, fill: MEMS_COL.mech, 'font-weight': 700 }, g);
+  fText.textContent = 'F (垂直向外 ⊙)';
+
+  // ---- F(theta) curve (right) ----
+  const px0 = 408, py0 = 88, pw = 256, ph = 158;
+  const fScale = 5.0; // uN (at I=50 mA, theta=90 -> 5 uN)
+  const pxx = a => px0 + (a / 90) * pw;
+  const pxy = f => py0 + ph - (Math.min(fScale, f) / fScale) * ph;
+  [0, 2.5, 5.0].forEach(v => {
+    mk('line', { x1: px0, y1: pxy(v), x2: px0 + pw, y2: pxy(v), stroke: MEMS_COL.dim, 'stroke-opacity': 0.16, 'stroke-width': 1.2 }, g);
+    T(g, v.toFixed(1), { x: px0 - 7, y: pxy(v) + 4, size: 12, fill: MEMS_COL.dim, anchor: 'end' });
+  });
+  [0, 30, 60, 90].forEach(a => {
+    mk('line', { x1: pxx(a), y1: py0, x2: pxx(a), y2: py0 + ph, stroke: MEMS_COL.dim, 'stroke-opacity': 0.14, 'stroke-width': 1.2 }, g);
+    T(g, `${a}°`, { x: pxx(a), y: py0 + ph + 18, size: 12, fill: MEMS_COL.dim, anchor: 'middle' });
+  });
+  mk('path', { d: `M${px0} ${py0} V${py0 + ph} H${px0 + pw}`, stroke: MEMS_COL.chalk, 'stroke-width': 2, fill: 'none' }, g);
+  T(g, 'F (μN)', { x: px0, y: py0 - 8, size: 13, fill: MEMS_COL.chalk, weight: 600 });
+  T(g, '夹角 θ', { x: px0 + pw, y: py0 + ph + 36, size: 13, fill: MEMS_COL.dim, anchor: 'end' });
+  const sinCurve = mk('path', { d: '', fill: 'none', stroke: MEMS_COL.mech, 'stroke-width': 3 }, g);
+  const sinDot = mk('circle', { cx: px0, cy: py0 + ph, r: 6.5, fill: MEMS_COL.hi, stroke: COL.board, 'stroke-width': 2 }, g);
+
+  // ---- readouts ----
+  const rMain = T(g, '', { x: 24, y: 326, size: 22, fill: MEMS_COL.hi, weight: 700 });
+  const rNote = T(g, '', { x: 666, y: 326, size: 16, fill: MEMS_COL.good, anchor: 'end', weight: 700 });
+  const rSub = T(g, '', { x: 24, y: 356, size: 15, fill: MEMS_COL.elec, weight: 600 });
+
+  // ---- sliders ----
+  const iX0 = 24, iX1 = 330, aX0 = 366, aX1 = 666, sy = 406;
+  T(g, '电流 I', { x: iX0, y: 392, size: 15, fill: MEMS_COL.dim, weight: 600 });
+  const valI = T(g, '', { x: iX1, y: 392, size: 18, fill: MEMS_COL.hi, weight: 700, anchor: 'end' });
+  T(g, '夹角 θ (I 与 B)', { x: aX0, y: 392, size: 15, fill: MEMS_COL.dim, weight: 600 });
+  const valA = T(g, '', { x: aX1, y: 392, size: 18, fill: MEMS_COL.good, weight: 700, anchor: 'end' });
+  mk('line', { x1: iX0, y1: sy, x2: iX1, y2: sy, stroke: MEMS_COL.dim, 'stroke-opacity': 0.35, 'stroke-width': 6, 'stroke-linecap': 'round' }, g);
+  mk('line', { x1: aX0, y1: sy, x2: aX1, y2: sy, stroke: MEMS_COL.dim, 'stroke-opacity': 0.35, 'stroke-width': 6, 'stroke-linecap': 'round' }, g);
+  const fillI = mk('line', { x1: iX0, y1: sy, x2: iX0, y2: sy, stroke: MEMS_COL.hi, 'stroke-width': 6, 'stroke-linecap': 'round' }, g);
+  const fillA = mk('line', { x1: aX0, y1: sy, x2: aX0, y2: sy, stroke: MEMS_COL.good, 'stroke-width': 6, 'stroke-linecap': 'round' }, g);
+  const knobI = mk('circle', { cx: iX0, cy: sy, r: 11, fill: MEMS_COL.hi, stroke: COL.board, 'stroke-width': 3 }, g);
+  const knobA = mk('circle', { cx: aX0, cy: sy, r: 11, fill: MEMS_COL.good, stroke: COL.board, 'stroke-width': 3 }, g);
+  T(g, '0 mA', { x: iX0, y: 434, size: 13, fill: MEMS_COL.dim, anchor: 'start' });
+  T(g, '50 mA', { x: iX1, y: 434, size: 13, fill: MEMS_COL.dim, anchor: 'end' });
+  T(g, '0° (平行)', { x: aX0, y: 434, size: 13, fill: MEMS_COL.dim, anchor: 'start' });
+  T(g, '90° (垂直)', { x: aX1, y: 434, size: 13, fill: MEMS_COL.dim, anchor: 'end' });
+  T(g, '按 ← → 调电流 I（±2 mA），↑ ↓ 调夹角 θ（±10°）· 体验例 8-2 受力标度', { x: w * 0.5, y: 458, size: 12.5, fill: MEMS_COL.dim, anchor: 'middle' });
+  const hitI = mk('circle', { cx: iX0, cy: sy, r: 24, fill: 'transparent', class: 'mems-knob-hit' }, g);
+  const hitAng = mk('circle', { cx: aX0, cy: sy, r: 24, fill: 'transparent', class: 'mems-knob-hit' }, g);
+
+  let curI = iDef, curA = angDef, lastKey = '', liveCb = null;
+  const forceUn = (iMa, deg) => 0.1 * iMa * Math.sin(deg * Math.PI / 180); // I(mA)*1e-3 * 100e-6 * 1T = 0.1*I uN
+
+  function redraw() {
+    const key = curI + '|' + curA;
+    if (key === lastKey) return;
+    lastKey = key;
+    const rad = curA * Math.PI / 180;
+    const half = 68;
+    // B points UP (0, -1). Wire direction at angle theta clockwise from UP: (sin(rad), -cos(rad))
+    const dx = Math.sin(rad) * half, dy = -Math.cos(rad) * half;
+    wireLine.setAttribute('x1', (cx - dx).toFixed(1));
+    wireLine.setAttribute('y1', (cy - dy).toFixed(1));
+    wireLine.setAttribute('x2', (cx + dx).toFixed(1));
+    wireLine.setAttribute('y2', (cy + dy).toFixed(1));
+    const ux = Math.sin(rad), uy = -Math.cos(rad);
+    const tipX = cx + ux * 42, tipY = cy + uy * 42;
+    const px = -uy, py = ux;
+    currHead.setAttribute('d', `M${(tipX + ux * 6).toFixed(1)} ${(tipY + uy * 6).toFixed(1)} L${(tipX - ux * 6 + px * 5).toFixed(1)} ${(tipY - uy * 6 + py * 5).toFixed(1)} L${(tipX - ux * 6 - px * 5).toFixed(1)} ${(tipY - uy * 6 - py * 5).toFixed(1)} Z`);
+    const ar = 30;
+    if (curA > 2) {
+      angArc.setAttribute('d', `M${cx} ${cy - ar} A${ar} ${ar} 0 0 1 ${(cx + ar * Math.sin(rad)).toFixed(1)} ${(cy - ar * Math.cos(rad)).toFixed(1)}`);
+      angLab.textContent = `θ = ${curA}°`;
+    } else {
+      angArc.setAttribute('d', '');
+      angLab.textContent = 'θ = 0°';
+    }
+    const fVal = forceUn(curI, curA);
+    const flen = (fVal / fScale) * 70;
+    const fx2 = cx + flen * 0.72, fy2 = cy + flen * 0.69;
+    fVec.setAttribute('x2', fx2.toFixed(1));
+    fVec.setAttribute('y2', fy2.toFixed(1));
+    fTip.setAttribute('d', flen > 6 ? `M${(fx2 + 5).toFixed(1)} ${(fy2 + 5).toFixed(1)} L${(fx2 - 7).toFixed(1)} ${(fy2 + 2).toFixed(1)} L${(fx2 + 1).toFixed(1)} ${(fy2 - 7).toFixed(1)} Z` : '');
+    fBadge.setAttribute('opacity', flen > 2 ? '1' : '0.3');
+    fDot.setAttribute('opacity', flen > 2 ? '1' : '0.3');
+    fText.setAttribute('opacity', flen > 2 ? '1' : '0.35');
+
+    const pts = [];
+    for (let i = 0; i <= 36; i++) {
+      const a = (i / 36) * 90;
+      pts.push(`${i ? 'L' : 'M'}${pxx(a).toFixed(1)} ${pxy(forceUn(curI, a)).toFixed(1)}`);
+    }
+    sinCurve.setAttribute('d', pts.join(' '));
+    sinDot.setAttribute('cx', pxx(curA).toFixed(1));
+    sinDot.setAttribute('cy', pxy(fVal).toFixed(1));
+
+    rMain.textContent = `洛伦兹力 F = ${fVal.toFixed(2)} μN`;
+    rNote.textContent = curA === 90 ? '垂直最佳耦合 (sinθ = 1)' : (curA === 0 ? '平行零力 (sinθ = 0)' : `sin${curA}° = ${Math.sin(rad).toFixed(2)}`);
+    rSub.textContent = `F = (${curI} mA) × (100 μm) × (1.0 T) × sin(${curA}°)`;
+
+    const ki = iX0 + (curI / iMax) * (iX1 - iX0);
+    fillI.setAttribute('x2', ki.toFixed(1)); knobI.setAttribute('cx', ki.toFixed(1)); hitI.setAttribute('cx', ki.toFixed(1));
+    valI.textContent = `${curI} mA`;
+    const ka = aX0 + (curA / 90) * (aX1 - aX0);
+    fillA.setAttribute('x2', ka.toFixed(1)); knobA.setAttribute('cx', ka.toFixed(1)); hitAng.setAttribute('cx', ka.toFixed(1));
+    valA.textContent = `${curA}°`;
+  }
+
+  function setCurrent(iMa) {
+    const q = Math.round(Math.max(0, Math.min(iMax, iMa)) / 2) * 2;
+    curI = q;
+    redraw();
+    return q;
+  }
+  function setAngle(deg) {
+    const q = Math.round(Math.max(0, Math.min(90, deg)) / 5) * 5;
+    curA = q;
+    redraw();
+    return q;
+  }
+
+  function bindHit(el, kind) {
+    let dragging = false;
+    function update(clientX, clientY) {
+      const svg = g.ownerSVGElement;
+      if (!svg) return;
+      const pSvg = memsClientToSvg(svg, clientX, clientY);
+      const lx = pSvg.x - x;
+      if (kind === 'i') setCurrent(((lx - iX0) / (iX1 - iX0)) * iMax);
+      else setAngle(((lx - aX0) / (aX1 - aX0)) * 90);
+      if (liveCb) liveCb(curI, curA);
+    }
+    el.addEventListener('pointerdown', e => {
+      if (!liveCb) return;
+      dragging = true;
+      el.parentNode.appendChild(el);
+      el.setPointerCapture(e.pointerId);
+      update(e.clientX, e.clientY);
+    });
+    el.addEventListener('pointermove', e => { if (dragging && liveCb) update(e.clientX, e.clientY); });
+    const end = () => { dragging = false; };
+    el.addEventListener('pointerup', end);
+    el.addEventListener('pointercancel', end);
+  }
+  bindHit(hitI, 'i');
+  bindHit(hitAng, 'a');
+
+  function live(cb) {
+    liveCb = cb;
+    if (cb) { hitI.classList.add('live'); hitAng.classList.add('live'); }
+    else { hitI.classList.remove('live'); hitAng.classList.remove('live'); }
+  }
+
+  redraw();
+  return {
+    g, hitEl: hitI, hitAng, setCurrent, setAngle, live,
+    getCurrent: () => curI, getAngle: () => curA, getForceUn: () => forceUn(curI, curA),
+  };
+}
+
+// Component 20: electron tunneling vs optical grating interferometry explorer (ch19).
+// Left: tunneling relative current I/I0 = exp(-beta*sqrt(phi)*dz) with beta*sqrt(phi) = 2.05 / A (phi=4 eV), dz in 0..3.0 A (step 0.1 A).
+// Right: optical grating intensity I(d)/I0 = sin^2(2*pi*d/lambda) with lambda = 632 nm, d in 0..320 nm (step 10 nm).
+function memsTunnelOpticExplorer(parent, {
+  x = 75, y = 170, w = 690, h = 470,
+  dzMax = 3.0, dOptMax = 320, dzDef = 1.0, dOptDef = 80,
+} = {}) {
+  const g = G(parent, { x, y });
+  mk('rect', { x: 0, y: 0, width: w, height: h, rx: 14, fill: '#243530', stroke: MEMS_COL.dim, 'stroke-opacity': 0.55, 'stroke-width': 2 }, g);
+
+  T(g, '亚埃级位移传感对比 · 电子隧道指数衰减 vs 光栅干涉正弦条纹', { x: 24, y: 27, size: 15.5, fill: MEMS_COL.dim, weight: 600 });
+  T(g, '隧道：间距增 1 Å 电流骤降近 1 个量级 · 干涉：I(d) = I₀ sin²(2πd/λ) 在 λ/8 处斜率最陡', { x: 24, y: 51, size: 13.5, fill: MEMS_COL.hi, weight: 600 });
+
+  const BETA_PHI = 2.05; // A^-1 (typical phi ~ 4 eV -> exp(-2.05) ~ 0.129 per A)
+  const LAMBDA = 632; // nm (He-Ne)
+  const tRatio = dz => Math.exp(-BETA_PHI * dz);
+  const oInt = d => { const s = Math.sin(2 * Math.PI * d / LAMBDA); return s * s; };
+
+  // ---- Left plot: Tunneling I/I0 vs dz ----
+  const lx0 = 66, ly0 = 88, lw = 250, lh = 166;
+  const lxx = z => lx0 + (z / dzMax) * lw;
+  const lxy = r => ly0 + lh - r * lh;
+  [0, 0.5, 1.0].forEach(v => {
+    mk('line', { x1: lx0, y1: lxy(v), x2: lx0 + lw, y2: lxy(v), stroke: MEMS_COL.dim, 'stroke-opacity': 0.16, 'stroke-width': 1.2 }, g);
+    T(g, v.toFixed(1), { x: lx0 - 7, y: lxy(v) + 4, size: 12, fill: MEMS_COL.dim, anchor: 'end' });
+  });
+  [0, 1, 2, 3].forEach(z => {
+    mk('line', { x1: lxx(z), y1: ly0, x2: lxx(z), y2: ly0 + lh, stroke: MEMS_COL.dim, 'stroke-opacity': 0.14, 'stroke-width': 1.2 }, g);
+    T(g, `${z}Å`, { x: lxx(z), y: ly0 + lh + 18, size: 12, fill: MEMS_COL.dim, anchor: 'middle' });
+  });
+  mk('path', { d: `M${lx0} ${ly0} V${ly0 + lh} H${lx0 + lw}`, stroke: MEMS_COL.chalk, 'stroke-width': 2, fill: 'none' }, g);
+  T(g, '隧道 I / I₀', { x: lx0, y: ly0 - 8, size: 13, fill: MEMS_COL.mech, weight: 700 });
+  T(g, '间距增量 Δz', { x: lx0 + lw, y: ly0 + lh + 36, size: 12.5, fill: MEMS_COL.dim, anchor: 'end' });
+  const tPts = [];
+  for (let i = 0; i <= 50; i++) {
+    const z = (i / 50) * dzMax;
+    tPts.push(`${i ? 'L' : 'M'}${lxx(z).toFixed(1)} ${lxy(tRatio(z)).toFixed(1)}`);
+  }
+  mk('path', { d: tPts.join(' '), fill: 'none', stroke: MEMS_COL.mech, 'stroke-width': 3 }, g);
+  const tGuide = mk('line', { x1: lx0, y1: ly0 + lh, x2: lx0, y2: ly0 + lh, stroke: MEMS_COL.mech, 'stroke-width': 1.4, 'stroke-dasharray': '3 4', opacity: 0.6 }, g);
+  const tDot = mk('circle', { cx: lx0, cy: ly0, r: 6.5, fill: MEMS_COL.hi, stroke: COL.board, 'stroke-width': 2 }, g);
+
+  // ---- Right plot: Optical interference I/I0 vs d ----
+  const rx0 = 408, ry0 = 88, rw = 256, rh = 166;
+  const rxx = d => rx0 + (d / dOptMax) * rw;
+  const rxy = u => ry0 + rh - u * rh;
+  [0, 0.5, 1.0].forEach(v => {
+    mk('line', { x1: rx0, y1: rxy(v), x2: rx0 + rw, y2: rxy(v), stroke: MEMS_COL.dim, 'stroke-opacity': 0.16, 'stroke-width': 1.2 }, g);
+    T(g, v.toFixed(1), { x: rx0 - 7, y: rxy(v) + 4, size: 12, fill: MEMS_COL.dim, anchor: 'end' });
+  });
+  [0, 80, 160, 240, 320].forEach(d => {
+    mk('line', { x1: rxx(d), y1: ry0, x2: rxx(d), y2: ry0 + rh, stroke: MEMS_COL.dim, 'stroke-opacity': 0.14, 'stroke-width': 1.2 }, g);
+    T(g, `${d}`, { x: rxx(d), y: ry0 + rh + 18, size: 12, fill: MEMS_COL.dim, anchor: 'middle' });
+  });
+  mk('path', { d: `M${rx0} ${ry0} V${ry0 + rh} H${rx0 + rw}`, stroke: MEMS_COL.chalk, 'stroke-width': 2, fill: 'none' }, g);
+  T(g, '干涉 I / I₀', { x: rx0, y: ry0 - 8, size: 13, fill: MEMS_COL.elec, weight: 700 });
+  T(g, '光栅位移 d (nm)', { x: rx0 + rw, y: ry0 + rh + 36, size: 12.5, fill: MEMS_COL.dim, anchor: 'end' });
+  const oPts = [];
+  for (let i = 0; i <= 64; i++) {
+    const d = (i / 64) * dOptMax;
+    oPts.push(`${i ? 'L' : 'M'}${rxx(d).toFixed(1)} ${rxy(oInt(d)).toFixed(1)}`);
+  }
+  mk('path', { d: oPts.join(' '), fill: 'none', stroke: MEMS_COL.elec, 'stroke-width': 3 }, g);
+  const oGuide = mk('line', { x1: rx0, y1: ry0 + rh, x2: rx0, y2: ry0 + rh, stroke: MEMS_COL.elec, 'stroke-width': 1.4, 'stroke-dasharray': '3 4', opacity: 0.6 }, g);
+  const oDot = mk('circle', { cx: rx0, cy: ry0 + rh, r: 6.5, fill: MEMS_COL.hi, stroke: COL.board, 'stroke-width': 2 }, g);
+
+  // ---- readouts ----
+  const rLeft = T(g, '', { x: 24, y: 326, size: 18, fill: MEMS_COL.mech, weight: 700 });
+  const rRight = T(g, '', { x: 666, y: 326, size: 18, fill: MEMS_COL.elec, anchor: 'end', weight: 700 });
+  const rSub = T(g, '', { x: 24, y: 356, size: 14.5, fill: MEMS_COL.dim, weight: 600 });
+
+  // ---- sliders ----
+  const sL0 = 24, sL1 = 330, sR0 = 366, sR1 = 666, sy = 406;
+  T(g, '隧道间距增量 Δz', { x: sL0, y: 392, size: 15, fill: MEMS_COL.dim, weight: 600 });
+  const valZ = T(g, '', { x: sL1, y: 392, size: 18, fill: MEMS_COL.mech, weight: 700, anchor: 'end' });
+  T(g, '干涉位移 d', { x: sR0, y: 392, size: 15, fill: MEMS_COL.dim, weight: 600 });
+  const valD = T(g, '', { x: sR1, y: 392, size: 18, fill: MEMS_COL.elec, weight: 700, anchor: 'end' });
+  mk('line', { x1: sL0, y1: sy, x2: sL1, y2: sy, stroke: MEMS_COL.dim, 'stroke-opacity': 0.35, 'stroke-width': 6, 'stroke-linecap': 'round' }, g);
+  mk('line', { x1: sR0, y1: sy, x2: sR1, y2: sy, stroke: MEMS_COL.dim, 'stroke-opacity': 0.35, 'stroke-width': 6, 'stroke-linecap': 'round' }, g);
+  const fillZ = mk('line', { x1: sL0, y1: sy, x2: sL0, y2: sy, stroke: MEMS_COL.mech, 'stroke-width': 6, 'stroke-linecap': 'round' }, g);
+  const fillD = mk('line', { x1: sR0, y1: sy, x2: sR0, y2: sy, stroke: MEMS_COL.elec, 'stroke-width': 6, 'stroke-linecap': 'round' }, g);
+  const knobZ = mk('circle', { cx: sL0, cy: sy, r: 11, fill: MEMS_COL.mech, stroke: COL.board, 'stroke-width': 3 }, g);
+  const knobD = mk('circle', { cx: sR0, cy: sy, r: 11, fill: MEMS_COL.elec, stroke: COL.board, 'stroke-width': 3 }, g);
+  T(g, '0.0 Å', { x: sL0, y: 434, size: 13, fill: MEMS_COL.dim, anchor: 'start' });
+  T(g, '3.0 Å (0.3 nm)', { x: sL1, y: 434, size: 13, fill: MEMS_COL.dim, anchor: 'end' });
+  T(g, '0 nm', { x: sR0, y: 434, size: 13, fill: MEMS_COL.dim, anchor: 'start' });
+  T(g, '320 nm (≈λ/2)', { x: sR1, y: 434, size: 13, fill: MEMS_COL.dim, anchor: 'end' });
+  T(g, '按 ← → 调隧道 Δz（±0.2 Å），↑ ↓ 调干涉位移 d（±20 nm）', { x: w * 0.5, y: 458, size: 12.5, fill: MEMS_COL.dim, anchor: 'middle' });
+  const hitZ = mk('circle', { cx: sL0, cy: sy, r: 24, fill: 'transparent', class: 'mems-knob-hit' }, g);
+  const hitOpt = mk('circle', { cx: sR0, cy: sy, r: 24, fill: 'transparent', class: 'mems-knob-hit' }, g);
+
+  let curZ = dzDef, curD = dOptDef, lastKey = '', liveCb = null;
+
+  function redraw() {
+    const key = curZ.toFixed(1) + '|' + curD;
+    if (key === lastKey) return;
+    lastKey = key;
+    const tr = tRatio(curZ), oi = oInt(curD);
+    const tx = lxx(curZ), ty = lxy(tr);
+    tGuide.setAttribute('x1', tx.toFixed(1)); tGuide.setAttribute('x2', tx.toFixed(1));
+    tGuide.setAttribute('y1', ty.toFixed(1)); tGuide.setAttribute('y2', (ly0 + lh).toFixed(1));
+    tDot.setAttribute('cx', tx.toFixed(1)); tDot.setAttribute('cy', ty.toFixed(1));
+
+    const ox = rxx(curD), oy = rxy(oi);
+    oGuide.setAttribute('x1', ox.toFixed(1)); oGuide.setAttribute('x2', ox.toFixed(1));
+    oGuide.setAttribute('y1', oy.toFixed(1)); oGuide.setAttribute('y2', (ry0 + rh).toFixed(1));
+    oDot.setAttribute('cx', ox.toFixed(1)); oDot.setAttribute('cy', oy.toFixed(1));
+
+    rLeft.textContent = `隧道 I/I₀ = ${(tr * 100).toFixed(1)}% (Δz=${curZ.toFixed(1)}Å)`;
+    rRight.textContent = `干涉 I/I₀ = ${(oi * 100).toFixed(1)}% (d=${curD}nm)`;
+    rSub.textContent = tr < 0.05
+      ? '隧道电流已跌破 5%：证明亚纳米级间距必须依靠电容闭环反馈锁住！'
+      : (Math.abs(curD - 160) <= 15 ? '干涉接近 λ/4 亮纹极大点（d ≈ 158 nm），一阶斜率趋于 0。' : '干涉在 λ/8（≈ 79 nm）附近斜率最陡，位移分辨率可达 0.01 Å。');
+
+    const kz = sL0 + (curZ / dzMax) * (sL1 - sL0);
+    fillZ.setAttribute('x2', kz.toFixed(1)); knobZ.setAttribute('cx', kz.toFixed(1)); hitZ.setAttribute('cx', kz.toFixed(1));
+    valZ.textContent = `${curZ.toFixed(1)} Å`;
+
+    const kd = sR0 + (curD / dOptMax) * (sR1 - sR0);
+    fillD.setAttribute('x2', kd.toFixed(1)); knobD.setAttribute('cx', kd.toFixed(1)); hitOpt.setAttribute('cx', kd.toFixed(1));
+    valD.textContent = `${curD} nm`;
+  }
+
+  function setDz(ang) {
+    const q = Math.round(Math.max(0, Math.min(dzMax, ang)) * 10) / 10;
+    curZ = q;
+    redraw();
+    return q;
+  }
+  function setOptD(nm) {
+    const q = Math.round(Math.max(0, Math.min(dOptMax, nm)) / 10) * 10;
+    curD = q;
+    redraw();
+    return q;
+  }
+
+  function bindHit(el, kind) {
+    let dragging = false;
+    function update(clientX, clientY) {
+      const svg = g.ownerSVGElement;
+      if (!svg) return;
+      const pSvg = memsClientToSvg(svg, clientX, clientY);
+      const lx = pSvg.x - x;
+      if (kind === 'z') setDz(((lx - sL0) / (sL1 - sL0)) * dzMax);
+      else setOptD(((lx - sR0) / (sR1 - sR0)) * dOptMax);
+      if (liveCb) liveCb(curZ, curD);
+    }
+    el.addEventListener('pointerdown', e => {
+      if (!liveCb) return;
+      dragging = true;
+      el.parentNode.appendChild(el);
+      el.setPointerCapture(e.pointerId);
+      update(e.clientX, e.clientY);
+    });
+    el.addEventListener('pointermove', e => { if (dragging && liveCb) update(e.clientX, e.clientY); });
+    const end = () => { dragging = false; };
+    el.addEventListener('pointerup', end);
+    el.addEventListener('pointercancel', end);
+  }
+  bindHit(hitZ, 'z');
+  bindHit(hitOpt, 'o');
+
+  function live(cb) {
+    liveCb = cb;
+    if (cb) { hitZ.classList.add('live'); hitOpt.classList.add('live'); }
+    else { hitZ.classList.remove('live'); hitOpt.classList.remove('live'); }
+  }
+
+  redraw();
+  return {
+    g, hitEl: hitZ, hitOpt, setDz, setOptD, live,
+    getDz: () => curZ, getOptD: () => curD,
+    getTunnelRatio: () => tRatio(curZ), getOptIntensity: () => oInt(curD),
+  };
+}
+
+
 
 
 

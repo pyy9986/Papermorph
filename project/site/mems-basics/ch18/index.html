@@ -1,0 +1,508 @@
+<!doctype html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>第 18 章：微磁物理机理、线圈微制造与磁传感/执行器</title>
+<link rel="icon" href="../../assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../lib/engine.css">
+<link rel="expect" href="#bar" blocking="render">
+</head>
+<body>
+<script src="../lib/engine.js"></script>
+<script src="../lib/mathjax.js"></script>
+<script src="../lib/mems.js"></script>
+<script src="audio/zh/timings.js"></script>
+<script>
+'use strict';
+const CHAPTER = { number: 18, title: '微磁物理机理、线圈微制造与磁传感/执行器', minutes: 8, language: 'zh', next: '../ch19/' };
+
+const chHeader = (p, kicker, titleStr, t0 = 0.08) => {
+  const g = G(p, { o: 0, y: -8 });
+  T(g, kicker, { x: 84, y: 66, size: 19, fill: MEMS_COL.dim, weight: 600, anchor: 'start' });
+  T(g, titleStr, { x: 84, y: 108, size: 35, fill: MEMS_COL.chalk, weight: 700, anchor: 'start' });
+  tw(g, { o: 1, y: 0 }, t0, 0.45, out);
+  return g;
+};
+const chCard = (p, x, y, w, h, stroke = MEMS_COL.dim, t0 = 0.2) => {
+  const g = G(p, { o: 0, y: 12 });
+  mk('rect', { x, y, width: w, height: h, rx: 14, fill: '#243530', stroke, 'stroke-width': 2.2, 'stroke-opacity': 0.7 }, g);
+  tw(g, { o: 1, y: 0 }, t0, 0.45, out);
+  return g;
+};
+
+const Q1_CARD = { x: 48, y: 120, w: 685, cls: 'side' };
+const Q2_CARD = { x: 48, y: 165, w: 680, cls: 'side' };
+
+const Q1_GRID_ROWS = [
+  { parts: ['无外场 a：净力 F'], ans: ['1'], why: '无外场 a：四种情况的净力全部为 0，净力矩也全部为 0。' },
+  { parts: ['均匀外场 b：净力 F'], ans: ['1'], why: '空间均匀外场 b：净力全部为 0；但夹角 (2)(4) 有净力矩 T，平行 (1)(3) 力矩为 0。' },
+  { parts: ['非均匀外场 c：净力 F'], ans: ['3'], why: '非均匀外场 c（∇H≠0）：四种情况全部受净力并向强场区，夹角 (2)(4) 同时受净力矩 T。' },
+];
+const Q1_GRID_COLS = [
+  ['1', '全为 0', MEMS_COL.elec, '1'],
+  ['2', '仅夹角受力', MEMS_COL.hi, '2'],
+  ['3', '四种全受', MEMS_COL.good, '3'],
+];
+
+const FINAL_FORCE_ROWS = [
+  {
+    parts: ['θ=90°：F = B I l sinθ = ', { box: '1' }, ' μN'],
+    why: 'B=1 T、I=10 mA、l=100 μm、θ=90°：F=IlB=10⁻²×100×10⁻⁶×1=10⁻⁶ N=1 μN。',
+    hint: '10 mA=10⁻² A，100 μm=10⁻⁴ m，乘 1 T 得到 10⁻⁶ N。',
+  },
+  {
+    parts: ['θ=30°：F = B I l sin30° = ', { box: '0.5' }, ' μN'],
+    why: 'F∝sinθ；sin90°=1、sin30°=0.5，所以力减半为 0.5 μN。',
+    hint: '其余量不变，只把 sin90° 换成 sin30°。',
+  },
+];
+
+const BEATS = [
+  ['intro', '磁：从磁场量到微执行器', (m, D) => {
+    const p = panel(0);
+    const g = G(p, { o: 0, y: 20 });
+    T(g, 'UNIT 8 · 第 18 章', { x: 800, y: 235, size: 26, fill: MEMS_COL.good, weight: 700, anchor: 'middle' });
+    T(g, '微磁物理机理与微磁执行器', { x: 800, y: 330, size: 66, fill: MEMS_COL.chalk, weight: 700, anchor: 'middle' });
+    T(g, 'B-H 磁滞 · 洛伦兹力 · 表 8-1 · 电镀线圈 · 霍尔 · 微马达', { x: 800, y: 412, size: 27, fill: MEMS_COL.dim, weight: 500, anchor: 'middle' });
+    tw(g, { o: 1, y: 0 }, 0.15, 0.9, out);
+
+    const art = G(p, { x: 800, y: 580, o: 0 });
+    show(art, m('sub'), 0.45);
+    mk('line', { x1: -320, y1: 80, x2: 300, y2: 80, stroke: MEMS_COL.dim, 'stroke-width': 1.8 }, art);
+    mk('line', { x1: -170, y1: 120, x2: -170, y2: -90, stroke: MEMS_COL.dim, 'stroke-width': 1.8 }, art);
+    path(art, 'M-170 -20 C-250 0 -250 80 -170 80 C-80 80 -80 -20 -170 -20', { fill: 'none', stroke: MEMS_COL.purp, 'stroke-width': 4 }, { d: 0 });
+    T(art, 'B-H 磁滞', { x: -170, y: 155, size: 20, fill: MEMS_COL.purp, weight: 700, anchor: 'middle' });
+    for (let i = 0; i < 4; i++) mk('line', { x1: 90 + i * 48, y1: -50, x2: 90 + i * 48, y2: 40, stroke: MEMS_COL.elec, 'stroke-width': 2, 'stroke-opacity': 0.5 }, art);
+    mk('line', { x1: 40, y1: 10, x2: 290, y2: 10, stroke: MEMS_COL.hi, 'stroke-width': 6, 'stroke-linecap': 'round' }, art);
+    T(art, 'F = I·l×B', { x: 220, y: 120, size: 26, fill: MEMS_COL.hi, weight: 700, anchor: 'middle' });
+    T(art, '一团线圈 + 一块磁体，就是微执行器的起点', { x: 0, y: 210, size: 19, fill: MEMS_COL.dim, weight: 600, anchor: 'middle' });
+  }],
+
+  ['basics', '磁场基本量：B、H、M 与单位', (m) => {
+    const p = panel(0);
+    chHeader(p, '01 · 磁场基本量 Magnetic Quantities', 'H：A/m；B：T，1 T=10⁴ Gs；SI 制 B=μ₀(H+M)=μ₀(1+χ)H=μ₀μᵣH');
+
+    const cL = chCard(p, 80, 150, 760, 520, MEMS_COL.elec, 0.15);
+    const gh = G(cL, { o: 0 });
+    T(gh, '① 磁场强度 H 与磁化强度 M', { x: 116, y: 204, size: 24, fill: MEMS_COL.elec, weight: 700 });
+    T(gh, 'H：安培每米（A/m）        M：安培每米（A/m）', { x: 116, y: 256, size: 24, fill: MEMS_COL.chalk, weight: 600 });
+    T(gh, '• H 描述外加励磁；M 描述介质被磁化的程度', { x: 116, y: 306, size: 19, fill: MEMS_COL.chalk });
+    T(gh, '• 磁化率 χ = M/H；相对磁导率 μᵣ = 1 + χ', { x: 116, y: 346, size: 19, fill: MEMS_COL.dim });
+    show(gh, m('H'), 0.45);
+    const gb = G(cL, { o: 0 });
+    T(gb, '② 磁感应强度 B：特斯拉（T）', { x: 116, y: 432, size: 24, fill: MEMS_COL.good, weight: 700 });
+    T(gb, 'B = μ₀(H + M) = μ₀(1 + χ)H = μ₀ μᵣ H', { x: 116, y: 490, size: 29, fill: MEMS_COL.hi, weight: 700 });
+    T(gb, '• 真空：B = μ₀H；介质中 M 也要乘 μ₀ 再相加', { x: 116, y: 542, size: 19, fill: MEMS_COL.chalk });
+    T(gb, '• 课件写成 B=μ₀H+M，漏了 M 前的 μ₀，SI 量纲不成立！', { x: 116, y: 584, size: 19, fill: MEMS_COL.bad, weight: 700 });
+    T(gb, '• 记忆：H 与 M 同单位，B 才带 μ₀；别把两种场混为一谈。', { x: 116, y: 624, size: 18, fill: MEMS_COL.dim });
+    show(gb, m('B'), 0.45);
+
+    const cU = chCard(p, 860, 150, 660, 250, MEMS_COL.hi, 0.15);
+    const gu = G(cU, { o: 0 });
+    T(gu, '单位换算：特斯拉 ↔ 高斯', { x: 896, y: 200, size: 23, fill: MEMS_COL.hi, weight: 700 });
+    T(gu, '1 T = 10⁴ Gs', { x: 896, y: 266, size: 38, fill: MEMS_COL.good, weight: 700 });
+    T(gu, '• 1 Gs = 10⁻⁴ T；高斯是 CGS 常用单位', { x: 896, y: 320, size: 19, fill: MEMS_COL.chalk });
+    T(gu, '• 换算只差 4 个数量级，但误用会差一万倍', { x: 896, y: 358, size: 19, fill: MEMS_COL.dim });
+    show(gu, m('unit'), 0.45);
+    const gs = G(cU, { o: 0 });
+    T(gs, '地磁 ≈ 1 Gs = 10⁻⁴ T；磁存储 ≈ 100 Gs；冰箱贴 100–1000 Gs', { x: 896, y: 384, size: 15.5, fill: MEMS_COL.elec, weight: 600 });
+    show(gs, m('scale'), 0.45);
+
+    const cE = chCard(p, 860, 416, 660, 254, MEMS_COL.bad, 0.15);
+    T(cE, '课件勘误 · B 的介质公式', { x: 896, y: 464, size: 23, fill: MEMS_COL.bad, weight: 700 });
+    T(cE, '原课件：B = μ₀H + M  ×（漏 μ₀）', { x: 896, y: 510, size: 20, fill: MEMS_COL.bad, weight: 600 });
+    T(cE, '正确：B = μ₀(H + M)', { x: 896, y: 560, size: 28, fill: MEMS_COL.good, weight: 700 });
+    T(cE, '= μ₀(1+χ)H = μ₀μᵣH', { x: 896, y: 608, size: 25, fill: MEMS_COL.good, weight: 700 });
+    T(cE, '检查量纲：μ₀·M 与 μ₀·H 都是特斯拉，才能相加。', { x: 896, y: 648, size: 17, fill: MEMS_COL.dim });
+  }],
+
+  ['hysteresis', '磁滞回线：软磁 vs 硬磁', (m) => {
+    const p = panel(0);
+    chHeader(p, '02 · 磁滞回线 B-H 与材料选择', 'Bs 饱和磁感应强度、Br 剩磁、Hc 矫顽力；软磁窄回线做磁芯，硬磁宽回线做永磁');
+
+    const cL = chCard(p, 80, 150, 760, 520, MEMS_COL.purp, 0.15);
+    T(cL, 'B-H 磁滞回线：三个必记特征量', { x: 116, y: 200, size: 24, fill: MEMS_COL.purp, weight: 700 });
+    const gLoop = G(cL, { o: 0 });
+    mk('line', { x1: 180, y1: 420, x2: 650, y2: 420, stroke: MEMS_COL.dim, 'stroke-width': 2 }, gLoop);
+    mk('line', { x1: 410, y1: 250, x2: 410, y2: 600, stroke: MEMS_COL.dim, 'stroke-width': 2 }, gLoop);
+    T(gLoop, 'H', { x: 660, y: 426, size: 20, fill: MEMS_COL.dim, weight: 700 });
+    T(gLoop, 'B', { x: 422, y: 250, size: 20, fill: MEMS_COL.dim, weight: 700 });
+    const loop = path(gLoop, 'M250 420 C290 300 340 270 410 270 C490 270 520 330 540 385 C575 430 590 480 570 520 C545 570 490 570 440 540 C380 500 300 480 250 420', { fill: 'none', stroke: MEMS_COL.purp, 'stroke-width': 5 }, { d: 0 });
+    draw(loop, 0.15, 1.5);
+    mk('circle', { cx: 410, cy: 270, r: 7, fill: MEMS_COL.hi }, gLoop);
+    T(gLoop, 'Bs 饱和磁感应强度（最大 B）', { x: 425, y: 266, size: 18, fill: MEMS_COL.hi, weight: 700 });
+    mk('circle', { cx: 410, cy: 334, r: 7, fill: MEMS_COL.good }, gLoop);
+    T(gLoop, 'Br 剩磁：H=0 时的 B（纵轴截距）', { x: 425, y: 336, size: 18, fill: MEMS_COL.good, weight: 700 });
+    mk('circle', { cx: 548, cy: 420, r: 7, fill: MEMS_COL.elec }, gLoop);
+    T(gLoop, 'Hc 矫顽力：B=0 时的反向 H（横轴截距）', { x: 425, y: 458, size: 18, fill: MEMS_COL.elec, weight: 700 });
+    T(gLoop, '回线越宽 → 越难退磁；回线越窄 → 越容易反复磁化', { x: 116, y: 630, size: 18, fill: MEMS_COL.dim });
+    show(gLoop, m('loop'), 0.45);
+
+    const cS = chCard(p, 860, 150, 660, 250, MEMS_COL.good, m('soft'));
+    show(cS, m('soft'), 0.45);
+    T(cS, '软磁 Soft Magnet', { x: 896, y: 200, size: 24, fill: MEMS_COL.good, weight: 700 });
+    T(cS, '回线窄、Hc 小、损耗低', { x: 896, y: 246, size: 23, fill: MEMS_COL.chalk, weight: 600 });
+    T(cS, '• 易磁化、易退磁；反复磁化能量损失小', { x: 896, y: 290, size: 19, fill: MEMS_COL.chalk });
+    T(cS, '• 代表：软铁、坡莫合金（NiFe 等）', { x: 896, y: 328, size: 19, fill: MEMS_COL.chalk });
+    T(cS, '• 应用：磁芯、电感、变压器、磁屏蔽', { x: 896, y: 366, size: 19, fill: MEMS_COL.dim });
+
+    const cH = chCard(p, 860, 416, 660, 254, MEMS_COL.mech, m('hard'));
+    show(cH, m('hard'), 0.45);
+    T(cH, '硬磁 Hard Magnet', { x: 896, y: 464, size: 24, fill: MEMS_COL.mech, weight: 700 });
+    T(cH, '回线宽（可比软磁大 500 倍）、高 Br、高 Hc', { x: 896, y: 510, size: 21, fill: MEMS_COL.chalk, weight: 600 });
+    T(cH, '• 撤去外场后仍保留强剩磁 → 永磁体', { x: 896, y: 554, size: 19, fill: MEMS_COL.chalk });
+    T(cH, '• 代表：Alnico V（铝镍钴合金）', { x: 896, y: 592, size: 19, fill: MEMS_COL.chalk });
+    T(cH, '• 应用：提供永磁偏置：微扬声器、微马达、传感器', { x: 896, y: 632, size: 18, fill: MEMS_COL.dim });
+  }],
+
+  ['lorentz', '洛伦兹力：F=I·l×B', (m) => {
+    const p = panel(0);
+    chHeader(p, '03 · 洛伦兹力 Lorentz Force', 'F=qv×B；载流导线 F=IlB·sinθ；例 8-2：1 T、10 mA、100 μm、90° → 1 μN');
+
+    const fig = memsLorentzMagExplorer(p, { x: 75, y: 170, w: 690, h: 470 });
+    put(fig.g, { o: 0 });
+    show(fig.g, 0.12, 0.45);
+    prog(q => fig.setAngle(q * 90), m('sweep'), 4.0, io);
+    prog(q => fig.setCurrent(q * 50), m('sweep') + 4.3, 4.0, io);
+
+    const c1 = chCard(p, 800, 170, 720, 150, MEMS_COL.elec, m('force'));
+    show(c1, m('force'), 0.45);
+    T(c1, '磁场对电荷与电流的力', { x: 836, y: 214, size: 22, fill: MEMS_COL.elec, weight: 700 });
+    T(c1, 'F = q v×B       F = I l B sinθ', { x: 836, y: 264, size: 28, fill: MEMS_COL.hi, weight: 700 });
+    T(c1, '• 方向垂直于导线与磁场构成的平面', { x: 836, y: 304, size: 18.5, fill: MEMS_COL.dim });
+
+    const c2 = chCard(p, 800, 336, 720, 150, MEMS_COL.good, m('example'));
+    show(c2, m('example'), 0.45);
+    T(c2, '例 8-2：垂直时 F = 1.00 μN', { x: 836, y: 380, size: 22, fill: MEMS_COL.good, weight: 700 });
+    T(c2, 'B=1 T，I=10 mA，l=100 μm，θ=90°', { x: 836, y: 420, size: 19, fill: MEMS_COL.chalk });
+    T(c2, 'F = 1×0.010×100×10⁻⁶×1 = 1.00×10⁻⁶ N', { x: 836, y: 458, size: 18.5, fill: MEMS_COL.dim });
+
+    const c3 = chCard(p, 800, 502, 720, 138, MEMS_COL.mech, m('sweep'));
+    show(c3, m('sweep'), 0.45);
+    T(c3, 'θ 从 0°→90°：F ∝ sinθ', { x: 836, y: 546, size: 21, fill: MEMS_COL.mech, weight: 700 });
+    T(c3, '• 平行时 sinθ=0，力为零；垂直时最大', { x: 836, y: 582, size: 18, fill: MEMS_COL.chalk });
+    T(c3, '• 拖动/按键：←→ 调 I（±2 mA），↑↓ 调 θ（±10°）', { x: 836, y: 616, size: 17, fill: MEMS_COL.dim });
+  }],
+
+  ['table_field', '表 8-1：均匀场与非均匀场的净力/力矩', (m) => {
+    const p = panel(0);
+    chHeader(p, '04 · 表 8-1 必考：硬磁/软磁在磁场中的净力与净力矩', '无场全零；均匀场只转不拉（净力 0）；非均匀场四种全受净力，夹角 (2)(4) 还有力矩');
+
+    const tb = chCard(p, 80, 150, 1440, 270, MEMS_COL.elec, 0.15);
+    T(tb, '四种摆放：① 永磁∥B   ② 永磁∠B   ③ 软磁∥B   ④ 软磁∠B', { x: 116, y: 190, size: 20, fill: MEMS_COL.hi, weight: 700 });
+    T(tb, '场环境', { x: 120, y: 238, size: 17, fill: MEMS_COL.dim, weight: 700 });
+    T(tb, '① 永磁∥B', { x: 360, y: 238, size: 17, fill: MEMS_COL.dim, weight: 700 });
+    T(tb, '② 永磁∠B', { x: 610, y: 238, size: 17, fill: MEMS_COL.dim, weight: 700 });
+    T(tb, '③ 软磁∥B', { x: 860, y: 238, size: 17, fill: MEMS_COL.dim, weight: 700 });
+    T(tb, '④ 软磁∠B', { x: 1110, y: 238, size: 17, fill: MEMS_COL.dim, weight: 700 });
+    const g0 = G(tb, { o: 0 });
+    T(g0, 'a 无外场', { x: 120, y: 298, size: 20, fill: MEMS_COL.chalk, weight: 700 });
+    [360, 610, 860, 1110].forEach(x => T(g0, 'F=0 · T=0', { x, y: 298, size: 19, fill: MEMS_COL.good, weight: 600 }));
+    show(g0, m('zero'), 0.45);
+    const g1 = G(tb, { o: 0 });
+    T(g1, 'b 均匀场', { x: 120, y: 352, size: 20, fill: MEMS_COL.elec, weight: 700 });
+    T(g1, 'F=0 · T=0', { x: 360, y: 352, size: 19, fill: MEMS_COL.good, weight: 600 });
+    T(g1, 'F=0 · T≠0', { x: 610, y: 352, size: 19, fill: MEMS_COL.hi, weight: 600 });
+    T(g1, 'F=0 · T=0', { x: 860, y: 352, size: 19, fill: MEMS_COL.good, weight: 600 });
+    T(g1, 'F=0 · T≠0', { x: 1110, y: 352, size: 19, fill: MEMS_COL.hi, weight: 600 });
+    show(g1, m('uniform'), 0.45);
+    const g2 = G(tb, { o: 0 });
+    T(g2, 'c 非均匀场', { x: 120, y: 406, size: 20, fill: MEMS_COL.mech, weight: 700 });
+    T(g2, 'F→强场 · T=0', { x: 360, y: 406, size: 18, fill: MEMS_COL.mech, weight: 600 });
+    T(g2, 'F→强场 · T≠0', { x: 610, y: 406, size: 18, fill: MEMS_COL.mech, weight: 600 });
+    T(g2, 'F→强场 · T=0', { x: 860, y: 406, size: 18, fill: MEMS_COL.mech, weight: 600 });
+    T(g2, 'F→强场 · T≠0', { x: 1110, y: 406, size: 18, fill: MEMS_COL.mech, weight: 600 });
+    show(g2, m('nonuniform'), 0.45);
+
+    const cR = chCard(p, 80, 438, 700, 232, MEMS_COL.hi, m('rule'));
+    show(cR, m('rule'), 0.45);
+    T(cR, '口诀：一秒判对表 8-1', { x: 116, y: 486, size: 23, fill: MEMS_COL.hi, weight: 700 });
+    T(cR, '无外场：全零，什么都不发生', { x: 116, y: 532, size: 21, fill: MEMS_COL.chalk, weight: 600 });
+    T(cR, '均匀场：只转不拉 —— 净力为 0，夹角者有 T', { x: 116, y: 576, size: 21, fill: MEMS_COL.elec, weight: 600 });
+    T(cR, '非均匀场：又拉又转 —— 四种都有 F，夹角者还有 T', { x: 116, y: 620, size: 21, fill: MEMS_COL.mech, weight: 600 });
+    T(cR, '∇H≠0 是净力的来源；均匀场上下/两侧受力相消。', { x: 116, y: 654, size: 16, fill: MEMS_COL.dim });
+
+    const cW = chCard(p, 800, 438, 720, 232, MEMS_COL.good, 0.15);
+    T(cW, '为什么？抓住“对称性”与“梯度”', { x: 836, y: 486, size: 22, fill: MEMS_COL.good, weight: 700 });
+    T(cW, '• 均匀场中，磁性体两端受到的力大小相等、方向相反 → 净力 F=0', { x: 836, y: 530, size: 18, fill: MEMS_COL.chalk });
+    T(cW, '• 磁矩与 B 有夹角 → 一拉一推形成力偶 → 净力矩 T，转到平行', { x: 836, y: 570, size: 18, fill: MEMS_COL.chalk });
+    T(cW, '• 非均匀场中，靠近强场一端受力更大 → 净力指向 ∇H 方向', { x: 836, y: 610, size: 18, fill: MEMS_COL.chalk });
+    T(cW, '• 软磁在均匀场也会被磁化，但只有“有夹角”才出现净力矩。', { x: 836, y: 648, size: 17, fill: MEMS_COL.dim });
+  }],
+
+  ['q1', '随堂测验 1', () => {
+    const p = panel(0);
+    chHeader(p, '随堂测验 1 · 洛伦兹力操作与表 8-1 归类', '把右侧调到 I=20 mA、θ=30°（F≈1.00 μN），再完成三行净力判断');
+    const fig = memsLorentzMagExplorer(p, { x: 750, y: 170, w: 690, h: 470 });
+    put(fig.g, { o: 0 });
+    show(fig.g, 0.1, 0.4);
+    fig.setCurrent(10);
+    fig.setAngle(90);
+    S.q1Fig = fig;
+  }, {
+    ask: done => quiz(Q1_CARD, [
+      {
+        id: 'c-lorentz-set',
+        prompt: ['把右侧电流调到 20 mA、夹角调到 30°，使洛伦兹力约为 1.00 μN。'],
+        build: (body, api) => {
+          const out = h('div', { style: 'margin-top:10px;font-size:19px;color:#f3c95c;font-weight:700' }, '');
+          body.appendChild(out);
+          const sync = () => {
+            const f = S.q1Fig;
+            out.textContent = `当前：I = ${f.getCurrent()} mA，θ = ${f.getAngle()}°，F = ${f.getForceUn().toFixed(2)} μN`;
+          };
+          S.q1Fig.setCurrent(10);
+          S.q1Fig.setAngle(90);
+          sync();
+          let locked = false;
+          S.q1Fig.live(() => { if (!locked) sync(); });
+          return {
+            hint: '拖动右侧夹角滑块到 30°，或按 ← / → 调电流（±2 mA）、↑ / ↓ 调夹角（±10°）。Enter 提交。',
+            reveal: () => { S.q1Fig.setCurrent(20); S.q1Fig.setAngle(30); sync(); },
+            check: () => {
+              const f = S.q1Fig, i = f.getCurrent(), a = f.getAngle(), F = f.getForceUn();
+              const ok = i === 20 && a === 30 && Math.abs(F - 1.0) < 0.02;
+              api.grade(ok, ok
+                ? `正确！I=20 mA、θ=30°，F=0.1×20×sin30°=1.00 μN；I 翻倍、sinθ 减半，结果与例 8-2 相同。`
+                : `还不对：当前 I=${i} mA、θ=${a}°、F=${F.toFixed(2)} μN。请调到 20 mA 与 30°。`, { right: ok ? 1 : 0, total: 1 });
+            },
+            lock: () => { locked = true; S.q1Fig.live(null); },
+            key: e => {
+              if (locked) return false;
+              const f = S.q1Fig;
+              if (e.key === 'ArrowRight') { f.setCurrent(f.getCurrent() + 2); sync(); return true; }
+              if (e.key === 'ArrowLeft') { f.setCurrent(f.getCurrent() - 2); sync(); return true; }
+              if (e.key === 'ArrowUp') { f.setAngle(f.getAngle() + 10); sync(); return true; }
+              if (e.key === 'ArrowDown') { f.setAngle(f.getAngle() - 10); sync(); return true; }
+              return false;
+            },
+          };
+        },
+      },
+      {
+        id: 'c-field-grid',
+        prompt: ['把三种场环境与“净力 F”的正确判断对应起来：'],
+        build: grid(Q1_GRID_ROWS, Q1_GRID_COLS, { multi: false, text: true }),
+      },
+    ], done, '随堂测验 1'),
+  }],
+
+  ['fabrication', '微磁制造：电镀 NiFe 与三维线圈', (m) => {
+    const p = panel(0);
+    chHeader(p, '05 · 微磁制造 Micro-magnetic Fabrication', '微磁制造：电镀 NiFe、聚酰亚胺磁粉与片上三维线圈');
+
+    const cL = chCard(p, 80, 150, 760, 520, MEMS_COL.elec, m('plating'));
+    show(cL, m('plating'), 0.45);
+    T(cL, '为什么微磁难小型化？', { x: 116, y: 200, size: 24, fill: MEMS_COL.elec, weight: 700 });
+    T(cL, '① 要产生足够磁场/电感，需要多匝、三维的大线圈，', { x: 116, y: 244, size: 19, fill: MEMS_COL.chalk });
+    T(cL, '   与平面光刻工艺不兼容；', { x: 116, y: 274, size: 19, fill: MEMS_COL.chalk });
+    T(cL, '② 铁磁材料（NiFe、铁氧体）的沉积常与 Si/CMOS 工艺冲突，', { x: 116, y: 312, size: 19, fill: MEMS_COL.chalk });
+    T(cL, '   高温或杂质会污染产线。', { x: 116, y: 344, size: 19, fill: MEMS_COL.chalk });
+    T(cL, '电镀铁磁膜 NiFe：最常用工艺路线', { x: 116, y: 402, size: 23, fill: MEMS_COL.hi, weight: 700 });
+    T(cL, '① 种子层（Ti/Cu 等）  →  ② 光刻胶厚模  →  ③ 电镀 NiFe', { x: 116, y: 450, size: 21, fill: MEMS_COL.chalk, weight: 600 });
+    T(cL, '④ 去胶、去种子层；控制过镀，可得到“蘑菇头”厚磁体', { x: 116, y: 498, size: 20, fill: MEMS_COL.good, weight: 600 });
+    T(cL, '• 过镀（overplating）：镀层超出胶模向两侧长成蘑菇头，', { x: 116, y: 548, size: 18, fill: MEMS_COL.dim });
+    T(cL, '  可提高磁通、减小磁阻；过镀过度会损失图形精度。', { x: 116, y: 578, size: 18, fill: MEMS_COL.dim });
+    T(cL, '• 微磁器件常把“电镀永磁/软磁”与“电镀线圈”组合使用。', { x: 116, y: 624, size: 18, fill: MEMS_COL.dim });
+
+    const cR1 = chCard(p, 860, 150, 660, 150, MEMS_COL.purp, m('polyimide'));
+    show(cR1, m('polyimide'), 0.45);
+    T(cR1, '路线 A：聚酰亚胺 + 铁氧体磁粉', { x: 896, y: 194, size: 21, fill: MEMS_COL.purp, weight: 700 });
+    T(cR1, '• 磁性复合聚合物，旋涂成膜、光刻图形化', { x: 896, y: 236, size: 18, fill: MEMS_COL.chalk });
+    T(cR1, '• 避免高温退火与 CMOS 金属污染；磁粉体积分数决定响应', { x: 896, y: 274, size: 17, fill: MEMS_COL.dim });
+
+    const cR2 = chCard(p, 860, 314, 660, 150, MEMS_COL.hi, m('planar'));
+    show(cR2, m('planar'), 0.45);
+    T(cR2, '路线 B：单层空气芯平面螺旋线圈', { x: 896, y: 358, size: 21, fill: MEMS_COL.hi, weight: 700 });
+    T(cR2, '• 金属绕组在同一平面内螺旋；交叉处用空气桥跨越', { x: 896, y: 400, size: 18, fill: MEMS_COL.chalk });
+    T(cR2, '• 工艺简单，适合单层金属；缺点是占面积、磁通弱', { x: 896, y: 438, size: 17, fill: MEMS_COL.dim });
+
+    const cR3 = chCard(p, 860, 478, 660, 192, MEMS_COL.good, m('solenoid'));
+    show(cR3, m('solenoid'), 0.45);
+    T(cR3, '路线 C：片上三维螺线管线圈', { x: 896, y: 524, size: 21, fill: MEMS_COL.good, weight: 700 });
+    T(cR3, '• 厚光刻胶 + 多层电镀铜绕组，层间用通孔连接', { x: 896, y: 566, size: 18, fill: MEMS_COL.chalk });
+    T(cR3, '• 线圈包住磁芯/导线，电感密度高；但工序多、良率难', { x: 896, y: 604, size: 18, fill: MEMS_COL.chalk });
+    T(cR3, '• 与平面空气芯相比：换面积换磁通、换磁芯换损耗', { x: 896, y: 642, size: 17, fill: MEMS_COL.dim });
+  }],
+
+  ['hall', '霍尔器件：磁场 → 电压', (m) => {
+    const p = panel(0);
+    chHeader(p, '06 · 霍尔器件 Hall Sensor', 'VH=(−1/(ne))·Ix·Bz/d=RH·Ix·Bz/d；水平器件测 Bz，垂直结构测面内场');
+
+    const cL = chCard(p, 80, 150, 760, 520, MEMS_COL.elec, 0.15);
+    const gH = G(cL, { o: 0 });
+    T(gH, '霍尔电压：洛伦兹力把电流偏转到侧边', { x: 116, y: 200, size: 23, fill: MEMS_COL.elec, weight: 700 });
+    T(gH, 'VH = (−1 / n e) · Ix Bz / d', { x: 116, y: 264, size: 29, fill: MEMS_COL.hi, weight: 700 });
+    T(gH, '     = RH · Ix Bz / d', { x: 116, y: 318, size: 29, fill: MEMS_COL.hi, weight: 700 });
+    T(gH, '• n：载流子浓度；e：元电荷；d：敏感层厚度', { x: 116, y: 374, size: 19, fill: MEMS_COL.chalk });
+    T(gH, '• RH = −1/(ne)：霍尔系数，符号取决于电子/空穴导电', { x: 116, y: 416, size: 19, fill: MEMS_COL.chalk });
+    T(gH, '• 电流 Ix 沿 x、磁场 Bz 沿 z（垂直薄片），霍尔电压在侧边 y', { x: 116, y: 458, size: 18.5, fill: MEMS_COL.dim });
+    T(gH, '• 磁场越强、电流越大、厚度越薄 → VH 越大；薄膜化有利', { x: 116, y: 500, size: 18.5, fill: MEMS_COL.good, weight: 600 });
+    show(gH, m('hall'), 0.45);
+
+    const cO = chCard(p, 860, 150, 660, 250, MEMS_COL.good, m('orient'));
+    show(cO, m('orient'), 0.45);
+    T(cO, '器件方向决定测哪个磁场分量', { x: 896, y: 200, size: 22, fill: MEMS_COL.good, weight: 700 });
+    T(cO, '水平霍尔片：测出平面 Bz', { x: 896, y: 250, size: 21, fill: MEMS_COL.good, weight: 600 });
+    T(cO, '垂直霍尔结构：测面内磁场（如 Bx、By）', { x: 896, y: 294, size: 21, fill: MEMS_COL.hi, weight: 600 });
+    T(cO, '• 三维磁场传感 = 多个方向霍尔单元组合', { x: 896, y: 338, size: 18.5, fill: MEMS_COL.chalk });
+    T(cO, '• 还可做电流传感器：让被测电流产生 B，再读 VH', { x: 896, y: 374, size: 18.5, fill: MEMS_COL.dim });
+
+    const cA = chCard(p, 860, 416, 660, 254, MEMS_COL.purp, 0.15);
+    T(cA, '霍尔器件的工程优点', { x: 896, y: 464, size: 23, fill: MEMS_COL.purp, weight: 700 });
+    T(cA, '• 无机械可动部件，寿命长、抗冲击', { x: 896, y: 508, size: 19, fill: MEMS_COL.chalk });
+    T(cA, '• 响应快、输出与磁场/电流乘积成正比', { x: 896, y: 548, size: 19, fill: MEMS_COL.chalk });
+    T(cA, '• 可测位置、转速、电流、弱磁与角度', { x: 896, y: 588, size: 19, fill: MEMS_COL.chalk });
+    T(cA, '• 霍尔系数 RH 与载流子浓度成反比：掺杂/材料要匹配', { x: 896, y: 628, size: 17.5, fill: MEMS_COL.dim });
+  }],
+
+  ['apps', '微磁执行器图谱', (m) => {
+    const p = panel(0);
+    chHeader(p, '07 · 微磁执行器 Micro-magnetic Actuators', '微磁执行器：微马达、热磁轮、扫描微镜与角速度陀螺');
+
+    const c1 = chCard(p, 80, 150, 700, 250, MEMS_COL.elec, m('motor'));
+    show(c1, m('motor'), 0.45);
+    T(c1, '微磁马达', { x: 116, y: 198, size: 24, fill: MEMS_COL.elec, weight: 700 });
+    T(c1, '• 厚 40 μm、直径 500 μm 的微转子', { x: 116, y: 244, size: 19, fill: MEMS_COL.chalk });
+    T(c1, '• 500 mA → 约 12°；转速可达 500 rpm', { x: 116, y: 286, size: 19, fill: MEMS_COL.chalk });
+    T(c1, '• 输出扭矩约 3.3 nN·m', { x: 116, y: 328, size: 21, fill: MEMS_COL.hi, weight: 600 });
+    T(c1, '• 特点：低转速、大扭矩，适合直接驱动微机构', { x: 116, y: 368, size: 18, fill: MEMS_COL.dim });
+
+    const c2 = chCard(p, 800, 150, 720, 250, MEMS_COL.mech, m('thermo'));
+    show(c2, m('thermo'), 0.45);
+    T(c2, '热磁居里轮 + 洛伦兹力微阀', { x: 836, y: 198, size: 24, fill: MEMS_COL.mech, weight: 700 });
+    T(c2, '• 热磁：局部加热超过居里温度 → 变顺磁、磁性消失', { x: 836, y: 244, size: 19, fill: MEMS_COL.chalk });
+    T(c2, '• 局部磁性被破坏 → 对称性打破 → 轮子自己转起来', { x: 836, y: 286, size: 19, fill: MEMS_COL.chalk });
+    T(c2, '• 洛伦兹力微阀：电流 × 磁场直接推动阀片/隔膜', { x: 836, y: 328, size: 19, fill: MEMS_COL.chalk });
+    T(c2, '• 无机械接触，控制电流即可开关流体', { x: 836, y: 368, size: 18, fill: MEMS_COL.dim });
+
+    const c3 = chCard(p, 80, 416, 700, 254, MEMS_COL.hi, m('mirror'));
+    show(c3, m('mirror'), 0.45);
+    T(c3, '洛伦兹扫描微镜与四象限扭转板', { x: 116, y: 464, size: 23, fill: MEMS_COL.hi, weight: 700 });
+    T(c3, '• 20 mA 驱动：1.7 kHz 转 1°；72 Hz 转 60°', { x: 116, y: 508, size: 19, fill: MEMS_COL.chalk });
+    T(c3, '• 扫描微镜寿命 > 13000 h（低机械疲劳）', { x: 116, y: 548, size: 19, fill: MEMS_COL.chalk });
+    T(c3, '• 四象限多轴扭转板可实现多轴光束扫描', { x: 116, y: 588, size: 19, fill: MEMS_COL.chalk });
+    T(c3, '• 电镀永磁双向悬臂：100 mA → 50 μN，位移 80–88 μm', { x: 116, y: 628, size: 18, fill: MEMS_COL.good, weight: 600 });
+
+    const c4 = chCard(p, 800, 416, 720, 254, MEMS_COL.purp, m('gyro'));
+    show(c4, m('gyro'), 0.45);
+    T(c4, '磁驱动角速度陀螺', { x: 836, y: 464, size: 23, fill: MEMS_COL.purp, weight: 700 });
+    T(c4, '• 磁驱动让质量块振动，科里奥利力检测角速度', { x: 836, y: 508, size: 19, fill: MEMS_COL.chalk });
+    T(c4, '• 分辨率约 0.01°/s', { x: 836, y: 550, size: 27, fill: MEMS_COL.hi, weight: 700 });
+    T(c4, '• 磁驱动非接触、低磨损，适合长期工作', { x: 836, y: 596, size: 19, fill: MEMS_COL.chalk });
+    T(c4, '• 与静电梳齿陀螺相比，驱动电压低、力密度大', { x: 836, y: 634, size: 17.5, fill: MEMS_COL.dim });
+  }],
+
+  ['q2', '随堂测验 2', () => { panel(0); }, {
+    ask: done => quiz(Q2_CARD, [
+      {
+        id: 'c-mag-blanks',
+        prompt: ['填出例 8-2 中 θ=90° 的洛伦兹力，以及特斯拉与高斯的换算。'],
+        build: blanks([
+          {
+            parts: ['例 8-2（θ=90°）：F = ', { box: '1' }, ' μN'],
+            why: 'B=1 T、I=10 mA、l=100 μm、θ=90°：F=IlB=10⁻²×10⁻⁴×1=10⁻⁶ N=1 μN。',
+            hint: '10 mA=0.01 A，100 μm=10⁻⁴ m；乘起来是 10⁻⁶ N。',
+          },
+          {
+            parts: ['1 T = ', { box: '10000' }, ' Gs'],
+            why: '1 T = 10⁴ Gs = 10000 Gs；地磁场约 1 Gs，所以 1 T 是很强的磁场。',
+            hint: '10 的 4 次方就是 10000。',
+          },
+        ]),
+      },
+      {
+        id: 'c-nonuniform-choice',
+        prompt: ['关于表 8-1 中的非均匀外场（∇H≠0），哪一项正确？'],
+        build: choice(
+          [
+            ['四种情况全部受净力，且被拉向强场区；有夹角的永磁/软磁还受净力矩'],
+            ['只有永磁体受力，软磁片在非均匀场中完全不受力'],
+            ['四种情况净力都为零，只有与磁场有夹角的才可能转动'],
+          ],
+          0,
+          '正确！非均匀场中四种情况全受净力并指向强场区；夹角 (2)(4) 还因磁矩与外场不平行而受净力矩 T。',
+          [
+            null,
+            '软磁片被磁化后同样会被吸引；非均匀场中四种情况都受力，不只是永磁体。',
+            '净力为零是均匀场（b）的特点；非均匀场有 ∇H，净力不为零。',
+          ]
+        ),
+      },
+    ], done, '随堂测验 2'),
+  }],
+
+  ['wrap', '本章小结', (m) => {
+    const p = panel(0);
+    chHeader(p, '本章核心回顾', '磁场基本量、软硬磁、洛伦兹力与表 8-1、微磁制造与应用四句话');
+    const items = [
+      ['磁场量：H、M 单位 A/m；B 单位 T；1 T=10⁴ Gs；B=μ₀(H+M)=μ₀(1+χ)H。', 'w1', MEMS_COL.elec],
+      ['软磁：窄回线、易磁化退磁 → 磁芯；硬磁：宽回线、高 Br/Hc → 永磁偏置（Alnico V）。', 'w2', MEMS_COL.good],
+      ['洛伦兹力 F=IlB sinθ；例 8-2（1 T、10 mA、100 μm、90°）→ 1 μN；表 8-1：无场零、均匀只转、非均匀又拉又转。', 'w3', MEMS_COL.hi],
+      ['微磁制造：电镀 NiFe（种子层+胶模）、聚酰亚胺磁粉、平面螺旋+空气桥、三维螺线管；霍尔/微马达/热磁轮/扫描镜。', 'w4', MEMS_COL.purp],
+    ];
+    items.forEach(([str, mkName, col], i) => {
+      const y = 208 + i * 130;
+      const g = G(p, { x: -20, y, o: 0 });
+      mk('rect', { x: 110, y: -44, width: 1400, height: 100, rx: 14, fill: '#243530', stroke: col, 'stroke-width': 2, 'stroke-opacity': 0.55 }, g);
+      mk('circle', { cx: 170, cy: 6, r: 25, fill: col }, g);
+      T(g, String(i + 1), { x: 170, y: 16, size: 26, fill: COL.board, weight: 700, anchor: 'middle' });
+      T(g, str, { x: 220, y: 14, size: 19.5, fill: MEMS_COL.chalk, weight: 600 });
+      tw(g, { o: 1, x: 0 }, m(mkName), 0.55, out);
+    });
+  }],
+
+  ['final1', '章节综合练习', () => { panel(0); }, {
+    ask: done => quiz(SCREEN, [
+      {
+        id: 'p-force-angle',
+        prompt: ['例 8-2 固定 B=1 T、I=10 mA、l=100 μm；填出 θ=90° 与 θ=30° 时的洛伦兹力（μN）。'],
+        build: blanks(FINAL_FORCE_ROWS),
+      },
+      {
+        id: 'p-soft-hard',
+        prompt: ['关于软磁与硬磁，下列哪一项正确？'],
+        build: choice(
+          [
+            ['软磁回线窄、易磁化退磁，适合磁芯/变压器；硬磁回线宽、高 Br 与 Hc，适合永磁偏置'],
+            ['软磁回线宽、矫顽力高，适合做永磁体；硬磁回线窄，适合做变压器磁芯'],
+            ['软磁和硬磁的回线宽度相同，只是颜色和名称不同'],
+          ],
+          0,
+          '正确！软磁（软铁、坡莫合金）窄回线、低矫顽力，反复磁化损耗小，适合磁芯；硬磁（Alnico V）宽回线（面积可达软磁的 500 倍）、高剩磁/矫顽力，适合永磁偏置。',
+          [
+            null,
+            '说反了：软磁窄回线、易退磁；硬磁宽回线、难退磁、高 Hc，做永磁体。',
+            '两类材料回线差异极大：软磁窄而低损耗，硬磁宽而高 Br/Hc；可选材料完全不同。',
+          ]
+        ),
+      },
+      {
+        id: 'p-uniform-field',
+        prompt: ['空间均匀外场中的硬磁/软磁片，下列哪一项正确？'],
+        build: choice(
+          [
+            ['四种情况净力全为 0；与磁场有夹角的永磁(2)和软磁(4)受净力矩 T'],
+            ['四种情况同时受净力与净力矩，都会被拉向强场区'],
+            ['只有永磁体受力矩，软磁片在均匀场中完全不能被磁化'],
+          ],
+          0,
+          '正确！均匀场中受力对称、净力为 0；夹角 (2)(4) 存在磁矩与外场不平行，受净力矩 T；平行 (1)(3) 力矩为 0。净力来自场梯度，不是均匀场。',
+          [
+            null,
+            '受净力并被拉向强场区是非均匀场（c）的特征；均匀场没有梯度，净力为 0。',
+            '软磁片在均匀场中也会被磁化；当它与磁场有夹角时同样受力矩 T，只是没有剩余磁化。',
+          ]
+        ),
+      },
+    ], done, '章节综合练习'),
+  }],
+
+  ['finish', '完成成绩单', () => { panel(0); }, { ask: finishCard }],
+].map(([id, title, run, extra]) => ({ id, title, run, ...extra }));
+
+boot();
+</script>
+</body>
+</html>

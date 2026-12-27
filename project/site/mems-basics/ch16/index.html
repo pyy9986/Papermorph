@@ -1,0 +1,453 @@
+<!doctype html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>第 16 章：压电效应、本构方程与压电悬臂梁弯曲</title>
+<link rel="icon" href="../../assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../lib/engine.css">
+<link rel="expect" href="#bar" blocking="render">
+</head>
+<body>
+<script src="../lib/engine.js"></script>
+<script src="../lib/mathjax.js"></script>
+<script src="../lib/mems.js"></script>
+<script src="audio/zh/timings.js"></script>
+<script>
+'use strict';
+const CHAPTER = { number: 16, title: '压电效应、本构方程与压电悬臂梁弯曲', minutes: 7, language: 'zh', next: '../ch17/' };
+
+const chHeader = (p, kicker, titleStr, t0 = 0.08) => {
+  const g = G(p, { o: 0, y: -8 });
+  T(g, kicker, { x: 84, y: 66, size: 19, fill: MEMS_COL.dim, weight: 600, anchor: 'start' });
+  T(g, titleStr, { x: 84, y: 108, size: 35, fill: MEMS_COL.chalk, weight: 700, anchor: 'start' });
+  tw(g, { o: 1, y: 0 }, t0, 0.45, out);
+  return g;
+};
+const chCard = (p, x, y, w, h, stroke = MEMS_COL.dim, t0 = 0.2) => {
+  const g = G(p, { o: 0, y: 12 });
+  mk('rect', { x, y, width: w, height: h, rx: 14, fill: '#243530', stroke, 'stroke-width': 2.2, 'stroke-opacity': 0.7 }, g);
+  tw(g, { o: 1, y: 0 }, t0, 0.45, out);
+  return g;
+};
+
+const Q1_CARD = { x: 48, y: 120, w: 685, cls: 'side' };
+const Q2_CARD = { x: 48, y: 165, w: 680, cls: 'side' };
+
+const Q1_GRID_ROWS = [
+  { parts: ['应力 → 表面电荷（传感）'], ans: ['1'], why: '正压电效应：机械应力使晶格正负电荷中心分离，产生电位移 D、表面电荷和电压。' },
+  { parts: ['电压 → 应变（执行器）'], ans: ['2'], why: '逆压电效应：外加电场使离子位移、晶格伸缩，产生应变 s，用于致动。' },
+  { parts: ['单晶硅（中心对称）'], ans: ['3'], why: '单晶硅具有中心对称性，形变时正负电荷中心仍重合，没有净偶极矩，故无压电性。' },
+];
+const Q1_GRID_COLS = [
+  ['1', '正压电', MEMS_COL.elec, '1'],
+  ['2', '逆压电', MEMS_COL.good, '2'],
+  ['3', '无压电性', MEMS_COL.purp, '3'],
+];
+
+const FINAL_DISP_ROWS = [
+  {
+    parts: ['V=10 V、|d₃₁|=5 pC/N（例 7-1）：δ(l) ≈ ', { box: '2.78' }, ' μm'],
+    why: '例 7-1：δ(l)=0.05556 μm/(V·pC/N) × 10 V × 5 pC/N ≈ 2.78 μm。',
+    hint: '直接用比例系数 2.78 μm ÷ (10 V × 5 pC/N) = 0.05556 μm/(V·pC/N)。',
+  },
+  {
+    parts: ['同结构、|d₃₁|=5 不变，只把 V 加倍到 20 V：δ(l) ≈ ', { box: '5.56' }, ' μm'],
+    why: '无外应力时位移与 V 成正比、与 |d₃₁| 成正比；电压加倍、d₃₁ 不变，位移也应加倍：2×2.78=5.56 μm。',
+    hint: '逆压电本构 s₁=d₃₁E₃ 是线性的，所以 δ∝V。',
+  },
+];
+
+const BEATS = [
+  ['intro', '压电：让应力和电压直接互换', (m, D) => {
+    const p = panel(0);
+    const g = G(p, { o: 0, y: 20 });
+    T(g, 'UNIT 7 · 第 16 章', { x: 800, y: 235, size: 26, fill: MEMS_COL.good, weight: 700, anchor: 'middle' });
+    T(g, '压电效应与悬臂梁弯曲', { x: 800, y: 330, size: 66, fill: MEMS_COL.chalk, weight: 700, anchor: 'middle' });
+    T(g, '正压电传感 · 逆压电执行 · 压电本构 · 双层悬臂梁 δ(l)', { x: 800, y: 410, size: 27, fill: MEMS_COL.dim, weight: 500, anchor: 'middle' });
+    tw(g, { o: 1, y: 0 }, 0.15, 0.9, out);
+
+    const art = G(p, { x: 800, y: 575, o: 0 });
+    show(art, m('sub'), 0.45);
+    mk('rect', { x: -260, y: 24, width: 520, height: 36, rx: 6, fill: MEMS_COL.purp, 'fill-opacity': 0.38, stroke: MEMS_COL.purp, 'stroke-width': 2 }, art);
+    mk('rect', { x: -260, y: 60, width: 520, height: 56, rx: 6, fill: MEMS_COL.elec, 'fill-opacity': 0.3, stroke: MEMS_COL.elec, 'stroke-width': 2 }, art);
+    const top = path(art, 'M-260 24 L260 24', { stroke: MEMS_COL.hi, 'stroke-width': 2, 'stroke-dasharray': '6 4' }, { d: 0 });
+    T(art, '压电薄膜 t_p：V → 应变 → 弯曲', { x: -250, y: 12, size: 19, fill: MEMS_COL.purp, weight: 700 });
+    T(art, '多晶硅弹性层 t_e 约束压电层', { x: -250, y: 144, size: 19, fill: MEMS_COL.elec, weight: 700 });
+    T(art, '+ 电压 −', { x: 280, y: 46, size: 18, fill: MEMS_COL.hi, weight: 700 });
+    T(art, '应力 → 电荷', { x: 300, y: 94, size: 19, fill: MEMS_COL.mech, weight: 700 });
+    T(art, '电压 → 位移', { x: 300, y: 132, size: 19, fill: MEMS_COL.good, weight: 700 });
+    prog(q => { top.setAttribute('opacity', String(0.4 + q * 0.6)); }, m('sub') + 0.6, 2.2, io);
+  }],
+
+  ['effect', '1880：正压电与逆压电', (m) => {
+    const p = panel(0);
+    chHeader(p, '01 · 压电效应 Piezoelectricity', '正压电：应力→电荷（传感）；逆压电：电场→应变（执行）；中心对称晶体无压电性');
+
+    const cL = chCard(p, 80, 150, 760, 520, MEMS_COL.elec, 0.15);
+    T(cL, '1880 年，居里兄弟发现压电效应', { x: 116, y: 200, size: 24, fill: MEMS_COL.elec, weight: 700 });
+    const gd = G(cL, { o: 0 });
+    T(gd, '① 正压电效应 Direct Piezoelectric Effect', { x: 116, y: 262, size: 22, fill: MEMS_COL.elec, weight: 700 });
+    T(gd, '应力 T  →  表面电荷 / 电压', { x: 116, y: 314, size: 32, fill: MEMS_COL.hi, weight: 700 });
+    T(gd, '• 机械能 → 电能；无源传感，适合力、压力、加速度测量', { x: 116, y: 360, size: 19, fill: MEMS_COL.chalk });
+    T(gd, '• 典型：压电加速度计、麦克风、触觉阵列、超声接收', { x: 116, y: 400, size: 19, fill: MEMS_COL.dim });
+    show(gd, m('direct'), 0.45);
+    const gi = G(cL, { o: 0 });
+    T(gi, '② 逆压电效应 Inverse Piezoelectric Effect', { x: 116, y: 468, size: 22, fill: MEMS_COL.good, weight: 700 });
+    T(gi, '电场 E  →  晶格应变 / 位移', { x: 116, y: 520, size: 32, fill: MEMS_COL.good, weight: 700 });
+    T(gi, '• 电能 → 机械能；适合微执行器、喷墨打印头、微镜、超声发射', { x: 116, y: 566, size: 19, fill: MEMS_COL.chalk });
+    T(gi, '• 同一材料两种效应互逆，但应用方向完全不同', { x: 116, y: 606, size: 18, fill: MEMS_COL.dim });
+    show(gi, m('inverse'), 0.45);
+
+    const cR = chCard(p, 860, 150, 660, 520, MEMS_COL.purp, m('si'));
+    show(cR, m('si'), 0.45);
+    T(cR, '为什么单晶硅没有压电性？', { x: 896, y: 200, size: 24, fill: MEMS_COL.purp, weight: 700 });
+    mk('circle', { cx: 1090, cy: 335, r: 78, fill: 'none', stroke: MEMS_COL.dim, 'stroke-width': 2, 'stroke-dasharray': '7 5' }, cR);
+    [-1, 0, 1].forEach(i => [-1, 0, 1].forEach(j => {
+      mk('circle', { cx: 1090 + i * 34, cy: 335 + j * 34, r: 8, fill: (i + j) % 2 ? MEMS_COL.elec : MEMS_COL.mech, 'fill-opacity': 0.8 }, cR);
+    }));
+    mk('circle', { cx: 1090, cy: 335, r: 5, fill: MEMS_COL.chalk }, cR);
+    T(cR, '反演中心', { x: 1090, y: 444, size: 17, fill: MEMS_COL.dim, anchor: 'middle' });
+    T(cR, '中心对称：r → −r 后结构完全相同', { x: 896, y: 500, size: 20, fill: MEMS_COL.chalk, weight: 600 });
+    T(cR, '→ 正负电荷中心必然重合 → 无净偶极矩', { x: 896, y: 542, size: 19, fill: MEMS_COL.elec });
+    T(cR, '→ 受力时也不产生压电电荷', { x: 896, y: 584, size: 20, fill: MEMS_COL.hi, weight: 700 });
+    T(cR, 'Si、Ge 属金刚石结构，均有反演中心；', { x: 896, y: 634, size: 18, fill: MEMS_COL.dim });
+  }],
+
+  ['mechanism', '微观机理：正负电荷中心分离', (m) => {
+    const p = panel(0);
+    chHeader(p, '02 · 压电微观机理', '无中心对称晶格受力后正负电荷中心分离，偶极矩叠加成宏观电压');
+
+    const cL = chCard(p, 80, 150, 760, 520, MEMS_COL.good, m('lattice'));
+    show(cL, m('lattice'), 0.45);
+    T(cL, '未受力：正负电荷中心重合', { x: 116, y: 200, size: 24, fill: MEMS_COL.good, weight: 700 });
+    for (let i = 0; i < 4; i++) for (let j = 0; j < 3; j++) {
+      const cx = 190 + i * 125, cy = 270 + j * 65;
+      mk('circle', { cx, cy, r: 10, fill: MEMS_COL.elec, 'fill-opacity': 0.75 }, cL);
+      mk('circle', { cx: cx + 16, cy, r: 8, fill: MEMS_COL.mech, 'fill-opacity': 0.7 }, cL);
+      mk('line', { x1: cx - 26, y1: cy, x2: cx + 34, y2: cy, stroke: MEMS_COL.dim, 'stroke-width': 1.3, 'stroke-opacity': 0.4 }, cL);
+    }
+    T(cL, '石英等压电晶体：硅氧四面体没有中心对称', { x: 116, y: 512, size: 19, fill: MEMS_COL.chalk });
+    const gv = G(cL, { o: 0 });
+    T(gv, '受力：正负电荷中心分开 → 净偶极矩', { x: 116, y: 564, size: 24, fill: MEMS_COL.hi, weight: 700 });
+    T(gv, '偶极矩同向叠加 → 表面束缚电荷 → 可测电压', { x: 116, y: 608, size: 19, fill: MEMS_COL.chalk });
+    show(gv, m('vector'), 0.45);
+    const gs = G(cL, { o: 0 });
+    T(gs, '逆过程：加电场 → 正负离子相对位移 → 晶格伸缩', { x: 116, y: 652, size: 19, fill: MEMS_COL.good, weight: 600 });
+    show(gs, m('swap'), 0.45);
+
+    const cR = chCard(p, 860, 150, 660, 520, MEMS_COL.purp, m('center'));
+    show(cR, m('center'), 0.45);
+    T(cR, '判定压电性的第一原则', { x: 896, y: 200, size: 24, fill: MEMS_COL.purp, weight: 700 });
+    T(cR, '中心对称？', { x: 896, y: 276, size: 35, fill: MEMS_COL.chalk, weight: 700 });
+    T(cR, '是 → 无压电性', { x: 896, y: 348, size: 28, fill: MEMS_COL.bad, weight: 700 });
+    T(cR, '否 → 可能具有压电性', { x: 896, y: 412, size: 28, fill: MEMS_COL.good, weight: 700 });
+    T(cR, '• 单晶硅：金刚石立方结构，有反演中心 → 无压电', { x: 896, y: 486, size: 19, fill: MEMS_COL.chalk });
+    T(cR, '• 石英：非中心对称 → 有压电，且频率极稳', { x: 896, y: 526, size: 19, fill: MEMS_COL.chalk });
+    T(cR, '• 工程启示：硅常作弹性层/衬底，压电层另选', { x: 896, y: 566, size: 19, fill: MEMS_COL.good, weight: 600 });
+    T(cR, '“可能”二字很重要：非中心对称是必要条件，不是充分条件。', { x: 896, y: 618, size: 17, fill: MEMS_COL.dim });
+  }],
+
+  ['poling', '压电陶瓷：极化与退极化', (m) => {
+    const p = panel(0);
+    chHeader(p, '03 · 极化 Poling 与居里温度', '人工压电陶瓷需强电场极化；反向强场、过应力、老化或超过居里点都会退极化');
+
+    const cL = chCard(p, 80, 150, 760, 520, MEMS_COL.hi, m('poling'));
+    show(cL, m('poling'), 0.45);
+    T(cL, '压电陶瓷不是天生就有宏观压电性', { x: 116, y: 200, size: 24, fill: MEMS_COL.hi, weight: 700 });
+    T(cL, '极化前：各晶粒电畴方向随机 → 净极化为零', { x: 116, y: 254, size: 20, fill: MEMS_COL.chalk });
+    const dirs = [-70, 25, 110, -15, 60, 160, -40, 85, -120, 35, 135, -90];
+    dirs.forEach((a, i) => {
+      const cx = 220 + (i % 6) * 94, cy = 320 + Math.floor(i / 6) * 62;
+      mk('line', { x1: -24, y1: 0, x2: 24, y2: 0, stroke: MEMS_COL.mech, 'stroke-width': 5, 'stroke-linecap': 'round', transform: `translate(${cx} ${cy}) rotate(${a})` }, cL);
+      mk('circle', { cx, cy, r: 15, fill: 'none', stroke: MEMS_COL.dim, 'stroke-width': 1.3, 'stroke-opacity': 0.5 }, cL);
+    });
+    T(cL, '高温 + 强直流电场 → 电畴转向电场并保留剩余极化', { x: 116, y: 490, size: 20, fill: MEMS_COL.good, weight: 600 });
+    dirs.forEach((_, i) => {
+      const cx = 220 + (i % 6) * 94, cy = 558 + Math.floor(i / 6) * 46;
+      mk('line', { x1: -24, y1: 0, x2: 24, y2: 0, stroke: MEMS_COL.good, 'stroke-width': 5, 'stroke-linecap': 'round', transform: `translate(${cx} ${cy})` }, cL);
+    });
+    T(cL, 'BaTiO₃、PZT：极化工艺是制造的最后关键一步', { x: 116, y: 646, size: 18, fill: MEMS_COL.dim });
+
+    const cD = chCard(p, 860, 150, 660, 250, MEMS_COL.bad, m('depole'));
+    show(cD, m('depole'), 0.45);
+    T(cD, '退极化：压电能力的永久失效', { x: 896, y: 198, size: 23, fill: MEMS_COL.bad, weight: 700 });
+    T(cD, '• 强反向电场：把电畴硬扭回去', { x: 896, y: 244, size: 19, fill: MEMS_COL.chalk });
+    T(cD, '• 过大机械应力：超过晶粒/界面承受极限', { x: 896, y: 284, size: 19, fill: MEMS_COL.chalk });
+    T(cD, '• 长期老化：剩余极化随时间弛豫', { x: 896, y: 324, size: 19, fill: MEMS_COL.chalk });
+    T(cD, '• 温度超过居里点：铁电相 → 顺电相', { x: 896, y: 364, size: 19, fill: MEMS_COL.bad, weight: 600 });
+
+    const cC = chCard(p, 860, 416, 660, 254, MEMS_COL.elec, m('curie'));
+    show(cC, m('curie'), 0.45);
+    T(cC, '居里温度 Tc：工作温度上限', { x: 896, y: 464, size: 23, fill: MEMS_COL.elec, weight: 700 });
+    T(cC, '• Tc 以下：存在自发极化，可保持剩余极化', { x: 896, y: 508, size: 19, fill: MEMS_COL.chalk });
+    T(cC, '• Tc 以上：自发极化消失，材料变成顺电体', { x: 896, y: 548, size: 19, fill: MEMS_COL.chalk });
+    T(cC, '• 即使降温也不能自动恢复原有极化', { x: 896, y: 588, size: 19, fill: MEMS_COL.dim });
+    T(cC, '• 设计：温度、应力、驱动电场三重裕量。', { x: 896, y: 628, size: 19, fill: MEMS_COL.good, weight: 600 });
+  }],
+
+  ['constitutive', '压电本构方程与 d₃₁ / d₃₃', (m) => {
+    const p = panel(0);
+    chHeader(p, '04 · 压电本构 Constitutive Equations', 'D=dT+εE；逆压电严格写 s=ST+dᵀE；无外应力时 s₁=d₃₁E₃、s₃=d₃₃E₃');
+
+    const cL = chCard(p, 80, 150, 760, 520, MEMS_COL.elec, 0.15);
+    T(cL, '电学量与力学量的双向耦合', { x: 116, y: 200, size: 24, fill: MEMS_COL.elec, weight: 700 });
+    const gd = G(cL, { o: 0 });
+    T(gd, '正压电：D = d T + ε E', { x: 116, y: 270, size: 32, fill: MEMS_COL.hi, weight: 700 });
+    T(gd, '• D：电位移；T：应力；E：电场；d：压电系数矩阵', { x: 116, y: 322, size: 19, fill: MEMS_COL.chalk });
+    T(gd, '• 应力通过 d 产生电荷，同时电场通过 ε 贡献电位移', { x: 116, y: 362, size: 19, fill: MEMS_COL.chalk });
+    show(gd, m('direct'), 0.45);
+    const gc = G(cL, { o: 0 });
+    T(gc, '逆压电：s = S T + dᵀ E', { x: 116, y: 452, size: 32, fill: MEMS_COL.good, weight: 700 });
+    T(gc, '• s：应变；S：柔顺系数；上标 T 表示矩阵转置', { x: 116, y: 504, size: 19, fill: MEMS_COL.chalk });
+    T(gc, '• 课件原文 s=ST+dE 不够严格：6×3 的 d 必须转置后与 E 相乘', { x: 116, y: 546, size: 18, fill: MEMS_COL.bad, weight: 600 });
+    T(gc, '• 展开后的 6×3 矩阵本身正确，错在乘法写法。', { x: 116, y: 586, size: 18, fill: MEMS_COL.dim });
+    show(gc, m('converse'), 0.45);
+
+    const cR1 = chCard(p, 860, 150, 660, 250, MEMS_COL.good, 0.15);
+    T(cR1, '无外应力时：只看电场引起的应变', { x: 896, y: 200, size: 23, fill: MEMS_COL.good, weight: 700 });
+    const g31 = G(cR1, { o: 0 });
+    T(g31, 's₁ = d₃₁ E₃        s₃ = d₃₃ E₃', { x: 896, y: 266, size: 30, fill: MEMS_COL.hi, weight: 700 });
+    T(g31, '• 3 轴：极化方向（通常为厚度方向 z）', { x: 896, y: 318, size: 19, fill: MEMS_COL.chalk });
+    T(g31, '• d₃₁：横向应变（面内伸缩），悬臂梁弯曲常用', { x: 896, y: 356, size: 19, fill: MEMS_COL.chalk });
+    show(g31, m('d31'), 0.45);
+
+    const cR2 = chCard(p, 860, 416, 660, 254, MEMS_COL.purp, 0.15);
+    T(cR2, '怎么选 d₃₁ 还是 d₃₃？', { x: 896, y: 464, size: 23, fill: MEMS_COL.purp, weight: 700 });
+    T(cR2, '• d₃₁ 模式：电场与应变垂直，适合平行板弯曲/执行', { x: 896, y: 508, size: 19, fill: MEMS_COL.chalk });
+    T(cR2, '• d₃₃ 模式：电场与应变同向，适合共面电极与厚度伸缩', { x: 896, y: 548, size: 19, fill: MEMS_COL.chalk });
+    T(cR2, '• 下标 3 永远先指“输出/输入的电方向”，再指机械方向', { x: 896, y: 588, size: 18, fill: MEMS_COL.dim });
+    T(cR2, '• 不同材料的 d₃₁、d₃₃ 大小与符号都不同，不能混用。', { x: 896, y: 628, size: 18, fill: MEMS_COL.dim });
+  }],
+
+  ['bimorph', '双层压电悬臂梁：V 与 d₃₁ 怎样控制 δ', (m) => {
+    const p = panel(0);
+    chHeader(p, '05 · 双层压电悬臂梁 Bimorph', '压电层受弹性层约束 → 恒曲率弯曲；δ(l) 与 V、|d₃₁| 成正比');
+
+    const fig = memsPiezoBimorphExplorer(p, { x: 75, y: 170, w: 690, h: 470 });
+    put(fig.g, { o: 0 });
+    show(fig.g, 0.12, 0.45);
+    prog(q => fig.setVolt(-20 + q * 40), m('demo'), 4.0, io);
+    prog(q => fig.setD31(5 + q * 95), m('demo') + 4.3, 4.0, io);
+
+    const c1 = chCard(p, 800, 170, 720, 150, MEMS_COL.purp, m('demo'));
+    show(c1, m('demo'), 0.45);
+    T(c1, '压电层伸缩，被硅层约束成弯曲', { x: 836, y: 214, size: 22, fill: MEMS_COL.purp, weight: 700 });
+    T(c1, '• 上层：压电薄膜 t_p；下层：多晶硅 t_e', { x: 836, y: 254, size: 18.5, fill: MEMS_COL.chalk });
+    T(c1, '• V 反号 → 弯曲反向；|d₃₁| 增大 → δ 同比例增大', { x: 836, y: 292, size: 18.5, fill: MEMS_COL.dim });
+
+    const c2 = chCard(p, 800, 336, 720, 150, MEMS_COL.good, m('formula'));
+    show(c2, m('formula'), 0.45);
+    T(c2, '曲率来自“压电应变 + 弹性约束”', { x: 836, y: 380, size: 22, fill: MEMS_COL.good, weight: 700 });
+    T(c2, '• 八条假设核心：小变形、线弹性、理想粘结、纯弯曲', { x: 836, y: 418, size: 18, fill: MEMS_COL.chalk });
+    T(c2, '• 位移公式包含厚度、面积、模量与惯性矩；下标别混。', { x: 836, y: 454, size: 17.5, fill: MEMS_COL.dim });
+
+    const c3 = chCard(p, 800, 502, 720, 138, MEMS_COL.hi, m('example'));
+    show(c3, m('example'), 0.45);
+    T(c3, '例 7-1：V=10 V，|d₃₁|=5 pC/N → δ(l)≈2.78 μm', { x: 836, y: 546, size: 19.5, fill: MEMS_COL.hi, weight: 700 });
+    T(c3, '• ZnO：t_p=1 μm、E_p=160 GPa；poly-Si：t_e=2 μm、E_e=160 GPa', { x: 836, y: 582, size: 15.5, fill: MEMS_COL.chalk });
+    T(c3, '• l=500 μm、w=20 μm；δ ∝ V 且 δ ∝ |d₃₁|', { x: 836, y: 616, size: 17, fill: MEMS_COL.dim });
+  }],
+
+  ['q1', '随堂测验 1', () => {
+    const p = panel(0);
+    chHeader(p, '随堂测验 1 · 压电悬臂梁与三类归类', '把 V 调到 +20 V、|d₃₁| 调到 100 pC/N，使 δ>100 μm，再完成三行归类');
+    const fig = memsPiezoBimorphExplorer(p, { x: 750, y: 170, w: 690, h: 470 });
+    put(fig.g, { o: 0 });
+    show(fig.g, 0.1, 0.4);
+    fig.setVolt(4);
+    fig.setD31(20);
+    S.q1Fig = fig;
+  }, {
+    ask: done => quiz(Q1_CARD, [
+      {
+        id: 'c-bimorph-set',
+        prompt: ['把右侧调到 V=+20 V、|d₃₁|=100 pC/N，使末端位移 δ>100 μm。'],
+        build: (body, api) => {
+          const out = h('div', { style: 'margin-top:10px;font-size:19px;color:#f3c95c;font-weight:700' }, '');
+          body.appendChild(out);
+          const sync = () => {
+            const f = S.q1Fig;
+            out.textContent = `当前：V = ${f.getVolt() >= 0 ? '+' : ''}${f.getVolt()} V，|d₃₁| = ${f.getD31()} pC/N，δ(l) = ${f.getTipUm().toFixed(2)} μm`;
+          };
+          S.q1Fig.setVolt(4);
+          S.q1Fig.setD31(20);
+          sync();
+          let locked = false;
+          S.q1Fig.live(() => { if (!locked) sync(); });
+          return {
+            hint: '拖动左侧电压滑块到 +20 V；按 ↑ / ↓ 调 |d₃₁|（±5 pC/N），或直接拖右侧滑块。Enter 提交。',
+            reveal: () => { S.q1Fig.setVolt(20); S.q1Fig.setD31(100); sync(); },
+            check: () => {
+              const f = S.q1Fig, v = f.getVolt(), d = f.getD31(), tip = f.getTipUm();
+              const ok = v === 20 && d === 100 && tip > 100;
+              api.grade(ok, ok
+                ? `正确！V=+20 V、|d₃₁|=100 pC/N，δ(l)=${tip.toFixed(2)} μm；δ 与 V、|d₃₁| 都成正比。`
+                : `还不对：当前 V=${v} V、|d₃₁|=${d} pC/N，δ=${tip.toFixed(2)} μm。请调到 +20 V、100 pC/N。`, { right: ok ? 1 : 0, total: 1 });
+            },
+            lock: () => { locked = true; S.q1Fig.live(null); },
+            key: e => {
+              if (locked) return false;
+              const f = S.q1Fig;
+              if (e.key === 'ArrowRight') { f.setVolt(f.getVolt() + 2); sync(); return true; }
+              if (e.key === 'ArrowLeft') { f.setVolt(f.getVolt() - 2); sync(); return true; }
+              if (e.key === 'ArrowUp') { f.setD31(f.getD31() + 5); sync(); return true; }
+              if (e.key === 'ArrowDown') { f.setD31(f.getD31() - 5); sync(); return true; }
+              return false;
+            },
+          };
+        },
+      },
+      {
+        id: 'c-piezo-grid',
+        prompt: ['把三种对象与对应的压电性质归类：'],
+        build: grid(Q1_GRID_ROWS, Q1_GRID_COLS, { multi: false, text: true }),
+      },
+    ], done, '随堂测验 1'),
+  }],
+
+  ['example', '例 7-1：数值复算与误差精度', (m) => {
+    const p = panel(0);
+    chHeader(p, '06 · 例 7-1 精确复算', 'V=10 V、|d₃₁|=5 pC/N → δ(l)≈2.78 μm；分母第二项精确值 1.843×10⁻¹⁰');
+
+    const cTop = chCard(p, 80, 150, 1440, 132, MEMS_COL.elec, 0.15);
+    T(cTop, '双层压电悬臂梁末端位移公式（x=l 时）', { x: 116, y: 186, size: 20, fill: MEMS_COL.elec, weight: 700 });
+    T(cTop, 'δ(x) ≈ x² · d₃₁ · E₃ · (t_p+t_e) · A_eE_e · A_pE_p  ÷  { 4(A_eE_e+A_pE_p)(E_pI_p+E_eI_e) + (t_e+t_p)² A_eE_e A_pE_p }', { x: 116, y: 226, size: 18.5, fill: MEMS_COL.chalk, weight: 600 });
+    T(cTop, '其中 E₃=V/t_p；无外应力时，正压电与逆压电本构共同给出这一耦合弯曲结果。', { x: 116, y: 260, size: 16, fill: MEMS_COL.dim });
+
+    const cL = chCard(p, 80, 300, 760, 370, MEMS_COL.hi, m('plug'));
+    show(cL, m('plug'), 0.45);
+    T(cL, '代入例 7-1 的数值', { x: 116, y: 348, size: 23, fill: MEMS_COL.hi, weight: 700 });
+    T(cL, 'l=500 μm；w=20 μm；t_p=1 μm；t_e=2 μm；E_p=E_e=160 GPa；|d₃₁|=5 pC/N；V=10 V', { x: 116, y: 392, size: 17, fill: MEMS_COL.chalk });
+    T(cL, '→ δ(l) ≈ 0.05556 μm/(V·pC/N) × V × |d₃₁|', { x: 116, y: 444, size: 23, fill: MEMS_COL.hi, weight: 700 });
+    const gden = G(cL, { o: 0 });
+    T(gden, '分母 = 9.216×10⁻¹¹ + 1.843×10⁻¹⁰ = 2.7648×10⁻¹⁰', { x: 116, y: 498, size: 20, fill: MEMS_COL.chalk, weight: 600 });
+    T(gden, '※ 课件把第二项印成 1.83×10⁻¹⁰；精确为 1.843×10⁻¹⁰。', { x: 116, y: 540, size: 18, fill: MEMS_COL.bad, weight: 600 });
+    show(gden, m('denom'), 0.45);
+    const gres = G(cL, { o: 0 });
+    T(gres, 'V=10 V、|d₃₁|=5 pC/N → δ(l)≈2.78 μm', { x: 116, y: 608, size: 28, fill: MEMS_COL.good, weight: 700 });
+    show(gres, m('result'), 0.45);
+
+    const cR = chCard(p, 860, 300, 660, 370, MEMS_COL.purp, m('assume'));
+    show(cR, m('assume'), 0.45);
+    T(cR, '八条假设：公式的适用边界', { x: 896, y: 348, size: 23, fill: MEMS_COL.purp, weight: 700 });
+    T(cR, '① 小变形、微小转角             ⑤ 截面保持平面', { x: 896, y: 398, size: 18, fill: MEMS_COL.chalk });
+    T(cR, '② 线弹性、压电线性             ⑥ 纯弯曲、无轴向外力', { x: 896, y: 438, size: 18, fill: MEMS_COL.chalk });
+    T(cR, '③ 层间理想粘结、无滑移         ⑦ 忽略剪切变形', { x: 896, y: 478, size: 18, fill: MEMS_COL.chalk });
+    T(cR, '④ 各层等宽、材料参数恒定       ⑧ 忽略端部效应', { x: 896, y: 518, size: 18, fill: MEMS_COL.chalk });
+    T(cR, '• 满足这些条件时，δ 与 V、E₃ 成线性正比。', { x: 896, y: 574, size: 18, fill: MEMS_COL.good, weight: 600 });
+    T(cR, '• 大变形、残余应力、粘结缺陷或边缘效应 → 需有限元。', { x: 896, y: 616, size: 17, fill: MEMS_COL.dim });
+  }],
+
+  ['q2', '随堂测验 2', () => { panel(0); }, {
+    ask: done => quiz(Q2_CARD, [
+      {
+        id: 'c-example-blanks',
+        prompt: ['填出例 7-1 的末端位移，以及分母第二项的精确数值（乘 10⁻¹⁰）。'],
+        build: blanks([
+          {
+            parts: ['δ(l) ≈ ', { box: '2.78' }, ' μm'],
+            why: 'V=10 V、|d₃₁|=5 pC/N，代入得 δ(l)≈2.78 μm。',
+            hint: '比例系数 2.78 μm ÷ (10×5) = 0.05556 μm/(V·pC/N)，再乘 10×5。',
+          },
+          {
+            parts: ['分母第二项 = ', { box: '1.843' }, ' ×10⁻¹⁰'],
+            why: '精确值 1.843×10⁻¹⁰；课件印 1.83×10⁻¹⁰ 是截断误差，不影响 2.78 μm 的结论。',
+            hint: '系数末位是 3，不是 0：精确值 1.843，不要记成 1.83。',
+          },
+        ]),
+      },
+      {
+        id: 'c-poling-choice',
+        prompt: ['下列哪种做法能保持压电陶瓷的宏观压电性？'],
+        build: choice(
+          [
+            ['按规范高温强场极化，并让工作温度、应力和反向电场都低于失效边界'],
+            ['先加热到居里温度以上，再迅速冷却，压电性会自动恢复'],
+            ['长期施加很强的反向电场，让电畴排列得更整齐'],
+          ],
+          0,
+          '正确！压电陶瓷靠极化后的剩余极化工作；超过居里温度、过大应力、老化或强反向电场都会让电畴混乱而退极化。',
+          [
+            null,
+            '超过居里温度后自发极化消失，变成顺电体；冷却后不会自动恢复原来的极化取向。',
+            '强反向电场会强迫电畴反向甚至退极化，是失效条件之一，不是“整理得更整齐”。',
+          ]
+        ),
+      },
+    ], done, '随堂测验 2'),
+  }],
+
+  ['wrap', '本章小结', (m) => {
+    const p = panel(0);
+    chHeader(p, '本章核心回顾', '正逆压电、微观机理、极化与退极化、双层压电悬臂梁四句话');
+    const items = [
+      ['正压电：应力 → 电荷（传感）；逆压电：电场 → 应变（执行）；两者是同一耦合的互逆过程。', 'w1', MEMS_COL.elec],
+      ['微观：无中心对称晶格受力后正负电荷中心分离；Si 有反演中心，因此无压电性。', 'w2', MEMS_COL.good],
+      ['压电陶瓷需强场极化；强反向场、过应力、老化或超过居里点都会退极化。', 'w3', MEMS_COL.hi],
+      ['双层压电悬臂梁：δ∝V·d₃₁；例 7-1 在 10 V、5 pC/N 时 δ(l)≈2.78 μm。', 'w4', MEMS_COL.purp],
+    ];
+    items.forEach(([str, mkName, col], i) => {
+      const y = 208 + i * 130;
+      const g = G(p, { x: -20, y, o: 0 });
+      mk('rect', { x: 110, y: -44, width: 1400, height: 100, rx: 14, fill: '#243530', stroke: col, 'stroke-width': 2, 'stroke-opacity': 0.55 }, g);
+      mk('circle', { cx: 170, cy: 6, r: 25, fill: col }, g);
+      T(g, String(i + 1), { x: 170, y: 16, size: 26, fill: COL.board, weight: 700, anchor: 'middle' });
+      T(g, str, { x: 220, y: 14, size: 21, fill: MEMS_COL.chalk, weight: 600 });
+      tw(g, { o: 1, x: 0 }, m(mkName), 0.55, out);
+    });
+  }],
+
+  ['final1', '章节综合练习', () => { panel(0); }, {
+    ask: done => quiz(SCREEN, [
+      {
+        id: 'p-direct-inverse',
+        prompt: ['下列哪一项把正压电与逆压电的用途对应正确？'],
+        build: choice(
+          [
+            ['正压电：应力→电荷，用于传感；逆压电：电压→应变，用于执行器'],
+            ['正压电：电压→应变，用于执行器；逆压电：应力→电荷，用于传感'],
+            ['正压电与逆压电都只能把电压变成应变，不能做传感'],
+          ],
+          0,
+          '正确！正压电是把机械应力转成表面电荷/电压，适合传感器；逆压电是把电场转成应变/位移，适合执行器。',
+          [
+            null,
+            '两者的方向说反了：应力→电荷是正压电（传感），电场→应变是逆压电（执行）。',
+            '正压电完全可以做无源传感，例如压电加速度计、麦克风和触觉阵列。',
+          ]
+        ),
+      },
+      {
+        id: 'p-transpose-si',
+        prompt: ['关于逆压电本构和单晶硅，哪一项正确？'],
+        build: choice(
+          [
+            ['严格写 s=ST+dᵀE；单晶硅中心对称，正负电荷中心重合，无压电性'],
+            ['严格写 s=ST+dE，无需转置；单晶硅同样有压电性，只是比较弱'],
+            ['逆压电方程与矩阵转置无关；Si 的压电性取决于晶向'],
+          ],
+          0,
+          '正确！逆压电矩阵式应写 dᵀE（6×3 的 d 要转置）；Si 属金刚石结构、有反演中心，因此没有压电性，晶向也不能改变这一点。',
+          [
+            null,
+            '原课件漏了转置：6×3 的 d 不能直接与 3×1 的 E 相乘，必须用 dᵀ。另外单晶硅是中心对称的，无压电性。',
+            '矩阵维数要求 d 必须转置才能与 E 相乘；单晶硅的中心对称性是结构性质，不是晶向选择能改变的。',
+          ]
+        ),
+      },
+      {
+        id: 'p-disp-linear',
+        prompt: ['保持例 7-1 的结构与 |d₃₁|=5 不变，只把电压加倍。填出两种情况下的末端位移。'],
+        build: blanks(FINAL_DISP_ROWS),
+      },
+    ], done, '章节综合练习'),
+  }],
+
+  ['finish', '完成成绩单', () => { panel(0); }, { ask: finishCard }],
+].map(([id, title, run, extra]) => ({ id, title, run, ...extra }));
+
+boot();
+</script>
+</body>
+</html>

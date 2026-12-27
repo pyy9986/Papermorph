@@ -1,0 +1,439 @@
+<!doctype html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>第 15 章：微结构应力分析与压阻传感器典型应用</title>
+<link rel="icon" href="../../assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../lib/engine.css">
+<link rel="expect" href="#bar" blocking="render">
+</head>
+<body>
+<script src="../lib/engine.js"></script>
+<script src="../lib/mathjax.js"></script>
+<script src="../lib/mems.js"></script>
+<script src="audio/zh/timings.js"></script>
+<script>
+'use strict';
+const CHAPTER = { number: 15, title: '微结构应力分析与压阻传感器典型应用', minutes: 7, language: 'zh', next: '../ch16/' };
+
+const chHeader = (p, kicker, titleStr, t0 = 0.08) => {
+  const g = G(p, { o: 0, y: -8 });
+  T(g, kicker, { x: 84, y: 66, size: 19, fill: MEMS_COL.dim, weight: 600, anchor: 'start' });
+  T(g, titleStr, { x: 84, y: 108, size: 35, fill: MEMS_COL.chalk, weight: 700, anchor: 'start' });
+  tw(g, { o: 1, y: 0 }, t0, 0.45, out);
+  return g;
+};
+const chCard = (p, x, y, w, h, stroke = MEMS_COL.dim, t0 = 0.2) => {
+  const g = G(p, { o: 0, y: 12 });
+  mk('rect', { x, y, width: w, height: h, rx: 14, fill: '#243530', stroke, 'stroke-width': 2.2, 'stroke-opacity': 0.7 }, g);
+  tw(g, { o: 1, y: 0 }, t0, 0.45, out);
+  return g;
+};
+
+const Q1_CARD = { x: 48, y: 120, w: 685, cls: 'side' };
+const Q2_CARD = { x: 48, y: 165, w: 680, cls: 'side' };
+
+const FINAL_STRESS_ROWS = [
+  {
+    parts: ['沿薄方向 w 弯（w=6 μm）：σ = 6Fl/(t·w²) = ', { box: '1.67' }, ' GPa'],
+    why: '沿 w 弯时薄方向尺寸 w 在分母平方：6×1 mN×100 μm ÷ (10 μm×(6 μm)²) ≈ 1.67 GPa。',
+    hint: 'F=10⁻³ N、l=10⁻⁴ m、t=10×10⁻⁶ m、w=6×10⁻⁶ m；先算分母 t·w²。',
+  },
+  {
+    parts: ['沿 t 弯：σ = 6Fl/(w·t²) = ', { box: '1.0' }, ' GPa'],
+    why: '沿 t 弯时分母是 w·t² = 6 μm×(10 μm)²，结果 1.0 GPa；两个尺寸谁是弯曲平面内，谁就在分母平方。',
+    hint: '用 6×10⁻³×10⁻⁴ ÷ (6×10⁻⁶×10⁻¹⁰) 计算，注意单位换到 Pa 再换 GPa。',
+  },
+];
+
+const BEATS = [
+  ['intro', '把应力变成可读电阻', (m, D) => {
+    const p = panel(0);
+    const g = G(p, { o: 0, y: 20 });
+    T(g, 'UNIT 6 · 第 15 章', { x: 800, y: 235, size: 26, fill: MEMS_COL.good, weight: 700, anchor: 'middle' });
+    T(g, '微结构应力与压阻布放', { x: 800, y: 330, size: 66, fill: MEMS_COL.chalk, weight: 700, anchor: 'middle' });
+    T(g, '悬臂梁 · 方膜 · 加速度计 · 触觉与流速传感', { x: 800, y: 410, size: 28, fill: MEMS_COL.dim, weight: 500, anchor: 'middle' });
+    tw(g, { o: 1, y: 0 }, 0.15, 0.9, out);
+
+    const art = G(p, { x: 800, y: 580, o: 0 });
+    show(art, m('sub'), 0.45);
+    mk('rect', { x: -290, y: 46, width: 22, height: 82, fill: MEMS_COL.dim, 'fill-opacity': 0.45, stroke: MEMS_COL.dim, 'stroke-width': 2 }, art);
+    const beam = mk('rect', { x: -268, y: 60, width: 330, height: 28, rx: 4, fill: MEMS_COL.elec, 'fill-opacity': 0.34, stroke: MEMS_COL.elec, 'stroke-width': 2 }, art);
+    const gauge = mk('rect', { x: -250, y: 53, width: 68, height: 12, rx: 4, fill: MEMS_COL.hi, stroke: MEMS_COL.hi, 'stroke-width': 2 }, art);
+    T(art, '固定端应力最大：σmax = 6Fl/(wt²)', { x: -110, y: 140, size: 20, fill: MEMS_COL.chalk, weight: 700, anchor: 'middle' });
+    mk('rect', { x: 110, y: 44, width: 122, height: 122, rx: 6, fill: 'none', stroke: MEMS_COL.good, 'stroke-width': 3, 'stroke-dasharray': '6 4' }, art);
+    [[171, 45], [171, 165], [111, 105], [231, 105]].forEach(([x, y]) => mk('rect', { x: x - 12, y: y - 5, width: 24, height: 10, rx: 3, fill: MEMS_COL.mech }, art));
+    T(art, '方膜：四边中点', { x: 171, y: 194, size: 18, fill: MEMS_COL.good, weight: 700, anchor: 'middle' });
+    prog(q => { gauge.setAttribute('y', String(53 + q * 3)); beam.setAttribute('height', String(28 - q * 2)); }, m('sub') + 0.6, 2.4, io);
+  }],
+
+  ['beam', '悬臂梁：应力在哪里最大', (m) => {
+    const p = panel(0);
+    chHeader(p, '01 · 悬臂梁 Cantilever Stress', '固定端上/下表面应力最大；σmax=6Fl/(wt²)，沿长度线性降到自由端为零');
+
+    const fig = memsBeamStressExplorer(p, { x: 75, y: 170, w: 690, h: 470 });
+    put(fig.g, { o: 0 });
+    show(fig.g, 0.12, 0.45);
+    prog(q => fig.setForce(q * 200), m('force'), 3.2, io);
+    prog(q => fig.setPos(q), m('pos'), 3.2, io);
+
+    const c1 = chCard(p, 800, 170, 720, 150, MEMS_COL.hi, m('max'));
+    show(c1, m('max'), 0.45);
+    T(c1, '固定端最大：σmax = 6Fl/(wt²)', { x: 836, y: 214, size: 23, fill: MEMS_COL.hi, weight: 700 });
+    T(c1, '• 表面应变：smax = Flt/(2EI)；上表面拉、下表面压', { x: 836, y: 254, size: 18.5, fill: MEMS_COL.chalk });
+    T(c1, '• E=130 GPa，l=200 μm，w=20 μm，t=10 μm', { x: 836, y: 292, size: 18, fill: MEMS_COL.dim });
+
+    const c2 = chCard(p, 800, 336, 720, 150, MEMS_COL.mech, m('force'));
+    show(c2, m('force'), 0.45);
+    T(c2, '弯矩随位置线性减小', { x: 836, y: 380, size: 22, fill: MEMS_COL.mech, weight: 700 });
+    T(c2, '• σ(x) = 6F(l−x)/(wt²)：x=0 最大，x=l 为 0', { x: 836, y: 420, size: 18.5, fill: MEMS_COL.chalk });
+    T(c2, '• F 从 0→200 μN：σmax 从 0→120 MPa（线性）', { x: 836, y: 458, size: 18.5, fill: MEMS_COL.dim });
+
+    const c3 = chCard(p, 800, 502, 720, 138, MEMS_COL.good, m('pos'));
+    show(c3, m('pos'), 0.45);
+    T(c3, '压阻越靠固定端越灵敏', { x: 836, y: 546, size: 21, fill: MEMS_COL.good, weight: 700 });
+    T(c3, '• ↑↓ 调 F（±20 μN），←→ 移位置 x/l（±0.05）', { x: 836, y: 582, size: 17.5, fill: MEMS_COL.chalk });
+    T(c3, '• F=200 μN、x/l=0 时 σmax=120 MPa', { x: 836, y: 616, size: 17, fill: MEMS_COL.dim });
+  }],
+
+  ['placement', '压阻布放四图：哪些有效', (m) => {
+    const p = panel(0);
+    chHeader(p, '02 · 压阻布放四图对比', '固定端表面扩散/沉积有效；跨中性轴上下抵消、放自由端弯矩为零，均无效');
+
+    const ca = chCard(p, 80, 150, 700, 230, MEMS_COL.good, m('fixed'));
+    show(ca, m('fixed'), 0.45);
+    T(ca, '(a) 固定端表面扩散压阻', { x: 116, y: 196, size: 23, fill: MEMS_COL.good, weight: 700 });
+    mk('rect', { x: 130, y: 232, width: 22, height: 48, fill: MEMS_COL.dim, 'fill-opacity': 0.45, stroke: MEMS_COL.dim, 'stroke-width': 2 }, ca);
+    mk('rect', { x: 152, y: 242, width: 270, height: 28, rx: 4, fill: MEMS_COL.elec, 'fill-opacity': 0.32, stroke: MEMS_COL.elec, 'stroke-width': 2 }, ca);
+    mk('rect', { x: 162, y: 234, width: 70, height: 10, rx: 4, fill: MEMS_COL.mech, stroke: MEMS_COL.mech, 'stroke-width': 2 }, ca);
+    T(ca, '✓ 有效：固定端上表面应力最大，掺杂区紧贴表面', { x: 116, y: 314, size: 19, fill: MEMS_COL.chalk });
+    T(ca, '→ 扩散工艺把压阻做在梁表面，灵敏度最高', { x: 116, y: 352, size: 18, fill: MEMS_COL.dim });
+
+    const cb = chCard(p, 800, 150, 720, 230, MEMS_COL.good, m('fixed') + 0.2);
+    show(cb, m('fixed') + 0.2, 0.45);
+    T(cb, '(b) 固定端表面沉积压阻', { x: 836, y: 196, size: 23, fill: MEMS_COL.good, weight: 700 });
+    mk('rect', { x: 850, y: 232, width: 22, height: 48, fill: MEMS_COL.dim, 'fill-opacity': 0.45, stroke: MEMS_COL.dim, 'stroke-width': 2 }, cb);
+    mk('rect', { x: 872, y: 242, width: 270, height: 28, rx: 4, fill: MEMS_COL.elec, 'fill-opacity': 0.32, stroke: MEMS_COL.elec, 'stroke-width': 2 }, cb);
+    mk('rect', { x: 882, y: 236, width: 70, height: 8, rx: 3, fill: MEMS_COL.purp, stroke: MEMS_COL.purp, 'stroke-width': 2 }, cb);
+    T(cb, '✓ 有效：薄膜沉积在固定端表面，同样处于高应力区', { x: 836, y: 314, size: 19, fill: MEMS_COL.chalk });
+    T(cb, '→ 可用溅射/蒸镀，适合玻璃或 CMOS 后工艺集成', { x: 836, y: 352, size: 18, fill: MEMS_COL.dim });
+
+    const cc = chCard(p, 80, 398, 700, 272, MEMS_COL.bad, m('buried'));
+    show(cc, m('buried'), 0.45);
+    T(cc, '(c) 跨中性轴埋入：上拉下压抵消', { x: 116, y: 444, size: 23, fill: MEMS_COL.bad, weight: 700 });
+    mk('rect', { x: 130, y: 482, width: 22, height: 60, fill: MEMS_COL.dim, 'fill-opacity': 0.45, stroke: MEMS_COL.dim, 'stroke-width': 2 }, cc);
+    mk('rect', { x: 152, y: 492, width: 270, height: 40, rx: 4, fill: MEMS_COL.elec, 'fill-opacity': 0.28, stroke: MEMS_COL.elec, 'stroke-width': 2 }, cc);
+    mk('line', { x1: 160, y1: 512, x2: 416, y2: 512, stroke: MEMS_COL.hi, 'stroke-width': 2, 'stroke-dasharray': '7 5' }, cc);
+    mk('rect', { x: 184, y: 507, width: 84, height: 12, rx: 3, fill: MEMS_COL.bad, stroke: MEMS_COL.bad, 'stroke-width': 2 }, cc);
+    T(cc, '× 无效 #1：压阻跨越中性轴，上下两侧符号相反、相互抵消', { x: 116, y: 580, size: 18.5, fill: MEMS_COL.chalk });
+    T(cc, '→ 净电阻变化接近零，埋得再深、贴着高应力区也没有用', { x: 116, y: 618, size: 18, fill: MEMS_COL.dim });
+    T(cc, '⊗ 上表面受拉，下表面受压；中性轴处应力为零', { x: 116, y: 652, size: 17, fill: MEMS_COL.bad });
+
+    const cd = chCard(p, 800, 398, 720, 272, MEMS_COL.bad, m('freeend'));
+    show(cd, m('freeend'), 0.45);
+    T(cd, '(d) 放在自由端：弯矩为零', { x: 836, y: 444, size: 23, fill: MEMS_COL.bad, weight: 700 });
+    mk('rect', { x: 850, y: 482, width: 22, height: 60, fill: MEMS_COL.dim, 'fill-opacity': 0.45, stroke: MEMS_COL.dim, 'stroke-width': 2 }, cd);
+    mk('rect', { x: 872, y: 492, width: 270, height: 40, rx: 4, fill: MEMS_COL.elec, 'fill-opacity': 0.28, stroke: MEMS_COL.elec, 'stroke-width': 2 }, cd);
+    mk('rect', { x: 1076, y: 507, width: 60, height: 12, rx: 3, fill: MEMS_COL.bad, stroke: MEMS_COL.bad, 'stroke-width': 2 }, cd);
+    T(cd, '× 无效 #2：自由端弯矩 M=0，表面应力也近似为零', { x: 836, y: 580, size: 18.5, fill: MEMS_COL.chalk });
+    T(cd, '→ 放最末端，应变计再灵敏也没有可测的应变输入', { x: 836, y: 618, size: 18, fill: MEMS_COL.dim });
+    const rule = T(cd, '总则：放在“应力最大、符号单一”的表面，而不是零应力区', { x: 836, y: 652, size: 17, fill: MEMS_COL.good, weight: 700, o: 0 });
+    show(rule, m('rulepx'), 0.45);
+  }],
+
+  ['bending', '弯曲 vs 轴向拉伸：例 6-2', (m) => {
+    const p = panel(0);
+    chHeader(p, '03 · 弯曲应力放大与例 6-2', '同载荷下弯曲应力比轴向高 1–2 个数量级；弯曲平面内的尺寸在分母平方');
+
+    const cL = chCard(p, 80, 150, 780, 520, MEMS_COL.elec, 0.15);
+    T(cL, '例 6-2 · 同一根梁，三种受力', { x: 116, y: 198, size: 24, fill: MEMS_COL.elec, weight: 700 });
+    T(cL, 'l=100 μm，w=6 μm，t=10 μm，F=1 mN', { x: 116, y: 238, size: 19, fill: MEMS_COL.dim });
+    const ga = G(cL, { o: 0 });
+    T(ga, '① 纯轴向拉伸：σ = F/(w t)', { x: 116, y: 300, size: 23, fill: MEMS_COL.chalk, weight: 700 });
+    T(ga, '   = 1 mN ÷ (6 μm × 10 μm) = 16.7 MPa', { x: 150, y: 342, size: 22, fill: MEMS_COL.elec, weight: 600 });
+    show(ga, m('axial'), 0.45);
+    const gb = G(cL, { o: 0 });
+    T(gb, '② 沿薄方向 w 弯：σ = 6Fl/(t w²)', { x: 116, y: 402, size: 23, fill: MEMS_COL.good, weight: 700 });
+    T(gb, '   = 6×1 mN×100 μm ÷ (10 μm×6² μm²) ≈ 1.67 GPa', { x: 150, y: 444, size: 21, fill: MEMS_COL.good, weight: 600 });
+    T(gb, '③ 沿 t 弯：σ = 6Fl/(w t²) ≈ 1.0 GPa', { x: 116, y: 506, size: 23, fill: MEMS_COL.hi, weight: 700 });
+    T(gb, '→ 比轴向 16.7 MPa 高约 60–100 倍，量级完全不同！', { x: 116, y: 548, size: 20, fill: MEMS_COL.chalk });
+    show(gb, m('bend'), 0.45);
+    const gr = G(cL, { o: 0 });
+    T(gr, '物理法则：弯曲平面内的尺寸，在分母里是平方项', { x: 116, y: 612, size: 21, fill: MEMS_COL.good, weight: 700 });
+    show(gr, m('rule'), 0.45);
+
+    const cR = chCard(p, 900, 150, 620, 230, MEMS_COL.hi, m('axial'));
+    show(cR, m('axial'), 0.45);
+    T(cR, '为什么弯曲这么“划算”？', { x: 936, y: 198, size: 23, fill: MEMS_COL.hi, weight: 700 });
+    T(cR, '• 轴向：内力均匀分布在 wt 整个截面上', { x: 936, y: 242, size: 18.5, fill: MEMS_COL.chalk });
+    T(cR, '• 弯曲：外表面离中性轴最远，应变最大', { x: 936, y: 280, size: 18.5, fill: MEMS_COL.chalk });
+    T(cR, '• 同载荷下 σ∝Fl/(wt²)：梁越薄，表面应力反而越大', { x: 936, y: 318, size: 17.5, fill: MEMS_COL.dim });
+    T(cR, '  这份“放大”来自弯矩与截面几何，不是材料更硬。', { x: 936, y: 348, size: 17.5, fill: MEMS_COL.dim });
+
+    const cE = chCard(p, 900, 396, 620, 274, MEMS_COL.bad, m('check'));
+    show(cE, m('check'), 0.45);
+    T(cE, '课件笔误 · 例 6-2 分母写反', { x: 936, y: 444, size: 23, fill: MEMS_COL.bad, weight: 700 });
+    T(cE, '原课件实例 2、3 把 tw³/12 与 wt³/12 混写，下标也漏改。', { x: 936, y: 490, size: 18, fill: MEMS_COL.chalk });
+    T(cE, '正确：沿 w 弯 → 分母用 w²（配 t）→ 1.67 GPa', { x: 936, y: 534, size: 19, fill: MEMS_COL.good, weight: 600 });
+    T(cE, '正确：沿 t 弯 → 分母用 t²（配 w）→ 1.0 GPa', { x: 936, y: 576, size: 19, fill: MEMS_COL.good, weight: 600 });
+    T(cE, '判断法：弯曲的“薄方向”尺寸进入平方项，另一个尺寸是一次方。', { x: 936, y: 620, size: 18, fill: MEMS_COL.dim });
+    T(cE, '别死背 σ_case1 一类错误下标；先问“向哪个方向弯”。', { x: 936, y: 652, size: 17, fill: MEMS_COL.bad });
+  }],
+
+  ['q1', '随堂测验 1', () => {
+    const p = panel(0);
+    chHeader(p, '随堂测验 1 · 悬臂梁高敏区', '把 F 调到 200 μN、x/l 拖到 ≤0.05，使 ΔR/R > 4.3%，再选出最佳布放');
+    const fig = memsBeamStressExplorer(p, { x: 750, y: 170, w: 690, h: 470 });
+    put(fig.g, { o: 0 });
+    show(fig.g, 0.1, 0.4);
+    fig.setForce(100);
+    fig.setPos(0.10);
+    S.q1Fig = fig;
+  }, {
+    ask: done => quiz(Q1_CARD, [
+      {
+        id: 'c-beam-set',
+        prompt: ['把右侧载荷调到 200 μN、压阻位置 x/l≤0.05，使 ΔR/R 超过 4.3%。'],
+        build: (body, api) => {
+          const out = h('div', { style: 'margin-top:10px;font-size:19px;color:#f3c95c;font-weight:700' }, '');
+          body.appendChild(out);
+          const sync = () => {
+            const f = S.q1Fig;
+            out.textContent = `当前：F = ${f.getForce()} μN，x/l = ${f.getPos().toFixed(2)}，ΔR/R = ${f.getDeltaRPct().toFixed(2)}%`;
+          };
+          S.q1Fig.setForce(100);
+          S.q1Fig.setPos(0.10);
+          sync();
+          let locked = false;
+          S.q1Fig.live(() => { if (!locked) sync(); });
+          return {
+            hint: '拖动位置滑块到固定端，或按 ← / →（±0.05）；按 ↑ / ↓ 调载荷（±20 μN）。Enter 提交。',
+            reveal: () => { S.q1Fig.setForce(200); S.q1Fig.setPos(0); sync(); },
+            check: () => {
+              const f = S.q1Fig, F = f.getForce(), u = f.getPos(), d = f.getDeltaRPct();
+              const ok = F === 200 && u <= 0.05 && d > 4.3;
+              api.grade(ok, ok
+                ? `正确！F=200 μN、x/l=${u.toFixed(2)}，表面应力约 ${(0.6 * F * (1 - u)).toFixed(1)} MPa，ΔR/R=${d.toFixed(2)}%。`
+                : `还不对：当前 F=${F} μN、x/l=${u.toFixed(2)}、ΔR/R=${d.toFixed(2)}%。请把载荷加到 200 μN，并把压阻拖到固定端。`, { right: ok ? 1 : 0, total: 1 });
+            },
+            lock: () => { locked = true; S.q1Fig.live(null); },
+            key: e => {
+              if (locked) return false;
+              const f = S.q1Fig;
+              if (e.key === 'ArrowUp') { f.setForce(f.getForce() + 20); sync(); return true; }
+              if (e.key === 'ArrowDown') { f.setForce(f.getForce() - 20); sync(); return true; }
+              if (e.key === 'ArrowRight') { f.setPos(f.getPos() + 0.05); sync(); return true; }
+              if (e.key === 'ArrowLeft') { f.setPos(f.getPos() - 0.05); sync(); return true; }
+              return false;
+            },
+          };
+        },
+      },
+      {
+        id: 'c-best-placement',
+        prompt: ['下列哪一种压阻布放最有效？'],
+        build: choice(
+          [
+            ['固定端上表面，扩散或沉积一层压阻'],
+            ['跨中性轴埋入梁的中间，让上下都感受到应变'],
+            ['放在自由端最末端，离外力越近越好'],
+          ],
+          0,
+          '正确！固定端上表面弯矩最大、应力符号单一，压阻才有最大的相对电阻变化。',
+          [
+            null,
+            '跨中性轴埋入会上下拉压抵消，净输出接近零；这是无效布放 #1。',
+            '自由端弯矩为零，表面应力也近似为零；这是无效布放 #2。',
+          ]
+        ),
+      },
+    ], done, '随堂测验 1'),
+  }],
+
+  ['diaphragm', '方形压力膜：最大挠度与最大应力', (m) => {
+    const p = panel(0);
+    chHeader(p, '04 · 方形压力膜 Diaphragm', '中心最大挠度含 b⁴/(Et³)；最大应力在四边中点，σmax=β1 p b²/t²');
+
+    const cL = chCard(p, 80, 150, 760, 520, MEMS_COL.good, m('deflection'));
+    show(cL, m('deflection'), 0.45);
+    T(cL, '均布压力下的方膜：中心挠度最大', { x: 116, y: 200, size: 24, fill: MEMS_COL.good, weight: 700 });
+    mk('rect', { x: 170, y: 258, width: 250, height: 250, rx: 6, fill: MEMS_COL.elec, 'fill-opacity': 0.16, stroke: MEMS_COL.elec, 'stroke-width': 3 }, cL);
+    mk('rect', { x: 190, y: 278, width: 210, height: 210, rx: 4, fill: 'none', stroke: MEMS_COL.good, 'stroke-width': 2, 'stroke-dasharray': '7 5' }, cL);
+    for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) mk('circle', { cx: 214 + i * 54, cy: 302 + j * 54, r: 3, fill: MEMS_COL.hi, 'fill-opacity': 0.7 }, cL);
+    mk('circle', { cx: 295, cy: 383, r: 9, fill: MEMS_COL.hi }, cL);
+    T(cL, '中心挠度最大', { x: 295, y: 430, size: 18, fill: MEMS_COL.hi, weight: 700, anchor: 'middle' });
+    T(cL, '四条边固定', { x: 295, y: 542, size: 17, fill: MEMS_COL.dim, anchor: 'middle' });
+    T(cL, 'w_center = α p b⁴ / (E t³)', { x: 470, y: 300, size: 23, fill: MEMS_COL.hi, weight: 700 });
+    T(cL, '• 挠度看弯曲刚度：与 t 的三次方成反比', { x: 470, y: 352, size: 18, fill: MEMS_COL.chalk });
+    T(cL, '• b 越长越柔：挠度按 b⁴ 增长', { x: 470, y: 392, size: 18, fill: MEMS_COL.chalk });
+    T(cL, '• α 为与边界、泊松比有关的系数', { x: 470, y: 432, size: 18, fill: MEMS_COL.dim });
+
+    const cS = chCard(p, 860, 150, 660, 262, MEMS_COL.hi, m('stress'));
+    show(cS, m('stress'), 0.45);
+    T(cS, '最大应力不在中心，而在四边中点', { x: 896, y: 198, size: 22, fill: MEMS_COL.hi, weight: 700 });
+    T(cS, 'σmax = β1 p b² / t²   （四边中点）', { x: 896, y: 250, size: 23, fill: MEMS_COL.chalk, weight: 600 });
+    T(cS, 'σcenter = β2 p b² / t²   （中心）', { x: 896, y: 296, size: 22, fill: MEMS_COL.chalk, weight: 600 });
+    T(cS, '经典系数：β1 ≈ 0.308，β2 ≈ 0.138', { x: 896, y: 342, size: 20, fill: MEMS_COL.elec, weight: 600 });
+    T(cS, '→ 边缘中点应力是中心的两倍多', { x: 896, y: 382, size: 18, fill: MEMS_COL.dim });
+
+    const cW = chCard(p, 860, 428, 660, 242, MEMS_COL.good, m('layout'));
+    show(cW, m('layout'), 0.45);
+    T(cW, '压阻布在四边中点：两纵两横成全桥', { x: 896, y: 476, size: 22, fill: MEMS_COL.good, weight: 700 });
+    T(cW, '• 四边中点应力最大，且方向明确', { x: 896, y: 518, size: 18, fill: MEMS_COL.chalk });
+    T(cW, '• 对边两两配对，组成全桥：灵敏度 ×4、温漂抵消', { x: 896, y: 556, size: 18, fill: MEMS_COL.chalk });
+    T(cW, '⚠ 课件把 σmax 的 b² 误写成 b⁴：应力是 b²/t²，不是 b⁴/t²', { x: 896, y: 602, size: 17.5, fill: MEMS_COL.bad, weight: 700 });
+    T(cW, '只有中心挠度才用 b⁴/(E t³)；应力公式量纲必须是 Pa。', { x: 896, y: 640, size: 16.5, fill: MEMS_COL.dim });
+  }],
+
+  ['applications', '典型应用：加速度计、触觉与流速', (m) => {
+    const p = panel(0);
+    chHeader(p, '05 · 典型应用 Applications', '悬臂梁质量块加速度计、压力传感器、压阻陀螺、触觉阵列与仿生纤毛流速计');
+
+    const cL = chCard(p, 80, 150, 760, 520, MEMS_COL.elec, m('accel'));
+    show(cL, m('accel'), 0.45);
+    T(cL, '压阻加速度计：悬臂梁 + 质量块', { x: 116, y: 200, size: 24, fill: MEMS_COL.elec, weight: 700 });
+    mk('rect', { x: 132, y: 250, width: 22, height: 66, fill: MEMS_COL.dim, 'fill-opacity': 0.45, stroke: MEMS_COL.dim, 'stroke-width': 2 }, cL);
+    mk('rect', { x: 154, y: 264, width: 268, height: 28, rx: 4, fill: MEMS_COL.elec, 'fill-opacity': 0.32, stroke: MEMS_COL.elec, 'stroke-width': 2 }, cL);
+    mk('rect', { x: 168, y: 255, width: 66, height: 11, rx: 4, fill: MEMS_COL.hi }, cL);
+    mk('rect', { x: 422, y: 244, width: 78, height: 70, rx: 5, fill: MEMS_COL.purp, 'fill-opacity': 0.48, stroke: MEMS_COL.purp, 'stroke-width': 2 }, cL);
+    T(cL, '质量块 m', { x: 461, y: 285, size: 18, fill: MEMS_COL.chalk, weight: 700, anchor: 'middle' });
+    T(cL, 'a ↑', { x: 520, y: 268, size: 19, fill: MEMS_COL.mech, weight: 700 });
+    T(cL, 'ΔR/R = G · 6m(l+L/2)a / (E w t²)', { x: 116, y: 382, size: 25, fill: MEMS_COL.hi, weight: 700 });
+    T(cL, '• 惯性力让根部弯矩增大，表面压阻输出与加速度成正比', { x: 116, y: 430, size: 18.5, fill: MEMS_COL.chalk });
+    T(cL, '• 质量块在末端；l 为梁长，L 为质量块长度', { x: 116, y: 470, size: 18, fill: MEMS_COL.dim });
+    const gp = G(cL, { o: 0 });
+    T(gp, '典型指标', { x: 116, y: 534, size: 21, fill: MEMS_COL.good, weight: 700 });
+    T(gp, '• 分辨率 0.001 g · 量程 0–200 g', { x: 116, y: 576, size: 19, fill: MEMS_COL.chalk });
+    T(gp, '• 灵敏度 50 μV/(g·V_s) · 温漂 −0.2 ～ −0.3%/K', { x: 116, y: 616, size: 19, fill: MEMS_COL.chalk });
+    show(gp, m('perf'), 0.45);
+
+    const cR1 = chCard(p, 860, 150, 660, 250, MEMS_COL.good, m('more'));
+    show(cR1, m('more'), 0.45);
+    T(cR1, '还有哪些压阻 MEMS 器件？', { x: 896, y: 198, size: 23, fill: MEMS_COL.good, weight: 700 });
+    T(cR1, '• 音叉压阻陀螺：科里奥利力让振动方向偏转', { x: 896, y: 244, size: 18.5, fill: MEMS_COL.chalk });
+    T(cR1, '• 压力传感器：表面微加工 vs 体硅背腔 + 阳极键合', { x: 896, y: 284, size: 18.5, fill: MEMS_COL.chalk });
+    T(cR1, '• 扫描探针/微悬臂：把微小力、形貌变成电阻变化', { x: 896, y: 324, size: 18.5, fill: MEMS_COL.chalk });
+    T(cR1, '• 把电桥和温度补偿集成，是工程落地的关键', { x: 896, y: 364, size: 18, fill: MEMS_COL.dim });
+
+    const cR2 = chCard(p, 860, 416, 660, 254, MEMS_COL.purp, m('more') + 0.3);
+    show(cR2, m('more') + 0.3, 0.45);
+    T(cR2, '触觉与流速：从力的方向到流动', { x: 896, y: 464, size: 23, fill: MEMS_COL.purp, weight: 700 });
+    T(cR2, '• 正应力灵敏度 1.59 mV/Pa；剪应力 0.32 mV/kPa', { x: 896, y: 510, size: 18.5, fill: MEMS_COL.chalk });
+    T(cR2, '• 金属压阻流速传感器：流拖曳力让梁/膜变形', { x: 896, y: 550, size: 18.5, fill: MEMS_COL.chalk });
+    T(cR2, '• 仿生纤毛阵列：模拟毛细胞的流向与流速感知', { x: 896, y: 590, size: 18.5, fill: MEMS_COL.chalk });
+    T(cR2, '• 多轴触觉阵列 → 机器人指尖与电子皮肤', { x: 896, y: 630, size: 18, fill: MEMS_COL.dim });
+  }],
+
+  ['q2', '随堂测验 2', () => { panel(0); }, {
+    ask: done => quiz(Q2_CARD, [
+      {
+        id: 'c-diaphragm-blanks',
+        prompt: ['填出方膜公式中 b 和 t 的幂次：挠度与最大应力各是什么量级？'],
+        build: blanks([
+          {
+            parts: ['σmax = β1 · p · b', { box: '2' }, ' / t', { box: '2' }],
+            why: '最大应力 σmax = β1 p b²/t²，出现在四边中点；应力用 b²，不是 b⁴。',
+            hint: '应力的量纲是 Pa，p 是 N/m²；b²/t² 才是无量纲，因此 b 和 t 都是 2 次方。',
+          },
+          {
+            parts: ['w_center = α · p · b', { box: '4' }, ' / (E · t', { box: '3' }, ')'],
+            why: '中心挠度 w_center = α p b⁴/(E t³)，这里才是 b⁴ 和 t³。',
+            hint: '挠度是长度；p/E 无量纲，所以分子与分母的幂次差必须为 1：b⁴/t³。',
+          },
+        ]),
+      },
+      {
+        id: 'c-diaphragm-place',
+        prompt: ['方膜压力传感器的压阻，最应该布在哪里？'],
+        build: choice(
+          [
+            ['四条边的中点，两纵两横组成全桥'],
+            ['膜的正中心，因为中心挠度最大'],
+            ['膜的四个角，因为直角处最锋利'],
+          ],
+          0,
+          '正确！最大应力在四边中点（σmax=β1 p b²/t²）；压阻布在这里并两纵两横组成全桥，中心和角点都不是最大应力区。',
+          [
+            null,
+            '中心是最大挠度，但不是最大应力；中心应力只有 β2≈0.138，不到边缘的一半。',
+            '四个角是边界约束点，膜在此位移为零，不是最大弯曲应力区。',
+          ]
+        ),
+      },
+    ], done, '随堂测验 2'),
+  }],
+
+  ['wrap', '本章小结', (m) => {
+    const p = panel(0);
+    chHeader(p, '本章核心回顾', '悬臂梁应力、压阻布放、弯曲放大与方膜压力膜四句话');
+    const items = [
+      ['悬臂梁：固定端上/下表面应力最大，σmax=6Fl/(wt²)；自由端弯矩为零、应力为零。', 'w1', MEMS_COL.elec],
+      ['布放：固定端表面扩散/沉积有效；跨中性轴上下抵消、放自由端均无效。', 'w2', MEMS_COL.good],
+      ['弯曲：同载荷比轴向高 1–2 个数量级；弯曲平面内尺寸在分母平方（例 6-2：1.67 vs 1.0 GPa）。', 'w3', MEMS_COL.hi],
+      ['方膜：中心挠度 w=αpb⁴/(Et³)，最大应力在四边中点 σmax=β1pb²/t²；压阻两纵两横成全桥。', 'w4', MEMS_COL.purp],
+    ];
+    items.forEach(([str, mkName, col], i) => {
+      const y = 208 + i * 130;
+      const g = G(p, { x: -20, y, o: 0 });
+      mk('rect', { x: 110, y: -44, width: 1400, height: 100, rx: 14, fill: '#243530', stroke: col, 'stroke-width': 2, 'stroke-opacity': 0.55 }, g);
+      mk('circle', { cx: 170, cy: 6, r: 25, fill: col }, g);
+      T(g, String(i + 1), { x: 170, y: 16, size: 26, fill: COL.board, weight: 700, anchor: 'middle' });
+      T(g, str, { x: 220, y: 14, size: 21, fill: MEMS_COL.chalk, weight: 600 });
+      tw(g, { o: 1, x: 0 }, m(mkName), 0.55, out);
+    });
+  }],
+
+  ['final1', '章节综合练习', () => { panel(0); }, {
+    ask: done => quiz(SCREEN, [
+      {
+        id: 'p-bending-numbers',
+        prompt: ['例 6-2：l=100 μm、w=6 μm、t=10 μm、F=1 mN。填出沿 w 弯与沿 t 弯的表面应力（GPa）。'],
+        build: blanks(FINAL_STRESS_ROWS),
+      },
+      {
+        id: 'p-diaphragm-max',
+        prompt: ['均布压力 p 作用下的方形膜，最大弯曲应力出现在哪里？'],
+        build: choice(
+          [
+            ['四条边的中点，σmax=β1 p b²/t²'],
+            ['膜的中心，σmax=β1 p b⁴/t²'],
+            ['四个角点，σmax=β1 p b²/t²'],
+          ],
+          0,
+          '正确！最大应力在四边中点，σmax=β1 p b²/t²，β1≈0.308；中心挠度最大但中心应力只有 β2≈0.138 倍。',
+          [
+            null,
+            '中心是最大挠度处（w_center=αpb⁴/(Et³)），但最大应力不在中心；且应力的 b 指数是 2 不是 4。',
+            '四角是夹持边界、位移为零，不是最大弯曲应力区。',
+          ]
+        ),
+      },
+      {
+        id: 'p-invalid-placements',
+        prompt: ['哪一组压阻布放是无效的？原因分别是什么？'],
+        build: choice(
+          [
+            ['跨中性轴埋入（上下拉压抵消）＋放自由端（弯矩为零）'],
+            ['固定端上表面扩散（应力最大）＋固定端上表面沉积（应力最大）'],
+            ['四边中点两纵两横（应力最大）＋固定端表面（应力最大）'],
+          ],
+          0,
+          '正确！跨中性轴时上、下表面应变符号相反，电学贡献相互抵消；自由端弯矩为零，无法产生可测应变。',
+          [
+            null,
+            '这两种都是有效布放：固定端表面应力最大，扩散和沉积都能工作。',
+            '四边中点和固定端表面都是最大应力区，是设计上最想利用的位置，不是无效布放。',
+          ]
+        ),
+      },
+    ], done, '章节综合练习'),
+  }],
+
+  ['finish', '完成成绩单', () => { panel(0); }, { ask: finishCard }],
+].map(([id, title, run, extra]) => ({ id, title, run, ...extra }));
+
+boot();
+</script>
+</body>
+</html>

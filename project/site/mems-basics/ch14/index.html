@@ -1,0 +1,472 @@
+<!doctype html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>第 14 章：压阻效应起源、惠斯通电桥与硅压阻材料</title>
+<link rel="icon" href="../../assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../lib/engine.css">
+<link rel="expect" href="#bar" blocking="render">
+</head>
+<body>
+<script src="../lib/engine.js"></script>
+<script src="../lib/mathjax.js"></script>
+<script src="../lib/mems.js"></script>
+<script src="audio/zh/timings.js"></script>
+<script>
+'use strict';
+const CHAPTER = { number: 14, title: '压阻效应起源、惠斯通电桥与硅压阻材料', minutes: 7, language: 'zh', next: '../ch15/' };
+
+const chHeader = (p, kicker, titleStr, t0 = 0.08) => {
+  const g = G(p, { o: 0, y: -8 });
+  T(g, kicker, { x: 84, y: 66, size: 19, fill: MEMS_COL.dim, weight: 600, anchor: 'start' });
+  T(g, titleStr, { x: 84, y: 108, size: 35, fill: MEMS_COL.chalk, weight: 700, anchor: 'start' });
+  tw(g, { o: 1, y: 0 }, t0, 0.45, out);
+  return g;
+};
+const chCard = (p, x, y, w, h, stroke = MEMS_COL.dim, t0 = 0.2) => {
+  const g = G(p, { o: 0, y: 12 });
+  mk('rect', { x, y, width: w, height: h, rx: 14, fill: '#243530', stroke, 'stroke-width': 2.2, 'stroke-opacity': 0.7 }, g);
+  tw(g, { o: 1, y: 0 }, t0, 0.45, out);
+  return g;
+};
+
+const Q1_CARD = { x: 48, y: 120, w: 685, cls: 'side' };
+const Q2_CARD = { x: 48, y: 165, w: 680, cls: 'side' };
+
+const Q1_GRID_ROWS = [
+  { parts: ['金属应变片：几何效应主导'], ans: ['1'], why: '金属靠尺寸变化（1+2ν）主导，G 只有 0.8–3.0。' },
+  { parts: ['单晶硅：载流子迁移率变化'], ans: ['2'], why: '半导体压阻主要来自电阻率 ρ 的变化，单晶硅 G 可达 100–200。' },
+  { parts: ['p-Si〈110〉纵向：G≈120.6'], ans: ['3'], why: 'πl = (6.6−1.1+138.1)/2×10⁻¹¹ = 71.8×10⁻¹¹ Pa⁻¹，乘 168 GPa 得 120.6。' },
+];
+const Q1_GRID_COLS = [
+  ['1', '金属应变片', MEMS_COL.elec, '1'],
+  ['2', '单晶硅', MEMS_COL.hi, '2'],
+  ['3', 'p-Si〈110〉', MEMS_COL.good, '3'],
+];
+
+const FINAL_FORMULA_ROWS = [
+  {
+    parts: ['p-Si〈110〉纵向：πl = (6.6 − 1.1 + 138.1) ÷ 2 = ', { box: '71.8' }, ' ×10⁻¹¹ Pa⁻¹'],
+    why: 'p 型单晶硅沿〈110〉纵向：πl = (π11+π12+π44)/2 = (6.6−1.1+138.1)/2 = 71.8（×10⁻¹¹ Pa⁻¹）。',
+    hint: '先把三个数相加，69.6 + 138.1 = 207.6，再除以 2。',
+  },
+  {
+    parts: ['〈111〉纵向：πl = (π11 + 2π12 + 2π44) ÷ ', { box: '3' }],
+    why: '〈111〉纵向压阻系数的分母是 3，不是课件笔误里的 2；πl = (π11+2π12+2π44)/3。',
+    hint: '标准公式有三个方向的平均，分母是 3。',
+  },
+];
+
+const BEATS = [
+  ['intro', '压阻效应与惠斯通电桥', (m, D) => {
+    const p = panel(0);
+    const g = G(p, { o: 0, y: 20 });
+    T(g, 'UNIT 6 · 第 14 章', { x: 800, y: 235, size: 26, fill: MEMS_COL.good, weight: 700, anchor: 'middle' });
+    T(g, '压阻效应与硅压阻材料', { x: 800, y: 330, size: 66, fill: MEMS_COL.chalk, weight: 700, anchor: 'middle' });
+    T(g, '应变 → 电阻变化 → 惠斯通电桥 → 可读电压', { x: 800, y: 410, size: 28, fill: MEMS_COL.dim, weight: 500, anchor: 'middle' });
+    tw(g, { o: 1, y: 0 }, 0.15, 0.9, out);
+
+    const art = G(p, { x: 800, y: 580, o: 0 });
+    show(art, m('sub'), 0.45);
+    const bx = -86, by = 46, r = 62;
+    const pts = [[bx, by - r], [bx + r, by], [bx, by + r], [bx - r, by], [bx, by - r]];
+    const wire = path(art, `M${pts[0][0]} ${pts[0][1]} ` + pts.slice(1).map(p => `L${p[0]} ${p[1]}`).join(' '), { fill: 'none', stroke: MEMS_COL.hi, 'stroke-width': 4, 'stroke-linejoin': 'round' }, { d: 0 });
+    draw(wire, m('sub') + 0.25, 1.1);
+    mk('circle', { cx: bx, cy: by, r: 8, fill: MEMS_COL.elec }, art);
+    T(art, 'ΔV', { x: bx, y: by + 5, size: 13, fill: COL.board, weight: 700, anchor: 'middle' });
+    T(art, '压阻全桥', { x: bx, y: by + r + 38, size: 19, fill: MEMS_COL.dim, weight: 600, anchor: 'middle' });
+    const bar = mk('rect', { x: 40, y: 48, width: 250, height: 22, rx: 8, fill: MEMS_COL.elec, 'fill-opacity': 0.35, stroke: MEMS_COL.elec, 'stroke-width': 2 }, art);
+    const gauge = mk('rect', { x: 140, y: 37, width: 60, height: 44, rx: 6, fill: MEMS_COL.mech, 'fill-opacity': 0.7, stroke: MEMS_COL.mech, 'stroke-width': 2 }, art);
+    T(art, '悬臂梁表面压阻：ΔR/R = G·s', { x: 165, y: 122, size: 20, fill: MEMS_COL.chalk, weight: 700, anchor: 'middle' });
+    prog(q => { bar.setAttribute('width', String(250 - q * 22)); gauge.setAttribute('x', String(140 - q * 16)); }, m('sub') + 0.9, 2.6, io);
+  }],
+
+  ['origin', '压阻效应的起源', (m) => {
+    const p = panel(0);
+    chHeader(p, '01 · 压阻效应 Piezoresistance', '1856 年开尔文勋爵发现：应变改变电阻；半导体靠 ρ 的变化远胜几何效应');
+
+    const top = chCard(p, 80, 150, 1440, 160, MEMS_COL.hi, 0.15);
+    T(top, '从电阻定律到压阻方程', { x: 116, y: 194, size: 23, fill: MEMS_COL.hi, weight: 700 });
+    T(top, 'R = ρ l / A', { x: 116, y: 244, size: 29, fill: MEMS_COL.chalk, weight: 700 });
+    const ge = G(top, { o: 0 });
+    T(ge, 'ΔR / R = G · (ΔL / L) = G · s', { x: 480, y: 244, size: 29, fill: MEMS_COL.hi, weight: 700 });
+    T(ge, 'G ≈ π E：半导体的压阻系数 π 与杨氏模量 E 一起决定灵敏度', { x: 1060, y: 236, size: 18, fill: MEMS_COL.elec, weight: 600 });
+    T(ge, 'Δρ/ρ = π∥σ∥ + π⊥σ⊥', { x: 1060, y: 272, size: 19, fill: MEMS_COL.good, weight: 600 });
+    show(ge, m('eq'), 0.45);
+
+    const c1 = chCard(p, 80, 335, 700, 335, MEMS_COL.elec, m('geom'));
+    show(c1, m('geom'), 0.5);
+    T(c1, '金属应变片：几何效应为主', { x: 116, y: 386, size: 24, fill: MEMS_COL.elec, weight: 700 });
+    T(c1, 'G = 0.8 – 3.0', { x: 116, y: 442, size: 37, fill: MEMS_COL.chalk, weight: 700 });
+    T(c1, '• 长度变长、截面变细，主导项是 1 + 2ν', { x: 116, y: 494, size: 19, fill: MEMS_COL.chalk });
+    T(c1, '• 溅射工艺简单、线性好、温度系数容易控制', { x: 116, y: 534, size: 19, fill: MEMS_COL.chalk });
+    T(c1, '• 但灵敏度只有个位数，微弱应变信号难直接读出', { x: 116, y: 574, size: 19, fill: MEMS_COL.dim });
+    T(c1, '• 因此它更适合大应变、低成本、宽量程场景', { x: 116, y: 614, size: 18, fill: MEMS_COL.dim });
+
+    const c2 = chCard(p, 800, 335, 720, 335, MEMS_COL.good, m('semi'));
+    show(c2, m('semi'), 0.5);
+    T(c2, '半导体硅：晶格变形改变载流子', { x: 836, y: 386, size: 24, fill: MEMS_COL.good, weight: 700 });
+    T(c2, '单晶硅 G ≈ 100 – 200', { x: 836, y: 442, size: 34, fill: MEMS_COL.chalk, weight: 700 });
+    T(c2, '• 能带与有效质量变化 → Δρ/ρ 远大于几何项', { x: 836, y: 494, size: 19, fill: MEMS_COL.chalk });
+    T(c2, '• 多晶硅 / 非晶硅：G ≈ 20 – 40，牺牲灵敏度换稳定', { x: 836, y: 534, size: 19, fill: MEMS_COL.chalk });
+    T(c2, '• G ≈ πE：压阻系数随晶向、掺杂、温度变化', { x: 836, y: 574, size: 19, fill: MEMS_COL.good, weight: 600 });
+    T(c2, '• 一句话：金属靠“变形”，硅靠“电阻率本身改变”', { x: 836, y: 614, size: 19, fill: MEMS_COL.dim });
+  }],
+
+  ['materials', '晶向选择：π 与 G', (m) => {
+    const p = panel(0);
+    chHeader(p, '02 · 硅晶向压阻系数', '纵向 πl、横向 πt 随晶向不同；〈111〉纵向公式的分母是 3，不是课件误印的 2');
+
+    const c1 = chCard(p, 80, 150, 760, 520, MEMS_COL.elec, m('metal'));
+    T(c1, '金属 vs 硅：先看谁在主导', { x: 116, y: 200, size: 24, fill: MEMS_COL.elec, weight: 700 });
+    T(c1, '金属：G = 0.8–3.0', { x: 116, y: 254, size: 23, fill: MEMS_COL.chalk, weight: 700 });
+    T(c1, '几何项 1 + 2ν 为主，工艺简单，灵敏度低', { x: 116, y: 292, size: 18, fill: MEMS_COL.dim });
+    const gs = G(c1, { o: 0 });
+    T(gs, '单晶硅：压阻系数有晶向选择性', { x: 116, y: 354, size: 24, fill: MEMS_COL.good, weight: 700 });
+    T(gs, 'Δρ/ρ = π∥ σ∥ + π⊥ σ⊥', { x: 116, y: 410, size: 29, fill: MEMS_COL.hi, weight: 700 });
+    T(gs, 'p-Si〈110〉纵向：πl = 71.8×10⁻¹¹ Pa⁻¹，G ≈ 120.6', { x: 116, y: 466, size: 21, fill: MEMS_COL.chalk, weight: 600 });
+    T(gs, '横向 πt = −66.3×10⁻¹¹ Pa⁻¹：与纵向近乎等大反号', { x: 116, y: 506, size: 20, fill: MEMS_COL.elec, weight: 600 });
+    T(gs, '→ 两纵两横布成全桥，四臂都能贡献差分输出', { x: 116, y: 546, size: 20, fill: MEMS_COL.good, weight: 600 });
+    T(gs, 'n 型硅的 π44 小，p 型硅的 π44 大；选型先看导电类型', { x: 116, y: 600, size: 18, fill: MEMS_COL.dim });
+    show(gs, m('silicon'), 0.5);
+
+    const c2 = chCard(p, 860, 150, 660, 520, MEMS_COL.good, m('si'));
+    show(c2, m('si'), 0.5);
+    T(c2, '表 6-2 · 晶向压阻系数', { x: 896, y: 200, size: 24, fill: MEMS_COL.good, weight: 700 });
+    T(c2, '晶向', { x: 900, y: 254, size: 18, fill: MEMS_COL.dim, weight: 700 });
+    T(c2, '纵向 πl', { x: 1020, y: 254, size: 18, fill: MEMS_COL.good, weight: 700 });
+    T(c2, '横向 πt', { x: 1310, y: 254, size: 18, fill: MEMS_COL.elec, weight: 700 });
+    T(c2, '〈100〉', { x: 900, y: 310, size: 23, fill: MEMS_COL.chalk, weight: 700 });
+    T(c2, 'π11', { x: 1020, y: 310, size: 25, fill: MEMS_COL.chalk });
+    T(c2, 'π12', { x: 1310, y: 310, size: 25, fill: MEMS_COL.chalk });
+    T(c2, '〈110〉', { x: 900, y: 374, size: 23, fill: MEMS_COL.chalk, weight: 700 });
+    T(c2, '(π11+π12+π44) / 2', { x: 1020, y: 374, size: 22, fill: MEMS_COL.good, weight: 600 });
+    T(c2, '(π11+π12−π44) / 2', { x: 1310, y: 374, size: 21, fill: MEMS_COL.elec, weight: 600 });
+    T(c2, '〈111〉', { x: 900, y: 446, size: 23, fill: MEMS_COL.chalk, weight: 700 });
+    T(c2, '(π11+2π12+2π44) / 3', { x: 1020, y: 446, size: 22, fill: MEMS_COL.hi, weight: 600 });
+    T(c2, '—', { x: 1310, y: 446, size: 22, fill: MEMS_COL.dim });
+    T(c2, '勘误：〈111〉纵向分母是 3；课件印成 2 属于笔误。', { x: 896, y: 518, size: 19, fill: MEMS_COL.bad, weight: 700 });
+    T(c2, '单位统一：π 为 10⁻¹¹ Pa⁻¹；G 无量纲。', { x: 896, y: 556, size: 18, fill: MEMS_COL.dim });
+    T(c2, '记法：〈〉是晶向，{ } 是晶面，别混用。', { x: 896, y: 592, size: 18, fill: MEMS_COL.dim });
+  }],
+
+  ['explorer', '交互仿真：压阻惠斯通电桥', (m) => {
+    const p = panel(0);
+    chHeader(p, '03 · 交互仿真 Wheatstone Bridge', '可调应变 s 与桥型：观察四臂反号、×1/×2/×4 输出和共模温漂抵消');
+
+    const fig = memsPiezoResistBridge(p, { x: 75, y: 170, w: 690, h: 470 });
+    put(fig.g, { o: 0 });
+    show(fig.g, 0.12, 0.45);
+    fig.setBridge(1);
+    prog(q => fig.setBridge(q < 0.34 ? 1 : (q < 0.67 ? 2 : 4)), m('full'), 3.2, io);
+    prog(q => fig.setStrain(-0.20 + q * 0.40), m('strain'), 4.5, io);
+
+    const c1 = chCard(p, 800, 170, 720, 150, MEMS_COL.elec, m('bridge'));
+    show(c1, m('bridge'), 0.45);
+    T(c1, 'p-Si〈110〉：G = 120.6，Vdd = 5.0 V', { x: 836, y: 214, size: 22, fill: MEMS_COL.elec, weight: 700 });
+    T(c1, '• s = +0.05% → ΔR/R = G·s = +0.603%', { x: 836, y: 254, size: 19, fill: MEMS_COL.chalk });
+    T(c1, '• 全桥 ΔV/Vdd = ΔR/R → 输出 603 mV', { x: 836, y: 292, size: 19, fill: MEMS_COL.hi, weight: 600 });
+
+    const c2 = chCard(p, 800, 336, 720, 150, MEMS_COL.good, m('full'));
+    show(c2, m('full'), 0.45);
+    T(c2, '四臂对称反号：输出 ×4', { x: 836, y: 380, size: 22, fill: MEMS_COL.good, weight: 700 });
+    T(c2, '• 1/4 桥：×1；半桥：×2；全桥：×4', { x: 836, y: 420, size: 19, fill: MEMS_COL.chalk });
+    T(c2, '• 温度同向漂移在差分输出中抵消', { x: 836, y: 458, size: 19, fill: MEMS_COL.dim });
+
+    const c3 = chCard(p, 800, 502, 720, 138, MEMS_COL.hi, m('strain'));
+    show(c3, m('strain'), 0.45);
+    T(c3, '拖动看线性：s 从 −0.20% 到 +0.20%', { x: 836, y: 546, size: 21, fill: MEMS_COL.hi, weight: 700 });
+    T(c3, '• 斜率正比于 G 与桥型倍率；上下键切桥型', { x: 836, y: 584, size: 18, fill: MEMS_COL.chalk });
+    T(c3, '• 示例：s=+0.10%、全桥时读数为 603 mV', { x: 836, y: 618, size: 17, fill: MEMS_COL.dim });
+  }],
+
+  ['bridge', '惠斯通电桥：为什么用全桥', (m) => {
+    const p = panel(0);
+    chHeader(p, '04 · 惠斯通电桥 Wheatstone Bridge', '单臂 1/4 桥只读四分之一；全桥四臂反号放大 4 倍，并补偿共模温漂');
+
+    const c1 = chCard(p, 80, 150, 760, 520, MEMS_COL.elec, 0.15);
+    T(c1, '电桥先平衡，再读微小失衡', { x: 116, y: 200, size: 24, fill: MEMS_COL.elec, weight: 700 });
+    const gq = G(c1, { o: 0 });
+    T(gq, 'ΔV = ( R2/(R1+R2) − R4/(R3+R4) ) · Vdd', { x: 116, y: 258, size: 25, fill: MEMS_COL.chalk, weight: 600 });
+    T(gq, '单臂 1/4 桥（初始 R1=R2=R3=R4=R）：', { x: 116, y: 322, size: 20, fill: MEMS_COL.hi, weight: 700 });
+    T(gq, 'Vout = 1/2 · (−ΔR)/(2R+ΔR) · Vin ≈ −1/4 · (ΔR/R) · Vin', { x: 116, y: 370, size: 23, fill: MEMS_COL.chalk, weight: 600 });
+    T(gq, '→ 只有一只电阻变化，输出被 1/4 系数“打折”。', { x: 116, y: 412, size: 19, fill: MEMS_COL.dim });
+    T(gq, '例：ΔR/R = 0.603%，Vdd = 5 V → 幅度约 7.54 mV', { x: 116, y: 462, size: 20, fill: MEMS_COL.elec, weight: 600 });
+    show(gq, m('quarter'), 0.45);
+
+    const gb = G(c1, { o: 0 });
+    T(gb, '平衡条件：R1R4 = R2R3；调零后再加应变。', { x: 116, y: 522, size: 20, fill: MEMS_COL.good, weight: 600 });
+    T(gb, '差分放大器只放大“差”：同向温漂被当作共模抑制。', { x: 116, y: 566, size: 19, fill: MEMS_COL.dim });
+    T(gb, '桥臂方向决定符号；仿真读数按幅度展示。', { x: 116, y: 610, size: 17, fill: MEMS_COL.dim });
+    show(gb, m('balance'), 0.45);
+
+    const c2 = chCard(p, 860, 150, 660, 250, MEMS_COL.good, m('fullbridge'));
+    show(c2, m('fullbridge'), 0.45);
+    T(c2, '全桥：四臂都参与，输出 ×4', { x: 896, y: 200, size: 24, fill: MEMS_COL.good, weight: 700 });
+    T(c2, '四个电阻对称反号：R1,R4 增；R2,R3 减', { x: 896, y: 246, size: 19, fill: MEMS_COL.chalk });
+    T(c2, 'ΔV / Vdd = ΔR / R', { x: 896, y: 300, size: 29, fill: MEMS_COL.hi, weight: 700 });
+    T(c2, '→ s=+0.10%，ΔR/R=1.206%，5 V 全桥约 60.3 mV', { x: 896, y: 350, size: 19, fill: MEMS_COL.chalk });
+
+    const c3 = chCard(p, 860, 416, 660, 254, MEMS_COL.purp, m('fullbridge') + 0.4);
+    show(c3, m('fullbridge') + 0.4, 0.45);
+    T(c3, '温漂为什么能抵消？', { x: 896, y: 464, size: 23, fill: MEMS_COL.purp, weight: 700 });
+    T(c3, '• 温度升高 → 四个电阻同时同向漂移', { x: 896, y: 508, size: 19, fill: MEMS_COL.chalk });
+    T(c3, '• 差分输出取 (R2/(R1+R2)−R4/(R3+R4))', { x: 896, y: 546, size: 18, fill: MEMS_COL.chalk });
+    T(c3, '• 两路同向变化在相减中消去，共模被抑制', { x: 896, y: 584, size: 18, fill: MEMS_COL.chalk });
+    T(c3, '• 若四臂温度不一致或掺杂差异大，补偿并不完美', { x: 896, y: 622, size: 17, fill: MEMS_COL.dim });
+  }],
+
+  ['q1', '随堂测验 1', () => {
+    const p = panel(0);
+    chHeader(p, '随堂测验 1 · 电桥操作与材料归类', '把右侧仿真调到 s=+0.10% 的全桥输出 ≥600 mV，再完成三行归类');
+    const fig = memsPiezoResistBridge(p, { x: 750, y: 170, w: 690, h: 470 });
+    put(fig.g, { o: 0 });
+    show(fig.g, 0.1, 0.4);
+    fig.setStrain(0.02);
+    fig.setBridge(1);
+    S.q1Fig = fig;
+  }, {
+    ask: done => quiz(Q1_CARD, [
+      {
+        id: 'c-bridge-set',
+        prompt: ['把右侧仿真调到 ', $tex('s=+0.10\\%,'), ' 电桥切到全桥，使输出 ≥ 600 mV。'],
+        build: (body, api) => {
+          const out = h('div', { style: 'margin-top:10px;font-size:19px;color:#f3c95c;font-weight:700' }, '');
+          body.appendChild(out);
+          const modeName = v => v === 1 ? '1/4 桥' : (v === 2 ? '半桥' : '全桥');
+          const sync = () => {
+            const f = S.q1Fig;
+            out.textContent = `当前：s = ${f.getStrain() >= 0 ? '+' : ''}${f.getStrain().toFixed(2)}%，${modeName(f.getBridge())}，ΔV = ${f.getVoutMv().toFixed(1)} mV`;
+          };
+          S.q1Fig.setStrain(0.02);
+          S.q1Fig.setBridge(1);
+          sync();
+          let locked = false;
+          S.q1Fig.live(() => { if (!locked) sync(); });
+          return {
+            hint: '拖动应变滑块，或按 ← / →（±0.02%）；按 ↑ / ↓ 切 1/4 桥 → 半桥 → 全桥。Enter 提交。',
+            reveal: () => { S.q1Fig.setStrain(0.10); S.q1Fig.setBridge(4); sync(); },
+            check: () => {
+              const f = S.q1Fig, s = f.getStrain(), m = f.getBridge(), v = f.getVoutMv();
+              const ok = m === 4 && s > 0 && v >= 600;
+              api.grade(ok, ok
+                ? `正确！s = +${s.toFixed(2)}%，全桥输出 ${v.toFixed(1)} mV；ΔV/Vdd = ΔR/R，输出是 1/4 桥的 4 倍。`
+                : `还不对：当前 s = ${s >= 0 ? '+' : ''}${s.toFixed(2)}%，${modeName(m)}，ΔV = ${v.toFixed(1)} mV。请调到 +0.10% 的全桥。`, { right: ok ? 1 : 0, total: 1 });
+            },
+            lock: () => { locked = true; S.q1Fig.live(null); },
+            key: e => {
+              if (locked) return false;
+              const f = S.q1Fig, modes = [1, 2, 4];
+              if (e.key === 'ArrowRight') { f.setStrain(f.getStrain() + 0.02); sync(); return true; }
+              if (e.key === 'ArrowLeft') { f.setStrain(f.getStrain() - 0.02); sync(); return true; }
+              if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
+                const k = modes.indexOf(f.getBridge());
+                f.setBridge(modes[(k + (e.key === 'ArrowUp' ? 1 : 2)) % 3]);
+                sync(); return true;
+              }
+              return false;
+            },
+          };
+        },
+      },
+      {
+        id: 'c-material-grid',
+        prompt: ['把三类对象与它们的压阻特征对应起来：'],
+        build: grid(Q1_GRID_ROWS, Q1_GRID_COLS, { multi: false, text: true }),
+      },
+    ], done, '随堂测验 1'),
+  }],
+
+  ['coeff', '压阻系数表与例 6-1', (m) => {
+    const p = panel(0);
+    chHeader(p, '05 · TABLE 6.1 与例 6-1', 'p 型硅 π44 大；沿〈110〉纵向 πl=71.8×10⁻¹¹ Pa⁻¹，G=πlE=120.6');
+
+    const c1 = chCard(p, 80, 150, 800, 520, MEMS_COL.elec, 0.15);
+    T(c1, 'TABLE 6.1 · 单晶硅压阻系数', { x: 116, y: 198, size: 23, fill: MEMS_COL.elec, weight: 700 });
+    T(c1, '单位：10⁻¹¹ Pa⁻¹', { x: 812, y: 198, size: 17, fill: MEMS_COL.dim, anchor: 'end' });
+    T(c1, '类型 / 电阻率', { x: 118, y: 254, size: 17, fill: MEMS_COL.dim, weight: 700 });
+    T(c1, 'π11', { x: 420, y: 254, size: 17, fill: MEMS_COL.dim, weight: 700 });
+    T(c1, 'π12', { x: 554, y: 254, size: 17, fill: MEMS_COL.dim, weight: 700 });
+    T(c1, 'π44', { x: 690, y: 254, size: 17, fill: MEMS_COL.dim, weight: 700 });
+    const gp = G(c1, { o: 0 });
+    T(gp, 'p 型 · 7.8 Ω·cm', { x: 118, y: 318, size: 23, fill: MEMS_COL.hi, weight: 700 });
+    T(gp, '+6.6', { x: 420, y: 318, size: 25, fill: MEMS_COL.chalk, weight: 600 });
+    T(gp, '−1.1', { x: 554, y: 318, size: 25, fill: MEMS_COL.chalk, weight: 600 });
+    T(gp, '+138.1', { x: 690, y: 318, size: 25, fill: MEMS_COL.good, weight: 700 });
+    show(gp, m('p'), 0.45);
+    const gn = G(c1, { o: 0 });
+    T(gn, 'n 型 · 11.7 Ω·cm', { x: 118, y: 388, size: 23, fill: MEMS_COL.elec, weight: 700 });
+    T(gn, '−102.2', { x: 420, y: 388, size: 25, fill: MEMS_COL.chalk, weight: 600 });
+    T(gn, '+53.4', { x: 554, y: 388, size: 25, fill: MEMS_COL.chalk, weight: 600 });
+    T(gn, '−13.6', { x: 690, y: 388, size: 25, fill: MEMS_COL.chalk, weight: 600 });
+    show(gn, m('n'), 0.45);
+    T(c1, '读表提示：p 型的 π44 特别大；n 型由负的 π11 主导。', { x: 116, y: 460, size: 19, fill: MEMS_COL.dim });
+    T(c1, '纵向与横向需要同时考虑：Δρ/ρ = π∥σ∥ + π⊥σ⊥', { x: 116, y: 506, size: 20, fill: MEMS_COL.chalk });
+    T(c1, '〈110〉晶向把大 π44 “搬”进纵向，所以 p 型〈110〉最常用。', { x: 116, y: 552, size: 19, fill: MEMS_COL.good });
+    T(c1, '掺杂越高不一定越好：载流子浓度升高会压低压阻系数。', { x: 116, y: 598, size: 18, fill: MEMS_COL.bad, weight: 600 });
+
+    const c2 = chCard(p, 900, 150, 620, 520, MEMS_COL.good, m('ex'));
+    show(c2, m('ex'), 0.45);
+    T(c2, '例 6-1 · p-Si〈110〉纵向', { x: 936, y: 198, size: 24, fill: MEMS_COL.good, weight: 700 });
+    T(c2, 'πl = (π11 + π12 + π44) / 2', { x: 936, y: 252, size: 24, fill: MEMS_COL.chalk, weight: 600 });
+    T(c2, '    = (6.6 − 1.1 + 138.1) / 2', { x: 936, y: 298, size: 22, fill: MEMS_COL.chalk });
+    T(c2, '    = 71.8 × 10⁻¹¹ Pa⁻¹', { x: 936, y: 346, size: 29, fill: MEMS_COL.hi, weight: 700 });
+    T(c2, 'G = πl · E〈110〉', { x: 936, y: 404, size: 23, fill: MEMS_COL.chalk, weight: 600 });
+    T(c2, '  = 71.8×10⁻¹¹ × 168×10⁹', { x: 936, y: 446, size: 21, fill: MEMS_COL.chalk });
+    T(c2, '  ≈ 120.6', { x: 936, y: 496, size: 32, fill: MEMS_COL.good, weight: 700 });
+    T(c2, 'πt = (6.6 − 1.1 − 138.1) / 2 = −66.3', { x: 936, y: 556, size: 20, fill: MEMS_COL.elec, weight: 600 });
+    T(c2, '纵向与横向近乎等大反号 → 两纵两横成全桥', { x: 936, y: 598, size: 19, fill: MEMS_COL.chalk });
+    T(c2, '单位陷阱：1 GPa = 10⁹ Pa；π 的 ×10⁻¹¹ 别漏。', { x: 936, y: 636, size: 17, fill: MEMS_COL.dim });
+  }],
+
+  ['doping', '掺杂与温度：灵敏度 vs 漂移', (m) => {
+    const p = panel(0);
+    chHeader(p, '06 · 掺杂与温度效应', '重掺杂压低压阻系数，却能降低 TCR；高灵敏与低漂移要权衡');
+
+    const c1 = chCard(p, 80, 150, 700, 520, MEMS_COL.elec, m('csi'));
+    show(c1, m('csi'), 0.45);
+    T(c1, '单晶硅 c-Si', { x: 116, y: 200, size: 26, fill: MEMS_COL.elec, weight: 700 });
+    T(c1, '掺杂 > 10¹⁸ cm⁻³', { x: 116, y: 256, size: 34, fill: MEMS_COL.hi, weight: 700 });
+    T(c1, '压阻系数显著下降', { x: 116, y: 304, size: 27, fill: MEMS_COL.bad, weight: 700 });
+    T(c1, '• 载流子浓度太高，晶格形变引起的迁移率变化被摊薄', { x: 116, y: 366, size: 19, fill: MEMS_COL.chalk });
+    T(c1, '• 高灵敏设计：保持轻掺杂，尽量靠近表面高应力区', { x: 116, y: 410, size: 19, fill: MEMS_COL.chalk });
+    T(c1, '• 代价：轻掺杂电阻大、温度漂移更明显，需要全桥补偿', { x: 116, y: 454, size: 19, fill: MEMS_COL.chalk });
+    T(c1, '• 温度升高还会改变载流子浓度与迁移率 → G 随温度变', { x: 116, y: 498, size: 19, fill: MEMS_COL.dim });
+    const gp = G(c1, { o: 0 });
+    T(gp, '多晶硅 poly-Si', { x: 116, y: 574, size: 26, fill: MEMS_COL.good, weight: 700 });
+    T(gp, '阈值更高：> 10¹⁹ cm⁻³ 才显著下降', { x: 116, y: 622, size: 24, fill: MEMS_COL.hi, weight: 700 });
+    show(gp, m('poly'), 0.45);
+
+    const c2 = chCard(p, 800, 150, 720, 270, MEMS_COL.hi, m('tc'));
+    show(c2, m('tc'), 0.45);
+    T(c2, '10²⁰ cm⁻³ 重掺杂：TCR 对比', { x: 836, y: 202, size: 24, fill: MEMS_COL.hi, weight: 700 });
+    T(c2, '多晶硅 poly-Si', { x: 836, y: 262, size: 21, fill: MEMS_COL.good, weight: 700 });
+    mk('rect', { x: 1080, y: 244, width: 90, height: 22, rx: 4, fill: MEMS_COL.good, 'fill-opacity': 0.75 }, c2);
+    T(c2, '0.04 %/°C', { x: 1380, y: 262, size: 21, fill: MEMS_COL.good, weight: 700 });
+    T(c2, '单晶硅 c-Si', { x: 836, y: 318, size: 21, fill: MEMS_COL.elec, weight: 700 });
+    mk('rect', { x: 1080, y: 300, width: 280, height: 22, rx: 4, fill: MEMS_COL.elec, 'fill-opacity': 0.62 }, c2);
+    T(c2, '0.14 %/°C', { x: 1380, y: 318, size: 21, fill: MEMS_COL.elec, weight: 700 });
+    T(c2, '→ 同为 10²⁰ cm⁻³：多晶硅 TCR 约为 c-Si 的 2/7', { x: 836, y: 378, size: 19, fill: MEMS_COL.chalk });
+
+    const c3 = chCard(p, 800, 436, 720, 234, MEMS_COL.good, m('tc') + 0.3);
+    show(c3, m('tc') + 0.3, 0.45);
+    T(c3, '选型判断', { x: 836, y: 484, size: 23, fill: MEMS_COL.good, weight: 700 });
+    T(c3, '① 要高灵敏、配合全桥 → 轻掺杂单晶硅', { x: 836, y: 528, size: 19, fill: MEMS_COL.chalk });
+    T(c3, '② 要高温稳定、低温漂 → 重掺杂多晶硅', { x: 836, y: 566, size: 19, fill: MEMS_COL.chalk });
+    T(c3, '③ 没有免费午餐：多晶硅的 G 只有 20–40', { x: 836, y: 604, size: 19, fill: MEMS_COL.bad, weight: 600 });
+    T(c3, '④ 压阻系数、TCR 与工艺温度共同决定最终选型。', { x: 836, y: 642, size: 18, fill: MEMS_COL.dim });
+  }],
+
+  ['q2', '随堂测验 2', () => { panel(0); }, {
+    ask: done => quiz(Q2_CARD, [
+      {
+        id: 'c-coeff-blanks',
+        prompt: ['完成例 6-1 的两个关键数：p-Si〈110〉纵向 πl 与灵敏系数 G。'],
+        build: blanks([
+          {
+            parts: ['πl = (6.6 − 1.1 + 138.1) ÷ 2 = ', { box: '71.8' }],
+            why: 'πl = (π11+π12+π44)/2 = 71.8×10⁻¹¹ Pa⁻¹（单位已在题干给出）。',
+            hint: '先算括号内的和 207.6，再除以 2。',
+          },
+          {
+            parts: ['G = πl × 168 GPa = ', { box: '120.6' }],
+            why: 'G = πlE = 71.8×10⁻¹¹ × 168×10⁹ ≈ 120.6。',
+            hint: 'G 用 πl 乘 168 GPa，注意 1 GPa = 10⁹ Pa。',
+          },
+        ]),
+      },
+      {
+        id: 'c-doping-choice',
+        prompt: ['10²⁰ cm⁻³ 重掺杂时，为什么多晶硅的温漂更低？'],
+        build: choice(
+          [
+            ['多晶硅的 TCR≈0.04%/°C，低于 c-Si 的 0.14%/°C，但压阻灵敏度也更低'],
+            ['多晶硅没有电阻温度系数，所以完全不随温度变化'],
+            ['多晶硅的 G 比单晶硅高，因此温漂自动更小'],
+          ],
+          0,
+          '正确！多晶硅重掺杂时 TCR 约 0.04%/°C，明显低于单晶硅的 0.14%/°C，代价是 G 只有 20–40。',
+          [
+            null,
+            '多晶硅仍然有正的温度系数，只是数值更低；没有“绝对零漂”的材料。',
+            '说反了：多晶硅 G 比单晶硅低，低漂移来自重掺杂和材料结构，不是灵敏度更高。',
+          ]
+        ),
+      },
+    ], done, '随堂测验 2'),
+  }],
+
+  ['wrap', '本章小结', (m) => {
+    const p = panel(0);
+    chHeader(p, '本章核心回顾', '压阻效应、晶向系数、惠斯通电桥与掺杂温漂四句话');
+    const items = [
+      ['压阻：ΔR/R = G·s = G·ΔL/L；金属靠几何（G=0.8–3.0），半导体靠电阻率变化（G≈πE）。', 'w1', MEMS_COL.elec],
+      ['晶向：p-Si〈110〉πl=(π11+π12+π44)/2=71.8×10⁻¹¹ Pa⁻¹，G≈120.6；〈111〉纵向分母是 3。', 'w2', MEMS_COL.good],
+      ['电桥：1/4 桥约 −1/4·(ΔR/R)V；全桥四臂反号，ΔV/Vdd=ΔR/R，放大 4 倍并抵消共模温漂。', 'w3', MEMS_COL.hi],
+      ['掺杂：c-Si >10¹⁸、poly-Si >10¹⁹ cm⁻³ 压阻下降；重掺杂多晶硅 TCR 0.04%/°C 更低。', 'w4', MEMS_COL.purp],
+    ];
+    items.forEach(([str, mkName, col], i) => {
+      const y = 208 + i * 130;
+      const g = G(p, { x: -20, y, o: 0 });
+      mk('rect', { x: 110, y: -44, width: 1400, height: 100, rx: 14, fill: '#243530', stroke: col, 'stroke-width': 2, 'stroke-opacity': 0.55 }, g);
+      mk('circle', { cx: 170, cy: 6, r: 25, fill: col }, g);
+      T(g, String(i + 1), { x: 170, y: 16, size: 26, fill: COL.board, weight: 700, anchor: 'middle' });
+      T(g, str, { x: 220, y: 14, size: 21, fill: MEMS_COL.chalk, weight: 600 });
+      tw(g, { o: 1, x: 0 }, m(mkName), 0.55, out);
+    });
+  }],
+
+  ['final1', '章节综合练习', () => { panel(0); }, {
+    ask: done => quiz(SCREEN, [
+      {
+        id: 'p-formula-errata',
+        prompt: ['填出两个必须记牢的数值：p-Si〈110〉纵向压阻系数，以及〈111〉纵向公式的分母（课件曾误印）。'],
+        build: blanks(FINAL_FORMULA_ROWS),
+      },
+      {
+        id: 'p-fullbridge',
+        prompt: ['全桥的四臂对称反号变化时，下列哪一项最准确？'],
+        build: choice(
+          [
+            ['ΔV/Vdd≈ΔR/R：输出是 1/4 桥的 4 倍，并抵消共模温漂'],
+            ['输出只有 1/4 桥的 1/4，温度漂移还会翻倍'],
+            ['输出与 ΔR/R 无关，只由四个电阻的绝对阻值决定'],
+          ],
+          0,
+          '正确！全桥四臂参与且相邻臂反号，既把灵敏度提高 4 倍，又让同向的共模温漂在差分中抵消。',
+          [
+            null,
+            '这是把倍率说反了：全桥输出是 1/4 桥的 4 倍，不是 1/4。',
+            '输出取决于相对变化 ΔR/R 和电桥的不平衡，而不是绝对阻值。',
+          ]
+        ),
+      },
+      {
+        id: 'p-poly-choice',
+        prompt: ['在约 10²⁰ cm⁻³ 的重掺杂下，为什么有些 MEMS 压阻传感器仍选多晶硅？'],
+        build: choice(
+          [
+            ['它的 TCR≈0.04%/°C，低于 c-Si 的 0.14%/°C；代价是 G 只有 20–40'],
+            ['它的 G 比单晶硅高得多，同时温度漂移也最低'],
+            ['多晶硅没有压阻效应，所以温度变化完全不影响输出'],
+          ],
+          0,
+          '正确！多晶硅用较低的压阻灵敏度，换来更小的温度漂移（TCR 0.04%/°C 对 0.14%/°C），适合高温稳定场景。',
+          [
+            null,
+            '不对：单晶硅 G 可达 100–200，多晶硅只有 20–40；不能同时得到最高灵敏和最低漂移。',
+            '多晶硅同样有压阻效应；只是多晶硅的压阻系数比单晶硅小，而不是为零。',
+          ]
+        ),
+      },
+    ], done, '章节综合练习'),
+  }],
+
+  ['finish', '完成成绩单', () => { panel(0); }, { ask: finishCard }],
+].map(([id, title, run, extra]) => ({ id, title, run, ...extra }));
+
+boot();
+</script>
+</body>
+</html>
