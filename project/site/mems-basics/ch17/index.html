@@ -153,7 +153,7 @@ const BEATS = [
     const cL = chCard(p, 80, 150, 760, 520, MEMS_COL.elec, m('d31'));
     show(cL, m('d31'), 0.45);
     T(cL, '平行板：上下电极，d₃₁ 横向模式', { x: 116, y: 200, size: 24, fill: MEMS_COL.elec, weight: 700 });
-    T(cL, 'V = F l t_beam t_piezo / (2 ε I_beam)', { x: 116, y: 262, size: 27, fill: MEMS_COL.hi, weight: 700 });
+    T(cL, 'V = d₃₁ F l t_beam t_piezo / (2 ε I_beam)', { x: 116, y: 262, size: 25.5, fill: MEMS_COL.hi, weight: 700 });
     T(cL, '• 电场 E₃ 沿厚度方向，横向应变 s₁=d₃₁E₃', { x: 116, y: 314, size: 19, fill: MEMS_COL.chalk });
     T(cL, '• 压电层想缩短/伸长，被弹性梁约束 → 弯曲，表面应力产生电压', { x: 116, y: 354, size: 19, fill: MEMS_COL.chalk });
     T(cL, '• 公式里 ε 为介电常数、I_beam 为梁惯性矩，注意单位统一到 SI', { x: 116, y: 394, size: 18.5, fill: MEMS_COL.dim });

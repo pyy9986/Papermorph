@@ -165,8 +165,8 @@ const BEATS = [
     const c1 = chCard(p, 800, 170, 720, 150, MEMS_COL.elec, m('bridge'));
     show(c1, m('bridge'), 0.45);
     T(c1, 'p-Si〈110〉：G = 120.6，Vdd = 5.0 V', { x: 836, y: 214, size: 22, fill: MEMS_COL.elec, weight: 700 });
-    T(c1, '• s = +0.05% → ΔR/R = G·s = +0.603%', { x: 836, y: 254, size: 19, fill: MEMS_COL.chalk });
-    T(c1, '• 全桥 ΔV/Vdd = ΔR/R → 输出 603 mV', { x: 836, y: 292, size: 19, fill: MEMS_COL.hi, weight: 600 });
+    T(c1, '• s = +0.05% → ΔR/R = G·s = +6.03%', { x: 836, y: 254, size: 19, fill: MEMS_COL.chalk });
+    T(c1, '• 全桥 ΔV/Vdd = ΔR/R → 输出 301.5 mV', { x: 836, y: 292, size: 19, fill: MEMS_COL.hi, weight: 600 });
 
     const c2 = chCard(p, 800, 336, 720, 150, MEMS_COL.good, m('full'));
     show(c2, m('full'), 0.45);
@@ -192,7 +192,7 @@ const BEATS = [
     T(gq, '单臂 1/4 桥（初始 R1=R2=R3=R4=R）：', { x: 116, y: 322, size: 20, fill: MEMS_COL.hi, weight: 700 });
     T(gq, 'Vout = 1/2 · (−ΔR)/(2R+ΔR) · Vin ≈ −1/4 · (ΔR/R) · Vin', { x: 116, y: 370, size: 23, fill: MEMS_COL.chalk, weight: 600 });
     T(gq, '→ 只有一只电阻变化，输出被 1/4 系数“打折”。', { x: 116, y: 412, size: 19, fill: MEMS_COL.dim });
-    T(gq, '例：ΔR/R = 0.603%，Vdd = 5 V → 幅度约 7.54 mV', { x: 116, y: 462, size: 20, fill: MEMS_COL.elec, weight: 600 });
+    T(gq, '例：s = +0.01%（ΔR/R = 1.206%），5 V 时约 15.1 mV', { x: 116, y: 462, size: 19.5, fill: MEMS_COL.elec, weight: 600 });
     show(gq, m('quarter'), 0.45);
 
     const gb = G(c1, { o: 0 });
@@ -206,7 +206,7 @@ const BEATS = [
     T(c2, '全桥：四臂都参与，输出 ×4', { x: 896, y: 200, size: 24, fill: MEMS_COL.good, weight: 700 });
     T(c2, '四个电阻对称反号：R1,R4 增；R2,R3 减', { x: 896, y: 246, size: 19, fill: MEMS_COL.chalk });
     T(c2, 'ΔV / Vdd = ΔR / R', { x: 896, y: 300, size: 29, fill: MEMS_COL.hi, weight: 700 });
-    T(c2, '→ s=+0.10%，ΔR/R=1.206%，5 V 全桥约 60.3 mV', { x: 896, y: 350, size: 19, fill: MEMS_COL.chalk });
+    T(c2, '→ s=+0.10%，ΔR/R=12.06%，5 V 全桥约 603 mV', { x: 896, y: 350, size: 19, fill: MEMS_COL.chalk });
 
     const c3 = chCard(p, 860, 416, 660, 254, MEMS_COL.purp, m('fullbridge') + 0.4);
     show(c3, m('fullbridge') + 0.4, 0.45);

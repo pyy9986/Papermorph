@@ -2663,8 +2663,8 @@ function memsPiezoModeExplorer(parent, {
   });
 
   // ---- readouts ----
-  const rMain = T(g, '', { x: 24, y: 326, size: 21, fill: MEMS_COL.hi, weight: 700 });
-  const rTag = T(g, '', { x: 666, y: 326, size: 15.5, fill: MEMS_COL.good, anchor: 'end', weight: 700 });
+  const rMain = T(g, '', { x: 24, y: 326, size: 18.5, fill: MEMS_COL.hi, weight: 700 });
+  const rTag = T(g, '', { x: 666, y: 326, size: 14, fill: MEMS_COL.good, anchor: 'end', weight: 700 });
   const rSub = T(g, '', { x: 24, y: 356, size: 15, fill: MEMS_COL.elec, weight: 600 });
 
   // ---- sliders ----
@@ -2712,7 +2712,7 @@ function memsPiezoModeExplorer(parent, {
     });
     const m = MATS[curM], dv = calcD(curM, curS), vv = calcVoc(curM, curS);
     const gMv = m.d === 0 ? 0 : (m.d * 1e-12) / (m.K * EPS0) * 1e3; // mV*m/N
-    rMain.textContent = `${m.name}：|D| = ${dv.toFixed(2)} mC/m² · V_oc = ${vv.toFixed(1)} V`;
+    rMain.textContent = `${m.name.split(' ')[0]}：|D| = ${dv.toFixed(2)} mC/m² · V_oc = ${vv.toFixed(1)} V`;
     rTag.textContent = m.tag;
     rTag.setAttribute('fill', m.col);
     rSub.textContent = `|d| = ${m.d} pC/N · 介电常数 K₃ = ${m.K} · 电压系数 g = ${gMv.toFixed(0)} mV·m/N`;
@@ -2810,7 +2810,7 @@ function memsLorentzMagExplorer(parent, {
   const fTip = mk('path', { d: '', fill: MEMS_COL.mech }, g);
   const fBadge = mk('circle', { cx: cx, cy: cy, r: 9, fill: '#1d2b27', stroke: MEMS_COL.mech, 'stroke-width': 2.2 }, g);
   const fDot = mk('circle', { cx: cx, cy: cy, r: 3, fill: MEMS_COL.mech }, g);
-  const fText = mk('text', { transform: `translate(${cx + 16} ${cy + 50})`, 'font-size': 15, fill: MEMS_COL.mech, 'font-weight': 700 }, g);
+  const fText = mk('text', { transform: `translate(${cx + 12} ${cy + 74})`, 'font-size': 15, fill: MEMS_COL.mech, 'font-weight': 700 }, g);
   fText.textContent = 'F (垂直向外 ⊙)';
 
   // ---- F(theta) curve (right) ----

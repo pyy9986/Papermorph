@@ -63,14 +63,18 @@ const BEATS = [
 
     const art = G(p, { x: 800, y: 590, o: 0 });
     show(art, m('sub'), 0.45);
-    const cols = [MEMS_COL.elec, MEMS_COL.mech, MEMS_COL.hi, MEMS_COL.good];
-    const names = ['静电', '热', '压阻', '压电'];
-    const vals = [0.9, 0.65, 0.8, 0.58];
-    names.forEach((nm, i) => {
-      const x = -280 + i * 146;
-      mk('rect', { x, y: 40, width: 110, height: 96, rx: 8, fill: cols[i], 'fill-opacity': 0.22, stroke: cols[i], 'stroke-width': 2 }, art);
-      T(art, nm, { x: x + 55, y: 98, size: 21, fill: cols[i], weight: 700, anchor: 'middle' });
-      T(art, '敏感 / 执行', { x: x + 55, y: 128, size: 13, fill: MEMS_COL.dim, anchor: 'middle' });
+    const items = [
+      ['静电', '敏感 / 执行', MEMS_COL.elec],
+      ['热', '敏感 / 执行', MEMS_COL.mech],
+      ['压阻', '敏感', MEMS_COL.hi],
+      ['压电', '敏感 / 执行', MEMS_COL.good],
+      ['磁', '执行 / 霍尔', MEMS_COL.purp],
+    ];
+    items.forEach(([nm, sub, col], i) => {
+      const x = -345 + i * 144;
+      mk('rect', { x, y: 40, width: 114, height: 96, rx: 8, fill: col, 'fill-opacity': 0.22, stroke: col, 'stroke-width': 2 }, art);
+      T(art, nm, { x: x + 57, y: 94, size: 21, fill: col, weight: 700, anchor: 'middle' });
+      T(art, sub, { x: x + 57, y: 124, size: 13, fill: MEMS_COL.dim, anchor: 'middle' });
     });
     T(art, '把它们放在一张表里比较；再用新机理突破极限', { x: 0, y: 184, size: 20, fill: MEMS_COL.chalk, weight: 600, anchor: 'middle' });
   }],
